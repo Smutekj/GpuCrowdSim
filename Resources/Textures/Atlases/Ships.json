@@ -1,0 +1,190 @@
+{
+  "frames": [
+    {
+      "filename": "PlayerShip1",
+      "frame": {
+        "x": 10,
+        "y": 10,
+        "w": 395,
+        "h": 396
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 395,
+        "h": 396
+      },
+      "sourceSize": {
+        "w": 395,
+        "h": 396
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "PlayerShip2",
+      "frame": {
+        "x": 425,
+        "y": 10,
+        "w": 328,
+        "h": 255
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 328,
+        "h": 255
+      },
+      "sourceSize": {
+        "w": 328,
+        "h": 255
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "PlayerShip3",
+      "frame": {
+        "x": 10,
+        "y": 426,
+        "w": 294,
+        "h": 300
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 294,
+        "h": 300
+      },
+      "sourceSize": {
+        "w": 294,
+        "h": 300
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "PlayerShip4",
+      "frame": {
+        "x": 324,
+        "y": 426,
+        "w": 269,
+        "h": 275
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 269,
+        "h": 275
+      },
+      "sourceSize": {
+        "w": 269,
+        "h": 275
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "EnemyLaser",
+      "frame": {
+        "x": 425,
+        "y": 285,
+        "w": 84,
+        "h": 104
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 84,
+        "h": 104
+      },
+      "sourceSize": {
+        "w": 84,
+        "h": 104
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "EnemyShip",
+      "frame": {
+        "x": 529,
+        "y": 285,
+        "w": 75,
+        "h": 99
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 75,
+        "h": 99
+      },
+      "sourceSize": {
+        "w": 75,
+        "h": 99
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "EnemyBomber",
+      "frame": {
+        "x": 624,
+        "y": 285,
+        "w": 84,
+        "h": 82
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 84,
+        "h": 82
+      },
+      "sourceSize": {
+        "w": 84,
+        "h": 82
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    }
+  ],
+  "meta": {
+    "app": "http://free-tex-packer.com",
+    "version": "0.6.7",
+    "image": "Ships.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 763,
+      "h": 736
+    },
+    "scale": 1
+  }
+}

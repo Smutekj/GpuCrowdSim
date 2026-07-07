@@ -1,0 +1,235 @@
+{
+  "Texture": {
+    "Turrets": {
+      "options": {
+        "wrap_x": 0,
+        "wrap_y": 0
+      },
+      "path": "Textures/Turrets.png"
+    },
+    "FireNoise": {
+      "options": {
+        "wrap_x": 0,
+        "wrap_y": 0
+      },
+      "path": "Textures/FireNoise.png"
+    },
+    "Meteor": {
+      "options": {
+        "wrap_x": 0,
+        "wrap_y": 0
+      },
+      "path": "Textures/Meteor.png"
+    },
+    "Space": {
+      "options": {
+        "wrap_x": 0,
+        "wrap_y": 0
+      },
+      "path": "Textures/Backgrounds/Space6-red.png"
+    },
+    "Space2": {
+      "options": {
+        "wrap_x": 0,
+        "wrap_y": 0
+      },
+      "path": "Textures/Backgrounds/Space4-red.png"
+    },
+    "Space3": {
+      "options": {
+        "wrap_x": 0,
+        "wrap_y": 0
+      },
+      "path": "Textures/Backgrounds/Space2.png"
+    },
+    "BoostButtonTemplate": {
+      "options": {
+        "wrap_x": 0,
+        "wrap_y": 0
+      },
+      "path": "Textures/BoostButtonTemplate.png"
+    }
+  },
+  "Font": {
+    "Arial": {
+      "size": 26,
+      "mode": 0,
+      "path": "Fonts/arial.ttf"
+    },
+    "Moonhouse": {
+      "size": 32,
+      "path": "Fonts/ZenDots.ttf"
+    },
+    "MoonhouseSmall": {
+      "size": 20,
+      "path": "Fonts/ZenDots.ttf",
+      "mode": 0
+    },
+    "MoonhouseTiny": {
+      "size": 16,
+      "path": "Fonts/ZenDots.ttf",
+      "mode": 0
+    },
+    "UIFont": {
+      "size": 24,
+      "mode": 5,
+      "sdfParams": {
+        "smooth_min": 0.475,
+        "smooth_max": 0.49,
+        "glow_min": -0.1,
+        "glow_max": 0.6,
+        "outline": 0,
+        "smooth_edges": 1,
+        "outer_glow": 0,
+        "outline_min0": 0.45,
+        "outline_min1": 0.48,
+        "outline_max0": 0.495,
+        "outline_max1": 0.53,
+        "thick": 0.485
+      },
+      "path": "Fonts/ZenDots.ttf"
+    }
+  },
+  "Music": {
+    "GoldbergBWV988-23": {
+      "volume": 100,
+      "path": "Music/GoldbergBWV988-23.mp3"
+    },
+    "GoldbergBWV988-32": {
+      "volume": 100,
+      "path": "Music/GoldbergBWV988-32.mp3"
+    },
+    "ThroughSpace": {
+      "volume": 100,
+      "path": "Music/ThroughSpace.ogg"
+    },
+    "ChopinNoct1": {
+      "volume": 100,
+      "path": "Music/ChopinNoct1.mp3"
+    },
+    "ChopinNoctOp27": {
+      "volume": 100,
+      "path": "Music/ChopinNoctOp27.mp3"
+    },
+    "DarkFog": {
+      "volume": 100,
+      "path": "Music/Dark Fog.mp3"
+    },
+    "Home": {
+      "volume": 100,
+      "path": "Music/Leaving Home.mp3"
+    }
+  },
+  "Sound": {
+    "ElectroShock1": {
+      "volume": 100,
+      "path": "Sounds/ElectroShock1.wav"
+    },
+    "ElectroShock2": {
+      "volume": 100,
+      "path": "Sounds/ElectroShock2.wav"
+    },
+    "Boop": {
+      "volume": 100,
+      "path": "Sounds/Boop.wav"
+    },
+    "EnergyShot1": {
+      "volume": 100,
+      "path": "Sounds/EnergyShot1.wav"
+    },
+    "EnergyShot2": {
+      "volume": 100,
+      "path": "Sounds/EnergyShot2.wav"
+    },
+    "EnergyShot3": {
+      "volume": 100,
+      "path": "Sounds/EnergyShot3.wav"
+    },
+    "Explosion1": {
+      "volume": 100,
+      "path": "Sounds/Explosion1.wav"
+    },
+    "Teleport": {
+      "volume": 100,
+      "path": "Sounds/Teleport.wav"
+    },
+    "Explosion2": {
+      "volume": 100,
+      "path": "Sounds/Explosion2.wav"
+    },
+    "UpShort": {
+      "volume": 100,
+      "path": "Sounds/UpShort.wav"
+    },
+    "WordCorrect1": {
+      "volume": 100,
+      "path": "Sounds/WordCorrect1.wav"
+    },
+    "WordCorrect2": {
+      "volume": 100,
+      "path": "Sounds/WordCorrect2.wav"
+    },
+    "Fuel": {
+      "volume": 100,
+      "path": "Sounds/Fuel.wav"
+    },
+    "SpeedGate": {
+      "volume": 100,
+      "path": "Sounds/SpeedGate.wav"
+    },
+    "Kick": {
+      "volume": 100,
+      "path": "Sounds/Kick.wav"
+    },
+    "LevelCompleted1": {
+      "volume": 100,
+      "path": "Sounds/LevelCompleted1.wav"
+    }
+  },
+  "Atlas": {
+    "BlueExplosion": {
+      "path": "Textures/Animations/BlueExplosion.png",
+      "json_path": "Textures/Animations/BlueExplosion.json"
+    },
+    "PurpleExplosion": {
+      "path": "Textures/Animations/PurpleExplosion.png",
+      "json_path": "Textures/Animations/PurpleExplosion.json"
+    },
+    "Explosion1": {
+      "path": "Textures/Animations/Explosion1.png",
+      "json_path": "Textures/Animations/Explosion1.json"
+    },
+    "Explosion2": {
+      "path": "Textures/Animations/Explosion2.png",
+      "json_path": "Textures/Animations/Explosion2.json"
+    },
+    "Explosion3": {
+      "path": "Textures/Animations/Explosion3.png",
+      "json_path": "Textures/Animations/Explosion3.json"
+    },
+    "LongShield": {
+      "path": "Textures/Animations/LongShield.png",
+      "json_path": "Textures/Animations/LongShield.json"
+    },
+    "BlueShield": {
+      "path": "Textures/Animations/BlueShield.png",
+      "json_path": "Textures/Animations/BlueShield.json"
+    },
+    "FrontShield1": {
+      "path": "Textures/Animations/FrontShield1.png",
+      "json_path": "Textures/Animations/FrontShield1.json"
+    },
+    "Ships": {
+      "path": "Textures/Atlases/Ships.png",
+      "json_path": "Textures/Atlases/Ships.json"
+    },
+    "UI": {
+      "path": "Textures/Atlases/UI.png",
+      "json_path": "Textures/Atlases/UI.json"
+    },
+    "GameThings": {
+      "path": "Textures/Atlases/GameThings.png",
+      "json_path": "Textures/Atlases/GameThings.json"
+    }
+  }
+}

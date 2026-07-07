@@ -1,0 +1,26 @@
+#pragma once
+
+#include <cstdint>
+
+#include <array>
+
+#include "Utils/Vector2.h"
+
+using EntityId = uint32_t;
+constexpr EntityId MAX_ENTITY_COUNT = 1 << 16;
+constexpr EntityId NULL_ENTITY = MAX_ENTITY_COUNT;
+struct Entity
+{
+    utils::Vector2f pos = {0.f};
+    utils::Vector2f scale = {1.f};
+    utils::Vector2f vel = {0.f};
+    utils::Vector2f acc = {0.f};
+    // float orient;
+    utils::Vector2f orient = {1.f, 0.f};
+
+    EntityId parent = NULL_ENTITY;
+    EntityId child = NULL_ENTITY;
+    EntityId next = NULL_ENTITY;
+    EntityId prev = NULL_ENTITY;
+};
+using EntityArray = std::array<Entity, MAX_ENTITY_COUNT + 1>;
