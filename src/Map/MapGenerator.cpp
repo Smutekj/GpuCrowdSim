@@ -17,7 +17,7 @@ MapChunk generateCave(ChunkCoord coord, float cave_size)
         for (int yi = 0; yi < CHUNK_SIZE; ++yi)
         {
             float value = open_simplex_noise2(ctx, (double)xi * TILE_SIZE / (cave_size), (double)yi * TILE_SIZE / (cave_size));
-            if (value > 0.25)
+            if (value > 0.15)
             {
                 chunk.tiles.at(yi * CHUNK_SIZE + xi).type = TileType::Rock;
             }

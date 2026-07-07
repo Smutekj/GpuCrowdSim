@@ -658,10 +658,10 @@ RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vecto
     result.pos = start + dir * max_distance;
     result.distance = max_distance;
 
-    if (dir.x <= 0.f || dir.y <= 0.f)
-    {
-        return result;
-    }
+    int dx = 2 * (dir.x > 0.f) - 1;
+    int dy = 2 * (dir.y > 0.f) - 1;
+    int dtile_x = (dir.x > 0.f);
+    int dtile_y = (dir.y > 0.f);
 
     MapChunk *p_start_chunk = chunkAt(start);
     if (!p_start_chunk)
@@ -680,27 +680,22 @@ RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vecto
     int chunk_xi = tile_x - chunk_tile_x;
     int chunk_yi = tile_y - chunk_tile_y;
     TileType tile = p_start_chunk->tiles.at(chunk_xi + chunk_yi * CHUNK_SIZE).type;
-    float dx = tile_x * TILE_SIZE - start.x;
-    float dy = tile_y * TILE_SIZE - start.y;
 
     Vec2 pos = start;
-    Vec2 v_ll = TILE_SIZE * Vec2{tile_x, tile_y} - pos;
-    Vec2 v_lr = TILE_SIZE * Vec2{tile_x + 1, tile_y} - pos;
-    Vec2 v_ur = TILE_SIZE * Vec2{tile_x + 1, tile_y + 1} - pos;
-    Vec2 v_ul = TILE_SIZE * Vec2{tile_x, tile_y + 1} - pos;
+    Vec2 v_ur = TILE_SIZE * Vec2{tile_x + dtile_x, tile_y + dtile_y} - pos;
 
-    bool goes_up = utils::cross(v_ur, dir) > 0.f;
+    bool goes_up = (dy*dx)*utils::cross(v_ur, dir) > 0.f;
     if (goes_up)
     {
         pos.x += dir.x / dir.y * v_ur.y;
         pos.y += v_ur.y;
-        tile_y += 1;
+        tile_y += dy;
     }
     else
     {
         pos.x += v_ur.x;
         pos.y += dir.y / dir.x * v_ur.x;
-        tile_x += 1;
+        tile_x += dx;
     }
 
     distance = utils::dist(pos, start);
@@ -708,20 +703,20 @@ RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vecto
            tile == TileType::None)
     {
 
-        v_ur = TILE_SIZE * Vec2{tile_x + 1, tile_y + 1} - pos;
+        v_ur = TILE_SIZE * Vec2{tile_x + dtile_x, tile_y + dtile_y} - pos;
 
-        goes_up = utils::cross(v_ur, dir) > 0.f;
+        goes_up = (dx*dy)*utils::cross(v_ur, dir) > 0.f;
         if (goes_up)
         {
             pos.x += dir.x / dir.y * v_ur.y;
             pos.y += v_ur.y;
-            tile_y += 1;
+            tile_y += dy;
         }
         else
         {
             pos.x += v_ur.x;
             pos.y += dir.y / dir.x * v_ur.x;
-            tile_x += 1;
+            tile_x += dx;
         }
 
         int chunk_xi = tile_x - chunk_tile_x;
@@ -731,9 +726,17 @@ RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vecto
         {
             p_start_chunk = chunkAt(pos + Vec2{1, 0});
         }
+        else if (chunk_xi < 0)
+        {
+            p_start_chunk = chunkAt(pos + Vec2{-1, 0});
+        }
         if (chunk_yi >= CHUNK_SIZE)
         {
             p_start_chunk = chunkAt(pos + Vec2{0, 1});
+        }
+        else if (chunk_yi < 0)
+        {
+            p_start_chunk = chunkAt(pos + Vec2{0, -1});
         }
         if (!p_start_chunk)
         {
