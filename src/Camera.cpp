@@ -158,7 +158,7 @@ void Camera::followPlayer(float dt)
     const auto &view_size = m_view.getSize();
     const auto &view_pos = m_view.getCenter();
     //! look from higher distance when boosting
-     m_view_target_size = m_default_view.getSize() * (1.f + utils::norm(m_followee->m_vel) / 250.f);
+    //  m_view_target_size = m_default_view.getSize() * (1.f + utils::norm(m_followee->m_vel) / 250.f);
 
     auto view_ll = view_pos - view_size / 2.f;
     auto view_ur = view_pos + view_size / 2.f;

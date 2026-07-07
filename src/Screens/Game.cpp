@@ -26,7 +26,14 @@
 
 using namespace utils;
 
+struct RayCastResultTile
+{
+    utils::Vector2f pos;
+    float distance;
+    TileType tile = TileType::None;
+};
 void collideWithMap(const Map &map, utils::Vector2f &pos, utils::Vector2f &vel, utils::Vector2f size);
+RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vector2f dir, float max_distance);
 
 void Game::initializeLayers()
 {
@@ -431,13 +438,20 @@ void Game::draw(Renderer &window)
               m_layers.getCanvas("Unit"),
               m_assets);
     Vec2 mouse_pos = m_window.getMouseInWorld();
+
+    RayCastResultTile cast = rayCastMap(g_map, m_player.m_pos, mouse_pos - m_player.m_pos, 1000.f);
+    if (cast.tile != TileType::None)
+    {
+        m_layers.getCanvas("UnitTop").drawLineBatched(m_player.m_pos, cast.pos, 2.f, Color{0, 1, 0, 1});
+    }
+
     if (tileAt(mouse_pos).type != TileType::None)
     {
         Vec2 tile_center = {
             (std::floor(mouse_pos.x / TILE_SIZE) + 0.5f) * TILE_SIZE,
             (std::floor(mouse_pos.y / TILE_SIZE) + 0.5f) * TILE_SIZE};
-        RectangleSimple r;
 
+        RectangleSimple r;
         r.setPosition(tile_center);
         r.setScale(TILE_SIZE, TILE_SIZE);
         r.m_color = {0, 0.5, 0, 0.4};
@@ -636,4 +650,106 @@ void collideWithMap(const Map &map, utils::Vector2f &pos, utils::Vector2f &vel, 
             }
         }
     }
+}
+
+RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vector2f dir, float max_distance)
+{
+    RayCastResultTile result;
+    result.pos = start + dir * max_distance;
+    result.distance = max_distance;
+
+    if (dir.x <= 0.f || dir.y <= 0.f)
+    {
+        return result;
+    }
+
+    MapChunk *p_start_chunk = chunkAt(start);
+    if (!p_start_chunk)
+    {
+        return result;
+    }
+    utils::Vector2f point = start;
+    dir /= utils::norm(dir);
+    float distance = 0.f;
+
+    int chunk_tile_x = p_start_chunk->coords.x * CHUNK_SIZE;
+    int chunk_tile_y = p_start_chunk->coords.y * CHUNK_SIZE;
+
+    int tile_x = (int)std::floor(start.x / TILE_SIZE);
+    int tile_y = (int)std::floor(start.y / TILE_SIZE);
+    int chunk_xi = tile_x - chunk_tile_x;
+    int chunk_yi = tile_y - chunk_tile_y;
+    TileType tile = p_start_chunk->tiles.at(chunk_xi + chunk_yi * CHUNK_SIZE).type;
+    float dx = tile_x * TILE_SIZE - start.x;
+    float dy = tile_y * TILE_SIZE - start.y;
+
+    Vec2 pos = start;
+    Vec2 v_ll = TILE_SIZE * Vec2{tile_x, tile_y} - pos;
+    Vec2 v_lr = TILE_SIZE * Vec2{tile_x + 1, tile_y} - pos;
+    Vec2 v_ur = TILE_SIZE * Vec2{tile_x + 1, tile_y + 1} - pos;
+    Vec2 v_ul = TILE_SIZE * Vec2{tile_x, tile_y + 1} - pos;
+
+    bool goes_up = utils::cross(v_ur, dir) > 0.f;
+    if (goes_up)
+    {
+        pos.x += dir.x / dir.y * v_ur.y;
+        pos.y += v_ur.y;
+        tile_y += 1;
+    }
+    else
+    {
+        pos.x += v_ur.x;
+        pos.y += dir.y / dir.x * v_ur.x;
+        tile_x += 1;
+    }
+
+    distance = utils::dist(pos, start);
+    while (distance < max_distance &&
+           tile == TileType::None)
+    {
+
+        v_ur = TILE_SIZE * Vec2{tile_x + 1, tile_y + 1} - pos;
+
+        goes_up = utils::cross(v_ur, dir) > 0.f;
+        if (goes_up)
+        {
+            pos.x += dir.x / dir.y * v_ur.y;
+            pos.y += v_ur.y;
+            tile_y += 1;
+        }
+        else
+        {
+            pos.x += v_ur.x;
+            pos.y += dir.y / dir.x * v_ur.x;
+            tile_x += 1;
+        }
+
+        int chunk_xi = tile_x - chunk_tile_x;
+        int chunk_yi = tile_y - chunk_tile_y;
+
+        if (chunk_xi >= CHUNK_SIZE)
+        {
+            p_start_chunk = chunkAt(pos + Vec2{1, 0});
+        }
+        if (chunk_yi >= CHUNK_SIZE)
+        {
+            p_start_chunk = chunkAt(pos + Vec2{0, 1});
+        }
+        if (!p_start_chunk)
+        {
+            return result;
+        }
+        chunk_tile_x = p_start_chunk->coords.x * CHUNK_SIZE;
+        chunk_tile_y = p_start_chunk->coords.y * CHUNK_SIZE;
+        chunk_xi = tile_x - chunk_tile_x;
+        chunk_yi = tile_y - chunk_tile_y;
+
+        tile = p_start_chunk->tiles.at(chunk_xi + chunk_yi * CHUNK_SIZE).type;
+        distance = utils::dist(pos, start);
+    }
+    result.distance = distance;
+    result.tile = tile;
+    result.pos = pos;
+
+    return result;
 }

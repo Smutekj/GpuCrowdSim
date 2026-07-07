@@ -97,9 +97,6 @@ inline MapChunk *chunkAt(const utils::Vector2f &pos)
 {
     ChunkCoord chunk_coord = chunkCoordAt(pos);
 
-    // int xi = (int)std::floor((pos.x - chunk_coord.x * CHUNK_DIM) / TILE_SIZE);
-    // int yi = (int)std::floor((pos.y - chunk_coord.y * CHUNK_DIM) / TILE_SIZE);
-
     for (MapChunk &chunk : g_map.chunks)
     {
         if (chunk.coords == chunk_coord)
