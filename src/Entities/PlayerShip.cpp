@@ -23,14 +23,14 @@ void PlayerShip::createAbilities(const PlayerState &state, const ActualShip &shi
     AbilityUI &shotgun_ability = m_abilities.at((int)ab::Shotgun);
 
     int rocket_count = (int)ship.ability1Level;
-    rocket = {Ability{1.f, rocket_count, -1.f, [this](Ability& ab)
+    rocket = {Ability{1.f, rocket_count, -1.f, [this](Ability &ab)
                       {
                           ab.state = State::CoolingDown;
                           return true;
                       }},
               "UIRocket", ButtonType::Click};
 
-    bomb = {Ability{1.f, rocket_count, -1.f, [this](Ability& ab)
+    bomb = {Ability{1.f, rocket_count, -1.f, [this](Ability &ab)
                     {
                         if (ab.state == State::Ready)
                         {
@@ -44,7 +44,7 @@ void PlayerShip::createAbilities(const PlayerState &state, const ActualShip &shi
                     }},
             "UIBomb", ButtonType::Toggle};
 
-    boost = {Ability{-1.f, -1, -1.f, [this](Ability& ab)
+    boost = {Ability{-1.f, -1, -1.f, [this](Ability &ab)
                      {
                          if (ab.state == State::Ready)
                          {
@@ -60,7 +60,7 @@ void PlayerShip::createAbilities(const PlayerState &state, const ActualShip &shi
                      }},
              "BoostButtonActive", ButtonType::Toggle};
 
-    boost_smash = {Ability{3.f, rocket_count, 0.5f, [this](Ability& ab)
+    boost_smash = {Ability{3.f, rocket_count, 0.5f, [this](Ability &ab)
                            {
                                if (ab.state == State::Ready)
                                {
@@ -69,7 +69,7 @@ void PlayerShip::createAbilities(const PlayerState &state, const ActualShip &shi
                                return true;
                            }},
                    "BoostButton", ButtonType::Click};
-    shield = {Ability{30.f, -1, 10.f, [this](Ability& ab)
+    shield = {Ability{30.f, -1, 10.f, [this](Ability &ab)
                       {
                           if (ab.state == State::Ready)
                           {
@@ -78,7 +78,7 @@ void PlayerShip::createAbilities(const PlayerState &state, const ActualShip &shi
                           return true;
                       }},
               "ShieldPickup", ButtonType::Toggle};
-    blast = {Ability{3.f, rocket_count, 0.5f, [this](Ability& ab)
+    blast = {Ability{3.f, rocket_count, 0.5f, [this](Ability &ab)
                      {
                          if (ab.state == State::Ready)
                          {
@@ -87,7 +87,7 @@ void PlayerShip::createAbilities(const PlayerState &state, const ActualShip &shi
                          return true;
                      }},
              "BoostButton", ButtonType::Click};
-    break_ability = {Ability{-1.f, -1, -1.f, [this](Ability& ab)
+    break_ability = {Ability{-1.f, -1, -1.f, [this](Ability &ab)
                              {
                                  if (ab.state == State::Ready)
                                  {
@@ -105,7 +105,7 @@ void PlayerShip::createAbilities(const PlayerState &state, const ActualShip &shi
             state = State::Ready;
         }
     };
-    shotgun_ability = {Ability{1.f, rocket_count, -1.f, [this](Ability& ab)
+    shotgun_ability = {Ability{1.f, rocket_count, -1.f, [this](Ability &ab)
                                {
                                    ab.state = State::CoolingDown;
                                    return true;
@@ -183,17 +183,15 @@ PlayerShip::PlayerShip(GameWorld &world, const Spec &spec, int ent_id)
       m_break_factor(spec.break_factor),
       m_angle_vel_decay(spec.angle_control),
       m_steering(spec.control),
-      m_steering2(0.f),
       m_slow_factor(spec.slow_factor)
 {
     onCreation();
 }
 
-
-
 void PlayerShip::update(float dt)
 {
-    // m_world->m_systems.get<PhysicsComponent>(getId()).mass = m_mass;
+    bool is_boosting = m_boost_state == BoosterState::Boosting;
+    m_fuel = std::max(m_fuel - m_accelerating * (1 * is_boosting + 1) * m_fuel_consumption * dt, 0.001f);
 
     fixAngle();
 
@@ -202,17 +200,13 @@ void PlayerShip::update(float dt)
         ability_data.ability.update(dt);
     }
 
-    bool is_boosting = m_boost_state == BoosterState::Boosting;
     m_vel += is_boosting * m_boost_thrust_force * utils::angle2dir(m_angle) * dt;
 
     float turn_dir = m_is_turning_right - m_is_turning_left;
-    // setAngle(m_angle + turn_dir * m_angle_vel * dt); //direct turning
-
-    m_fuel = std::max(m_fuel - (1 * is_boosting + 1) * m_fuel_consumption * dt, 0.001f);
 
     float slow_factor = m_slow_factor + m_break_factor * m_breaking;
 
-    float thruster_force = m_max_thrust_speed * slow_factor * m_accelerating;
+    float thruster_force = m_max_thrust_speed * slow_factor * (m_accelerating || m_strafing_left || m_strafing_right);
     thruster_force -= m_breaking * (thruster_force);
     thruster_force *= m_playing;
 
@@ -220,25 +214,35 @@ void PlayerShip::update(float dt)
 
     bool is_turning = m_is_turning_left != m_is_turning_right;
 
+    float strafe_dir = m_strafing_left - m_strafing_right;
+
     float current_speed = utils::norm(m_vel);
     Vec2 dir = m_vel;
     dir /= current_speed + 0.00001;
-    Vec2 target_dir = utils::angle2dir(m_angle);
+    Vec2 target_dir = utils::angle2dir(m_angle + strafe_dir * (90 - 45 * m_accelerating));
     Vec2 target_vel = (thruster_force / slow_factor) * target_dir;
     Vec2 dir_change = (target_dir - dir);
 
-    Vec2 vel_in_dir = target_dir * utils::dot(m_vel, target_dir);
+    Vec2 vel_in_dir = target_dir * utils::norm(m_vel);
     Vec2 vel_out_dir = m_vel - vel_in_dir;
-    Vec2 turning = -(vel_out_dir)*slow_factor * m_steering; // * (utils::norm(vel_out_dir) + 0.00001);
-
-    Vec2 perp_dir = {dir.y, -dir.x};
-    Vec2 turning2 = (perp_dir)*m_steering2 * turn_dir;
+    Vec2 turning = -(vel_out_dir)*slow_factor * m_steering;
 
     Vec2 drag = -vel_in_dir * slow_factor;
     Vec2 thrust = thruster_force * target_dir;
 
-    m_acc = (turning + turning2 + thrust) + drag;
+    m_acc = (turning + thrust) + drag;
 
+    Vec2 perp_dir = {-target_dir.y, target_dir.x};
+    // if (m_strafing_right)
+    // {
+    //     thruster_force = m_max_thrust_speed * slow_factor;
+    //     m_acc -= perp_dir * thruster_force;
+    // }
+    // if (m_strafing_left)
+    // {
+    //     thruster_force = m_max_thrust_speed * slow_factor;
+    //     m_acc += perp_dir * thruster_force;
+    // }
     m_vel += m_acc * dt + m_impulse_vel;
     m_impulse_vel -= m_impulse_vel * m_impulse_decay_factor * dt;
 
@@ -253,12 +257,10 @@ void PlayerShip::update(float dt)
     m_particles_right->setSpawnPos(m_pos - m_size.x / 2. * utils::angle2dir(m_angle - 40));
     m_particles_right->update(dt);
 
-
     if (m_fuel <= 0.0015f && m_playing)
     {
         m_world->p_messenger->send(PlayerNoFuelEvent{});
     }
-    
 }
 
 void PlayerShip::onCollisionWith(GameObject &obj, CollisionData &c_data)
@@ -293,7 +295,7 @@ void PlayerShip::draw(LayersHolder &layers, Assets &assets)
         m_particles_left->setUpdater(m_basic_updater);
         m_particles_right->setUpdater(m_basic_updater);
     }
-    if (m_playing)
+    if (m_playing && (m_accelerating || m_strafing_left || m_strafing_right))
     {
         m_particles_left->draw(shiny_target);
         m_particles_right->draw(shiny_target);
@@ -317,7 +319,6 @@ void PlayerShip::onBreakUp()
 {
     m_breaking = false;
 }
-
 
 void PlayerShip::onBoostDown2()
 {
@@ -387,7 +388,7 @@ void PlayerShip::onCreation()
         part.pos = part.pos + part.vel * dt;
         part.angle += utils::randf(-0.f, 30.f) * dt;
         part.color = part.color + (Color(5.f, 0.3f, 0.3, 1.0f) - part.color) * dt / part.life_time;
-        part.scale += utils::Vector2f{6.55, 6.55} * dt;
+        part.scale += utils::Vector2f{0.05, 0.05} * dt;
 
         float fall_off_time_threshold = part.life_time * 0.3f;
         float alpha = (part.life_time - part.time) / (part.life_time - fall_off_time_threshold);
@@ -399,7 +400,7 @@ void PlayerShip::onCreation()
         part.pos = part.pos + part.vel * dt;
         part.angle += utils::randf(-5.f, 5.f);
 
-        part.scale += utils::Vector2f{4.} * dt;
+        part.scale += utils::Vector2f{0.05} * dt;
 
         float fall_off_time_threshold = part.life_time * 0.3f;
         float alpha = (part.life_time - part.time) / (part.life_time - fall_off_time_threshold);
@@ -412,7 +413,7 @@ void PlayerShip::onCreation()
         p.pos = pos + utils::randf(-m_size.x / 20.f, m_size.x / 20.f);
         Vec2 dir = utils::angle2dir(m_angle);
         Vec2 perp_dir = {dir.y, -dir.x};
-        p.vel = -dir * 100 + perp_dir * utils::randf(-1, 1) * 50. + m_vel;
+        p.vel = -dir  + perp_dir * utils::randf(-1, 1) * 0.5 + m_vel;
         p.color = Color(2., 1., 0., 1.);
         p.scale = m_size / 20.f;
         return p;
@@ -504,4 +505,3 @@ float PlayerShip::getMaxFuel() const
 {
     return m_max_fuel;
 }
-

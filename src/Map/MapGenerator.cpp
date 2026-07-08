@@ -28,21 +28,22 @@ MapChunk generateCave(ChunkCoord coord, float cave_size)
 
 void generateWorld()
 {
-    constexpr int CHUNK_COUNT = 40;
 
-    for (int ix = -CHUNK_COUNT / 2; ix <= CHUNK_COUNT / 2; ++ix)
+    constexpr int CHUNK_COUNT = 20; 
+    constexpr int CENTER_CHUNK = chunkCoordAt(WORLD_CENTER).x;
+    
+    for (int ix = -CHUNK_COUNT; ix <= CHUNK_COUNT / 2; ++ix)
     {
         for (int iy = -CHUNK_COUNT / 2; iy <= CHUNK_COUNT / 2; ++iy)
         {
             MapChunk chunk;
             if (utils::randi(10) <= 5)
             {
-                chunk = generateCave({ix, iy}, 100);
+                chunk = generateCave({ix + CENTER_CHUNK, iy + CENTER_CHUNK}, 100);
             }
-            chunk.coords = {ix, iy};
+            chunk.coords = {CENTER_CHUNK + ix, CENTER_CHUNK + iy};
             
             saveChunk(chunk);
-
         }
     }
 }

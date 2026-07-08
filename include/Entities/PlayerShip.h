@@ -209,7 +209,6 @@ public:
     bool m_playing = true;
 
     float m_steering = 1.f;
-    float m_steering2 = 1.f;
     float m_acc_sensitivity = 1.f;
 
     float m_slow_factor = 0.5;
@@ -223,6 +222,8 @@ public:
     bool m_accelerating = false;
     bool m_is_turning_left = false;
     bool m_is_turning_right = false;
+    bool m_strafing_left = false;
+    bool m_strafing_right = false;
     float m_max_angle_vel = 180.f;
     float m_angle_vel_decay = 2.f;
     float m_angle_vel = 0.;

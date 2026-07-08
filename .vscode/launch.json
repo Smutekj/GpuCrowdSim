@@ -1,0 +1,13 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debugger",
+            "type": "lldb",
+            "request": "launch",
+            "program": "${workspaceFolder}/build-Debug/main",
+            "args": [],
+            "cwd": "${workspaceFolder}/build-Debug",
+        }
+    ]
+}

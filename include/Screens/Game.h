@@ -84,4 +84,10 @@ public:
     
     PlayerShip m_player;
     std::vector<Tile> m_tiles;
+    
+    bool m_mining = false;
+    TileCoord m_mined_tile_coord;
+    TileType m_mined_tile = TileType::None;
+    double m_mine_start_time = 0.f;
+
 };

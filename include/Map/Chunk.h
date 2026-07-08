@@ -5,12 +5,16 @@
 #include "Utils/Vector2.h"
 #include "Rect.h"
 
-#define TILE_SIZE 20
+#define TILE_SIZE 0.1
 #define CHUNK_SIZE 32
 #define CHUNKS_IN_MAP_COUNT 7
+#define WORLD_CHUNK_COUNT 100
 
 inline constexpr float CHUNK_DIM = CHUNK_SIZE * TILE_SIZE;
-using ChunkCoord = utils::Vector2i;
+inline constexpr float WORLD_DIM = CHUNK_DIM * WORLD_CHUNK_COUNT;
+inline constexpr utils::Vector2f WORLD_CENTER = {WORLD_DIM / 2.f, WORLD_DIM / 2.f};
+using ChunkCoord = utils::Vector2u;
+using TileCoord = utils::Vector2u;
 
 enum class TileDir
 {
@@ -57,13 +61,13 @@ struct MapChunk
 
     utils::Vector2f center() const
     {
-        return {(coords.x + 0.5f) * CHUNK_DIM,
-                (coords.y + 0.5f) * CHUNK_DIM};
+        return {(coords.x + 0.5f) * CHUNK_DIM - WORLD_CENTER.x,
+                (coords.y + 0.5f) * CHUNK_DIM - WORLD_CENTER.y};
     }
     utils::Vector2f lowerLeft() const
     {
-        return {(coords.x) * CHUNK_DIM,
-                (coords.y) * CHUNK_DIM};
+        return {(coords.x) * CHUNK_DIM - WORLD_CENTER.x,
+                (coords.y) * CHUNK_DIM - WORLD_CENTER.y};
     }
 
     bool isIn(const utils::Vector2f &query) const
@@ -84,16 +88,41 @@ struct Map
 {
     std::array<MapChunk, CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT> chunks;
     ChunkCoord lower_left_coord;
+
+    Tile &tileAt(TileCoord coord)
+    {
+        MapChunk &chunk = chunks.at(chunkIdAt(coord));
+        int x = coord.x - chunk.coords.x * CHUNK_SIZE;
+        int y = coord.y - chunk.coords.y * CHUNK_SIZE;
+        return chunk.tiles.at(x + y * CHUNK_SIZE);
+    }
+
+    ChunkId chunkIdAt(TileCoord coord)
+    {
+        int x = coord.x / CHUNK_SIZE - lower_left_coord.x;
+        int y = coord.y / CHUNK_SIZE - lower_left_coord.y;
+        return x + y * CHUNKS_IN_MAP_COUNT;
+    }
 };
 extern Map g_map;
 
-inline ChunkCoord chunkCoordAt(const utils::Vector2f &pos)
+constexpr TileCoord tileCoordAt(const utils::Vector2f &pos)
 {
-    return ChunkCoord{(int)std::floor(pos.x / CHUNK_DIM),
-                      (int)std::floor(pos.y / CHUNK_DIM)};
+    return TileCoord{(int)std::floor((pos.x + WORLD_CENTER.x) / TILE_SIZE),
+                     (int)std::floor((pos.y + WORLD_CENTER.y) / TILE_SIZE)};
+}
+constexpr ChunkCoord chunkCoordAt(const utils::Vector2f &pos)
+{
+    return ChunkCoord{(int)std::floor((pos.x + WORLD_CENTER.x) / CHUNK_DIM),
+                      (int)std::floor((pos.y + WORLD_CENTER.y) / CHUNK_DIM)};
 }
 
-inline MapChunk *chunkAt(const utils::Vector2f &pos)
+inline MapChunk &chunkAt(utils::Vector2f pos)
+{
+    return g_map.chunks.at(g_map.chunkIdAt(pos));
+}
+
+inline MapChunk *findChunkAt(utils::Vector2f pos)
 {
     ChunkCoord chunk_coord = chunkCoordAt(pos);
 
@@ -119,9 +148,17 @@ inline MapChunk *getChunk(ChunkCoord coord)
     return &g_map.chunks.at(id);
 }
 
-inline Tile tileAt(const utils::Vector2f pos)
+inline ChunkCoord chunkFromTile(TileCoord coord)
 {
-    MapChunk *p_chunk = chunkAt(pos);
+    return ChunkCoord{
+        coord.x / CHUNK_SIZE,
+        coord.y / CHUNK_SIZE};
+}
+
+inline Tile tileAt(utils::Vector2f pos)
+{
+
+    MapChunk *p_chunk = findChunkAt(pos);
     if (!p_chunk)
     {
         return Tile{.type = TileType::None};

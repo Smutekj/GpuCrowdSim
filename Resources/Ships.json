@@ -6,8 +6,8 @@
       "price": 0,
       "data": {
         "speed": {
-          "min": 110.0,
-          "max": 200.0,
+          "min": 1.0,
+          "max": 2.0,
           "maxLevel": 5
         },
         "turn": {
@@ -50,7 +50,7 @@
         "slowFactor": 1.0,
         "boostJumpFactor": 1.2,
         "mass": 1.0,
-        "size": 12.0,
+        "size": 0.06,
         "ability1Id": "Rocket",
         "ability2Id": "Boost",
         "shipSpriteId": "PlayerShip1"

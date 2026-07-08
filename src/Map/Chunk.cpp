@@ -49,14 +49,6 @@ void loadChunksAroundPlayer(utils::Vector2f player_pos, utils::Vector2f distance
             loadChunk(g_map.lower_left_coord + ChunkCoord{xi, yi}, chunk);
         }
     }
-    // for (int yi = -min_yi; yi <= min_yi; ++yi)
-    // {
-    //     for (int xi = -min_xi; xi <= min_xi; ++xi)
-    //     {
-    //         MapChunk &chunk = g_map.chunks.at((yi + min_yi) * CHUNKS_IN_MAP_COUNT + (xi + min_xi));
-    //         loadChunk(ll + ChunkCoord{xi, yi}, chunk);
-    //     }
-    // }
 }
 
 void saveChunk(const MapChunk &chunk)

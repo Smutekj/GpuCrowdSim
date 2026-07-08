@@ -31,6 +31,7 @@ struct RayCastResultTile
     utils::Vector2f pos;
     float distance;
     TileType tile = TileType::None;
+    TileCoord coord;
 };
 void collideWithMap(const Map &map, utils::Vector2f &pos, utils::Vector2f &vel, utils::Vector2f size);
 RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vector2f dir, float max_distance);
@@ -209,7 +210,7 @@ void Game::restartGame()
     m_background_tex = m_assets.textures.get(utils::randomValue(backgrounds));
 
     m_time = 0.f;
-    m_camera.setSize({400, m_window.getTarget().getAspect() * 400});
+    m_camera.setSize({4, m_window.getTarget().getAspect() * 4});
     m_camera.setFolowee(&m_player);
     m_player.updateFromLevels(g_player_state);
 
@@ -232,6 +233,11 @@ void Game::handleEvent(const SDL_Event &event)
     // }
 
     auto mouse_position = m_window.getMouseInWorld();
+    utils::Vector2f window_size = {m_window.getTargetSize().x, m_window.getTargetSize().y};
+    Vec2 mouse_pos_ui = {m_window.getMouseInScreen().x,
+                         m_window.getTargetSize().y - m_window.getMouseInScreen().y};
+    Vec2 mouse_pos = m_window.getMouseInWorld();
+
     if (event.type == SDL_WINDOWEVENT &&
         (event.window.event == SDL_WINDOWEVENT_RESIZED ||
          event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED))
@@ -244,7 +250,7 @@ void Game::handleEvent(const SDL_Event &event)
         //! check orientation mode and resize camera accordingly
         m_layers.resize(g_game_settings.resolution_scale * new_width,
                         g_game_settings.resolution_scale * new_height);
-        m_camera.setSize({400, new_aspect * 400});
+        m_camera.setSize({4, new_aspect * 4});
         positionUI();
     }
 
@@ -259,57 +265,22 @@ void Game::handleEvent(const SDL_Event &event)
             m_camera.zoom(1. / 0.9f);
         }
     }
-    Vec2 mouse_pos_ui = {m_window.getMouseInScreen().x, m_window.getTargetSize().y -
-                                                            m_window.getMouseInScreen().y};
-    Vec2 mouse_pos = m_window.getMouseInWorld();
     if (event.type == SDL_MOUSEBUTTONDOWN)
     {
-        // for (auto &[id, button] : m_buttons)
-        // {
-        //     button->handlePushEvent(mouse_pos_ui, 0);
-        // }
-        //
+        if (!m_mining)
+        {
+            m_mining = true;
+        }
     }
     if (event.type == SDL_MOUSEBUTTONUP)
     {
+        if (m_mining)
+        {
+            m_mining = false;
+        }
     }
     if (event.type == SDL_MOUSEMOTION)
     {
-        // for (auto &[id, button] : m_buttons)
-        // {
-        //     button->handleMotionEvent(mouse_pos_ui, mouse_pos_ui, 0);
-        // }
-    }
-
-    utils::Vector2f window_size = {m_window.getTargetSize().x, m_window.getTargetSize().y};
-    if (event.type == SDL_FINGERMOTION)
-    {
-        auto touch_pos = utils::Vector2f{event.tfinger.x, 1. - event.tfinger.y};
-        touch_pos = {touch_pos.x * window_size.x, touch_pos.y * window_size.y};
-        auto dr = utils::Vector2f{event.tfinger.dx * window_size.x,
-                                  -event.tfinger.dy * window_size.y};
-    }
-    if (event.type == SDL_FINGERDOWN)
-    {
-        auto touch_pos = utils::Vector2f{event.tfinger.x, 1. - event.tfinger.y};
-        touch_pos = {touch_pos.x * window_size.x, touch_pos.y * window_size.y};
-        bool no_button_pushed = true;
-        // for (auto &[id, button] : m_buttons)
-        // {
-        //     no_button_pushed &= !button->handlePushEvent(touch_pos, event.tfinger.fingerId);
-        // }
-        if (no_button_pushed)
-        {
-        }
-    }
-    if (event.type == SDL_FINGERUP)
-    {
-        auto touch_pos = utils::Vector2f{event.tfinger.x, 1. - event.tfinger.y};
-        touch_pos = {touch_pos.x * window_size.x, touch_pos.y * window_size.y};
-        // for (auto &[id, button] : m_buttons)
-        // {
-        //     button->handleReleaseEvent(touch_pos);
-        // }
     }
     if (event.type == SDL_KEYDOWN)
     {
@@ -334,6 +305,14 @@ void Game::handleEvent(const SDL_Event &event)
         {
             m_player.m_is_turning_left = true;
         }
+        if (key_sym == SDLK_q)
+        {
+            m_player.m_strafing_left = true;
+        }
+        if (key_sym == SDLK_e)
+        {
+            m_player.m_strafing_right = true;
+        }
     }
     if (event.type == SDL_KEYUP)
     {
@@ -353,6 +332,14 @@ void Game::handleEvent(const SDL_Event &event)
         if (key_sym == SDLK_a || key_sym == SDLK_LEFT)
         {
             m_player.m_is_turning_left = false;
+        }
+        if (key_sym == SDLK_q)
+        {
+            m_player.m_strafing_left = false;
+        }
+        if (key_sym == SDLK_e)
+        {
+            m_player.m_strafing_right = false;
         }
         if (key_sym == SDLK_g)
         {
@@ -391,6 +378,22 @@ void Game::update(float dt)
     m_messenger.distributeMessages();
     m_world.postUpdate(dt);
 
+    if (m_mining)
+    {
+        RayCastResultTile cast = rayCastMap(g_map, m_player.m_pos, m_window.getMouseInWorld() - m_player.m_pos, 1);
+        if (cast.coord != m_mined_tile_coord)
+        {
+            m_mined_tile_coord = cast.coord;
+            m_mined_tile = cast.tile;
+            m_mine_start_time = m_time;
+        }
+        if (m_time - m_mine_start_time > 1.f &&
+            m_mined_tile != TileType::None)
+        {
+            g_map.tileAt(m_mined_tile_coord).type = TileType::None;
+        }
+    }
+
     s_update_time = utils::getDt(utils::timeNow(), tic);
 
     m_time += dt;
@@ -411,7 +414,7 @@ void Game::draw(Renderer &window)
         m_bg_sprite.setPosition(m_window.getTargetSize() / 2.f);
         m_bg_sprite.setScale(m_window.getTargetSize() / 2.f);
 
-        float size_mult = 1.f;
+        float size_mult = 100.f;
         Vec2 rect_size = size_mult * cam_size;
         Vec2 rect_pos = size_mult * Vec2{(cam_center.x - cam_size.x / 2.f),
                                          -(cam_center.y + cam_size.y / 2.f)};
@@ -439,10 +442,10 @@ void Game::draw(Renderer &window)
               m_assets);
     Vec2 mouse_pos = m_window.getMouseInWorld();
 
-    RayCastResultTile cast = rayCastMap(g_map, m_player.m_pos, mouse_pos - m_player.m_pos, 1000.f);
+    RayCastResultTile cast = rayCastMap(g_map, m_player.m_pos, mouse_pos - m_player.m_pos, 1.f);
     if (cast.tile != TileType::None)
     {
-        m_layers.getCanvas("UnitTop").drawLineBatched(m_player.m_pos, cast.pos, 2.f, Color{0, 1, 0, 1});
+        m_layers.getCanvas("UnitTop").drawLineBatched(m_player.m_pos, cast.pos, 0.02, Color{0, 1, 0, 1});
     }
 
     if (tileAt(mouse_pos).type != TileType::None)
@@ -587,7 +590,10 @@ void Game::activate()
     positionUI();
 }
 
-void collideWithChunk(const MapChunk &chunk, utils::Vector2f &pos, utils::Vector2f &vel, utils::Vector2f size)
+void collideWithChunk(const MapChunk &chunk,
+                      utils::Vector2f &pos,
+                      utils::Vector2f &vel,
+                      utils::Vector2f size)
 {
     for (int yi = 0; yi < CHUNK_SIZE; ++yi)
     {
@@ -663,49 +669,26 @@ RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vecto
     int dtile_x = (dir.x > 0.f);
     int dtile_y = (dir.y > 0.f);
 
-    MapChunk *p_start_chunk = chunkAt(start);
-    if (!p_start_chunk)
+    if (!findChunkAt(start))
     {
         return result;
     }
+
     utils::Vector2f point = start;
     dir /= utils::norm(dir);
-    float distance = 0.f;
 
-    int chunk_tile_x = p_start_chunk->coords.x * CHUNK_SIZE;
-    int chunk_tile_y = p_start_chunk->coords.y * CHUNK_SIZE;
-
-    int tile_x = (int)std::floor(start.x / TILE_SIZE);
-    int tile_y = (int)std::floor(start.y / TILE_SIZE);
-    int chunk_xi = tile_x - chunk_tile_x;
-    int chunk_yi = tile_y - chunk_tile_y;
-    TileType tile = p_start_chunk->tiles.at(chunk_xi + chunk_yi * CHUNK_SIZE).type;
+    int tile_x = tileCoordAt(start).x;
+    int tile_y = tileCoordAt(start).y;
+    TileType tile = g_map.tileAt({tile_x, tile_y}).type;
 
     Vec2 pos = start;
-    Vec2 v_ur = TILE_SIZE * Vec2{tile_x + dtile_x, tile_y + dtile_y} - pos;
-
-    bool goes_up = (dy*dx)*utils::cross(v_ur, dir) > 0.f;
-    if (goes_up)
-    {
-        pos.x += dir.x / dir.y * v_ur.y;
-        pos.y += v_ur.y;
-        tile_y += dy;
-    }
-    else
-    {
-        pos.x += v_ur.x;
-        pos.y += dir.y / dir.x * v_ur.x;
-        tile_x += dx;
-    }
-
-    distance = utils::dist(pos, start);
+    float distance = 0.f;
     while (distance < max_distance &&
            tile == TileType::None)
     {
+        Vec2 v_ur = TILE_SIZE * Vec2{tile_x + dtile_x, tile_y + dtile_y} - pos - WORLD_CENTER;
 
-        v_ur = TILE_SIZE * Vec2{tile_x + dtile_x, tile_y + dtile_y} - pos;
-
-        goes_up = (dx*dy)*utils::cross(v_ur, dir) > 0.f;
+        bool goes_up = (dx * dy) * utils::cross(v_ur, dir) > 0.f;
         if (goes_up)
         {
             pos.x += dir.x / dir.y * v_ur.y;
@@ -719,40 +702,13 @@ RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vecto
             tile_x += dx;
         }
 
-        int chunk_xi = tile_x - chunk_tile_x;
-        int chunk_yi = tile_y - chunk_tile_y;
-
-        if (chunk_xi >= CHUNK_SIZE)
-        {
-            p_start_chunk = chunkAt(pos + Vec2{1, 0});
-        }
-        else if (chunk_xi < 0)
-        {
-            p_start_chunk = chunkAt(pos + Vec2{-1, 0});
-        }
-        if (chunk_yi >= CHUNK_SIZE)
-        {
-            p_start_chunk = chunkAt(pos + Vec2{0, 1});
-        }
-        else if (chunk_yi < 0)
-        {
-            p_start_chunk = chunkAt(pos + Vec2{0, -1});
-        }
-        if (!p_start_chunk)
-        {
-            return result;
-        }
-        chunk_tile_x = p_start_chunk->coords.x * CHUNK_SIZE;
-        chunk_tile_y = p_start_chunk->coords.y * CHUNK_SIZE;
-        chunk_xi = tile_x - chunk_tile_x;
-        chunk_yi = tile_y - chunk_tile_y;
-
-        tile = p_start_chunk->tiles.at(chunk_xi + chunk_yi * CHUNK_SIZE).type;
+        tile = g_map.tileAt(TileCoord{tile_x, tile_y}).type;
         distance = utils::dist(pos, start);
     }
     result.distance = distance;
     result.tile = tile;
     result.pos = pos;
+    result.coord = {tile_x, tile_y};
 
     return result;
 }
