@@ -57,6 +57,14 @@ struct AnimationComponent
     utils::Vector2i texture_size = {1, 1};
 };
 
+struct ParentOffsetComponent
+{
+    inline static constexpr std::size_t COUNT = 3000;
+    
+    utils::Vector2f offset = {0.f}; 
+    bool is_absolute = false;
+};
+
 class Renderer;
 struct SpriteComponent
 {

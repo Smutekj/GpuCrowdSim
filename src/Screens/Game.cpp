@@ -10,7 +10,6 @@
 
 #include "SoundSystem.h"
 #include "Settings.h"
-#include "Animation.h"
 #include "Utils/RandomTools.h"
 #include "Utils/Time.h"
 #include "Utils/IOUtils.h"
@@ -41,7 +40,9 @@ Game::Game(Renderer &window,
           SpriteSystem{m_layers},
           TargetSystem{},
           MotionSystem{},
+          ParentOffsetSystem{},
           LifetimeSystem{messenger},
+          AnimationSystem{m_layers, m_assets},
           TimedEventSystem{messenger, m_scheduler}),
       m_collision_system(m_messenger,
                          m_world.getComponents<CollisionComponent>(),
@@ -547,30 +548,15 @@ void Game::registerSystems()
     // collider.registerResolver(ResolverType::Obstacle, ResolverType::Obstacle);
     // collider.registerResolver(ResolverType::Obstacle, ResolverType::StaticObstacle, collisions::bounceFromSecond);
 
-    // systems.registerSystem(
-    //     std::make_shared<SpriteSystem>(systems.getComponents<SpriteComponent>(), m_layers));
-    // systems.registerSystem(
-    //     std::make_shared<TargetSystem>(systems.getComponents<TargetComponent>(),
-    //                                    m_world.getEntities()));
-
-    std::filesystem::path animation_directory = {
-        std::string{RESOURCES_DIR} + "Textures/Animations/"};
-    //    animation_directory /= ;
-    // auto animation_system = std::make_shared<AnimationSystem>(
-    //     systems.getComponents<AnimationComponent>(),
-    //     animation_directory, animation_directory);
-
-    // auto &atlases = m_assets.atlases;
-    // animation_system->registerAnimation(atlases.getAtlas("PurpleExplosion"), "PurpleExplosion");
-    // animation_system->registerAnimation(atlases.getAtlas("BlueExplosion"), "BlueExplosion");
-    // animation_system->registerAnimation(atlases.getAtlas("Explosion1"), "Explosion1");
-    // animation_system->registerAnimation(atlases.getAtlas("Explosion2"), "Explosion2");
-    // animation_system->registerAnimation(atlases.getAtlas("Explosion3"), "Explosion3");
-    // animation_system->registerAnimation(atlases.getAtlas("LongShield"), "LongShield");
-    // // animation_system->registerAnimation(atlases.get("GreenShield"), "GreenShield");
-    // animation_system->registerAnimation(atlases.getAtlas("FrontShield1"), "FrontShield1");
-
-    // systems.registerSystem(animation_system);
+    auto &animation_system = std::get<AnimationSystem>(m_systems);
+    auto &atlases = m_assets.atlases;
+    animation_system.registerAnimation(atlases.getAtlas("PurpleExplosion"), "PurpleExplosion");
+    animation_system.registerAnimation(atlases.getAtlas("BlueExplosion"), "BlueExplosion");
+    animation_system.registerAnimation(atlases.getAtlas("Explosion1"), "Explosion1");
+    animation_system.registerAnimation(atlases.getAtlas("Explosion2"), "Explosion2");
+    animation_system.registerAnimation(atlases.getAtlas("Explosion3"), "Explosion3");
+    animation_system.registerAnimation(atlases.getAtlas("LongShield"), "LongShield");
+    animation_system.registerAnimation(atlases.getAtlas("FrontShield1"), "FrontShield1");
 }
 
 void Game::drawUI()
@@ -674,6 +660,8 @@ EntityId Game::createEnemy(GameObjectSpec spec)
     time_comp.event_id = std::get<TimedEventSystem>(m_systems).getScheduler().addInfiniteEvent(shoot_bullet, 3.f, 0.5f);
 
     m_world.insertComponent(new_id, t_comp, time_comp, s_comp, c_comp, m_comp);
+    
+    createShield(new_id, 10.f);
 
     return new_id;
 }
@@ -701,6 +689,28 @@ EntityId Game::createBullet(GameObjectSpec spec)
     LifetimeComponent l_comp = {.life_time = 3.f};
 
     m_world.insertComponent(new_id, t_comp, s_comp, c_comp, m_comp, l_comp);
+
+    return new_id;
+}
+
+EntityId Game::createShield(EntityId parent_id, float duration)
+{
+    EntityId new_id = m_world.insertEntity(parent_id);
+    Entity &parent = m_world.get(parent_id);
+    Entity &shield = m_world.get(new_id);
+
+    shield.pos = parent.pos;
+    shield.vel = parent.vel;
+    shield.scale = parent.scale * 1.4f;
+
+    ParentOffsetComponent offset_comp;
+    AnimationComponent a_comp;
+    a_comp.id = "LongShield";
+    a_comp.cycle_duration = 0.4f;
+    CollisionComponent c_comp;
+    c_comp.resolver = ResolverType::Player;
+    LifetimeComponent l_comp = {.life_time = 3.f};
+    m_world.insertComponent(new_id, a_comp, c_comp, offset_comp, l_comp);
 
     return new_id;
 }

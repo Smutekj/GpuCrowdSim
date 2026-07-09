@@ -3,88 +3,111 @@
 #include <nlohmann/json.hpp>
 #include <fstream>
 #include <numeric>
+#include <filesystem>
+
+
+#include "DrawLayer.h"
 
 #include "TextureAtlas.h"
 #include "IOUtils.h"
+#include "Assets.h"
 
-// AnimationSystem::AnimationSystem(utils::ContiguousColony<AnimationComponent, int> &comps,
-//                                  std::filesystem::path animations_texture_dir,
-//                                  std::filesystem::path animations_data_dir)
-//     : m_components(comps),
-//       m_animations_data_dir(animations_data_dir)
-// {
-// }
+using json = nlohmann::json;
 
-// using json = nlohmann::json;
+AnimationSystem::AnimationSystem(LayersHolder &layers,
+                                 Assets &assets)
+    : m_layers(layers),
+      m_assets(assets)
+{
+}
 
-// void AnimationSystem::registerAnimation(TextureAtlas &atlas, const std::string &id)
-// {
-//     const auto &frame_id2texrect = atlas.getIds();
+void AnimationSystem::registerAnimation(TextureAtlas &atlas, const std::string &id)
+{
+    const auto &frame_id2texrect = atlas.getIds();
 
-//     int min_num = std::numeric_limits<int>::max();
-//     std::vector<int> frame_nums;
+    int min_num = std::numeric_limits<int>::max();
+    std::vector<int> frame_nums;
 
-//     for (const auto &[filename, texrect] : frame_id2texrect)
-//     {
-//         auto id_pos = filename.find_last_not_of("0123456789");
+    for (const auto &[filename, texrect] : frame_id2texrect)
+    {
+        auto id_pos = filename.find_last_not_of("0123456789");
 
-//         if (id_pos == std::string::npos)
-//         {
-//             id_pos = 0;
-//         }
-//         else
-//         {
-//             id_pos++; //! the first number is one to the right
-//         }
-//         frame_nums.push_back(std::stoi(filename.substr(id_pos)));
-//         min_num = std::min(frame_nums.back(), min_num);
-//     }
-//     std::for_each(frame_nums.begin(), frame_nums.end(), [min_num](auto &num)
-//                   { num -= min_num; });
+        if (id_pos == std::string::npos)
+        {
+            id_pos = 0;
+        }
+        else
+        {
+            id_pos++; //! the first number is one to the right
+        }
+        frame_nums.push_back(std::stoi(filename.substr(id_pos)));
+        min_num = std::min(frame_nums.back(), min_num);
+    }
+    std::for_each(frame_nums.begin(), frame_nums.end(), [min_num](auto &num)
+                  { num -= min_num; });
 
-//     m_frame_data[id] = {atlas.getTextureP(), {}};
+    m_frame_data[id] = {atlas.getTextureP(), {}};
 
-//     //! add texrect info
-//     auto &rects = m_frame_data.at(id).tex_rects;
-//     rects.resize(frame_nums.size());
-//     int i = 0;
-//     for (auto &[frame_id, rect] : frame_id2texrect)
-//     {
-//         rects.at(frame_nums[i]) = rect;
-//         i++;
-//     }
-// }
+    //! add texrect info
+    auto &rects = m_frame_data.at(id).tex_rects;
+    rects.resize(frame_nums.size());
+    int i = 0;
+    for (auto &[frame_id, rect] : frame_id2texrect)
+    {
+        rects.at(frame_nums[i]) = rect;
+        i++;
+    }
+}
 
-// void AnimationSystem::update(float dt)
-// {
-//     for (auto &comp : m_components.data)
-//     {
-//         comp.tex_rect = m_frame_data.at(comp.id).tex_rects.at(comp.current_frame_id);
-//         comp.texture_size = m_frame_data.at(comp.id).p_texture->getSize();
-//         comp.time += dt;
-//         float frame_duration = comp.cycle_duration / m_frame_data.at(comp.id).tex_rects.size();
-//         if (comp.time > frame_duration)
-//         {
-//             comp.time = 0.;
-//             comp.tex_rect = getNextFrame(comp);
-//             if (comp.current_frame_id == 0)
-//             {
-//                 comp.n_repeats_left--;
-//             }
-//         }
-//     }
-// }
+void AnimationSystem::update(float dt, EntityArray &entities)
+{
+    auto comps = m_components;
+    for (auto it = begin(comps); it != end(comps); ++it)
+    {
+        auto &[comp, entity_id] = *it;
+        comp.tex_rect = m_frame_data.at(comp.id).tex_rects.at(comp.current_frame_id);
+        comp.texture_size = m_frame_data.at(comp.id).p_texture->getSize();
+        comp.time += dt;
+        float frame_duration = comp.cycle_duration / m_frame_data.at(comp.id).tex_rects.size();
+        if (comp.time > frame_duration)
+        {
+            comp.time = 0.;
+            comp.tex_rect = getNextFrame(comp);
+            if (comp.current_frame_id == 0)
+            {
+                comp.n_repeats_left--;
+            }
+        }
+    }
+}
 
-// Rect<float> AnimationSystem::getNextFrame(AnimationComponent &comp)
-// {
-//     auto &frames = m_frame_data.at(comp.id).tex_rects;
-//     auto frame_count = frames.size();
-//     comp.texture_size = m_frame_data.at(comp.id).p_texture->getSize();
-//     comp.texture_id = m_frame_data.at(comp.id).p_texture->getHandle();
-//     comp.current_frame_id = (comp.current_frame_id + 1) % frame_count;
-//     return frames.at(comp.current_frame_id);
-// }
+void AnimationSystem::postUpdate(float dt, EntityArray &entities)
+{
+    auto comps = m_components;
+    for (auto it = begin(comps); it != end(comps); ++it)
+    {
+        auto &[comp, entity_id] = *it;
+        Entity& entity = entities.at(entity_id);
+        Sprite sprite;
+        sprite.m_texture_handles = {comp.texture_id, 0};
+        sprite.m_tex_rect = comp.tex_rect;
+        sprite.m_tex_size = comp.texture_size;
+        sprite.setPosition(entity.pos);
+        sprite.setScale(entity.scale);
+        sprite.setRotation(utils::dir2angle(entity.orient));
+        m_layers.getCanvas("UnitTop").drawSprite(sprite);
+    }
+}
 
+Rect<float> AnimationSystem::getNextFrame(AnimationComponent &comp)
+{
+    auto &frames = m_frame_data.at(comp.id).tex_rects;
+    auto frame_count = frames.size();
+    comp.texture_size = m_frame_data.at(comp.id).p_texture->getSize();
+    comp.texture_id = m_frame_data.at(comp.id).p_texture->getHandle();
+    comp.current_frame_id = (comp.current_frame_id + 1) % frame_count;
+    return frames.at(comp.current_frame_id);
+}
 
 TimedEventId addAnimation(std::function<void(float, int)> animator, float duration, float delay, Scheduler &timers)
 {

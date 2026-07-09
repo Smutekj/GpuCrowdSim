@@ -22,6 +22,7 @@
 #include "TimedEventSystem.h"
 #include "CollisionSystem.h"
 #include "LifetimeSystem.h"
+#include "Animation.h"
 #include "MotionSystem.h"
 
 class GameWorld;
@@ -58,6 +59,7 @@ public:
     void positionUI();
     void drawUI();
     
+    EntityId createShield(EntityId parent, float duration);
     EntityId createEnemy(GameObjectSpec spec);
     EntityId createBullet(GameObjectSpec spec);
 
@@ -104,7 +106,9 @@ public:
         SpriteSystem,
         TargetSystem,
         MotionSystem,
+        ParentOffsetSystem,
         LifetimeSystem,
+        AnimationSystem,
         TimedEventSystem>
         m_systems;
 

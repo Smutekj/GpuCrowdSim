@@ -4,40 +4,40 @@
 #include <Texture.h>
 #include <Transform.h>
 
+#include "System.h"
 #include "Components.h"
 #include "Systems/System.h"
 #include "Utils/Scheduler.h"
 
 class TextureAtlas;
+class LayersHolder;
+class Assets;
 
-// class AnimationSystem 
-// {
-// public:
-//     AnimationSystem(utils::ContiguousColony<AnimationComponent, int> &comps,
-//                     std::filesystem::path animations_dir,
-//                     std::filesystem::path animations_data_dir);
+class AnimationSystem : public SystemI<AnimationSystem, AnimationComponent>
+{
+public:
+    AnimationSystem(LayersHolder& layers, Assets& assets);
+    void registerAnimation(TextureAtlas &atlas, const std::string &id);
 
-//     void registerAnimation(TextureAtlas &atlas, const std::string &id);
+    void preUpdate(float dt, EntityArray &entities){}
+    void update(float dt, EntityArray& entities);
+    void postUpdate(float dt, EntityArray &entities);
 
-//     void preUpdate(float dt, EntityArray &entities) override {}
-//     void update(float dt) override;
-//     void postUpdate(float dt, EntityArray &entities) override {}
+private:
+    Rect<float> getNextFrame(AnimationComponent &comp);
 
-// private:
-//     Rect<float> getNextFrame(AnimationComponent &comp);
+private:
+    struct FrameData
+    {
+        std::shared_ptr<Texture> p_texture;
+        std::vector<Rect<float>> tex_rects;
+    };
 
-// private:
-//     struct FrameData
-//     {
-//         std::shared_ptr<Texture> p_texture;
-//         std::vector<Rect<float>> tex_rects;
-//     };
+    std::unordered_map<std::string, FrameData> m_frame_data;
 
-//     utils::ContiguousColony<AnimationComponent, int> &m_components;
-//     std::unordered_map<std::string, FrameData> m_frame_data;
-
-//     std::filesystem::path m_animations_data_dir;
-// };
+    LayersHolder& m_layers ;
+    Assets& m_assets;
+};
 
 TimedEventId addAnimation(std::function<void(float, int)> animator, float duration, float delay, Scheduler &timers);
 TimedEventId scaleAnimation(float duration, float delay, float scale_increase, float &scale, Scheduler &timers);

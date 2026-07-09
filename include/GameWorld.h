@@ -95,6 +95,8 @@ private:
         CompsHolder<TargetComponent>,
         CompsHolder<TimedEventComponent>,
         CompsHolder<SpriteComponent>,
+        CompsHolder<ParentOffsetComponent>,
+        CompsHolder<AnimationComponent>,
         CompsHolder<MotionComponent>,
         CompsHolder<CollisionComponent>,
         CompsHolder<LifetimeComponent>,
