@@ -113,6 +113,13 @@ struct MotionComponent
     float max_acc = -1.f;
 };
 
+struct LifetimeComponent
+{
+    inline static constexpr std::size_t COUNT = MAX_ENTITY_COUNT/2;
+
+    float life_time;
+};
+
 template <class CompT>
 struct ComponentErasedEvent
 {

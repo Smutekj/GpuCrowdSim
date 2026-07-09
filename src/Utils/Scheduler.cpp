@@ -182,7 +182,6 @@ void Scheduler::update(float dt)
             {
                 // no other event scheduled -> return id to pool
                 to_free.push_back(event_id);
-                freeEvent(event_id);
             }
         }
     }

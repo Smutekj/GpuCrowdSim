@@ -25,7 +25,6 @@ void SpriteSystem::postUpdate(float dt, EntityArray &entities)
         comp.sprite.setScale(entities.at(entity_id).scale);
     }
 
-    Sprite sprite;
     for (std::size_t comp_id = 0; comp_id < comps.size(); ++comp_id)
     {
         auto &[comp, entity_id] = comps[comp_id];

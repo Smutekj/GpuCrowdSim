@@ -18,17 +18,18 @@ PostBox<MessageData>::~PostBox()
 }
 
 template <class MessageData>
-PostBox<MessageData>::PostBox(const PostBox& other)
-: p_post_office(other.p_post_office), on_receival(other.on_receival)
+PostBox<MessageData>::PostBox(const PostBox &other)
+    : p_post_office(other.p_post_office),
+      on_receival(other.on_receival)
 {
     id = p_post_office->subscribeTo(on_receival);
 }
 
 template <class MessageData>
-PostBox<MessageData>::PostBox(PostBox&& other)
-: p_post_office(std::move(other.p_post_office)), on_receival(std::move(other.on_receival))
+PostBox<MessageData>::PostBox(PostBox &&other)
+    : p_post_office(std::move(other.p_post_office)),
+      on_receival(std::move(other.on_receival))
 {
     p_post_office->remove<MessageData>(other.id);
     id = p_post_office->subscribeTo(on_receival);
 }
-    

@@ -97,7 +97,7 @@ private:
     void freeEvent(TimedEventId event_id);
 
 private:
-    std::array<TimedEvent, 1000> m_event_pool;
+    std::array<TimedEvent, 2000> m_event_pool;
     std::size_t m_event_count = 0;
     std::size_t m_max_event_count = 0;
     std::size_t m_freelist_head = 0;

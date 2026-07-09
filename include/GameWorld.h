@@ -28,9 +28,16 @@ public:
     void erase(EntityId id);
 
     template <class CompT>
-    void insertComponent(const CompT &comps, EntityId entity_id)
+    void insertComponent(EntityId entity_id, const CompT &comps)
     {
         std::get<CompsHolder<CompT>>(m_components).insertEnqueue(comps, entity_id);
+    }
+
+    template <class... CompT>
+    void insertComponent(EntityId entity_id, const CompT &...comps)
+    {
+        ((std::get<CompsHolder<CompT>>(m_components).insertEnqueue(comps, entity_id)),
+         ...);
     }
 
     template <class CompT>
@@ -90,9 +97,10 @@ private:
         CompsHolder<SpriteComponent>,
         CompsHolder<MotionComponent>,
         CompsHolder<CollisionComponent>,
+        CompsHolder<LifetimeComponent>,
         CompsHolder<PhysicsComponent>>
         m_components;
-    
+
     std::deque<EntityId> m_to_erase;
 
     PostOffice &m_messenger;

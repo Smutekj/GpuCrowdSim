@@ -2,9 +2,14 @@
 
 #include "PostOffice.h"
 
-TimedEventSystem::TimedEventSystem(PostOffice &messenger)
+TimedEventSystem::TimedEventSystem(PostOffice &messenger, Scheduler &scheduler)
+    : m_scheduler(scheduler)
 {
-    auto on_erasure = [this](ComponentErasedEvent<TimedEventComponent> event)
+}
+
+void TimedEventSystem::initialize(PostOffice &messenger)
+{
+    auto on_erasure = [this](const ComponentErasedEvent<TimedEventComponent> &event)
     {
         m_scheduler.cancelEvent(event.data.event_id);
     };
@@ -21,8 +26,6 @@ void TimedEventSystem::postUpdate(float dt, EntityArray &entities)
 
 void TimedEventSystem::update(float dt, EntityArray &entities)
 {
-    m_scheduler.update(dt);
-
     for (auto it = begin(m_components); it != end(m_components); it++)
     {
         if (it->comp.event_id == NULL_TIME_EVENT)
@@ -34,4 +37,9 @@ void TimedEventSystem::update(float dt, EntityArray &entities)
             it->comp.event_id = NULL_TIME_EVENT;
         }
     }
+}
+
+Scheduler &TimedEventSystem::getScheduler()
+{
+    return m_scheduler;
 }

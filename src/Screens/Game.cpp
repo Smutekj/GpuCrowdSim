@@ -41,7 +41,8 @@ Game::Game(Renderer &window,
           SpriteSystem{m_layers},
           TargetSystem{},
           MotionSystem{},
-          TimedEventSystem{messenger}),
+          LifetimeSystem{messenger},
+          TimedEventSystem{messenger, m_scheduler}),
       m_collision_system(m_messenger,
                          m_world.getComponents<CollisionComponent>(),
                          m_world.getComponents<PhysicsComponent>())
@@ -185,6 +186,28 @@ void Game::initializeGameListeners()
     };
     m_game_state_listener =
         std::make_unique<PostBox<ChangeGameStateEvent>>(m_messenger, on_state_change);
+
+    auto on_message = [this](const MessageEvent &event)
+    {
+        auto message_visitor = [this](auto &&message)
+        {
+            using T = std::decay_t<decltype(message)>;
+            if constexpr (std::is_same_v<T, KillEntityMessage>)
+            {
+                m_world.eraseEnqueue(message.id);
+            }
+        };
+
+        std::visit(message_visitor, event);
+    };
+    m_message_listener =
+        std::make_unique<PostBox<MessageEvent>>(m_messenger, on_message);
+
+    auto initialize_system = [this](auto &...system)
+    {
+        ((system.initialize(m_messenger)), ...);
+    };
+    std::apply(initialize_system, m_systems);
 }
 
 void Game::restartGame()
@@ -370,9 +393,8 @@ void Game::update(float dt)
 
     m_camera.update(dt);
     m_player.update(dt);
-    collideWithMap(g_map, m_player.pos, m_player.vel, m_player.scale*2.f);
+    collideWithMap(g_map, m_player.pos, m_player.vel, m_player.scale * 2.f);
     m_player.pos += m_player.vel * dt;
-    
 
     m_world.update(dt);
     //! preupdate
@@ -635,14 +657,50 @@ EntityId Game::createEnemy(GameObjectSpec spec)
 
     TargetComponent t_comp;
     t_comp.p_target = &m_player;
-    
+
     MotionComponent m_comp;
     m_comp.max_vel = 0.5;
 
-    m_world.insertComponent(t_comp, new_id);
-    m_world.insertComponent(s_comp, new_id);
-    m_world.insertComponent(c_comp, new_id);
-    m_world.insertComponent(m_comp, new_id);
+    TimedEventComponent time_comp;
+    auto shoot_bullet = [this, &enemy](float t, int c)
+    {
+        GameObjectSpec spec;
+        spec.pos = enemy.pos;
+        spec.vel = 3.f * enemy.vel;
+        spec.size = {enemy.scale.x, enemy.scale.y};
+        createBullet(spec);
+        return true;
+    };
+    time_comp.event_id = std::get<TimedEventSystem>(m_systems).getScheduler().addInfiniteEvent(shoot_bullet, 3.f, 0.5f);
+
+    m_world.insertComponent(new_id, t_comp, time_comp, s_comp, c_comp, m_comp);
+
+    return new_id;
+}
+
+EntityId Game::createBullet(GameObjectSpec spec)
+{
+    EntityId new_id = m_world.insertEntity();
+    Entity &enemy = m_world.get(new_id);
+
+    enemy.pos = spec.pos;
+    enemy.vel = spec.vel;
+    enemy.scale = spec.size / 2.f;
+
+    SpriteComponent s_comp;
+    s_comp.p_canvas = m_layers.getCanvasP("Unit");
+    s_comp.sprite = m_assets.atlases.getSprite("Rocket");
+    CollisionComponent c_comp;
+    c_comp.resolver = ResolverType::Player;
+
+    TargetComponent t_comp;
+    t_comp.p_target = &m_player;
+
+    MotionComponent m_comp;
+    m_comp.max_vel = 2.5;
+    LifetimeComponent l_comp = {.life_time = 3.f};
+
+    m_world.insertComponent(new_id, t_comp, s_comp, c_comp, m_comp, l_comp);
 
     return new_id;
 }

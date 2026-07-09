@@ -1,12 +1,13 @@
 #pragma once
 
+#include <variant>
+
 #include <View.h>
 
 #include "Vector2.h"
 #include "GameObject.h"
-
 #include "GameStats.h"
-
+#include "Entity.h"
 
 struct EntityDiedEvent
 {
@@ -27,7 +28,6 @@ struct EntityCreatedEvent
     int id;
     utils::Vector2f where;
 };
-
 
 enum class ObjectiveEndCause
 {
@@ -67,19 +67,21 @@ struct HealthChangedEvent
     float new_hp;
 };
 
-struct FuelChangedEvent 
+struct FuelChangedEvent
 {
     float new_ratio = 0;
 };
 
-struct GameOverEvent{
+struct GameOverEvent
+{
     double time;
     float distance;
     std::string reason;
     Stats stats;
 };
 
-enum class ChangeGameStateEvent{
+enum class ChangeGameStateEvent
+{
     RestartBasic,
     RestartObstacles,
     Resume,
@@ -89,3 +91,11 @@ enum class ChangeGameStateEvent{
     Shop,
     Pause
 };
+
+struct KillEntityMessage
+{
+    EntityId id;
+};
+
+using MessageEvent =
+    std::variant<KillEntityMessage>;

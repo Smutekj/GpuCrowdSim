@@ -21,6 +21,7 @@
 #include "TargetSystem.h"
 #include "TimedEventSystem.h"
 #include "CollisionSystem.h"
+#include "LifetimeSystem.h"
 #include "MotionSystem.h"
 
 class GameWorld;
@@ -58,6 +59,7 @@ public:
     void drawUI();
     
     EntityId createEnemy(GameObjectSpec spec);
+    EntityId createBullet(GameObjectSpec spec);
 
 public:
     PostOffice &m_messenger;
@@ -79,6 +81,7 @@ public:
     std::vector<std::unique_ptr<PostBoxI>> m_event_listeners;
     std::unique_ptr<PostBox<EntityDiedEvent>> m_player_died_postbox;
     std::unique_ptr<PostBox<ChangeGameStateEvent>> m_game_state_listener;
+    std::unique_ptr<PostBox<MessageEvent>> m_message_listener;
 
     double m_dt = 0.;
     double m_time = 0.;
@@ -101,6 +104,7 @@ public:
         SpriteSystem,
         TargetSystem,
         MotionSystem,
+        LifetimeSystem,
         TimedEventSystem>
         m_systems;
 

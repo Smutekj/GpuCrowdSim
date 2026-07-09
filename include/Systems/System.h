@@ -5,10 +5,13 @@
 
 #include <span>
 
+class PostOffice;
 template <class System, class CompsT>
 struct SystemI
 {
     using CompT = CompsT;
+
+    virtual void initialize(PostOffice& messenger){}
 
     void preUpdateI(float dt,
                 EntityArray &entities,

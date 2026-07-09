@@ -18,11 +18,15 @@ enum class ResolverType : uint32_t
 struct CollisionComponent
 {
     inline static constexpr std::size_t COUNT = 3000;
+    inline static int x = 0;
 
-    CollisionComponent() = default;
-    ~CollisionComponent(){
-        static int x = 0;
+    CollisionComponent()
+    {
         x++;
+    }
+    ~CollisionComponent()
+    {
+        x--;
     }
     explicit CollisionComponent(ResolverType type);
     CollisionComponent(ResolverType type, std::size_t vert_count);

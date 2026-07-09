@@ -74,7 +74,7 @@ struct Components
         if (comp_id != last_comp_id)
         {
             m_components.at(comp_id) = std::move(m_components.at(last_comp_id));
-            m_component_ids.at(moved_entity_id) = entity_id;
+            m_component_ids.at(moved_entity_id) = comp_id;
         }
         return true;
     }
