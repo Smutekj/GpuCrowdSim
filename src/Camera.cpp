@@ -1,8 +1,9 @@
 #include "Camera.h"
 
-#include "GameObject.h"
-#include "PostOffice.h"
 #include "Utils/Logging.h"
+
+#include "Entity.h"
+#include "PostOffice.h"
 
 Camera::Camera(utils::Vector2f center, utils::Vector2f size, PostOffice &m_messenger)
     : m_messanger(m_messenger)
@@ -116,12 +117,8 @@ void Camera::update(float dt)
             m_on_reaching_target_callback(*this);
         }
     }
-
-    if (m_followee && !m_view.contains(m_followee->getPosition()))
-    {
-        m_messanger.send(EntityLeftViewEvent{m_followee->getId(), m_view});
-    }
 }
+
 View Camera::getView() const
 {
     return m_view;
@@ -167,7 +164,7 @@ void Camera::followPlayer(float dt)
     float threshold_down = view_ll.y + view_size.y * (m_threshold_rect.pos_y);
     float threshold_up = view_ll.y + view_size.y * (m_threshold_rect.pos_y + m_threshold_rect.height);
 
-    auto p_pos = m_followee->getPosition();
+    auto p_pos = m_followee->pos;
 
     //! for checking if approaching world boundaries
     float world_left = m_world_bounds.pos_x;
@@ -235,7 +232,7 @@ void Camera::zoom(float factor)
     m_view.zoom(factor);
     m_view_target_size = m_view.getSize();
 }
-void Camera::setFolowee(GameObject *followee)
+void Camera::setFolowee(Entity *followee)
 {
     if(followee)
     {

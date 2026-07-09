@@ -62,7 +62,7 @@ std::size_t Scheduler::createEvent(
     assert(event_id < m_max_event_count);
 
     m_event_pool[event_id] =
-        TimedEvent2{
+        TimedEvent{
             .callback = callback,
             .period = period,
             .delay = delay,
@@ -118,13 +118,14 @@ std::size_t Scheduler::addInfiniteEvent(
     return event_id;
 }
 
-void Scheduler::cancelEvent(std::size_t event_id)
+void Scheduler::cancelEvent(TimedEventId event_id)
 {
     if (m_event_count == 0)
     {
         return;
     }
 
+    //! cancel the entire list of events
     int id = event_id;
     while (id != -1)
     {
@@ -137,7 +138,8 @@ void Scheduler::update(float dt)
 {
     m_absolute_time += dt;
     //! we remember
-    std::vector<TimedEventData> to_add;
+    std::deque<TimedEventData> to_add;
+    std::deque<TimedEventId> to_free;
 
     while (!m_events.empty() && m_events.top().fire_time < m_absolute_time)
     {
@@ -145,14 +147,11 @@ void Scheduler::update(float dt)
         std::size_t event_id = m_events.top().id;
         m_events.pop();
 
-        TimedEvent2 &event = m_event_pool[event_id];
+        TimedEvent &event = m_event_pool[event_id];
         if (event.canceled)
         {
             //! return to pool
-            m_event_pool[event_id].p_next = m_freelist_head;
-            m_freelist_head = event_id;
-            assert(m_event_count > 0);
-            m_event_count--;
+            to_free.push_back(event_id);
             continue;
         }
 
@@ -176,12 +175,13 @@ void Scheduler::update(float dt)
             {
                 // schedule next event
                 std::size_t next_event_id = m_event_pool[event_id].p_next;
-                TimedEvent2 &next_event = m_event_pool.at(next_event_id);
+                TimedEvent &next_event = m_event_pool.at(next_event_id);
                 m_events.push({.id = next_event_id, .fire_time = fire_time + next_event.delay});
             }
             else
             {
                 // no other event scheduled -> return id to pool
+                to_free.push_back(event_id);
                 freeEvent(event_id);
             }
         }
@@ -191,9 +191,13 @@ void Scheduler::update(float dt)
     {
         m_events.push(data);
     }
+    for (TimedEventId freed_id : to_free)
+    {
+        freeEvent(freed_id);
+    }
 }
 
-void Scheduler::freeEvent(std::size_t event_id)
+void Scheduler::freeEvent(TimedEventId event_id)
 {
     if (m_event_count == 0)
     {
@@ -224,5 +228,9 @@ void Scheduler::clear()
         freeEvent(event.id);
         m_events.pop();
     }
-
+}
+    
+bool Scheduler::isCanceled(TimedEventId id)const
+{
+    return m_event_pool.at(id).canceled;
 }

@@ -2,27 +2,28 @@
 
 #include <queue>
 
-#include "PostOffice.h"
 #include "Entity.h"
 #include "Components.h"
 #include "CollisionComponent.h"
 #include "ComponentHolder.h"
+#include "PostOffice.h"
 
 class ToolBoxUI;
 struct Assets;
 class LayersHolder;
 class PlayerShip;
+class PostOffice;
 
 class GameWorld
 {
 public:
-    GameWorld();
+    GameWorld(PostOffice &messenger);
 
     void update(float dt);
     void postUpdate(float dt);
 
     EntityId insertEnqueue(EntityId parent_id = NULL_ENTITY);
-    EntityId insert(EntityId parent_id = NULL_ENTITY);
+    EntityId insertEntity(EntityId parent_id = NULL_ENTITY);
     void eraseEnqueue(EntityId id);
     void erase(EntityId id);
 
@@ -33,9 +34,10 @@ public:
     }
 
     template <class CompT>
-    void insertComponentForced(const CompT &comps, EntityId entity_id)
+    void insertComponentForced(const CompT &comp, EntityId entity_id)
     {
-        std::get<CompsHolder<CompT>>(m_components).insert(comps, entity_id);
+        std::get<CompsHolder<CompT>>(m_components).insert(comp, entity_id);
+        m_messenger.send(ComponentInsertedEvent<CompT>{comp, entity_id});
     }
 
     template <class CompT>
@@ -66,7 +68,7 @@ public:
     const Entity &get(EntityId id) const;
     EntityId getId(const Entity &entity) const;
 
-    void addQueuedEntities();
+    void insertQueuedEntities();
     void eraseQueuedEntities();
 
 private:
@@ -86,11 +88,12 @@ private:
         CompsHolder<TargetComponent>,
         CompsHolder<TimedEventComponent>,
         CompsHolder<SpriteComponent>,
+        CompsHolder<MotionComponent>,
         CompsHolder<CollisionComponent>,
-        CompsHolder<PhysicsComponent>
-        >
+        CompsHolder<PhysicsComponent>>
         m_components;
-
+    
     std::deque<EntityId> m_to_erase;
-    std::deque<EntityId> m_to_insert;
+
+    PostOffice &m_messenger;
 };

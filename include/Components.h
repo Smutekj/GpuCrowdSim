@@ -3,15 +3,16 @@
 
 #include <functional>
 #include <string>
+#include <limits>
 
 #include "Utils/Vector2.h"
 #include "Rect.h"
 #include "Color.h"
 #include "Sprite.h"
+#include "Entity.h"
 
 class GameObject;
 class Entity;
-
 
 struct HealthComponent
 {
@@ -22,11 +23,13 @@ struct HealthComponent
     float hp_regen;
 };
 
-struct TimedEventComponent 
+class Scheduler;
+struct TimedEventComponent
 {
     inline static constexpr std::size_t COUNT = 1000;
 
-    std::size_t event_id = 0;
+    std::size_t event_id = std::numeric_limits<std::size_t>::max();
+    Scheduler *p_scheduler = nullptr;
 };
 
 enum class AnimationId
@@ -40,7 +43,7 @@ enum class AnimationId
     GreenBeam,
 };
 
-struct AnimationComponent 
+struct AnimationComponent
 {
     inline static constexpr std::size_t COUNT = 3000;
 
@@ -55,7 +58,7 @@ struct AnimationComponent
 };
 
 class Renderer;
-struct SpriteComponent 
+struct SpriteComponent
 {
     inline static constexpr std::size_t COUNT = 10000;
 
@@ -64,7 +67,7 @@ struct SpriteComponent
     Sprite sprite;
 };
 
-struct BoidComponent 
+struct BoidComponent
 {
     inline static constexpr std::size_t COUNT = 1000;
 
@@ -78,19 +81,19 @@ struct BoidComponent
     float align_strength = 100.f;
 };
 
-struct TargetComponent 
+struct TargetComponent
 {
     inline static constexpr std::size_t COUNT = 1000;
 
     Entity *p_target = nullptr;
     utils::Vector2f target_pos;
-    float targetting_strength = 1.f;
-    float target_radius = 100.f; //! how close do i want to reach the target (negative to always follow the target)
+    float targetting_strength = 0.25f;
+    float target_radius = 0.05f; //! how close do i want to reach the target (negative to always follow the target)
     bool target_reached = false;
     std::function<void()> on_reaching_target = []() {};
 };
 
-struct AvoidMeteorsComponent 
+struct AvoidMeteorsComponent
 {
     inline static constexpr std::size_t COUNT = 1000;
 
@@ -100,4 +103,26 @@ struct AvoidMeteorsComponent
     utils::Vector2f acc = {0, 0}; //! resulting acceleration;
     float avoid_strength = 1000.f;
     float radius = 50.f;
+};
+
+struct MotionComponent
+{
+    inline static constexpr std::size_t COUNT = MAX_ENTITY_COUNT;
+    
+    float max_vel = std::numeric_limits<float>::infinity();
+    float max_acc = -1.f;
+};
+
+template <class CompT>
+struct ComponentErasedEvent
+{
+    CompT data;
+    EntityId id;
+};
+
+template <class CompT>
+struct ComponentInsertedEvent
+{
+    CompT data;
+    EntityId id;
 };

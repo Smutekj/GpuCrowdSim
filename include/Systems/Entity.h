@@ -7,7 +7,7 @@
 #include "Utils/Vector2.h"
 
 using EntityId = uint32_t;
-constexpr EntityId MAX_ENTITY_COUNT = 1 << 14;
+constexpr EntityId MAX_ENTITY_COUNT = 1 << 13;
 constexpr EntityId NULL_ENTITY = MAX_ENTITY_COUNT;
 struct Entity
 {

@@ -8,11 +8,21 @@ void TargetSystem::preUpdate(float dt, EntityArray &entities)
 
 void TargetSystem::postUpdate(float dt, EntityArray &entities)
 {
+    std::size_t comp_count = m_components.size();
+    for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
+    {
+        auto &[comp, entity_id] = m_components[comp_id];
+
+    }
+}
+
+void TargetSystem::update(float dt, EntityArray &entities)
+{
     auto comps = m_components;
     std::size_t comp_count = comps.size();
     for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
     {
-        auto& [comp, entity_id]  = comps[comp_id];
+        auto &[comp, entity_id] = comps[comp_id];
 
         if (comp.p_target)
         {
@@ -30,20 +40,6 @@ void TargetSystem::postUpdate(float dt, EntityArray &entities)
         {
             comp.target_reached = true;
             comp.on_reaching_target();
-        }
-    }
-}
-
-void TargetSystem::update(float dt, EntityArray& entities)
-{
-    std::size_t comp_count = m_components.size();
-    for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
-    {
-        auto &[comp, entity_id] = m_components[comp_id];
-
-        if (comp.p_target)
-        {
-            comp.target_pos = comp.p_target->pos;
         }
     }
 }

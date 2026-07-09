@@ -4,10 +4,14 @@
 #include <Particles.h>
 
 #include "GameObject.h"
+#include "Entity.h"
 #include "GameDevUI.h"
 #include "Bindings/PlayerState.h"
 #include "CollisionComponent.h"
 #include "PlayerState.h"
+
+class Assets;
+class LayersHolder;
 
 enum class BoosterState
 {
@@ -23,7 +27,6 @@ struct PlayerCollisionEvent
     ObjectType type;
     ResolverType resolver;
 };
-
 
 class Ability
 {
@@ -42,7 +45,7 @@ public:
     Ability(float cooldown,
             int max_count,
             float duration,
-            std::function<bool(Ability&)> on_use)
+            std::function<bool(Ability &)> on_use)
         : cooldown(cooldown),
           time(cooldown),
           duration(duration),
@@ -107,10 +110,10 @@ public:
     int count;
     int max_count;
     State state;
-    
+
     int level = 0;
 
-    std::function<bool(Ability&)> on_use;
+    std::function<bool(Ability &)> on_use;
     std::function<void(State &)> on_release = [](auto &) {};
 
     bool is_on = false;
@@ -135,7 +138,7 @@ struct AbilityUI
 
 class GameWorld;
 
-class PlayerShip : public GameObject
+class PlayerShip : public Entity
 {
 public:
     struct Spec : public GameObjectSpec
@@ -158,12 +161,12 @@ public:
     };
 
 public:
-    PlayerShip(GameWorld &world, const Spec &spec, int ent_id);
+    PlayerShip(const Spec &spec);
 
-    virtual void update(float dt) override;
-    virtual void draw(LayersHolder &target, Assets &assets) override;
-    virtual void onCreation() override;
-    virtual void onCollisionWith(GameObject &obj, CollisionData &c_data) override;
+    void update(float dt);
+    void draw(LayersHolder &target, Assets &assets);
+    void onCreation();
+    void onCollisionWith(EntityId obj, CollisionData &c_data);
 
     float getHp() const;
     void changeHp(int change);
@@ -174,12 +177,6 @@ public:
     float getMaxFuel() const;
     float getFuelRatio() const;
 
-    void addRocket(int count);
-    int getRocketCount() const;
-
-    void activateShield(bool destroys_obstacles = false, bool is_front = false, float duration = 10.f);
-    void deactivateShield();
-
     void onAccelerationDown();
     void onAccelerationUp();
     void onBreakDown();
@@ -188,9 +185,6 @@ public:
     void onBoostUp();
     void onBoostToggle();
     void onBoostDown2();
-    bool shootRocket();
-    void shootShotgun(int level);
-    bool shootBomb();
 
     float getBoostCooldownFraction() const;
 
@@ -198,7 +192,6 @@ public:
 
 private:
     void speedBoost(float speed_change, float duration = -1);
-    void fixAngle();
     void updateBoost(float dt);
 
     void createAbilities(const PlayerState &state, const ActualShip &ship);
@@ -246,11 +239,12 @@ public:
     float m_fuel = 100.;
     float m_boost_fuel_consumption = 1.5f;
     float m_fuel_consumption = 1.f;
-    
+
     float m_max_health;
     float m_health;
 
     std::string m_ship_sprite_id;
+
 private:
     std::shared_ptr<Particles> m_particles_left;
     std::shared_ptr<Particles> m_particles_right;

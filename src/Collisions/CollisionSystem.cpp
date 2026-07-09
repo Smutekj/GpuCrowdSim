@@ -2,10 +2,14 @@
 
 #include <glm/mat3x3.hpp>
 
+#include "Utils/Logging.h"
+
 #include "GameObject.h"
 #include "Systems/System.h"
 #include "Utils/Time.h"
-#include "Utils/Logging.h"
+#include "Components.h"
+#include "PostBox.h"
+#include "MapGenerator.h"
 
 namespace collisions
 {
@@ -17,30 +21,35 @@ namespace collisions
           m_components(comps),
           m_components_physics(p_comps)
     {
+        auto new_comp_listener = [this](const auto &event)
+        {
+            insertObject(event.data, event.id);
+        };
+        auto erased_comp_listener = [this](const auto &event)
+        {
+            removeObject(event.data, event.id);
+        };
+        m_comp_inserted_listener = std::make_unique<PostBox<ComponentInsertedEvent<CollisionComponent>>>(messenger, new_comp_listener);
+        m_comp_erased_listener = std::make_unique<PostBox<ComponentErasedEvent<CollisionComponent>>>(messenger, erased_comp_listener);
     }
 
-    void CollisionSystem::insertObject(GameObject &object)
+    void CollisionSystem::insertObject(const CollisionComponent &comp, EntityId entity_id)
     {
-        auto obj_id = object.getId();
-        TypeId obj_type = object.getType();
-        CollisionComponent &comp = m_components.get(obj_id);
-        comp.type = obj_type;
         auto bounding_rect = comp.shape.getBoundingRect().inflate(1.5f);
 
         // m_object_type2tree[obj_type].addObject(bounding_rect, obj_id);
-        m_resolver_trees[comp.resolverId()].addObject(bounding_rect, obj_id);
-        m_collision_tree.addObject(bounding_rect, obj_id);
+        m_resolver_trees[comp.resolverId()].addObject(bounding_rect, entity_id);
+        m_collision_tree.addObject(bounding_rect, entity_id);
     }
 
-    void CollisionSystem::removeObject(GameObject &object)
+    void CollisionSystem::removeObject(const CollisionComponent &comp, EntityId entity_id)
     {
-        CollisionComponent &comp = m_components.get(object.getId());
-        m_resolver_trees.at(comp.resolverId()).removeObject(object.getId());
-        m_collision_tree.removeObject(object.getId());
+        m_resolver_trees.at(comp.resolverId()).removeObject(entity_id);
+        m_collision_tree.removeObject(entity_id);
 
-        if (m_welds.contains(object.getId()))
+        if (m_welds.contains(entity_id))
         {
-            auto weld = m_welds.get(object.getId());
+            auto weld = m_welds.get(entity_id);
             if (m_welds.contains(weld.ent_id1))
             {
                 m_welds.erase(weld.ent_id1);
@@ -499,42 +508,6 @@ namespace collisions
         obj2.vel = v2;
     }
 
-    void resolveHinge(DoubleJoint &joint,
-                      GameObject &obj1,
-                      GameObject &obj2,
-                      PhysicsComponent &shape1,
-                      PhysicsComponent &shape2,
-                      float dt)
-    {
-        Vec2 r1 = obj1.getPosition();
-        Vec2 r2 = obj2.getPosition();
-        Vec2 &v1 = obj1.m_vel;
-        Vec2 &v2 = obj2.m_vel;
-        float &w1 = shape1.angle_vel;
-        float &w2 = shape2.angle_vel;
-        float I1 = shape1.moment_of_inertia;
-        float I2 = shape2.moment_of_inertia;
-        float m1 = shape1.mass;
-        float m2 = shape2.mass;
-
-        float angle_diff = utils::radians(obj1.getAngle() - obj2.getAngle());
-
-        float inv_mass1 = 1. / I1;
-        float inv_mass2 = 1. / I2;
-        float effective_mass_inverse = inv_mass1 + inv_mass2;
-
-        float J_dot_V = w1 - w2;
-        float b = angle_diff;
-        float lambda = -(J_dot_V + b / dt * 0.7) / effective_mass_inverse;
-
-        float old_normal_impulse_sum = joint.angle_impulse_sum;
-        joint.angle_impulse_sum += lambda;
-        // joint.impulse_sum = std::max(0.f, joint.impulse_sum);
-        float impulse = joint.angle_impulse_sum - old_normal_impulse_sum;
-
-        w1 = w1 + impulse / I1;
-        w2 = w2 - impulse / I2;
-    }
     void resolveWeld(DoubleJoint &joint,
                      Entity &obj1,
                      Entity &obj2,
@@ -660,64 +633,7 @@ namespace collisions
         v2 = v2 + impulse * dr / m2;
         w2 = w2 + impulse * r2_contact_x_n / I2;
     }
-    void resolveJointOrientation(DoubleJoint &joint,
-                                 GameObject &obj1,
-                                 GameObject &obj2,
-                                 PhysicsComponent &shape1,
-                                 PhysicsComponent &shape2,
-                                 float dt)
-    {
-        Vec2 r1 = obj1.getPosition();
-        Vec2 r2 = obj2.getPosition();
-        Vec2 &v1 = obj1.m_vel;
-        Vec2 &v2 = obj2.m_vel;
-        float &w1 = shape1.angle_vel;
-        float &w2 = shape2.angle_vel;
-        float I1 = shape1.moment_of_inertia;
-        float I2 = shape2.moment_of_inertia;
-        float m1 = shape1.mass;
-        float m2 = shape2.mass;
 
-        Vec2 connection_point_world1 = utils::rotate(joint.connection_point1, obj1.getAngle());
-        connection_point_world1 = {connection_point_world1.x * obj1.getSize().x / 2.f, connection_point_world1.y * obj1.getSize().y / 2.f};
-        Vec2 connection_point_world2 = utils::rotate(joint.connection_point2, obj2.getAngle());
-        connection_point_world2 = {connection_point_world2.x * obj2.getSize().x / 2.f, connection_point_world2.y * obj2.getSize().y / 2.f};
-        Vec2 contact_point1 = connection_point_world1 + r1;
-        Vec2 contact_point2 = connection_point_world2 + r2;
-        Vec2 dr = contact_point2 - contact_point1;
-        float contact_distance = utils::norm(dr);
-        dr /= contact_distance;
-
-        Vec2 orient1 = utils::angle2dir(obj1.getAngle());
-        Vec2 n1 = perp(orient1);
-        float n1_dr = utils::dot(n1, dr);
-
-        float contact_angle = utils::angleBetween(orient1, dr);
-
-        Vec2 r1_contact = contact_point1 - r1;
-        Vec2 r2_contact = contact_point2 - r2;
-
-        Vec2 v_contact1 = v1 + w1 * perp(r1_contact);
-        Vec2 v_contact2 = v2 + w2 * perp(r2_contact);
-
-        float inv_mass1 = 1. / m1 + (n1_dr * n1_dr) / I1;
-        float inv_mass2 = 1. / m2;
-        float effective_mass_inverse = inv_mass1 + inv_mass2;
-
-        float J_dot_V = -utils::dot(orient1, v1) + w1 * n1_dr + utils::dot(orient1, v2);
-        float b = utils::dot(orient1, dr) - 1;
-        float lambda = -(J_dot_V + b / dt * 0.3) / effective_mass_inverse;
-
-        float old_normal_impulse_sum = joint.orient_impulse_sum;
-        joint.orient_impulse_sum += lambda;
-        // joint.impulse_sum = std::max(0.f, joint.impulse_sum);
-        float impulse = joint.orient_impulse_sum - old_normal_impulse_sum;
-
-        v1 = v1 - impulse * orient1 / m1;
-        w1 = w1 - impulse * n1_dr / I1;
-        v2 = v2 + impulse * orient1 / m2;
-        w2 = w2;
-    }
     void CollisionSystem::resolveCollisionsPhysics(EntityArray &entities,
                                                    std::vector<CollisionManifold> &manifolds,
                                                    float dt)
@@ -796,16 +712,24 @@ namespace collisions
             m_welds.insert(weld.ent_id2, weld);
         }
         m_welds_to_add.clear();
+
+        auto comps = m_components.getSpan();
+        for (auto it = begin(comps); it != end(comps); ++it)
+        {
+            auto &comp = it->comp;
+            Entity &entity = entities.at(it->entity_id);
+            collideWithMap(g_map, entity.pos, entity.vel, entity.scale * 2.f);
+        }
     }
 
-    void bounceFromSecond(GameObject &obj1, GameObject &obj2, const CollisionData &c_data)
+    void bounceFromSecond(Entity &obj1, Entity &obj2, const CollisionData &c_data)
     {
         Vec2 mvt = c_data.separation_axis;
-        float collision_vel = utils::dot(mvt, obj1.getVel() - obj2.getVel());
+        float collision_vel = utils::dot(mvt, obj1.vel - obj2.vel);
         if (collision_vel > 0.f)
         {
-            obj1.setPosition(obj1.getPosition() - mvt * c_data.minimum_translation);
-            obj1.m_vel -= 2. * mvt * collision_vel;
+            obj1.pos = (obj1.pos - mvt * c_data.minimum_translation);
+            obj1.vel -= 2. * mvt * collision_vel;
         }
     }
 

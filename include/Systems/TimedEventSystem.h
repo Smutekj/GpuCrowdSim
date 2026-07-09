@@ -1,17 +1,20 @@
-// #pragma once
+#pragma once
 
-// #include "System.h"
-// #include "../Components.h"
+#include "System.h"
+#include "Components.h"
+#include "Scheduler.h"
+#include "PostBox.h"
 
-// class TimedEventSystem : public SystemI
-// {
-// public:
-//     TimedEventSystem(utils::ContiguousColony<TimedEventComponent, int> &comps);
+class PostOffice;
+class TimedEventSystem : public SystemI<TimedEventSystem, TimedEventComponent>
+{
+public:
+    TimedEventSystem(PostOffice& messenger);
+    void preUpdate(float dt, EntityArray &entities);
+    void postUpdate(float dt, EntityArray &entities);
+    void update(float dt, EntityArray& entities);
 
-//     virtual void preUpdate(float dt, EntityArray &entities) override;
-//     virtual void postUpdate(float dt, EntityArray &entities) override;
-//     virtual void update(float dt) override;
-
-// private:
-//     utils::ContiguousColony<TimedEventComponent, int> &m_components;
-// };
+private:
+    Scheduler m_scheduler;
+    std::unique_ptr<PostBox<ComponentErasedEvent<TimedEventComponent>>> m_component_listener;
+};

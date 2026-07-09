@@ -33,25 +33,29 @@ struct Components
 
     void insertEnqueue(const T &component, EntityId entity_id)
     {
-        m_to_insert.push_back({component, entity_id});
+        to_insert.emplace_back(component, entity_id);
     }
+
     void eraseEnqueue(EntityId entity_id)
     {
-        m_to_erase.push_back(entity_id);
+        to_erase.push_back(entity_id);
     }
 
     void flushQueues()
     {
-        for (EntityId erased_id : m_to_erase)
+        for (EntityId erased_id : to_erase)
         {
             erase(erased_id);
         }
-        for (const Component &comp : m_to_insert)
+        for (const Component &comp : to_insert)
         {
             m_components.at(m_count) = comp;
             m_component_ids.at(comp.entity_id) = m_count;
             m_count++;
         }
+
+        to_erase.clear();
+        to_insert.clear();
     }
 
     bool erase(EntityId entity_id)
@@ -64,16 +68,14 @@ struct Components
         ComponentId comp_id = m_component_ids.at(entity_id);
         ComponentId last_comp_id = m_count - 1;
         EntityId moved_entity_id = m_components.at(last_comp_id).entity_id;
-
-        if constexpr (!std::is_trivially_constructible_v<T>)
-        {
-            std::destroy_at(m_components.begin() + comp_id);
-        }
-
-        m_components.at(comp_id) = m_components.at(last_comp_id);
-        m_component_ids.at(moved_entity_id) = entity_id;
         m_component_ids.at(entity_id) = NULL_COMPONENT;
         m_count--;
+
+        if (comp_id != last_comp_id)
+        {
+            m_components.at(comp_id) = std::move(m_components.at(last_comp_id));
+            m_component_ids.at(moved_entity_id) = entity_id;
+        }
         return true;
     }
 
@@ -102,13 +104,13 @@ struct Components
         return m_count;
     }
 
+    std::deque<Component> to_insert;
+    std::deque<EntityId> to_erase;
+
 private:
     std::array<Component, CAPACITY + 1> m_components;
     std::array<ComponentId, MAX_ENTITY_COUNT + 1> m_component_ids;
     std::size_t m_count = 0;
-
-    std::deque<Component> m_to_insert;
-    std::deque<EntityId> m_to_erase;
 };
 
 //! alias so that i don't have to type it each time

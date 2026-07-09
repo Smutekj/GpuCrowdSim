@@ -13,9 +13,6 @@
 
 using SubscriptionId = int;
 
-template <class MessageT>
-using Callback = std::function<void(const std::deque<MessageT> &)>;
-
 class MessageHolderI
 {
 public:
@@ -23,9 +20,13 @@ public:
     virtual void distribute() = 0;
 };
 
+template <class MessageT>
+using OnMessageCallback = std::function<void(const MessageT &)>;
+
 template <class MessageType>
 class MessageHolder : public MessageHolderI
 {
+
 public:
     ~MessageHolder() override = default;
 
@@ -33,12 +34,13 @@ public:
     {
         assert(false); //! TODO will implement
     }
+
     void send(MessageType message)
     {
         messages.push_back(message);
     }
 
-    int subscribe(Callback<MessageType> subscriber)
+    int subscribe(OnMessageCallback<MessageType> subscriber)
     {
         int new_id = m_subscribers.insert(subscriber);
         return new_id;
@@ -49,6 +51,7 @@ public:
     {
         m_to_unsubscribe.push_back(id);
     }
+
     //!  \brief removes subscriber immediately
     //! \warning DO NOT USE INSIDE EVENT CALLBACKS!!!
     void remove(int id)
@@ -60,7 +63,10 @@ public:
     {
         for (auto &call_back : m_subscribers.data())
         {
-            call_back(messages);
+            for(const auto& message : messages)
+                {
+                    call_back(message);
+                }
         }
         messages.clear();
 
@@ -74,50 +80,14 @@ public:
 private:
     std::deque<MessageType> messages;
 
-    utils::DynamicObjectPool2<Callback<MessageType>> m_subscribers;
+    utils::DynamicObjectPool2<OnMessageCallback<MessageType>> m_subscribers;
     std::deque<SubscriptionId> m_to_unsubscribe; //!< ids, that will be unsusbcribed after distributing messages
 };
-
-struct CollisionEvent
-{
-    int id_a;
-    int id_b;
-};
-
-// template <>
-// class MessageHolder<CollisionEvent> : public MessageHolderI
-// {
-
-// public:
-//     virtual void distribute()
-//     {
-//         for (auto event : messages)
-//         {
-
-//         }
-
-//         for (auto [id, call_back] : type_type_subscribers)
-//         {
-//             call_back(messages);
-//         }
-//         messages.clear();
-//     };
-
-// private:
-//     int next_id = 0;
-//     SubscribersT<CollisionEvent> id_id_subscribers;
-//     SubscribersT<CollisionEvent> id_type_subscribers;
-//     SubscribersT<CollisionEvent> type_type_subscribers;
-
-//     std::deque<CollisionEvent> messages;
-// };
 
 class PostOffice
 {
 
 public:
-    ~PostOffice() {}
-
     void distributeMessages();
 
     template <class MessageDataT>
@@ -140,7 +110,7 @@ private:
     MessageHolder<MessageData> &getHolder();
 
     template <class MessageData>
-    int subscribeTo(Callback<MessageData> &subscriber);
+    int subscribeTo(OnMessageCallback<MessageData> &subscriber);
 
     template <class MessageDataT>
     void unsubscribe(int id);
@@ -148,6 +118,7 @@ private:
     template <class MessageDataT>
     void remove(int id);
 
+private:
     std::unordered_map<std::type_index, std::unique_ptr<MessageHolderI>> m_holders;
 };
 

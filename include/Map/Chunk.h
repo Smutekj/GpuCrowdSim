@@ -175,3 +175,4 @@ inline Tile tileAt(utils::Vector2f pos)
 bool loadChunk(ChunkCoord chunk_coord, MapChunk &chunk);
 void loadChunksAroundPlayer(utils::Vector2f player_pos, utils::Vector2f distance);
 void saveChunk(const MapChunk &chunk);
+

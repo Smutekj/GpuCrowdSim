@@ -2,8 +2,10 @@
 
 #include <functional>
 #include <queue>
+#include <limits>
 
 using TimedEventId = std::size_t;
+inline static constexpr TimedEventId NULL_TIME_EVENT = std::numeric_limits<TimedEventId>::max();
 
 class Scheduler;
 
@@ -31,9 +33,10 @@ private:
     std::size_t event_id;
     Scheduler &m_timers;
 };
+
 class Scheduler
 {
-    struct TimedEvent2
+    struct TimedEvent
     {
         std::function<bool(float, int)> callback;
 
@@ -81,17 +84,20 @@ public:
                                  float period,
                                  float delay);
 
-    void cancelEvent(std::size_t event_id);
+    void cancelEvent(TimedEventId event_id);
+
+    bool isCanceled(TimedEventId event_id)const;
 
     void update(float dt);
     
     void clear();
+    
 
 private:
-    void freeEvent(std::size_t event_id);
+    void freeEvent(TimedEventId event_id);
 
 private:
-    std::array<TimedEvent2, 1000> m_event_pool;
+    std::array<TimedEvent, 1000> m_event_pool;
     std::size_t m_event_count = 0;
     std::size_t m_max_event_count = 0;
     std::size_t m_freelist_head = 0;
@@ -102,26 +108,4 @@ private:
         m_events;
 
     double m_absolute_time = 0.;
-};
-
-struct TimedEventToken
-{
-
-    TimedEventToken(Scheduler &owner, TimedEventId id)
-        : m_timers(owner),
-          m_id(id)
-    {
-        // m_id = owner.addTimedEvent(event);
-    }
-    ~TimedEventToken()
-    {
-        if (m_id != -1)
-        {
-            m_timers.cancelEvent(m_id);
-        }
-    }
-
-private:
-    Scheduler &m_timers;
-    TimedEventId m_id = -1;
 };

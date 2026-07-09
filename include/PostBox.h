@@ -1,23 +1,15 @@
 #pragma once
 
+#include "PostBoxI.h"
+
 class PostOffice;
-
-class PostBoxI
-{
-public:
-    PostBoxI() = default;
-    virtual ~PostBoxI() = default;
-
-protected:
-    int id = -1;
-};
 
 template <class MessageData>
 class PostBox : public PostBoxI
 {
 public:
     PostBox(PostOffice &post_office,
-            std::function<void(const std::deque<MessageData> &)> on_receival);
+            std::function<void(const MessageData &)> on_receival);
 
     ~PostBox() override;
 
@@ -26,7 +18,7 @@ public:
 
 private:
     PostOffice *p_post_office;
-    std::function<void(const std::deque<MessageData> &)> on_receival;
+    std::function<void(const MessageData &)> on_receival;
 };
 
 #include "PostBox.inl"

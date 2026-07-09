@@ -14,37 +14,37 @@ namespace utils
         m_grid2entities.resize(n_cells.x * n_cells.y);
     }
 
-    void GridNeighbourSearcher::moveEntity(GameObject &entity)
+    void GridNeighbourSearcher::moveEntity(Entity &entity, EntityId id)
     {
-        auto old_grid_ind = m_entity2grid_ind.at(entity.getId());
-        auto new_grid_ind = calcGridIndex(entity.getPosition());
+        auto old_grid_ind = m_entity2grid_ind.at(id);
+        auto new_grid_ind = calcGridIndex(entity.pos);
         if (new_grid_ind != old_grid_ind)
         {
-            removeEntity(entity.getId());
-            insertEntityAt(entity, new_grid_ind);
+            removeEntity(id);
+            insertEntityAt(entity, id, new_grid_ind);
         }
     }
 
-    void GridNeighbourSearcher::removeEntity(int entity_ind)
+    void GridNeighbourSearcher::removeEntity(EntityId entity_ind)
     {
         auto grid_ind = m_entity2grid_ind.at(entity_ind);
         m_grid2entities.at(grid_ind).erase(entity_ind);
         m_entity2grid_ind.erase(entity_ind);
     }
 
-    void GridNeighbourSearcher::insertEntity(GameObject &entity)
+    void GridNeighbourSearcher::insertEntity(Entity &entity, EntityId id)
     {
-        insertEntityAt(entity, calcGridIndex(entity.getPosition()));
+        insertEntityAt(entity, id, calcGridIndex(entity.pos));
     }
 
-    void GridNeighbourSearcher::insertEntityAt(GameObject &entity, int grid_ind)
+    void GridNeighbourSearcher::insertEntityAt(Entity &entity, EntityId id, int grid_ind)
     {
         //! there should be no entity of this id existing
-        assert(m_entity2grid_ind.count(entity.getId()) == 0);
-        assert(m_grid2entities.at(grid_ind).count(entity.getId()) == 0);
+        assert(m_entity2grid_ind.count(id) == 0);
+        assert(m_grid2entities.at(grid_ind).count(id) == 0);
 
-        m_grid2entities.at(grid_ind)[entity.getId()] = &entity;
-        m_entity2grid_ind[entity.getId()] = grid_ind;
+        m_grid2entities.at(grid_ind)[id] = &entity;
+        m_entity2grid_ind[id] = grid_ind;
     }
 
     void GridNeighbourSearcher::setCenterPos(const utils::Vector2f &new_pos)
@@ -64,9 +64,9 @@ namespace utils
         return cell_index;
     }
 
-    std::vector<GameObject *> GridNeighbourSearcher::getNeighboursOfExcept(utils::Vector2f center, float radius, int exception) const
+    std::vector<Entity *> GridNeighbourSearcher::getNeighboursOfExcept(utils::Vector2f center, float radius, int exception) const
     {
-        std::vector<GameObject *> nearest_neighbours;
+        std::vector<Entity *> nearest_neighbours;
         int grid_ind = calcGridIndex(center);
         if (grid_ind == -1)
         {
@@ -86,7 +86,7 @@ namespace utils
             const auto &neighbours = m_grid2entities.at(nearest_cells.at(i));
             for (auto [neighbour_id, neighbour] : neighbours)
             {
-                bool is_in_range = utils::dist(neighbour->getPosition(), center) < radius;
+                bool is_in_range = utils::dist(neighbour->pos, center) < radius;
                 if (is_in_range && neighbour_id != exception)
                 {
                     nearest_neighbours.push_back(neighbour);
@@ -96,7 +96,7 @@ namespace utils
         return nearest_neighbours;
     }
 
-    std::vector<GameObject *> GridNeighbourSearcher::getNeighboursOf(utils::Vector2f center, float radius) const
+    std::vector<Entity *> GridNeighbourSearcher::getNeighboursOf(utils::Vector2f center, float radius) const
     {
         return getNeighboursOfExcept(center, radius, -1);
     }

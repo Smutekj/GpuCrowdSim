@@ -131,7 +131,7 @@ void PlayerShip::updateFromLevels(const PlayerState &state)
 
     m_steering = ship.speedControl;
     m_mass = ship.mass;
-    m_size = {ship.size};
+    scale = {ship.size / 2.f};
     m_slow_factor = ship.slowFactor;
     m_break_factor = ship.breakFactor;
     m_ship_sprite_id = ship.ship_sprite_id;
@@ -167,14 +167,13 @@ PlayerShip::Spec::Spec()
       max_hp(25),
       money(0)
 {
-    size = {12.};
+    size = {0.12};
     obj_type = ObjectType::PlayerShip;
     max_speed = 300;
 }
 
-PlayerShip::PlayerShip(GameWorld &world, const Spec &spec, int ent_id)
-    : GameObject(&world, spec, ent_id, ObjectType::PlayerShip),
-      m_angle_vel(0.f),
+PlayerShip::PlayerShip(const Spec &spec)
+    : m_angle_vel(0.f),
       m_max_fuel(spec.max_fuel),
       m_fuel(spec.max_fuel),
       m_fuel_consumption(spec.fuel_consumption),
@@ -185,6 +184,7 @@ PlayerShip::PlayerShip(GameWorld &world, const Spec &spec, int ent_id)
       m_steering(spec.control),
       m_slow_factor(spec.slow_factor)
 {
+
     onCreation();
 }
 
@@ -193,14 +193,12 @@ void PlayerShip::update(float dt)
     bool is_boosting = m_boost_state == BoosterState::Boosting;
     m_fuel = std::max(m_fuel - m_accelerating * (1 * is_boosting + 1) * m_fuel_consumption * dt, 0.001f);
 
-    fixAngle();
-
     for (auto &ability_data : m_abilities)
     {
         ability_data.ability.update(dt);
     }
 
-    m_vel += is_boosting * m_boost_thrust_force * utils::angle2dir(m_angle) * dt;
+    vel += is_boosting * m_boost_thrust_force * orient * dt;
 
     float turn_dir = m_is_turning_right - m_is_turning_left;
 
@@ -210,27 +208,28 @@ void PlayerShip::update(float dt)
     thruster_force -= m_breaking * (thruster_force);
     thruster_force *= m_playing;
 
-    m_impulse_vel += m_acc * dt;
+    m_impulse_vel += acc * dt;
 
     bool is_turning = m_is_turning_left != m_is_turning_right;
 
     float strafe_dir = m_strafing_left - m_strafing_right;
 
-    float current_speed = utils::norm(m_vel);
-    Vec2 dir = m_vel;
+    float current_speed = utils::norm(vel);
+    Vec2 dir = vel;
     dir /= current_speed + 0.00001;
-    Vec2 target_dir = utils::angle2dir(m_angle + strafe_dir * (90 - 45 * m_accelerating));
+    float angle = utils::dir2angle(orient);
+    Vec2 target_dir = utils::angle2dir(angle + strafe_dir * (90 - 45 * m_accelerating));
     Vec2 target_vel = (thruster_force / slow_factor) * target_dir;
     Vec2 dir_change = (target_dir - dir);
 
-    Vec2 vel_in_dir = target_dir * utils::norm(m_vel);
-    Vec2 vel_out_dir = m_vel - vel_in_dir;
+    Vec2 vel_in_dir = target_dir * utils::norm(vel);
+    Vec2 vel_out_dir = vel - vel_in_dir;
     Vec2 turning = -(vel_out_dir)*slow_factor * m_steering;
 
     Vec2 drag = -vel_in_dir * slow_factor;
     Vec2 thrust = thruster_force * target_dir;
 
-    m_acc = (turning + thrust) + drag;
+    acc = (turning + thrust) + drag;
 
     Vec2 perp_dir = {-target_dir.y, target_dir.x};
     // if (m_strafing_right)
@@ -243,18 +242,18 @@ void PlayerShip::update(float dt)
     //     thruster_force = m_max_thrust_speed * slow_factor;
     //     m_acc += perp_dir * thruster_force;
     // }
-    m_vel += m_acc * dt + m_impulse_vel;
+    vel += acc * dt + m_impulse_vel;
     m_impulse_vel -= m_impulse_vel * m_impulse_decay_factor * dt;
 
     float turn_moment = m_max_angle_vel * m_angle_vel_decay;
     m_angle_vel += (-turn_dir * turn_moment - m_angle_vel_decay * m_angle_vel - turn_dir * utils::norm(vel_out_dir) * m_turn_speed_couple_factor) * dt;
-    setAngle(m_angle + m_angle_vel * dt); // physics turning
+    orient = utils::rotate(orient, utils::radians(m_angle_vel) * dt); // physics turning
 
-    m_acc = {0.f};
+    acc = {0.f};
 
-    m_particles_left->setSpawnPos(m_pos - m_size.x / 2. * utils::angle2dir(m_angle + 40));
+    m_particles_left->setSpawnPos(pos - scale.x / 2. * utils::angle2dir(angle + utils::radians(40)));
     m_particles_left->update(dt);
-    m_particles_right->setSpawnPos(m_pos - m_size.x / 2. * utils::angle2dir(m_angle - 40));
+    m_particles_right->setSpawnPos(pos - scale.x / 2. * utils::angle2dir(angle - utils::radians(40)));
     m_particles_right->update(dt);
 
     if (m_fuel <= 0.0015f && m_playing)
@@ -263,9 +262,8 @@ void PlayerShip::update(float dt)
     }
 }
 
-void PlayerShip::onCollisionWith(GameObject &obj, CollisionData &c_data)
+void PlayerShip::onCollisionWith(EntityId obj, CollisionData &c_data)
 {
-    GameObject::onCollisionWith(obj, c_data);
 }
 
 void PlayerShip::draw(LayersHolder &layers, Assets &assets)
@@ -275,9 +273,9 @@ void PlayerShip::draw(LayersHolder &layers, Assets &assets)
 
     Sprite ship_sprite = assets.atlases.getSprite("PlayerShip3");
     float aspect = ship_sprite.getAspect();
-    ship_sprite.setPosition(m_pos);
-    ship_sprite.setScale(m_size.x / 2.f / aspect, m_size.x / 2.f);
-    ship_sprite.setRotation(utils::radians(m_angle));
+    ship_sprite.setPosition(pos);
+    ship_sprite.setScale(scale.x / aspect, scale.x);
+    ship_sprite.setRotation(utils::dir2angle(orient));
     target.drawSprite(ship_sprite);
 
     if (m_boost_state == BoosterState::Boosting)
@@ -321,7 +319,7 @@ void PlayerShip::onBreakUp()
 
 void PlayerShip::onBoostDown2()
 {
-    m_vel += (m_max_thrust_speed * m_boost_jump_factor) * utils::angle2dir(m_angle);
+    vel += (m_max_thrust_speed * m_boost_jump_factor) * orient;
     m_boost_state = BoosterState::Boosting;
 }
 
@@ -364,9 +362,9 @@ void PlayerShip::onCreation()
         new_part.life_time = 0.1;
         new_part.pos = spawn_pos;
         new_part.scale = {0.5f};
-        Vec2 vel_perp = {m_vel.y, -m_vel.x};
+        Vec2 vel_perp = {vel.y, -vel.x};
         new_part.color = Color(2, 1., 1, 1.);
-        new_part.vel = -0.005 * m_vel + 0.2 * vel_perp * utils::randf(-1.f, 1.f);
+        new_part.vel = -0.005 * vel + 0.2 * vel_perp * utils::randf(-1.f, 1.f);
         return new_part;
     };
     m_boost_emitter = [this](utils::Vector2f spawn_pos)
@@ -375,9 +373,9 @@ void PlayerShip::onCreation()
         new_part.life_time = 0.2;
         new_part.pos = spawn_pos;
         new_part.scale = {1.f};
-        Vec2 vel_perp = {m_vel.y, -m_vel.x};
+        Vec2 vel_perp = {vel.y, -vel.x};
         new_part.color = Color(0, 1., 0, 1.);
-        new_part.vel = 0.001 * m_vel + 0.05 * vel_perp * utils::randf(-1.f, 1.f);
+        new_part.vel = 0.001 * vel + 0.05 * vel_perp * utils::randf(-1.f, 1.f);
         return new_part;
     };
 
@@ -409,12 +407,12 @@ void PlayerShip::onCreation()
     {
         Particle p;
         p.life_time = 0.1;
-        p.pos = pos + utils::randf(-m_size.x / 20.f, m_size.x / 20.f);
-        Vec2 dir = utils::angle2dir(m_angle);
+        p.pos = pos + utils::randf(-scale.x / 20.f, scale.x / 20.f);
+        Vec2 dir = orient;
         Vec2 perp_dir = {dir.y, -dir.x};
-        p.vel = -dir  + perp_dir * utils::randf(-1, 1) * 0.5 + m_vel;
+        p.vel = -dir + perp_dir * utils::randf(-1, 1) * 0.5 + vel;
         p.color = Color(2., 1., 0., 1.);
-        p.scale = m_size / 20.f;
+        p.scale = scale / 10.f;
         return p;
     };
     // m_booster.setUpdater([this](Particle &p, float dt)
@@ -429,18 +427,6 @@ void PlayerShip::onCreation()
     m_particles_right->setEmitter(m_basic_emitter);
     m_particles_left->setUpdater(m_basic_updater);
     m_particles_right->setUpdater(m_basic_updater);
-}
-
-void PlayerShip::fixAngle()
-{
-    if (m_angle < -180.f)
-    {
-        m_angle = 180.f;
-    }
-    else if (m_angle > 180.f)
-    {
-        m_angle = -180.f;
-    }
 }
 
 float PlayerShip::getBoostCooldownFraction() const

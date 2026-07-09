@@ -7,17 +7,34 @@
 #include "Utils/Time.h"
 #include "Utils/Logging.h"
 
-GameWorld::GameWorld()
+#include "PostOffice.h"
+
+GameWorld::GameWorld(PostOffice &messenger)
+    : m_messenger(messenger)
 {
-    // registerSerializers();
 }
 
 void GameWorld::update(float dt)
 {
+    EntityId curr = m_entities.at(NULL_ENTITY).child;
+    while (curr != NULL_ENTITY)
+    {
+        Entity &entity = m_entities.at(curr);
+        entity.acc = {0.f};
+        curr = m_entities.at(curr).next;
+    }
 }
 
 void GameWorld::postUpdate(float dt)
 {
+    //! integrate positions
+    EntityId curr = m_entities.at(NULL_ENTITY).child;
+    while (curr != NULL_ENTITY)
+    {
+        Entity &entity = m_entities.at(curr);
+        entity.pos += entity.vel * dt;
+        curr = m_entities.at(curr).next;
+    }
 }
 
 EntityId GameWorld::insertEnqueue(EntityId parent_id)
@@ -25,7 +42,7 @@ EntityId GameWorld::insertEnqueue(EntityId parent_id)
     assert(false);
 }
 
-EntityId GameWorld::insert(EntityId parent_id)
+EntityId GameWorld::insertEntity(EntityId parent_id)
 {
     EntityId new_id = takeFromFreelist();
     Entity &parent = m_entities.at(parent_id);
@@ -65,11 +82,12 @@ void GameWorld::erase(EntityId id)
     next_sibling.prev = prev_sibling_id;
 
     //! remove it's children as well
-    std::queue<EntityId> to_remove;
+    std::deque<EntityId> to_remove;
+    to_remove.push_back(id);
     while (!to_remove.empty())
     {
         EntityId removed = to_remove.front();
-        to_remove.pop();
+        to_remove.pop_back();
 
         if (removed == NULL_ENTITY)
         {
@@ -78,12 +96,14 @@ void GameWorld::erase(EntityId id)
 
         EntityId curr = m_entities.at(removed).child;
         EntityId first_child = curr;
-        do
+        if (first_child != NULL_ENTITY)
         {
-            to_remove.push(curr);
-            curr = m_entities.at(curr).next;
-        } while (curr != first_child);
-
+            do
+            {
+                to_remove.push_back(curr);
+                curr = m_entities.at(curr).next;
+            } while (curr != first_child);
+        }
         putOnFreeList(removed);
     }
 }
@@ -113,6 +133,8 @@ EntityId GameWorld::getId(const Entity &entity) const
 void GameWorld::putOnFreeList(EntityId id)
 {
     m_entities.at(id).parent = NULL_ENTITY;
+    m_entities.at(id).child = NULL_ENTITY;
+    m_entities.at(id).prev= NULL_ENTITY;
     m_entities.at(id).next = m_freelist_head;
     m_freelist_head = id;
 }
@@ -129,19 +151,48 @@ EntityId GameWorld::takeFromFreelist()
     return new_id;
 }
 
-void GameWorld::addQueuedEntities()
+void GameWorld::insertQueuedEntities()
 {
+    auto add_queued_comps = [this](auto &...comps)
+    {
+        auto add_one = [&, this](auto &holder)
+        {
+            for (auto &[comp, id] : holder.to_insert)
+            {
+                using CompT = std::decay_t<decltype(comp)>;
+                holder.insert(comp, id);
+                m_messenger.send(ComponentInsertedEvent<CompT>{comp, id});
+            }
+            holder.to_insert.clear();
+        };
+        ((add_one(comps)), ...);
+    };
+    std::apply(add_queued_comps, m_components);
 }
+
 void GameWorld::eraseQueuedEntities()
 {
-    for(EntityId erased_id : m_to_erase)
+    for (EntityId erased_id : m_to_erase)
     {
         erase(erased_id);
-        auto erase_component = [erased_id](auto&... comps_holder)
+
+        auto erase_component = [erased_id, this](auto &...comps_holder)
         {
-            ((comps_holder.erase(erased_id)),...);
+            auto erase_one = [&, this](auto &holder)
+            {
+                if (holder.contains(erased_id))
+                {
+                    auto component = holder.get(erased_id);
+                    using CompT = std::decay_t<decltype(component)>;
+
+                    holder.erase(erased_id);
+                    m_messenger.send(ComponentErasedEvent<CompT>{component, erased_id});
+                }
+            };
+
+            (erase_one(comps_holder), ...);
         };
         std::apply(erase_component, m_components);
-
     }
+    m_to_erase.clear();
 }

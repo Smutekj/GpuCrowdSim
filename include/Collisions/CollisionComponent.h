@@ -20,6 +20,10 @@ struct CollisionComponent
     inline static constexpr std::size_t COUNT = 3000;
 
     CollisionComponent() = default;
+    ~CollisionComponent(){
+        static int x = 0;
+        x++;
+    }
     explicit CollisionComponent(ResolverType type);
     CollisionComponent(ResolverType type, std::size_t vert_count);
     CollisionComponent(ResolverType type, std::initializer_list<utils::Vector2f> verts);

@@ -1,20 +1,18 @@
 #pragma once
 
-#include "BVH.h"
-
 #include <vector>
-#include <unordered_set>
 
-#include "GameObject.h"
-#include "Collisions.h"
-
-#include "PostOffice.h"
-#include "Systems/System.h"
 #include "Renderer.h"
 
+#include "BVH.h"
+#include "Collisions.h"
+#include "PostOffice.h"
 #include "ObjectRegistry.h"
+#include "Systems/System.h"
 #include "Collisions/CollisionComponent.h"
+#include "Components.h"
 #include "ComponentHolder.h"
+#include "PostBoxI.h"
 
 struct RayCastResult
 {
@@ -54,8 +52,8 @@ namespace collisions
                         CompsHolder<CollisionComponent> &comps,
                         CompsHolder<PhysicsComponent> &p_comps);
 
-        void insertObject(GameObject &object);
-        void removeObject(GameObject &object);
+        void insertObject(const CollisionComponent& comp, EntityId id);
+        void removeObject(const CollisionComponent& comp, EntityId entity_id);
 
         void preUpdate(float dt, EntityArray &entities);
         void preUpdateMulti(float dt, EntityArray &entities);
@@ -97,9 +95,6 @@ namespace collisions
 
         std::vector<CollisionManifold> m_manifolds;
 
-        std::unordered_map<int, std::weak_ptr<GameObject>> m_objects;
-        // std::unordered_map<ObjectType, BoundingVolumeTree> m_object_type2tree;
-
         struct Resolver
         {
             ResolverType type1;
@@ -110,8 +105,11 @@ namespace collisions
         std::array<BoundingVolumeTree, (int)ResolverType::Count> m_resolver_trees;
 
         BoundingVolumeTree m_collision_tree;
+        
+        std::unique_ptr<PostBoxI> m_comp_inserted_listener;
+        std::unique_ptr<PostBoxI> m_comp_erased_listener;
     };
 
-    void bounceFromSecond(GameObject &obj1, GameObject &obj2, const CollisionData &c_data);
+    void bounceFromSecond(Entity &obj1, Entity &obj2, const CollisionData &c_data);
 
 } //! namespace collisions

@@ -19,7 +19,9 @@
 
 #include "SpriteSystem.h"
 #include "TargetSystem.h"
+#include "TimedEventSystem.h"
 #include "CollisionSystem.h"
+#include "MotionSystem.h"
 
 class GameWorld;
 
@@ -54,6 +56,8 @@ public:
     void initializeUI();
     void positionUI();
     void drawUI();
+    
+    EntityId createEnemy(GameObjectSpec spec);
 
 public:
     PostOffice &m_messenger;
@@ -95,9 +99,13 @@ public:
 
     std::tuple<
         SpriteSystem,
-        TargetSystem
-        >
+        TargetSystem,
+        MotionSystem,
+        TimedEventSystem>
         m_systems;
 
     collisions::CollisionSystem m_collision_system;
+    
+
+    std::vector<EntityId> m_enemy_ids;
 };

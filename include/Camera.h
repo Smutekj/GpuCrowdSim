@@ -7,7 +7,7 @@
 
 #include "Utils/Vector2.h"
 
-class GameObject;
+class Entity;
 class PostOffice;
 
 struct Camera
@@ -46,7 +46,7 @@ struct Camera
   void shake(utils::Vector2f amplitude, float period, float decay, float duration);
   View getView() const;
 
-  void setFolowee(GameObject *followee);
+  void setFolowee(Entity*followee);
 
 private:
   bool moveToTarget(float dt);
@@ -64,7 +64,7 @@ public:
   bool m_can_move_y = true;
 
 private:
-  GameObject *m_followee = nullptr;
+  Entity *m_followee = nullptr;
 
   float m_move_view_time = 0.;
   float m_move_view_duration = 5.;

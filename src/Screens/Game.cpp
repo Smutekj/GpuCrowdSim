@@ -16,8 +16,6 @@
 #include "Utils/IOUtils.h"
 #include "Utils/Logging.h"
 
-#include "Systems/SpriteSystem.h"
-#include "Systems/TargetSystem.h"
 #include "Bindings/Bridge.h"
 #include "Config.h"
 #include "MapGenerator.h"
@@ -25,16 +23,44 @@
 #include "Chunk.h"
 
 using namespace utils;
-
-struct RayCastResultTile
+Game::Game(Renderer &window,
+           KeyBindings &bindings,
+           Assets &assets,
+           PostOffice &messenger)
+    : m_messenger(messenger),
+      m_window(window),
+      m_key_binding(bindings),
+      m_world(messenger),
+      m_assets(assets),
+      m_camera({0.f, 0.f},
+               {1.f, 1.f},
+               m_messenger),
+      //   m_dev_ui(static_cast<Window &>(window.getTarget())),
+      m_player({}),
+      m_systems(
+          SpriteSystem{m_layers},
+          TargetSystem{},
+          MotionSystem{},
+          TimedEventSystem{messenger}),
+      m_collision_system(m_messenger,
+                         m_world.getComponents<CollisionComponent>(),
+                         m_world.getComponents<PhysicsComponent>())
 {
-    utils::Vector2f pos;
-    float distance;
-    TileType tile = TileType::None;
-    TileCoord coord;
-};
-void collideWithMap(const Map &map, utils::Vector2f &pos, utils::Vector2f &vel, utils::Vector2f size);
-RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vector2f dir, float max_distance);
+    SoundSystem::setMasterVolume(0.f);
+    LOGD("WINDOW SIZE %d : %d", window.getTargetSize().x, window.getTargetSize().y);
+    auto seed = time(NULL);
+    LOGI("Seed: %ld", seed);
+    srand(seed);
+    utils::seed(seed);
+
+    initializeLayers();
+    registerSystems();
+
+    //     m_dev_ui.addWindow("Player UI", std::make_shared<GameDevUI>(*this, *m_playerx));
+
+    initializeGameListeners();
+    restartGame();
+}
 
 void Game::initializeLayers()
 {
@@ -136,14 +162,10 @@ void Game::initializeLayers()
 
 void Game::initializeGameListeners()
 {
-    auto on_state_change = [this](const auto &events)
+    auto on_state_change = [this](const auto &event)
     {
-        if (events.empty())
-        {
-            return;
-        }
         LOGD("Received game state change event!");
-        ChangeGameStateEvent state = events.at(0);
+        ChangeGameStateEvent state = event;
         if (state == ChangeGameStateEvent::RestartObstacles)
         {
             restartGame();
@@ -163,42 +185,6 @@ void Game::initializeGameListeners()
     };
     m_game_state_listener =
         std::make_unique<PostBox<ChangeGameStateEvent>>(m_messenger, on_state_change);
-}
-
-Game::Game(Renderer &window,
-           KeyBindings &bindings,
-           Assets &assets,
-           PostOffice &messenger)
-    : m_messenger(messenger),
-      m_window(window),
-      m_key_binding(bindings),
-      m_assets(assets),
-      m_camera({0.f, 0.f},
-               {1.f, 1.f},
-               m_messenger),
-      //   m_dev_ui(static_cast<Window &>(window.getTarget())),
-      m_player(m_world, {}, 0),
-      m_systems(
-          {m_layers},
-          {}),
-      m_collision_system(m_messenger,
-                         m_world.getComponents<CollisionComponent>(),
-                         m_world.getComponents<PhysicsComponent>())
-{
-    SoundSystem::setMasterVolume(0.f);
-    LOGD("WINDOW SIZE %d : %d", window.getTargetSize().x, window.getTargetSize().y);
-    auto seed = time(NULL);
-    LOGI("Seed: %ld", seed);
-    srand(seed);
-    utils::seed(seed);
-
-    initializeLayers();
-    registerSystems();
-
-    //     m_dev_ui.addWindow("Player UI", std::make_shared<GameDevUI>(*this, *m_playerx));
-
-    initializeGameListeners();
-    restartGame();
 }
 
 void Game::restartGame()
@@ -345,7 +331,22 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_l)
         {
-            loadChunksAroundPlayer(m_player.getPosition(), m_camera.getView().getSize() * 2);
+            loadChunksAroundPlayer(m_player.pos, m_camera.getView().getSize() * 2);
+        }
+        if (key_sym == SDLK_k)
+        {
+            GameObjectSpec spec;
+            spec.pos = mouse_pos;
+            spec.size = {0.04};
+            m_enemy_ids.push_back(createEnemy(spec));
+        }
+        if (key_sym == SDLK_g)
+        {
+            for (EntityId ent_id : m_enemy_ids)
+            {
+                m_world.eraseEnqueue(ent_id);
+            }
+            m_enemy_ids.clear();
         }
     }
 }
@@ -369,41 +370,45 @@ void Game::update(float dt)
 
     m_camera.update(dt);
     m_player.update(dt);
-    collideWithMap(g_map, m_player.m_pos, m_player.m_vel, m_player.m_size);
-    m_player.integrate(dt);
+    collideWithMap(g_map, m_player.pos, m_player.vel, m_player.scale*2.f);
+    m_player.pos += m_player.vel * dt;
+    
 
+    m_world.update(dt);
     //! preupdate
     m_collision_system.preUpdate(dt, m_world.getEntities());
     auto preupdate_system = [dt, this](auto &...system)
     {
-        ((system.preUpdateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())),...);
+        ((system.preUpdateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())), ...);
     };
     std::apply(preupdate_system, m_systems);
 
-    //! update 
+    //! update
     m_collision_system.update(dt, m_world.getEntities());
     auto update_system = [dt, this](auto &...system)
     {
-        ((system.updateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())),...);
+        ((system.updateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())), ...);
     };
     std::apply(update_system, m_systems);
 
-    //! postupdate 
+    //! post update
     auto postupdate_system = [dt, this](auto &...system)
     {
-        ((system.postUpdateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())),...);
+        ((system.postUpdateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())), ...);
     };
-    std::apply(preupdate_system, m_systems);
+    std::apply(postupdate_system, m_systems);
     m_collision_system.postUpdate(dt, m_world.getEntities());
+    m_world.postUpdate(dt);
 
     m_scheduler.update(dt);
     m_messenger.distributeMessages();
 
+    m_world.insertQueuedEntities();
     m_world.eraseQueuedEntities();
 
     if (m_mining)
     {
-        RayCastResultTile cast = rayCastMap(g_map, m_player.m_pos, m_window.getMouseInWorld() - m_player.m_pos, 1);
+        RayCastResultTile cast = rayCastMap(g_map, m_player.pos, m_window.getMouseInWorld() - m_player.pos, 1);
         if (cast.coord != m_mined_tile_coord)
         {
             m_mined_tile_coord = cast.coord;
@@ -465,10 +470,10 @@ void Game::draw(Renderer &window)
               m_assets);
     Vec2 mouse_pos = m_window.getMouseInWorld();
 
-    RayCastResultTile cast = rayCastMap(g_map, m_player.m_pos, mouse_pos - m_player.m_pos, 1.f);
+    RayCastResultTile cast = rayCastMap(g_map, m_player.pos, mouse_pos - m_player.pos, 1.f);
     if (cast.tile != TileType::None)
     {
-        m_layers.getCanvas("UnitTop").drawLineBatched(m_player.m_pos, cast.pos, 0.02, Color{0, 1, 0, 1});
+        m_layers.getCanvas("UnitTop").drawLineBatched(m_player.pos, cast.pos, 0.02, Color{0, 1, 0, 1});
     }
 
     if (tileAt(mouse_pos).type != TileType::None)
@@ -613,163 +618,31 @@ void Game::activate()
     positionUI();
 }
 
-void collideWithChunk(const MapChunk &chunk,
-                      utils::Vector2f &pos,
-                      utils::Vector2f &vel,
-                      utils::Vector2f size)
+EntityId Game::createEnemy(GameObjectSpec spec)
 {
-    Rectf collider = {pos.x - size.x / 2.f, pos.y - size.y / 2.f, size.x, size.y};
-    for (int yi = 0; yi < CHUNK_SIZE; ++yi)
-    {
-        for (int xi = 0; xi < CHUNK_SIZE; ++xi)
-        {
-            if (chunk.tiles.at(yi * CHUNK_SIZE + xi).type == TileType::None)
-            {
-                continue;
-            }
+    EntityId new_id = m_world.insertEntity();
+    Entity &enemy = m_world.get(new_id);
 
-            Vec2 tile_center = chunk.lowerLeft() + Vec2{(xi + 0.5f) * TILE_DIM,
-                                                        (yi + 0.5f) * TILE_DIM};
+    enemy.pos = spec.pos;
+    enemy.vel = spec.vel;
+    enemy.scale = spec.size / 2.f;
 
-            Rectf tile_bounds = {tile_center.x - TILE_DIM / 2.f,
-                                 tile_center.y - TILE_DIM / 2.f,
-                                 TILE_DIM,
-                                 TILE_DIM};
-            if (!tile_bounds.intersects(collider))
-            {
-                continue;
-            }
-            // Vec2 overlap = {0.f};
-            // if (pos.x - size.x / 2.f > tile_center.x)
-            // {
-            //     overlap.x = pos.x - size.x / 2.f - (tile_center.x + TILE_SIZE / 2.f);
-            // }
-            // else if (pos.x + size.x / 2.f < tile_center.x)
-            // {
-            //     overlap.x = pos.x + size.x / 2.f - (tile_center.x - TILE_SIZE / 2.f);
-            // }
-            // if (pos.y - size.y / 2.f > tile_center.y)
-            // {
-            //     overlap.y = pos.y - size.y / 2.f - (tile_center.y + TILE_SIZE / 2.f);
-            // }
-            // else if (pos.y + size.y / 2.f < tile_center.y)
-            // {
-            //     overlap.y = pos.y + size.y / 2.f - (tile_center.y - TILE_SIZE / 2.f);
-            // }
+    SpriteComponent s_comp;
+    s_comp.p_canvas = m_layers.getCanvasP("Unit");
+    s_comp.sprite = m_assets.atlases.getSprite("PlayerShip1");
+    CollisionComponent c_comp;
+    c_comp.resolver = ResolverType::Player;
 
-            // if (std::abs(overlap.x) < std::abs(overlap.y))
-            // {
-            //     pos.x -= overlap.x * 1.1f;
-            //     vel.x = 0.f;
-            // }
-            // else
-            // {
-            //     pos.y -= overlap.y * 1.1f;
-            //     vel.y = 0.f;
-            // }
-            float dx = tile_center.x - pos.x;
-            float overlap_x = (TILE_DIM + size.x) * 0.5f - std::abs(dx);
+    TargetComponent t_comp;
+    t_comp.p_target = &m_player;
+    
+    MotionComponent m_comp;
+    m_comp.max_vel = 0.5;
 
-            float dy = tile_center.y - pos.y;
-            float overlap_y = (TILE_DIM + size.y) * 0.5f - std::abs(dy);
+    m_world.insertComponent(t_comp, new_id);
+    m_world.insertComponent(s_comp, new_id);
+    m_world.insertComponent(c_comp, new_id);
+    m_world.insertComponent(m_comp, new_id);
 
-            if (overlap_x <= 0 || overlap_y <= 0)
-            {
-                continue;
-            }
-
-            if (overlap_x < overlap_y)
-            {
-                pos.x += (dx > 0 ? -overlap_x : overlap_x);
-                if (vel.x * dx > 0.f)
-                {
-                    vel.x = 0;
-                }
-            }
-            else
-            {
-                pos.y += (dy > 0 ? -overlap_y : overlap_y);
-                if (vel.y * dy > 0.f)
-                {
-                    vel.y = 0;
-                }
-            }
-        }
-    }
-}
-
-void collideWithMap(const Map &map, utils::Vector2f &pos, utils::Vector2f &vel, utils::Vector2f size)
-{
-    Vec2 ll = pos - size / 2.f;
-    Vec2 ur = pos + size / 2.f;
-
-    ChunkCoord min_coord = chunkCoordAt(ll);
-    ChunkCoord max_coord = chunkCoordAt(ur);
-
-    for (int iy = min_coord.y; iy <= max_coord.y; ++iy)
-    {
-        for (int ix = min_coord.x; ix <= max_coord.x; ++ix)
-        {
-            MapChunk *p_chunk = getChunk(ChunkCoord{ix, iy});
-            if (p_chunk)
-            {
-                collideWithChunk(*p_chunk, pos, vel, size);
-            }
-        }
-    }
-}
-
-RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vector2f dir, float max_distance)
-{
-    RayCastResultTile result;
-    result.pos = start + dir * max_distance;
-    result.distance = max_distance;
-
-    int dx = 2 * (dir.x > 0.f) - 1;
-    int dy = 2 * (dir.y > 0.f) - 1;
-    int dtile_x = (dir.x > 0.f);
-    int dtile_y = (dir.y > 0.f);
-
-    if (!findChunkAt(start))
-    {
-        return result;
-    }
-
-    utils::Vector2f point = start;
-    dir /= utils::norm(dir);
-
-    int tile_x = tileCoordAt(start).x;
-    int tile_y = tileCoordAt(start).y;
-    TileType tile = g_map.tileAt({tile_x, tile_y}).type;
-
-    Vec2 pos = start;
-    float distance = 0.f;
-    while (distance < max_distance &&
-           tile == TileType::None)
-    {
-        Vec2 v_ur = TILE_DIM * Vec2{tile_x + dtile_x, tile_y + dtile_y} - pos - WORLD_CENTER;
-
-        bool goes_up = (dx * dy) * utils::cross(v_ur, dir) > 0.f;
-        if (goes_up)
-        {
-            pos.x += dir.x / dir.y * v_ur.y;
-            pos.y += v_ur.y;
-            tile_y += dy;
-        }
-        else
-        {
-            pos.x += v_ur.x;
-            pos.y += dir.y / dir.x * v_ur.x;
-            tile_x += dx;
-        }
-
-        tile = g_map.tileAt(TileCoord{tile_x, tile_y}).type;
-        distance = utils::dist(pos, start);
-    }
-    result.distance = distance;
-    result.tile = tile;
-    result.pos = pos;
-    result.coord = {tile_x, tile_y};
-
-    return result;
+    return new_id;
 }
