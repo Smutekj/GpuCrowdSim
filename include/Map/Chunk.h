@@ -5,12 +5,13 @@
 #include "Utils/Vector2.h"
 #include "Rect.h"
 
-#define TILE_SIZE 0.1
+#define CONFIG_TILE_DIM 0.125f 
 #define CHUNK_SIZE 32
 #define CHUNKS_IN_MAP_COUNT 7
 #define WORLD_CHUNK_COUNT 100
 
-inline constexpr float CHUNK_DIM = CHUNK_SIZE * TILE_SIZE;
+inline constexpr float TILE_DIM = CONFIG_TILE_DIM;
+inline constexpr float CHUNK_DIM = CHUNK_SIZE * TILE_DIM;
 inline constexpr float WORLD_DIM = CHUNK_DIM * WORLD_CHUNK_COUNT;
 inline constexpr utils::Vector2f WORLD_CENTER = {WORLD_DIM / 2.f, WORLD_DIM / 2.f};
 using ChunkCoord = utils::Vector2u;
@@ -108,8 +109,8 @@ extern Map g_map;
 
 constexpr TileCoord tileCoordAt(const utils::Vector2f &pos)
 {
-    return TileCoord{(int)std::floor((pos.x + WORLD_CENTER.x) / TILE_SIZE),
-                     (int)std::floor((pos.y + WORLD_CENTER.y) / TILE_SIZE)};
+    return TileCoord{(int)std::floor((pos.x + WORLD_CENTER.x) / TILE_DIM),
+                     (int)std::floor((pos.y + WORLD_CENTER.y) / TILE_DIM)};
 }
 constexpr ChunkCoord chunkCoordAt(const utils::Vector2f &pos)
 {
@@ -164,8 +165,8 @@ inline Tile tileAt(utils::Vector2f pos)
         return Tile{.type = TileType::None};
     }
     utils::Vector2f ll = p_chunk->lowerLeft();
-    int ix = std::floor((pos.x - ll.x) / TILE_SIZE);
-    int iy = std::floor((pos.y - ll.y) / TILE_SIZE);
+    int ix = std::floor((pos.x - ll.x) / TILE_DIM);
+    int iy = std::floor((pos.y - ll.y) / TILE_DIM);
     int tile_ind = iy * CHUNK_SIZE + ix;
     assert(tile_ind >= 0 && tile_ind < CHUNK_SIZE * CHUNK_SIZE);
     return p_chunk->tiles.at(tile_ind);

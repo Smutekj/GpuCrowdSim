@@ -1,23 +1,20 @@
 #pragma once
 
-#include "System.h"
 #include "Components.h"
+#include "System.h"
 
-#include "Renderer.h"
+class Renderer;
 
-//! TODO: what happens when a targeted entity dies? 
-class TargetSystem : public SystemI
+class TargetSystem : public SystemI<TargetSystem, TargetComponent>
 {
 public:
-    TargetSystem(utils::ContiguousColony<TargetComponent, int> &comps, EntityArray &entities);
+    TargetSystem() = default;
+    
+    void preUpdate(float dt, EntityArray &entities);
+    void postUpdate(float dt, EntityArray &entities);
+    void update(float dt, EntityArray &entities);
 
-    void preUpdate(float dt, EntityArray &entities) override;
-    void postUpdate(float dt, EntityArray &entities) override;
-    void update(float dt) override;
-
-    void draw(Renderer& canvas);
+    void draw(Renderer &canvas);
 
 private:
-    EntityArray& m_entities;
-    utils::ContiguousColony<TargetComponent, int> &m_components;
 };

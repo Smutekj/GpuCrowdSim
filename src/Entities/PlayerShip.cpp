@@ -259,14 +259,13 @@ void PlayerShip::update(float dt)
 
     if (m_fuel <= 0.0015f && m_playing)
     {
-        m_world->p_messenger->send(PlayerNoFuelEvent{});
+        // m_world->p_messenger->send(PlayerNoFuelEvent{});
     }
 }
 
 void PlayerShip::onCollisionWith(GameObject &obj, CollisionData &c_data)
 {
     GameObject::onCollisionWith(obj, c_data);
-    m_world->p_messenger->send(PlayerCollisionEvent{.id = obj.getId(), .type = obj.getType(), .resolver = c_data.other_type});
 }
 
 void PlayerShip::draw(LayersHolder &layers, Assets &assets)
@@ -456,11 +455,11 @@ void PlayerShip::updateBoost(float dt)
 void PlayerShip::changeHp(int change)
 {
     // m_world->m_systems.get<HealthComponent>(getId()).hp += change;
-    m_world->p_messenger->send(HealthChangedEvent{
-        .entity_id = getId(),
-        .old_hp = getHp() - change,
-        .new_hp = getHp(),
-    });
+    // m_world->p_messenger->send(HealthChangedEvent{
+    //     .entity_id = getId(),
+    //     .old_hp = getHp() - change,
+    //     .new_hp = getHp(),
+    // });
 }
 
 void PlayerShip::setHp(int value)
@@ -497,8 +496,8 @@ void PlayerShip::addFuel(float value)
     m_fuel += value;
     m_fuel = std::min(m_fuel, m_max_fuel);
 
-    m_world->p_messenger->send(FuelChangedEvent{
-        .new_ratio = m_fuel / m_max_fuel});
+    // m_world->p_messenger->send(FuelChangedEvent{
+    //     .new_ratio = m_fuel / m_max_fuel});
 }
 
 float PlayerShip::getMaxFuel() const

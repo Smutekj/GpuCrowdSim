@@ -177,8 +177,13 @@ Game::Game(Renderer &window,
                {1.f, 1.f},
                m_messenger),
       //   m_dev_ui(static_cast<Window &>(window.getTarget())),
-      m_world(messenger, assets, m_layers),
-      m_player(m_world, {}, 0)
+      m_player(m_world, {}, 0),
+      m_systems(
+          {m_layers},
+          {}),
+      m_collision_system(m_messenger,
+                         m_world.getComponents<CollisionComponent>(),
+                         m_world.getComponents<PhysicsComponent>())
 {
     SoundSystem::setMasterVolume(0.f);
     LOGD("WINDOW SIZE %d : %d", window.getTargetSize().x, window.getTargetSize().y);
@@ -191,8 +196,6 @@ Game::Game(Renderer &window,
     registerSystems();
 
     //     m_dev_ui.addWindow("Player UI", std::make_shared<GameDevUI>(*this, *m_playerx));
-
-    loadLevels();
 
     initializeGameListeners();
     restartGame();
@@ -218,15 +221,9 @@ void Game::restartGame()
     initializeUI();
 }
 
-void Game::loadLevels()
-{
-    std::filesystem::path config_file_path = std::string{RESOURCES_DIR} + "GameConfig.json";
-    nlohmann::json config_data = utils::loadJson(config_file_path.c_str());
-    g_game_config = deserialize<GameConfig>(config_data.at("infinite").at("levelsConfig"));
-}
-
 void Game::handleEvent(const SDL_Event &event)
 {
+    SDL_CaptureMouse(SDL_bool::SDL_FALSE);
     // if (m_dev_ui.handleEvent(event))
     // {
     //     return;
@@ -374,9 +371,35 @@ void Game::update(float dt)
     m_player.update(dt);
     collideWithMap(g_map, m_player.m_pos, m_player.m_vel, m_player.m_size);
     m_player.integrate(dt);
+
+    //! preupdate
+    m_collision_system.preUpdate(dt, m_world.getEntities());
+    auto preupdate_system = [dt, this](auto &...system)
+    {
+        ((system.preUpdateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())),...);
+    };
+    std::apply(preupdate_system, m_systems);
+
+    //! update 
+    m_collision_system.update(dt, m_world.getEntities());
+    auto update_system = [dt, this](auto &...system)
+    {
+        ((system.updateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())),...);
+    };
+    std::apply(update_system, m_systems);
+
+    //! postupdate 
+    auto postupdate_system = [dt, this](auto &...system)
+    {
+        ((system.postUpdateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())),...);
+    };
+    std::apply(preupdate_system, m_systems);
+    m_collision_system.postUpdate(dt, m_world.getEntities());
+
     m_scheduler.update(dt);
     m_messenger.distributeMessages();
-    m_world.postUpdate(dt);
+
+    m_world.eraseQueuedEntities();
 
     if (m_mining)
     {
@@ -451,12 +474,12 @@ void Game::draw(Renderer &window)
     if (tileAt(mouse_pos).type != TileType::None)
     {
         Vec2 tile_center = {
-            (std::floor(mouse_pos.x / TILE_SIZE) + 0.5f) * TILE_SIZE,
-            (std::floor(mouse_pos.y / TILE_SIZE) + 0.5f) * TILE_SIZE};
+            (std::floor(mouse_pos.x / TILE_DIM) + 0.5f) * TILE_DIM,
+            (std::floor(mouse_pos.y / TILE_DIM) + 0.5f) * TILE_DIM};
 
         RectangleSimple r;
         r.setPosition(tile_center);
-        r.setScale(TILE_SIZE, TILE_SIZE);
+        r.setScale(TILE_DIM, TILE_DIM);
         r.m_color = {0, 0.5, 0, 0.4};
         m_layers.getCanvas("UnitTop").drawRectangle(r);
     }
@@ -595,6 +618,7 @@ void collideWithChunk(const MapChunk &chunk,
                       utils::Vector2f &vel,
                       utils::Vector2f size)
 {
+    Rectf collider = {pos.x - size.x / 2.f, pos.y - size.y / 2.f, size.x, size.y};
     for (int yi = 0; yi < CHUNK_SIZE; ++yi)
     {
         for (int xi = 0; xi < CHUNK_SIZE; ++xi)
@@ -604,34 +628,71 @@ void collideWithChunk(const MapChunk &chunk,
                 continue;
             }
 
-            Vec2 tile_center = chunk.lowerLeft() + Vec2{(xi + 0.5f) * TILE_SIZE,
-                                                        (yi + 0.5f) * TILE_SIZE};
+            Vec2 tile_center = chunk.lowerLeft() + Vec2{(xi + 0.5f) * TILE_DIM,
+                                                        (yi + 0.5f) * TILE_DIM};
 
-            bool collides = std::abs(pos.x - tile_center.x) <= TILE_SIZE / 2.f &&
-                            std::abs(pos.y - tile_center.y) <= TILE_SIZE / 2.f;
-            if (!collides)
+            Rectf tile_bounds = {tile_center.x - TILE_DIM / 2.f,
+                                 tile_center.y - TILE_DIM / 2.f,
+                                 TILE_DIM,
+                                 TILE_DIM};
+            if (!tile_bounds.intersects(collider))
             {
                 continue;
             }
-            if (pos.x > tile_center.x && vel.x < 0.f)
+            // Vec2 overlap = {0.f};
+            // if (pos.x - size.x / 2.f > tile_center.x)
+            // {
+            //     overlap.x = pos.x - size.x / 2.f - (tile_center.x + TILE_SIZE / 2.f);
+            // }
+            // else if (pos.x + size.x / 2.f < tile_center.x)
+            // {
+            //     overlap.x = pos.x + size.x / 2.f - (tile_center.x - TILE_SIZE / 2.f);
+            // }
+            // if (pos.y - size.y / 2.f > tile_center.y)
+            // {
+            //     overlap.y = pos.y - size.y / 2.f - (tile_center.y + TILE_SIZE / 2.f);
+            // }
+            // else if (pos.y + size.y / 2.f < tile_center.y)
+            // {
+            //     overlap.y = pos.y + size.y / 2.f - (tile_center.y - TILE_SIZE / 2.f);
+            // }
+
+            // if (std::abs(overlap.x) < std::abs(overlap.y))
+            // {
+            //     pos.x -= overlap.x * 1.1f;
+            //     vel.x = 0.f;
+            // }
+            // else
+            // {
+            //     pos.y -= overlap.y * 1.1f;
+            //     vel.y = 0.f;
+            // }
+            float dx = tile_center.x - pos.x;
+            float overlap_x = (TILE_DIM + size.x) * 0.5f - std::abs(dx);
+
+            float dy = tile_center.y - pos.y;
+            float overlap_y = (TILE_DIM + size.y) * 0.5f - std::abs(dy);
+
+            if (overlap_x <= 0 || overlap_y <= 0)
             {
-                vel.x = 0.f;
-                // pos.x = tile_center.x + TILE_SIZE / 2.f;
+                continue;
             }
-            if (pos.x < tile_center.x && vel.x > 0.f)
+
+            if (overlap_x < overlap_y)
             {
-                vel.x = 0.f;
-                // pos.x = tile_center.x - TILE_SIZE / 2.f - 0.0001f;
+                pos.x += (dx > 0 ? -overlap_x : overlap_x);
+                if (vel.x * dx > 0.f)
+                {
+                    vel.x = 0;
+                }
             }
-            if (pos.y > tile_center.y && vel.y < 0.f)
+            else
             {
-                vel.y = 0.f;
-                // pos.y = tile_center.y + TILE_SIZE / 2.f;
-            }
-            if (pos.y < tile_center.y && vel.y > 0.f)
-            {
-                vel.y = 0.f;
-                // pos.y = tile_center.y - TILE_SIZE / 2.f;
+                pos.y += (dy > 0 ? -overlap_y : overlap_y);
+                if (vel.y * dy > 0.f)
+                {
+                    vel.y = 0;
+                }
             }
         }
     }
@@ -686,7 +747,7 @@ RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vecto
     while (distance < max_distance &&
            tile == TileType::None)
     {
-        Vec2 v_ur = TILE_SIZE * Vec2{tile_x + dtile_x, tile_y + dtile_y} - pos - WORLD_CENTER;
+        Vec2 v_ur = TILE_DIM * Vec2{tile_x + dtile_x, tile_y + dtile_y} - pos - WORLD_CENTER;
 
         bool goes_up = (dx * dy) * utils::cross(v_ur, dir) > 0.f;
         if (goes_up)

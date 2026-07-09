@@ -11,8 +11,8 @@ namespace collisions
 {
 
     CollisionSystem::CollisionSystem(PostOffice &messenger,
-                                     utils::ContiguousColony<CollisionComponent, int> &comps,
-                                     utils::ContiguousColony<PhysicsComponent, int> &p_comps)
+                                     CompsHolder<CollisionComponent> &comps,
+                                     CompsHolder<PhysicsComponent> &p_comps)
         : p_post_office(&messenger),
           m_components(comps),
           m_components_physics(p_comps)
@@ -51,19 +51,18 @@ namespace collisions
             }
         }
     }
-    void CollisionSystem::preUpdate(float dt, EntityArray &entities)
 
+    void CollisionSystem::preUpdate(float dt, EntityArray &entities)
     {
         auto tic = utils::timeNow();
 
-        auto &comps = m_components.data;
-        auto &comp_ids = m_components.data_ind2id;
+        auto comps = m_components.getSpan();
         for (std::size_t comp_id = 0; comp_id < comps.size(); ++comp_id)
         {
-            auto &comp = comps[comp_id];
-            comp.shape.setPosition(entities.at(comp_ids.at(comp_id)).pos);
-            comp.shape.setScale(entities.at(comp_ids.at(comp_id)).scale);
-            comp.shape.setRotation(utils::dir2angle(entities.at(comp_ids.at(comp_id)).orient));
+            auto &[comp, entity_id] = comps[comp_id];
+            comp.shape.setPosition(entities.at(entity_id).pos);
+            comp.shape.setScale(entities.at(entity_id).scale);
+            comp.shape.setRotation(utils::dir2angle(entities.at(entity_id).orient));
         }
 
         preUpdateMulti(dt, entities);
@@ -74,14 +73,11 @@ namespace collisions
     {
         auto tic = utils::timeNow();
 
-        auto &comps = m_components.data;
-        auto &comp_ids = m_components.data_ind2id;
-
+        auto comps = m_components.getSpan();
         for (std::size_t comp_id = 0; comp_id < comps.size(); ++comp_id)
         {
             //! update the tree if the entity moved outside of it's BoundingBox
-            auto &comp = comps[comp_id];
-            auto entity_ind = comp_ids.at(comp_id);
+            auto &[comp, entity_ind] = comps[comp_id];
 
             auto fitting_rect = comp.shape.getBoundingRect();
             auto big_bounding_rect = m_collision_tree.getObjectRect(entity_ind);
@@ -101,8 +97,7 @@ namespace collisions
         //! broad phase
         for (std::size_t comp_id = 0; comp_id < comps.size(); ++comp_id)
         {
-            auto &comp = comps[comp_id];
-            auto entity_ind = comp_ids.at(comp_id);
+            auto &[comp, entity_ind] = comps[comp_id];
 
             std::vector<int> close_entity_inds = m_collision_tree.findIntersectingLeavesObject(entity_ind);
 
@@ -135,14 +130,11 @@ namespace collisions
     {
         auto tic = utils::timeNow();
 
-        auto &comps = m_components.data;
-        auto &comp_ids = m_components.data_ind2id;
-
+        auto comps = m_components.getSpan();
         for (std::size_t comp_id = 0; comp_id < comps.size(); ++comp_id)
         {
             //! update the tree if the entity moved outside of it's BoundingBox
-            CollisionComponent &comp = comps[comp_id];
-            int entity_ind = comp_ids.at(comp_id);
+            auto &[comp, entity_ind] = comps[comp_id];
 
             BoundingVolumeTree &collision_tree = m_resolver_trees.at(comp.resolverId());
             AABB fitting_rect = comp.shape.getBoundingRect();
@@ -354,9 +346,10 @@ namespace collisions
 
     void CollisionSystem::draw(Renderer &canvas, EntityArray &entities)
     {
-        for (std::size_t comp_id = 0; comp_id < m_components.data.size(); comp_id++)
+        auto comps = m_components.getSpan();
+        for (std::size_t comp_id = 0; comp_id < comps.size(); comp_id++)
         {
-            drawComponent(m_components.data[comp_id], canvas);
+            drawComponent(comps[comp_id].comp, canvas);
         }
         for (auto &manifold : m_manifolds)
         {
@@ -785,13 +778,12 @@ namespace collisions
             }
         }
         //! integrate angular velocities
-        std::size_t comp_count = m_components_physics.size();
-        const auto &ent_ids = m_components_physics.data_ind2id;
-        const auto &comps = m_components_physics.data;
-        for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
+        const auto &comps = m_components_physics.getSpan();
+        for (std::size_t comp_id = 0; comp_id < comps.size(); ++comp_id)
         {
-            Entity &entity = entities.at(ent_ids[comp_id]);
-            entity.orient = utils::rotate(entity.orient, comps.at(comp_id).angle_vel * dt);
+            auto &[comp, entity_id] = comps[comp_id];
+            Entity &entity = entities.at(entity_id);
+            entity.orient = utils::rotate(entity.orient, comp.angle_vel * dt);
         }
     }
 
@@ -825,9 +817,11 @@ namespace collisions
         }
         m_collision_tree.applyOffset(offset);
 
-        for (CollisionComponent &c_comp : m_components.data)
+        auto comps = m_components.getSpan();
+        for (std::size_t comp_id = 0; comp_id < comps.size(); ++comp_id)
         {
-            c_comp.shape.setPosition(c_comp.shape.getPosition() + offset);
+            auto &[comp, _] = comps[comp_id];
+            comp.shape.setPosition(comp.shape.getPosition() + offset);
         }
     }
 

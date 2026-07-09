@@ -1,8 +1,11 @@
 #pragma once
 
+#include <tuple>
+
+#include "DrawLayer.h"
+
 #include "Commands.h"
 #include "GameWorld.h"
-#include "DrawLayer.h"
 #include "Camera.h"
 #include "Assets.h"
 #include "Screen.h"
@@ -14,6 +17,10 @@
 #include "PlayerShip.h"
 #include "Chunk.h"
 
+#include "SpriteSystem.h"
+#include "TargetSystem.h"
+#include "CollisionSystem.h"
+
 class GameWorld;
 
 class Game : public Screen
@@ -24,7 +31,6 @@ public:
          KeyBindings &bindings,
          Assets &assets,
          PostOffice &messenger);
-
 
     void update(float dt) override;
     void activate() override;
@@ -42,10 +48,8 @@ public:
     void registerSystems();
 
     void restartGame();
-    
-    void initializeGameListeners();
 
-    void loadLevels();
+    void initializeGameListeners();
 
     void initializeUI();
     void positionUI();
@@ -66,7 +70,6 @@ public:
     utils::Vector2f m_background_rect_pos;
     utils::Vector2f m_background_rect_size;
 
-
     std::filesystem::path m_segment_file = std::string{RESOURCES_DIR} + "Levels/segments.json";
 
     std::vector<std::unique_ptr<PostBoxI>> m_event_listeners;
@@ -81,13 +84,20 @@ public:
 
     float m_time_slow_factor = 1.f;
     Stats m_stats;
-    
+
     PlayerShip m_player;
     std::vector<Tile> m_tiles;
-    
+
     bool m_mining = false;
     TileCoord m_mined_tile_coord;
     TileType m_mined_tile = TileType::None;
     double m_mine_start_time = 0.f;
 
+    std::tuple<
+        SpriteSystem,
+        TargetSystem
+        >
+        m_systems;
+
+    collisions::CollisionSystem m_collision_system;
 };

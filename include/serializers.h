@@ -137,17 +137,6 @@ nlohmann::json &toJson(const DataType &value, const std::string &key_name, nlohm
     {
         data[key_name] = {value.pos_x, value.pos_y, value.width, value.height};
     }
-    else if constexpr (std::is_same_v<DataType, SpriteSpec>)
-    {
-        const auto &spec = static_cast<const SpriteSpec &>(value);
-        nlohmann::json spec_json = {};
-        toJson(spec.tex_rect, "tex_rect", spec_json);
-        toJson(spec.texture_id, "texture_id", spec_json);
-        toJson(spec.tex_size, "tex_size", spec_json);
-        toJson(spec.color, "color", spec_json);
-        toJson(spec.shader_id, "shader_id", spec_json);
-        data[key_name] = spec_json;
-    }
     else if constexpr (std::is_enum_v<DataType>)
     {
         if constexpr (boost::describe::has_describe_enumerators<DataType>::value)
@@ -163,12 +152,12 @@ nlohmann::json &toJson(const DataType &value, const std::string &key_name, nlohm
     return data;
 }
 
-int getValue(const nlohmann::json &data, const char *key, int default_value, int level, int max_level);
-float getValue(const nlohmann::json &data, const char *key, float default_value, int level, int max_level);
-float decodeValue(const std::string& code, std::size_t level, std::size_t max_level);
+int getValue(const nlohmann::json &data, const char *key);
+float getValueF(const nlohmann::json &data, const char *key);
+float decodeValue(const std::string& code);
 
 template <class DataType>
-void fromJson(DataType &value, const std::string &key_name, const nlohmann::json &data, int level, int max_level)
+void fromJson(DataType &value, const std::string &key_name, const nlohmann::json &data)
 {
     if (!data.contains(key_name))
     {
@@ -183,7 +172,7 @@ void fromJson(DataType &value, const std::string &key_name, const nlohmann::json
         }
         else if (data.at(key_name).is_string())
         {
-            value = decodeValue(data[key_name], level, max_level);
+            value = decodeValue(data[key_name]);
         }
     }
     else if constexpr (is_string<DataType>::value)
@@ -206,15 +195,6 @@ void fromJson(DataType &value, const std::string &key_name, const nlohmann::json
     {
         value = {data[key_name][0], data[key_name][1], data[key_name][2], data[key_name][3]};
     }
-    else if constexpr (std::is_same_v<DataType, SpriteSpec>)
-    {
-        auto &spec = static_cast<SpriteSpec &>(value);
-        fromJson(spec.tex_rect, "tex_rect", data[key_name], 0, 1);
-        fromJson(spec.texture_id, "texture_id", data[key_name], 0, 1);
-        fromJson(spec.tex_size, "tex_size", data[key_name], 0, 1);
-        fromJson(spec.color, "color", data[key_name], 0, 1);
-        fromJson(spec.shader_id, "shader_id", data[key_name], 0, 1);
-    }
     else if constexpr (std::is_enum_v<DataType>)
     {
         if constexpr (boost::describe::has_describe_enumerators<DataType>::value)
@@ -226,11 +206,6 @@ void fromJson(DataType &value, const std::string &key_name, const nlohmann::json
             value = static_cast<DataType>(data.value<int>(key_name, 0));
         }
     }
-}
-template <class DataType>
-void fromJson(DataType &value, const std::string &key_name, const nlohmann::json &data)
-{
-    fromJson(value, key_name, data, 0, 1);
 }
 
 template <class SpecType,
@@ -298,41 +273,6 @@ SpecType deserialize(const nlohmann::json &data)
     return spec;
 }
 
-template <class SpecType,
-          class SpecMembersD = boost::describe::describe_members<SpecType, boost::describe::mod_any_access | boost::describe::mod_inherited>>
-SpecType deserialize(const nlohmann::json &data, int level, int max_level)
-{
-    SpecType spec;
-    boost::mp11::mp_for_each<SpecMembersD>([&](auto spec_member)
-                                           {
-                                               if(!data.contains(spec_member.name))
-                                               {
-                                                return;
-                                               }
-                                                using MemberType = std::decay_t<decltype(spec.*spec_member.pointer)>;
-                                                if constexpr (boost::describe::has_describe_members<MemberType>::value)
-                                                {
-                                                    spec.*spec_member.pointer = deserialize<MemberType>(data[spec_member.name], level, max_level);
-                                                }
-                                                else if constexpr(is_instantiation_of<std::vector, MemberType>::value)
-                                                {
-                                                    using inner_type = get_inner_t<MemberType>;
-                                                     
-                                                    const auto& array_json = data[spec_member.name];
-                                                    assert(data[spec_member.name].is_array());
-
-                                                    std::vector<inner_type>& vector_values = spec.*spec_member.pointer;
-                                                    for(auto& el_json : array_json)
-                                                    {
-                                                        vector_values.emplace_back(deserialize<inner_type>(el_json), level, max_level);
-                                                    }
-                                                }
-                                                else
-                                                {
-                                                    fromJson(spec.*spec_member.pointer, spec_member.name, data, level, max_level);                                                
-                                                } });
-    return spec;
-}
 /*
 #include <any>
 #include <typeindex>

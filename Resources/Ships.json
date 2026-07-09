@@ -6,8 +6,8 @@
       "price": 0,
       "data": {
         "speed": {
-          "min": 1.0,
-          "max": 2.0,
+          "min": 0.6,
+          "max": 0.6,
           "maxLevel": 5
         },
         "turn": {

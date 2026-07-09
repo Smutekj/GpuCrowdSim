@@ -14,14 +14,8 @@
 
 #include "ObjectRegistry.h"
 #include "Collisions/CollisionComponent.h"
+#include "ComponentHolder.h"
 
-struct PhysicsComponent
-{
-    float mass = 1.f;
-    float moment_of_inertia = 1.f;
-    float angle_vel = 0.f;
-    Vec2 vel;
-};
 struct RayCastResult
 {
     int entity_id = -1;
@@ -51,22 +45,24 @@ namespace collisions
         }
     };
 
-    using CollisionCallbackT = std::function<void(Entity&, Entity&, CollisionData)>;
-    class CollisionSystem : public SystemI
+    using CollisionCallbackT = std::function<void(Entity &, Entity &, CollisionData)>;
+    class CollisionSystem
     {
 
     public:
-        CollisionSystem(PostOffice &m_messenger, utils::ContiguousColony<CollisionComponent, int> &comps, utils::ContiguousColony<PhysicsComponent, int> &p_comps);
+        CollisionSystem(PostOffice &m_messenger,
+                        CompsHolder<CollisionComponent> &comps,
+                        CompsHolder<PhysicsComponent> &p_comps);
 
         void insertObject(GameObject &object);
         void removeObject(GameObject &object);
 
-        void preUpdate(float dt, EntityArray &entities) override;
+        void preUpdate(float dt, EntityArray &entities);
         void preUpdateMulti(float dt, EntityArray &entities);
         void preUpdateSingle(float dt, EntityArray &entities);
-        void update(float dt) override {}
-        void postUpdate(float dt, EntityArray &entities) override;
-        
+        void update(float dt, EntityArray &entities) {}
+        void postUpdate(float dt, EntityArray &entities);
+
         void applyOffset(utils::Vector2f offset);
 
         void draw(Renderer &canvas, EntityArray &entities);
@@ -76,10 +72,10 @@ namespace collisions
         std::vector<CollisionComponent *> findIntersections(std::vector<ResolverType> types, ConvexPolygon collision_body);
         std::vector<int> findIntersectionsEntities(std::vector<ResolverType> types, ConvexPolygon collision_body);
         RayCastResult findClosestIntesection(ResolverType type,
-                                                   utils::Vector2f at,
-                                                   utils::Vector2f dir,
-                                                   float max_distance,
-                                                   std::function<bool(CollisionComponent&, int)> filter = nullptr);
+                                             utils::Vector2f at,
+                                             utils::Vector2f dir,
+                                             float max_distance,
+                                             std::function<bool(CollisionComponent &, int)> filter = nullptr);
 
     private:
         void narrowPhase(const std::vector<std::pair<int, int>> &colliding_pairs,
@@ -96,8 +92,9 @@ namespace collisions
         PostOffice *p_post_office;
         std::unordered_map<std::pair<int, int>, CollisionCallbackT, pair_hash> m_registered_resolvers;
 
-        utils::ContiguousColony<CollisionComponent, int> &m_components;
-        utils::ContiguousColony<PhysicsComponent, int> &m_components_physics;
+        CompsHolder<CollisionComponent> &m_components;
+        CompsHolder<PhysicsComponent> &m_components_physics;
+
         std::vector<CollisionManifold> m_manifolds;
 
         std::unordered_map<int, std::weak_ptr<GameObject>> m_objects;
@@ -114,7 +111,7 @@ namespace collisions
 
         BoundingVolumeTree m_collision_tree;
     };
-    
-    void bounceFromSecond(GameObject &obj1, GameObject &obj2, const CollisionData& c_data);
+
+    void bounceFromSecond(GameObject &obj1, GameObject &obj2, const CollisionData &c_data);
 
 } //! namespace collisions

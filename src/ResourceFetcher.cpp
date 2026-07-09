@@ -132,6 +132,8 @@ void FontFetcher::initializeImpl(const unsigned char *data, std::size_t num_byte
     json_fetcher->doFetch();
 }
 
+BOOST_DESCRIBE_STRUCT(TextureOptions, (), (wrap_x, wrap_y));
+
 TextureFetcher::TextureFetcher(nlohmann::json meta_data, Assets &assets, bool local)
     : ResourceFetcher(meta_data, assets, 1, local) {}
 

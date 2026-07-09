@@ -7,26 +7,10 @@
 #include "Utils/Time.h"
 #include "Utils/Logging.h"
 
-
-// template <class... EntityTypes>
-// std::vector<std::unique_ptr<FactoryBase>> createFactories(GameWorld &world)
-// {
-//     std::vector<std::unique_ptr<FactoryBase>> factories(static_cast<int>(TypeId::Count));
-//     ((factories.at(getTypeIndex<EntityTypes>()) = std::make_unique<EntityFactory2<EntityTypes>>(
-//           world)),
-//      ...);
-//     return factories;
-// }
-
-GameWorld::GameWorld(PostOffice &messenger, Assets &assets, LayersHolder &layers)
-    : p_messenger(&messenger),
-      assets(assets),
-      layers(layers)
+GameWorld::GameWorld()
 {
     // registerSerializers();
 }
-
-
 
 void GameWorld::update(float dt)
 {
@@ -34,4 +18,130 @@ void GameWorld::update(float dt)
 
 void GameWorld::postUpdate(float dt)
 {
+}
+
+EntityId GameWorld::insertEnqueue(EntityId parent_id)
+{
+    assert(false);
+}
+
+EntityId GameWorld::insert(EntityId parent_id)
+{
+    EntityId new_id = takeFromFreelist();
+    Entity &parent = m_entities.at(parent_id);
+    EntityId first_child_id = parent.child;
+    Entity &first_child = m_entities.at(first_child_id);
+    Entity &last_child = m_entities.at(first_child.prev);
+    Entity &new_entity = m_entities.at(new_id);
+
+    parent.child = new_id;
+    new_entity.next = first_child_id;
+    new_entity.parent = parent_id;
+    new_entity.prev = first_child.prev;
+    first_child.prev = new_id;
+
+    return new_id;
+}
+void GameWorld::eraseEnqueue(EntityId id)
+{
+    m_to_erase.push_back(id);
+}
+void GameWorld::erase(EntityId id)
+{
+    Entity &removed_entity = m_entities.at(id);
+    Entity &parent = m_entities.at(removed_entity.parent);
+    EntityId first_child_id = parent.child;
+    Entity &first_child = m_entities.at(first_child_id);
+    EntityId next_sibling_id = removed_entity.next;
+    EntityId prev_sibling_id = removed_entity.prev;
+    Entity &next_sibling = m_entities.at(next_sibling_id);
+    Entity &prev_sibling = m_entities.at(prev_sibling_id);
+
+    if (id == first_child_id)
+    {
+        parent.child = next_sibling_id;
+    }
+    prev_sibling.next = next_sibling_id;
+    next_sibling.prev = prev_sibling_id;
+
+    //! remove it's children as well
+    std::queue<EntityId> to_remove;
+    while (!to_remove.empty())
+    {
+        EntityId removed = to_remove.front();
+        to_remove.pop();
+
+        if (removed == NULL_ENTITY)
+        {
+            continue;
+        }
+
+        EntityId curr = m_entities.at(removed).child;
+        EntityId first_child = curr;
+        do
+        {
+            to_remove.push(curr);
+            curr = m_entities.at(curr).next;
+        } while (curr != first_child);
+
+        putOnFreeList(removed);
+    }
+}
+
+EntityArray &GameWorld::getEntities()
+{
+    return m_entities;
+}
+
+Entity &GameWorld::get(EntityId id)
+{
+    return m_entities.at(id);
+}
+
+const Entity &GameWorld::get(EntityId id) const
+{
+    return m_entities.at(id);
+}
+
+EntityId GameWorld::getId(const Entity &entity) const
+{
+    EntityId id = (&entity - m_entities.data());
+    id = std::min(id, NULL_ENTITY);
+    return id;
+}
+
+void GameWorld::putOnFreeList(EntityId id)
+{
+    m_entities.at(id).parent = NULL_ENTITY;
+    m_entities.at(id).next = m_freelist_head;
+    m_freelist_head = id;
+}
+
+EntityId GameWorld::takeFromFreelist()
+{
+    EntityId new_id = m_freelist_head;
+    if (new_id == NULL_ENTITY)
+    {
+        m_max_entity_count++;
+        return m_max_entity_count - 1;
+    }
+    m_freelist_head = m_entities.at(m_freelist_head).next;
+    return new_id;
+}
+
+void GameWorld::addQueuedEntities()
+{
+}
+void GameWorld::eraseQueuedEntities()
+{
+    for(EntityId erased_id : m_to_erase)
+    {
+        erase(erased_id);
+        auto erase_component = [erased_id](auto&... comps_holder)
+        {
+            ((comps_holder.erase(erased_id)),...);
+        };
+        std::apply(erase_component, m_components);
+
+    }
 }

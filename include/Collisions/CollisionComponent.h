@@ -17,6 +17,8 @@ enum class ResolverType : uint32_t
 
 struct CollisionComponent
 {
+    inline static constexpr std::size_t COUNT = 3000;
+
     CollisionComponent() = default;
     explicit CollisionComponent(ResolverType type);
     CollisionComponent(ResolverType type, std::size_t vert_count);
@@ -37,7 +39,7 @@ struct CollisionComponent
     ObjectType type;
 
     ResolverType resolver;
-    
+
     AABB bounding_rect_bvh;
 
     std::function<void(int, ObjectType)> on_collision = [](auto, auto) {};
@@ -50,4 +52,14 @@ struct CollisionData
     utils::Vector2f contact_point = {0, 0};
     ResolverType other_type;
     bool belongs_to_a = true;
+};
+
+struct PhysicsComponent
+{
+    inline static constexpr std::size_t COUNT = 3000;
+
+    float mass = 1.f;
+    float moment_of_inertia = 1.f;
+    float angle_vel = 0.f;
+    utils::Vector2f vel;
 };

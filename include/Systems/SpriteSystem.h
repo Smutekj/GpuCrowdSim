@@ -1,20 +1,23 @@
 #pragma once
 
-#include "System.h"
+#include <span>
+#include <tuple>
+
 #include "Components.h"
+#include "ComponentHolder.h"
+#include "System.h"
+
 class LayersHolder;
 
-
-class SpriteSystem : public SystemI
+class SpriteSystem : public SystemI<SpriteSystem, SpriteComponent>
 {
 public:
-    SpriteSystem(utils::ContiguousColony<SpriteComponent, int> &comps, LayersHolder& layers);
+    SpriteSystem(LayersHolder &layers);
 
-    void preUpdate(float dt, EntityArray &entities) override;
-    void postUpdate(float dt, EntityArray &entities) override;
-    void update(float dt) override;
+    void preUpdate(float dt, EntityArray &entities);
+    void postUpdate(float dt, EntityArray &entities);
+    void update(float dt, EntityArray &entities);
 
 private:
-    utils::ContiguousColony<SpriteComponent, int> &m_components;
-    LayersHolder& m_layers;
+    LayersHolder &m_layers;
 };
