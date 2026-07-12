@@ -93,10 +93,10 @@ char const *enumToString(EnumType e)
 }
 
 template <class EnumType>
-EnumType stringToEnum(const std::string &name)
+EnumType stringToEnum(const std::string &name, EnumType default_value)
 {
     bool found = false;
-    EnumType r = {};
+    EnumType r = default_value ;
     boost::mp11::mp_for_each<boost::describe::describe_enumerators<EnumType>>([&](auto D)
                                                                               {
                                                                            if (!found && std::strcmp(D.name, name.c_str()) == 0)
@@ -104,11 +104,13 @@ EnumType stringToEnum(const std::string &name)
                                                                                found = true;
                                                                                r = D.value;
                                                                            } });
-    if (found)
-    {
-        return r;
-    }
-    throw_invalid_name(name.c_str(), typeid(EnumType).name());
+    return r;
+}
+template <class EnumType>
+EnumType stringToEnum(const std::string &name)
+{
+    EnumType r;
+    return stringToEnum(name, r);
 }
 
 template <class DataType>

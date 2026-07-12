@@ -272,15 +272,9 @@ struct Campaign
 
 void loadPlayerState(const nlohmann::json &ship_data, const nlohmann::json &player_data);
 
-#define DESCRIBED_ENUM(EnumName, FirstElement, ...) \
-    enum class EnumName : uint8_t                   \
-    {                                               \
-        FirstElement = 0,                           \
-        __VA_ARGS__                                 \
-    };                                              \
-    BOOST_DESCRIBE_ENUM(EnumName, FirstElement, __VA_ARGS__);
 
 DESCRIBED_ENUM(AbilityType,
+                uint8_t,
                Rocket,
                Boost,
                Bomb,
@@ -300,20 +294,6 @@ struct AbilityEntry
     PriceCalculator price = nullptr;
 };
 
-template <class EnumType>
-inline EnumType stringToEnum(const std::string &name, EnumType default_value)
-{
-    bool found = false;
-    EnumType value = default_value;
-    boost::mp11::mp_for_each<
-        boost::describe::describe_enumerators<EnumType>>([&](auto D)
-                                                         {
-        if (!found && std::strcmp(D.name, name.c_str()) == 0) {
-            found = true;
-            value = D.value;
-        } });
-    return value;
-}
 
 extern std::array<AbilityEntry, (int)AbilityType::Count> g_abilities;
 extern ShipRegistry g_ships;

@@ -187,6 +187,10 @@
     }
   },
   "Atlas": {
+    "TileSet": {
+      "path": "Textures/Atlases/Tiles.png",
+      "json_path": "Textures/Atlases/Tiles.json"
+    },
     "BlueExplosion": {
       "path": "Textures/Animations/BlueExplosion.png",
       "json_path": "Textures/Animations/BlueExplosion.json"

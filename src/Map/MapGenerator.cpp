@@ -24,6 +24,32 @@ std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord, float cave_size)
             }
         }
     }
+    open_simplex_noise(utils::randi(10000), &ctx);
+    for (int xi = 0; xi < CHUNK_SIZE; ++xi)
+    {
+        for (int yi = 0; yi < CHUNK_SIZE; ++yi)
+        {
+            int tile_id = yi * CHUNK_SIZE + xi;
+            float value = open_simplex_noise2(ctx, (double)xi * TILE_DIM / (cave_size), (double)yi * TILE_DIM / (cave_size));
+            if (value > 0.7 && chunk.tiles.at(tile_id).type != TileType::None)
+            {
+                chunk.tiles.at(yi * CHUNK_SIZE + xi).type = TileType::Gold;
+            }
+        }
+    }
+    open_simplex_noise(utils::randi(10000), &ctx);
+    for (int xi = 0; xi < CHUNK_SIZE; ++xi)
+    {
+        for (int yi = 0; yi < CHUNK_SIZE; ++yi)
+        {
+            int tile_id = yi * CHUNK_SIZE + xi;
+            float value = open_simplex_noise2(ctx, (double)xi * TILE_DIM / (cave_size), (double)yi * TILE_DIM / (cave_size));
+            if (value > 0.8 && chunk.tiles.at(tile_id).type != TileType::None)
+            {
+                chunk.tiles.at(yi * CHUNK_SIZE + xi).type = TileType::Uranium;
+            }
+        }
+    }
     return {chunk, info};
 }
 

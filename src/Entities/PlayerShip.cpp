@@ -4,6 +4,7 @@
 #include "GameWorld.h"
 #include "Logging.h"
 #include "SoundSystem.h"
+#include "serializers.h"
 
 #include "Utils/RandomTools.h"
 #include "Bindings/Bridge.h"

@@ -7,7 +7,7 @@ class Assets;
 
 namespace render
 {
-   void init();
+   void init(Assets& assets);
    void deinit();
 
    void renderMap(const Map &map,

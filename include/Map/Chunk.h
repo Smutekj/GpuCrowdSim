@@ -4,8 +4,9 @@
 
 #include "Utils/Vector2.h"
 #include "Rect.h"
+#include "Settings.h"
 
-#define CONFIG_TILE_DIM 0.0625f 
+#define CONFIG_TILE_DIM 0.0625f
 #define CHUNK_SIZE 32
 #define CHUNKS_IN_MAP_COUNT 7
 #define WORLD_CHUNK_COUNT 100
@@ -27,15 +28,14 @@ enum class TileDir : int
     Count
 };
 
-enum class TileType : int
-{
-    None = 0,
-    Rock,
-    Uranium,
-    Plutonium,
-    Gold,
-    Count,
-};
+
+DESCRIBED_ENUM(TileType, int,
+               None,
+               Rock,
+               Uranium,
+               Platinum,
+               Gold,
+               Count)
 
 struct Tile
 {
@@ -93,7 +93,6 @@ struct ChunkInfo
         Rectf chunk_bounds = {ll.x, ll.y, CHUNK_DIM, CHUNK_DIM};
         return chunk_bounds.intersects(query);
     }
-
 };
 
 struct Map
@@ -173,16 +172,20 @@ inline Tile tileAt(utils::Vector2f pos)
 {
 
     ChunkId id = g_map.chunkIdAt(tileCoordAt(pos));
-    if (id >= CHUNKS_IN_MAP_COUNT*CHUNKS_IN_MAP_COUNT)
+    if (id >= CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT)
     {
         return Tile{.type = TileType::None};
     }
-    ChunkInfo& chunk_info = g_map.chunks_info.at(id);
+    ChunkInfo &chunk_info = g_map.chunks_info.at(id);
     utils::Vector2f ll = chunk_info.lowerLeft();
     int ix = std::floor((pos.x - ll.x) / TILE_DIM);
     int iy = std::floor((pos.y - ll.y) / TILE_DIM);
     int tile_ind = iy * CHUNK_SIZE + ix;
     assert(tile_ind >= 0 && tile_ind < CHUNK_SIZE * CHUNK_SIZE);
+    if (tile_ind < 0 || tile_ind >= CHUNK_SIZE * CHUNK_SIZE)
+    {
+        return Tile{.type = TileType::None};
+    }
     return g_map.chunks.at(id).tiles.at(tile_ind);
 }
 

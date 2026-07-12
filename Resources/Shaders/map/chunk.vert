@@ -1,4 +1,4 @@
-#version 460 core
+#version 460 
 
 precision highp float;
 
@@ -10,8 +10,17 @@ struct Tile {
     int dir;
 };
 
-layout(std430, binding = 2) buffer s_map {
+struct TexRect {
+    vec2 pos;
+    vec2 size;
+};
+
+layout(std430, binding = 2) buffer Map {
 Tile chunks[];
+};
+
+layout(std140, binding = 3) uniform TileRects {
+TexRect tile_atlas[5];
 };
 
 struct Neighbours {
@@ -24,16 +33,17 @@ int left;
 // //! instance attributes
 // layout(location = 2) in vec2 a_tile_coord;
 
-out highp vec2 v_tex_coord;
+out vec2 v_tex_coord;
 out vec2 v_uv;
 out int v_tile;
 out Neighbours v_neighbours;
 
 uniform mat4 u_view_projection;
-uniform float u_tile_size;
+uniform float u_tile_dim;
 uniform int u_chunk_size;
 uniform ivec2 u_lower_left_chunk_coord;
 uniform int u_chunks_in_map_count;
+uniform vec2 u_origin;
 
 uniform ivec2 u_chunk_coord;
 
@@ -64,18 +74,15 @@ return first_tile_id + offset;
 void main() {
 
 ivec2 chunk_tile_ll = ivec2(u_chunk_coord.x * u_chunk_size, u_chunk_coord.y * u_chunk_size);
-vec2 chunk_ll = vec2(float(chunk_tile_ll.x) * u_tile_size, float(chunk_tile_ll.y) * u_tile_size);
+vec2 chunk_ll = vec2(float(chunk_tile_ll.x) * u_tile_dim, float(chunk_tile_ll.y) * u_tile_dim);
 
 //! tile coord inside a chunk
 ivec2 tile_coord_offset = ivec2(mod(gl_InstanceID, u_chunk_size), gl_InstanceID / u_chunk_size);
 ivec2 tile_coord = chunk_tile_ll + tile_coord_offset;
-vec2 tile_pos = vec2(float(tile_coord.x) * u_tile_size, float(tile_coord.y) * u_tile_size);
+vec2 tile_pos = vec2(float(tile_coord.x) * u_tile_dim, float(tile_coord.y) * u_tile_dim);
 
-vec2 pos = a_position * u_tile_size + tile_pos;
-gl_Position = u_view_projection * vec4(pos, 0., 1.0);
-
-v_tex_coord = vec2(a_tex_pos);
-v_uv = a_tex_pos;
+vec2 pos = a_position * u_tile_dim + tile_pos;
+gl_Position = u_view_projection * vec4(pos - u_origin, 0., 1.0);
 
 //! determine neighbourhood
 ivec2 up_coord = ivec2(tile_coord.x, tile_coord.y + 1);
@@ -96,5 +103,11 @@ neig.left = int(chunks[left_id].id != 0);
 v_neighbours = neig;
 
 int id = mapIdFromTileCoord(tile_coord);
-v_tile = int(chunks[id].id != 0);
+int tile_set_id = chunks[id].id;
+v_tile = tile_set_id;
+
+vec2 tex_rect_pos = tile_atlas[tile_set_id].pos;
+vec2 tex_rect_size = tile_atlas[tile_set_id].size;
+v_tex_coord = vec2(tex_rect_pos.x + tex_rect_size.x * a_position.x, tex_rect_pos.y + tex_rect_size.y * (1. - a_position.y));
+v_uv = a_position;
 }
