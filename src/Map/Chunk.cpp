@@ -26,9 +26,6 @@ bool loadChunk(ChunkCoord chunk_coord, MapChunk &chunk)
     std::ifstream file(chunk_path, std::ios::binary);
     file.read((char *)chunk.tiles.data(), sizeof(chunk.tiles));
 
-    chunk.state = ChunkState::Loaded;
-    chunk.coords = chunk_coord;
-
     return true;
 }
 
@@ -46,16 +43,23 @@ void loadChunksAroundPlayer(utils::Vector2f player_pos, utils::Vector2f distance
         for (int xi = 0; xi < CHUNKS_IN_MAP_COUNT; ++xi)
         {
             MapChunk &chunk = g_map.chunks.at(yi * CHUNKS_IN_MAP_COUNT + xi);
-            loadChunk(g_map.lower_left_coord + ChunkCoord{xi, yi}, chunk);
+            ChunkInfo &info = g_map.chunks_info.at(yi * CHUNKS_IN_MAP_COUNT + xi);
+            ChunkCoord coord = g_map.lower_left_coord + ChunkCoord{xi, yi};
+            assert(loadChunk(coord, chunk));
+
+            info.coords = coord;
+            info.state = ChunkState::Loaded;
         }
     }
 }
 
-void saveChunk(const MapChunk &chunk)
+void saveChunk(const MapChunk &chunk, ChunkCoord coord)
 {
-    std::filesystem::path chunk_path = chunkPath(chunk.coords);
+    std::filesystem::path chunk_path = chunkPath(coord);
 
     std::ofstream file(chunk_path, std::ios::binary);
     file.write((const char *)chunk.tiles.data(), sizeof(chunk.tiles));
     file.flush();
 }
+
+std::array<Tile, HEX_COUNT * HEX_COUNT> g_hex_tiles;

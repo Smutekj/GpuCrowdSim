@@ -2,8 +2,10 @@
 
 #include "Chunk.h"
 
-MapChunk generateCave(ChunkCoord coord, float cave_size);
+std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord, float cave_size);
 void generateWorld();
+void smoothWorld();
+void generateHexWorld(float cave_size);
 
 struct RayCastResultTile
 {

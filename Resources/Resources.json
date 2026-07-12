@@ -16,8 +16,8 @@
     },
     "Meteor": {
       "options": {
-        "wrap_x": 0,
-        "wrap_y": 0
+        "wrap_x": 1,
+        "wrap_y": 1
       },
       "path": "Textures/Meteor.png"
     },

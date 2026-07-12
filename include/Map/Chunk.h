@@ -5,7 +5,7 @@
 #include "Utils/Vector2.h"
 #include "Rect.h"
 
-#define CONFIG_TILE_DIM 0.125f 
+#define CONFIG_TILE_DIM 0.0625f 
 #define CHUNK_SIZE 32
 #define CHUNKS_IN_MAP_COUNT 7
 #define WORLD_CHUNK_COUNT 100
@@ -17,12 +17,17 @@ inline constexpr utils::Vector2f WORLD_CENTER = {WORLD_DIM / 2.f, WORLD_DIM / 2.
 using ChunkCoord = utils::Vector2u;
 using TileCoord = utils::Vector2u;
 
-enum class TileDir
+enum class TileDir : int
 {
-
+    Center = 0,
+    UpRight,
+    DownRight,
+    DownLeft,
+    UpLeft,
+    Count
 };
 
-enum class TileType
+enum class TileType : int
 {
     None = 0,
     Rock,
@@ -36,6 +41,7 @@ struct Tile
 {
     static constexpr float SIZE = 20;
     TileType type = TileType::None;
+    TileDir dir = TileDir::Center;
 };
 
 enum class ChunkState
@@ -47,9 +53,14 @@ enum class ChunkState
 };
 
 using ChunkId = int;
+static inline constexpr ChunkId NULL_CHUNK_ID = std::numeric_limits<ChunkId>::max();
 struct MapChunk
 {
     std::array<Tile, CHUNK_SIZE * CHUNK_SIZE> tiles;
+};
+
+struct ChunkInfo
+{
 
     ChunkCoord coords;
 
@@ -59,7 +70,6 @@ struct MapChunk
     ChunkId right;
     ChunkId top;
     ChunkId bot;
-
     utils::Vector2f center() const
     {
         return {(coords.x + 0.5f) * CHUNK_DIM - WORLD_CENTER.x,
@@ -83,18 +93,21 @@ struct MapChunk
         Rectf chunk_bounds = {ll.x, ll.y, CHUNK_DIM, CHUNK_DIM};
         return chunk_bounds.intersects(query);
     }
+
 };
 
 struct Map
 {
     std::array<MapChunk, CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT> chunks;
+    std::array<ChunkInfo, CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT> chunks_info;
     ChunkCoord lower_left_coord;
 
     Tile &tileAt(TileCoord coord)
     {
         MapChunk &chunk = chunks.at(chunkIdAt(coord));
-        int x = coord.x - chunk.coords.x * CHUNK_SIZE;
-        int y = coord.y - chunk.coords.y * CHUNK_SIZE;
+        ChunkInfo info = chunks_info.at(chunkIdAt(coord));
+        int x = coord.x - info.coords.x * CHUNK_SIZE;
+        int y = coord.y - info.coords.y * CHUNK_SIZE;
         return chunk.tiles.at(x + y * CHUNK_SIZE);
     }
 
@@ -127,26 +140,26 @@ inline MapChunk *findChunkAt(utils::Vector2f pos)
 {
     ChunkCoord chunk_coord = chunkCoordAt(pos);
 
-    for (MapChunk &chunk : g_map.chunks)
+    for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
     {
-        if (chunk.coords == chunk_coord)
+        if (g_map.chunks_info.at(chunk_id).coords == chunk_coord)
         {
-            return &chunk;
+            return g_map.chunks.data() + chunk_id;
         }
     }
     return nullptr;
 }
 
-inline MapChunk *getChunk(ChunkCoord coord)
+inline ChunkId getChunk(ChunkCoord coord)
 {
     int ix = coord.x - g_map.lower_left_coord.x;
     int iy = coord.y - g_map.lower_left_coord.y;
     int id = ix + iy * CHUNKS_IN_MAP_COUNT;
     if (id < 0 || id >= g_map.chunks.size())
     {
-        return nullptr;
+        return NULL_CHUNK_ID;
     }
-    return &g_map.chunks.at(id);
+    return id;
 }
 
 inline ChunkCoord chunkFromTile(TileCoord coord)
@@ -159,20 +172,23 @@ inline ChunkCoord chunkFromTile(TileCoord coord)
 inline Tile tileAt(utils::Vector2f pos)
 {
 
-    MapChunk *p_chunk = findChunkAt(pos);
-    if (!p_chunk)
+    ChunkId id = g_map.chunkIdAt(tileCoordAt(pos));
+    if (id >= CHUNKS_IN_MAP_COUNT*CHUNKS_IN_MAP_COUNT)
     {
         return Tile{.type = TileType::None};
     }
-    utils::Vector2f ll = p_chunk->lowerLeft();
+    ChunkInfo& chunk_info = g_map.chunks_info.at(id);
+    utils::Vector2f ll = chunk_info.lowerLeft();
     int ix = std::floor((pos.x - ll.x) / TILE_DIM);
     int iy = std::floor((pos.y - ll.y) / TILE_DIM);
     int tile_ind = iy * CHUNK_SIZE + ix;
     assert(tile_ind >= 0 && tile_ind < CHUNK_SIZE * CHUNK_SIZE);
-    return p_chunk->tiles.at(tile_ind);
+    return g_map.chunks.at(id).tiles.at(tile_ind);
 }
 
 bool loadChunk(ChunkCoord chunk_coord, MapChunk &chunk);
 void loadChunksAroundPlayer(utils::Vector2f player_pos, utils::Vector2f distance);
-void saveChunk(const MapChunk &chunk);
+void saveChunk(const MapChunk &chunk, ChunkCoord coord);
 
+inline static constexpr int32_t HEX_COUNT = 11;
+extern std::array<Tile, HEX_COUNT * HEX_COUNT> g_hex_tiles;

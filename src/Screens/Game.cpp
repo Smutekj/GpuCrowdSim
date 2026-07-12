@@ -20,6 +20,7 @@
 #include "MapGenerator.h"
 #include "MapRenderer.h"
 #include "Chunk.h"
+#include "HexaGrid.h"
 
 using namespace utils;
 Game::Game(Renderer &window,
@@ -356,6 +357,7 @@ void Game::handleEvent(const SDL_Event &event)
         if (key_sym == SDLK_l)
         {
             loadChunksAroundPlayer(m_player.pos, m_camera.getView().getSize() * 2);
+            smoothWorld();
         }
         if (key_sym == SDLK_k)
         {
@@ -371,6 +373,10 @@ void Game::handleEvent(const SDL_Event &event)
                 m_world.eraseEnqueue(ent_id);
             }
             m_enemy_ids.clear();
+        }
+        if (key_sym == SDLK_u)
+        {
+            generateHexWorld(0.3f);
         }
     }
 }
@@ -450,6 +456,8 @@ void Game::update(float dt)
     m_time += dt;
 }
 
+HexTileCoord t_coord;
+
 void Game::draw(Renderer &window)
 {
     auto tic = utils::timeNow();
@@ -484,8 +492,7 @@ void Game::draw(Renderer &window)
     m_layers.setView(m_camera.getView());
     m_player.draw(m_layers, m_assets);
     // drawTiles(m_tiles, m_layers.getCanvas("Unit"));
-    renderMap(g_map,
-              Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
+    renderMap2( Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
                     m_camera.getPostition().y - m_camera.getView().getScale().y,
                     m_camera.getView().getSize().x,
                     m_camera.getView().getSize().y},
@@ -511,6 +518,22 @@ void Game::draw(Renderer &window)
         r.m_color = {0, 0.5, 0, 0.4};
         m_layers.getCanvas("UnitTop").drawRectangle(r);
     }
+
+    t_coord = hexCox(mouse_pos);
+    for (int yi = -HEX_COUNT / 2; yi <= HEX_COUNT / 2; ++yi)
+    {
+        for (int xi = -HEX_COUNT / 2; xi <= HEX_COUNT / 2; ++xi)
+        {
+            Vec2 center = worldFromHex({xi, yi});
+            int x = xi + HEX_COUNT / 2;
+            int y = yi + HEX_COUNT / 2;
+            if (g_hex_tiles.at(x + y * HEX_COUNT).type == TileType::Rock)
+            {
+                drawHexagon(m_layers.getCanvas("Unit"), center, Color{0.2, 0.2, 0.2, 1.}, TILE_DIM);
+            }
+        }
+    }
+
     m_layers.drawInto(m_window);
     m_window.drawAll();
 
@@ -567,7 +590,6 @@ void Game::drawUI()
 
     m_window.m_view = m_window.getDefaultView();
 
-#if defined(DEBUG)
     Text fps("Frame: " + std::to_string(s_frame_time));
     fps.setScale(0.5, 0.5);
     fps.setFont(m_assets.fonts.at("Arial").get());
@@ -586,9 +608,8 @@ void Game::drawUI()
     fps.setText("Update: " + std::to_string(s_update_time) + " ms");
     m_window.drawText2(fps);
     fps.setPosition(fps.getPosition().x, fps.getPosition().y - line_height);
-    fps.setText("Entity count: " + std::to_string(m_world.getEntities().data().size()));
+    fps.setText("Tx: " + std::to_string(t_coord.x) + " Ty: " + std::to_string(t_coord.y));
     m_window.drawText2(fps);
-#endif
 }
 
 void Game::positionUI()
@@ -660,7 +681,7 @@ EntityId Game::createEnemy(GameObjectSpec spec)
     time_comp.event_id = std::get<TimedEventSystem>(m_systems).getScheduler().addInfiniteEvent(shoot_bullet, 3.f, 0.5f);
 
     m_world.insertComponent(new_id, t_comp, time_comp, s_comp, c_comp, m_comp);
-    
+
     createShield(new_id, 10.f);
 
     return new_id;

@@ -5,8 +5,17 @@
 class Renderer;
 class Assets;
 
-void renderMap(const Map &map,
-               Rectf bounds,
-               Renderer &canvas,
-               Assets& assets
-            );
+namespace render
+{
+   void init();
+   void deinit();
+
+   void renderMap(const Map &map,
+                  Rectf bounds,
+                  Renderer &canvas,
+                  Assets &assets);
+   void renderMap2( Rectf bounds,
+                   Renderer &canvas,
+                   Assets &assets);
+
+} // namespace render
