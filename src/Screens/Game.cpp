@@ -63,6 +63,8 @@ Game::Game(Renderer &window,
 
     initializeGameListeners();
     restartGame();
+
+    loadChunksAroundPlayer(m_player.pos, m_camera.getView().getSize() * 2);
 }
 
 void Game::initializeLayers()
@@ -493,13 +495,6 @@ void Game::draw(Renderer &window)
 
     m_layers.setView(m_camera.getView());
     m_player.draw(m_layers, m_assets);
-    // drawTiles(m_tiles, m_layers.getCanvas("Unit"));
-    // renderMap2( Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
-    //                 m_camera.getPostition().y - m_camera.getView().getScale().y,
-    //                 m_camera.getView().getSize().x,
-    //                 m_camera.getView().getSize().y},
-    //           m_layers.getCanvas("Unit"),
-    //           m_assets);
     Vec2 mouse_pos = m_window.getMouseInWorld();
 
     RayCastResultTile cast = rayCastMap(g_map, m_player.pos, mouse_pos - m_player.pos, 1.f);
@@ -538,14 +533,28 @@ void Game::draw(Renderer &window)
 
     m_layers.drawInto(m_window);
     m_window.drawAll();
-    render::renderMap2(Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
-                    m_camera.getPostition().y - m_camera.getView().getScale().y,
-                    m_camera.getView().getSize().x,
-                    m_camera.getView().getSize().y},
-              m_window,
-              m_assets);
 
-    //     m_dev_ui.draw();
+    render::renderMap2(Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
+                             m_camera.getPostition().y - m_camera.getView().getScale().y,
+                             m_camera.getView().getSize().x,
+                             m_camera.getView().getSize().y},
+                       m_window,
+                       m_assets);
+
+    std::vector<render::LightSource> lights = {
+        render::LightSource{
+            .pos = m_window.getMouseInWorld(),
+            .radius = TILE_DIM * 4.f,
+            .color = Color{1000, 1000, 1000, 1}}};
+    render::renderLights(Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
+                               m_camera.getPostition().y - m_camera.getView().getScale().y,
+                               m_camera.getView().getSize().x,
+                               m_camera.getView().getSize().y},
+                         m_window,
+                         m_assets,
+                         lights);
+
+        // m_dev_ui.draw();
 
     auto tic_ui = utils::timeNow();
     drawUI();

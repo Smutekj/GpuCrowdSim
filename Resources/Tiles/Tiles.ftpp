@@ -3,10 +3,29 @@
     "version": "0.6.7"
   },
   "savePath": "/home/smutekj/projects/DysonSphere/Resources/Textures/Atlases",
-  "images": [],
-  "folders": [
-    "/home/smutekj/projects/DysonSphere/Resources/Tiles"
+  "images": [
+    {
+      "name": "Gold.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Tiles/Gold.png",
+      "folder": ""
+    },
+    {
+      "name": "Platinum.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Tiles/Platinum.png",
+      "folder": ""
+    },
+    {
+      "name": "Rock.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Tiles/Rock.png",
+      "folder": ""
+    },
+    {
+      "name": "Uranium.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Tiles/Uranium.png",
+      "folder": ""
+    }
   ],
+  "folders": [],
   "packOptions": {
     "textureName": "Tiles",
     "textureFormat": "png",
@@ -17,7 +36,7 @@
     "tinifyKey": "",
     "scale": 1,
     "filter": "none",
-    "exporter": "JSON (hash)",
+    "exporter": "JSON (array)",
     "fileName": "pack-result",
     "savePath": "/home/smutekj/projects/DysonSphere/Resources/Textures/Atlases",
     "width": 2048,
@@ -26,8 +45,8 @@
     "powerOfTwo": false,
     "padding": 0,
     "extrude": 0,
-    "allowRotation": false,
-    "allowTrim": false,
+    "allowRotation": true,
+    "allowTrim": true,
     "trimMode": "trim",
     "alphaThreshold": "0",
     "detectIdentical": true,

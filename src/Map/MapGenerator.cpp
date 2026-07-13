@@ -30,8 +30,8 @@ std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord, float cave_size)
         for (int yi = 0; yi < CHUNK_SIZE; ++yi)
         {
             int tile_id = yi * CHUNK_SIZE + xi;
-            float value = open_simplex_noise2(ctx, (double)xi * TILE_DIM / (cave_size), (double)yi * TILE_DIM / (cave_size));
-            if (value > 0.7 && chunk.tiles.at(tile_id).type != TileType::None)
+            float value = open_simplex_noise2(ctx, (double)xi * TILE_DIM / (cave_size/4.f), (double)yi * TILE_DIM / (cave_size/4.f));
+            if (value > 0.5 && chunk.tiles.at(tile_id).type != TileType::None)
             {
                 chunk.tiles.at(yi * CHUNK_SIZE + xi).type = TileType::Gold;
             }
@@ -43,8 +43,8 @@ std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord, float cave_size)
         for (int yi = 0; yi < CHUNK_SIZE; ++yi)
         {
             int tile_id = yi * CHUNK_SIZE + xi;
-            float value = open_simplex_noise2(ctx, (double)xi * TILE_DIM / (cave_size), (double)yi * TILE_DIM / (cave_size));
-            if (value > 0.8 && chunk.tiles.at(tile_id).type != TileType::None)
+            float value = open_simplex_noise2(ctx, (double)xi * TILE_DIM / (cave_size/4.f), (double)yi * TILE_DIM / (cave_size/4.f));
+            if (value > 0.3 && chunk.tiles.at(tile_id).type != TileType::None)
             {
                 chunk.tiles.at(yi * CHUNK_SIZE + xi).type = TileType::Uranium;
             }
@@ -68,7 +68,7 @@ void generateWorld()
             ChunkCoord coords = {ix + CENTER_CHUNK, iy + CENTER_CHUNK};
             if (utils::randi(10) <= 5)
             {
-                chunk = generateCave(coords, 1.f).first;
+                chunk = generateCave(coords, 0.4f).first;
             }
 
             saveChunk(chunk, coords);
