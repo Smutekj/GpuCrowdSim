@@ -66,10 +66,7 @@ void generateWorld()
             MapChunk chunk;
             ChunkInfo info;
             ChunkCoord coords = {ix + CENTER_CHUNK, iy + CENTER_CHUNK};
-            if (utils::randi(10) <= 5)
-            {
-                chunk = generateCave(coords, 0.4f).first;
-            }
+            chunk = generateCave(coords, 0.4f).first;
 
             saveChunk(chunk, coords);
         }

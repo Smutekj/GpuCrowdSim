@@ -5,7 +5,7 @@ precision highp float;
 in vec2 v_uv;
 
 uniform sampler2D u_light;
-uniform vec4 u_ambient_light = vec4(0.3, 0.3, 0.3, 1.);
+uniform vec4 u_ambient_light = vec4(0.05, 0.05, 0.05, 1.);
 
 out vec4 FragColor;
 

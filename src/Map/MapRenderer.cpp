@@ -45,9 +45,8 @@ namespace render
         s_light_simulation_shader = std::make_unique<Shader>(vert_sim_light_path, frag_sim_light_path);
         s_light_add_shader = std::make_unique<Shader>(vert_light_add_path, frag_light_add_path);
 
-        static int s_enviro_buffer_size = 1500;
-        static int s_light_buffer_size = 1500;
-        s_environment_buffer = std::make_unique<FrameBuffer>(1500, 1000, TextureOptions{});
+        static int s_light_buffer_size = CHUNK_SIZE * CHUNKS_IN_MAP_COUNT;
+        s_environment_buffer = std::make_unique<FrameBuffer>(s_light_buffer_size, s_light_buffer_size, TextureOptions{});
 
         TextureOptions light_options;
         light_options.wrap_x = TexWrapParam::ClampEdge;
@@ -58,8 +57,8 @@ namespace render
         light_options.mag_param = TexMappingParam::Linear;
         light_options.min_param = TexMappingParam::Linear;
         light_options.mipmap_levels = 0;
-        s_light_buffer1 = std::make_unique<FrameBuffer>(1500, 1000, light_options);
-        s_light_buffer2 = std::make_unique<FrameBuffer>(1500, 1000, light_options);
+        s_light_buffer1 = std::make_unique<FrameBuffer>(s_light_buffer_size, s_light_buffer_size, light_options);
+        s_light_buffer2 = std::make_unique<FrameBuffer>(s_light_buffer_size, s_light_buffer_size, light_options);
 
         s_screen_sprite = std::make_unique<ScreenSprite>();
 
@@ -70,6 +69,7 @@ namespace render
     void deinit()
     {
     }
+
     void renderMap2(Rectf bounds, Renderer &canvas, Assets &assets)
     {
 
@@ -128,6 +128,7 @@ namespace render
                       const std::vector<LightSource> &lights)
     {
         auto *old_target = &canvas.getTarget();
+        auto old_view = canvas.m_view;
 
         s_environment_buffer->bind();
         // s_environment_buffer->clear({0, 0, 0, 0});
@@ -136,15 +137,9 @@ namespace render
                    s_environment_buffer->getSize().x,
                    s_environment_buffer->getSize().y);
 
-        View view = canvas.m_view;
-        view.setSize(view.getSize());
-        glm::mat4 view_mat = getMatrix(canvas.m_view);
-        s_tile_light_shader->setUniform("u_view_projection", view_mat);
-        s_tile_light_shader->setUniform("u_tile_dim", (float)TILE_DIM);
         s_tile_light_shader->setUniform("u_chunk_size", (int)CHUNK_SIZE);
         s_tile_light_shader->setUniform("u_chunks_in_map_count", (int)CHUNKS_IN_MAP_COUNT);
-        s_tile_light_shader->setUniform("u_lower_left_chunk_coord", utils::Vector2i{g_map.lower_left_coord});
-        s_tile_light_shader->setUniform("u_origin", Vec2{WORLD_CENTER});
+        s_tile_light_shader->use();
 
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, s_map_ssbo);
         glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(g_map.chunks), g_map.chunks.data());
@@ -152,69 +147,78 @@ namespace render
         glBindBuffer(GL_ARRAY_BUFFER, s_tile_vbo);
         glCheckError();
 
-        for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
-        {
-            const MapChunk &chunk = g_map.chunks.at(chunk_id);
-            const ChunkInfo &info = g_map.chunks_info.at(chunk_id);
+        glDrawArraysInstanced(GL_TRIANGLES, 0, 6, g_map.chunks.size() * g_map.chunks.front().tiles.size());
+        // for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
+        // {
+        //     const MapChunk &chunk = g_map.chunks.at(chunk_id);
+        //     const ChunkInfo &info = g_map.chunks_info.at(chunk_id);
 
-            if (info.state != ChunkState::Loaded ||
-                !info.intersetcts(bounds))
-            {
-                continue;
-            }
+        //     if (info.state != ChunkState::Loaded ||
+        //         !info.intersetcts(bounds))
+        //     {
+        //         continue;
+        //     }
 
-            s_tile_light_shader->setUniform("u_chunk_coord", utils::Vector2i{info.coords});
-            s_tile_light_shader->use();
+        //     // glActiveTexture(GL_TEXTURE0 + 0);
+        //     // glBindTexture(GL_TEXTURE_2D, assets.atlases.getAtlas("Tiles").getTexture().getHandle());
+        //     // glCheckError();
 
-            // glActiveTexture(GL_TEXTURE0 + 0);
-            // glBindTexture(GL_TEXTURE_2D, assets.atlases.getAtlas("Tiles").getTexture().getHandle());
-            // glCheckError();
+        //     // glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(chunk.tiles), chunk.tiles.data());
 
-            // glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(chunk.tiles), chunk.tiles.data());
-
-            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, chunk.tiles.size());
-            glCheckError();
-        }
+        //     glCheckError();
+        // }
         glBindBuffer(GL_ARRAY_BUFFER, 0);
         glBindVertexArray(0);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, 0);
 
         static bool drawn = false;
+
         canvas.setTarget(*s_light_buffer1);
+        canvas.m_view = canvas.getDefaultView();
         BlendParams blend = {BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha, BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha};
         BlendParams old_blend = canvas.m_blend_factors;
         canvas.m_blend_factors = blend;
         setBlendParams(blend);
+        Vec2 buffer_size = s_light_buffer1->getSize();
+        Vec2 buffer_offset = g_map.chunks_info.at(0).lowerLeft();
         // if (!drawn)
         {
             for (const auto &light : lights)
             {
-                canvas.drawCricleBatched(light.pos, light.radius, light.color);
+                canvas.drawCricleBatched((light.pos - buffer_offset) / TILE_DIM, light.radius / TILE_DIM, light.color);
             }
             canvas.drawAll();
             drawn = true;
         }
-        // writeTextureToFile("../", "enviro.png", *s_environment_buffer);
         // writeTextureToFile("../", "lights-before.png", *s_light_buffer1);
 
         setBlendParams(blend);
         //! simulate light evolution
-        for (int i = 0; i < 10; ++i)
+        for (int i = 0; i < 2; ++i)
         {
             s_screen_sprite->draw(*s_light_buffer2, *s_light_simulation_shader, s_light_buffer1->getTexture(), s_environment_buffer->getTexture());
             // writeTextureToFile("../", "lights-after2.png", *s_light_buffer2);
             s_screen_sprite->draw(*s_light_buffer1, *s_light_simulation_shader, s_light_buffer2->getTexture(), s_environment_buffer->getTexture());
             // writeTextureToFile("../", "lights-after1.png", *s_light_buffer1);
         }
-        
+
         //! multiply scene in window by light
         blend = {BlendFactor::Zero, BlendFactor::SrcColor, BlendFactor::Zero, BlendFactor::Zero};
         setBlendParams(blend);
         glCheckError();
+        Vec2 camera_ll = old_view.getCenter() - old_view.getSize() / 2.f;
+        Vec2 camera_size = old_view.getSize();
+        camera_ll = (camera_ll - buffer_offset) / TILE_DIM;
+        camera_ll = Vec2{camera_ll.x / buffer_size.x, camera_ll.y / buffer_size.y};
+        camera_size = Vec2{camera_size.x / TILE_DIM / buffer_size.x, camera_size.y / TILE_DIM / buffer_size.y};
+
+        s_light_add_shader->setUniform("u_camera_ll", camera_ll);
+        s_light_add_shader->setUniform("u_camera_size", camera_size);
         s_screen_sprite->draw(*old_target, *s_light_add_shader, s_light_buffer1->getTexture());
 
         canvas.m_blend_factors = old_blend;
         canvas.setTarget(*old_target);
+        canvas.m_view = old_view;
         glCheckError();
     }
 

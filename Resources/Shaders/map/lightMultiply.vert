@@ -8,7 +8,11 @@ layout(location = 1) in vec2 a_tex_pos;
 out vec2 v_tex_coord;
 out vec2 v_uv;
 
+uniform vec2 u_camera_ll;
+uniform vec2 u_camera_size;
+
 void main() {
+    
     gl_Position = vec4(a_position, 0., 1.0);
-    v_uv = a_tex_pos;
+    v_uv = vec2(a_tex_pos.x*u_camera_size.x, a_tex_pos.y * u_camera_size.y) + u_camera_ll;
 }

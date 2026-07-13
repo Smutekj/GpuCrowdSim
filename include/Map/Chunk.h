@@ -7,8 +7,8 @@
 #include "Settings.h"
 
 #define CONFIG_TILE_DIM 0.0625f
-#define CHUNK_SIZE 32
-#define CHUNKS_IN_MAP_COUNT 7
+#define CHUNK_SIZE 64
+#define CHUNKS_IN_MAP_COUNT 8 
 #define WORLD_CHUNK_COUNT 100
 
 inline constexpr float TILE_DIM = CONFIG_TILE_DIM;

@@ -64,7 +64,7 @@ Game::Game(Renderer &window,
     initializeGameListeners();
     restartGame();
 
-    loadChunksAroundPlayer(m_player.pos, m_camera.getView().getSize() * 2);
+    loadChunksAroundPlayer(m_player.pos, m_camera.getView().getSize() * 50);
 }
 
 void Game::initializeLayers()
@@ -360,8 +360,8 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_l)
         {
-            loadChunksAroundPlayer(m_player.pos, m_camera.getView().getSize() * 2);
-            smoothWorld();
+            loadChunksAroundPlayer(m_player.pos, m_camera.getView().getSize() * 50);
+            // smoothWorld();
         }
         if (key_sym == SDLK_k)
         {
@@ -543,7 +543,7 @@ void Game::draw(Renderer &window)
 
     std::vector<render::LightSource> lights = {
         render::LightSource{
-            .pos = m_window.getMouseInWorld(),
+            .pos = m_player.pos,
             .radius = TILE_DIM * 4.f,
             .color = Color{1000, 1000, 1000, 1}}};
     render::renderLights(Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,

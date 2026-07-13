@@ -7,8 +7,8 @@ in vec2 v_uv;
 uniform sampler2D u_light;
 uniform sampler2D u_environment;
 
-uniform float u_diffusivity = 0.5;
-uniform float u_dt = 0.0000005;
+uniform float u_diffusivity = 0.05;
+uniform float u_dt = 0.000005;
 
 out vec4 FragColor;
 
@@ -16,7 +16,7 @@ void main() {
 
     ivec2 resolution = textureSize(u_light, 0);
     vec2 texel_size = vec2(1. / float(resolution.x), 1. / float(resolution.y));
-    vec2 offset = 5.0*texel_size;
+    vec2 offset = 1.0*texel_size;
     vec2 uv_centered = v_uv + vec2(0.0*texel_size.x, 0.0*texel_size.y);
 
     vec4 center = texture(u_light, uv_centered);
