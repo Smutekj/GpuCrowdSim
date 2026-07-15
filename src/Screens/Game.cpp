@@ -21,6 +21,8 @@
 #include "MapRenderer.h"
 #include "Chunk.h"
 #include "HexaGrid.h"
+#include "PathFinder.h"
+
 
 using namespace utils;
 Game::Game(Renderer &window,
@@ -44,6 +46,7 @@ Game::Game(Renderer &window,
           ParentOffsetSystem{},
           LifetimeSystem{messenger},
           AnimationSystem{m_layers, m_assets},
+          NavigationSystem{},
           TimedEventSystem{messenger, m_scheduler}),
       m_collision_system(m_messenger,
                          m_world.getComponents<CollisionComponent>(),
@@ -238,7 +241,7 @@ void Game::restartGame()
 
 void Game::handleEvent(const SDL_Event &event)
 {
-    SDL_CaptureMouse(SDL_bool::SDL_FALSE);
+    SDL_CaptureMouse(SDL_bool::SDL_TRUE);
     // if (m_dev_ui.handleEvent(event))
     // {
     //     return;
@@ -283,6 +286,7 @@ void Game::handleEvent(const SDL_Event &event)
         {
             m_mining = true;
         }
+        m_path = findPath(m_player.pos, mouse_pos);
     }
     if (event.type == SDL_MOUSEBUTTONUP)
     {
@@ -377,10 +381,6 @@ void Game::handleEvent(const SDL_Event &event)
                 m_world.eraseEnqueue(ent_id);
             }
             m_enemy_ids.clear();
-        }
-        if (key_sym == SDLK_u)
-        {
-            generateHexWorld(0.3f);
         }
     }
 }
@@ -500,7 +500,7 @@ void Game::draw(Renderer &window)
     RayCastResultTile cast = rayCastMap(g_map, m_player.pos, mouse_pos - m_player.pos, 1.f);
     if (cast.tile != TileType::None)
     {
-        m_layers.getCanvas("UnitTop").drawLineBatched(m_player.pos, cast.pos, 0.02, Color{0, 1, 0, 1});
+        m_layers.getCanvas("UnitTop").drawLineBatched(m_player.pos, cast.pos, TILE_DIM / 20.f, Color{0, 1, 0, 1});
     }
 
     if (tileAt(mouse_pos).type != TileType::None)
@@ -516,22 +516,15 @@ void Game::draw(Renderer &window)
         m_layers.getCanvas("UnitTop").drawRectangle(r);
     }
 
-    t_coord = hexCox(mouse_pos);
-    for (int yi = -HEX_COUNT / 2; yi <= HEX_COUNT / 2; ++yi)
-    {
-        for (int xi = -HEX_COUNT / 2; xi <= HEX_COUNT / 2; ++xi)
-        {
-            Vec2 center = worldFromHex({xi, yi});
-            int x = xi + HEX_COUNT / 2;
-            int y = yi + HEX_COUNT / 2;
-            if (g_hex_tiles.at(x + y * HEX_COUNT).type == TileType::Rock)
-            {
-                drawHexagon(m_layers.getCanvas("Unit"), center, Color{0.2, 0.2, 0.2, 1.}, TILE_DIM);
-            }
-        }
-    }
 
     m_layers.drawInto(m_window);
+    for (std::size_t i = 1; i < m_path.size(); ++i)
+    {
+        Vec2 prev = m_path.at(i - 1);
+        Vec2 curr = m_path.at(i);
+
+        m_window.drawLineBatched(curr, prev, TILE_DIM / 20.f, Color{1, 0, 0, 1});
+    }
     m_window.drawAll();
 
     render::renderMap2(Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
@@ -541,20 +534,27 @@ void Game::draw(Renderer &window)
                        m_window,
                        m_assets);
 
-    std::vector<render::LightSource> lights = {
-        render::LightSource{
-            .pos = m_player.pos,
-            .radius = TILE_DIM * 4.f,
-            .color = Color{1000, 1000, 1000, 1}}};
-    render::renderLights(Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
-                               m_camera.getPostition().y - m_camera.getView().getScale().y,
-                               m_camera.getView().getSize().x,
-                               m_camera.getView().getSize().y},
-                         m_window,
-                         m_assets,
-                         lights);
+    if (m_render_lights)
+    {
+        std::vector<render::LightSource> lights = {
+            render::LightSource{
+                .pos = m_player.pos,
+                .radius = TILE_DIM * 12.f,
+                .color = Color{3000, 3000, 3000, 1}},
+            render::LightSource{
+                .pos = m_window.getMouseInWorld(),
+                .radius = TILE_DIM * 3.f,
+                .color = Color{200, 100, 500, 1}}};
+        render::renderLights(Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
+                                   m_camera.getPostition().y - m_camera.getView().getScale().y,
+                                   m_camera.getView().getSize().x,
+                                   m_camera.getView().getSize().y},
+                             m_window,
+                             m_assets,
+                             lights);
+    }
 
-        // m_dev_ui.draw();
+    // m_dev_ui.draw();
 
     auto tic_ui = utils::timeNow();
     drawUI();
@@ -679,8 +679,8 @@ EntityId Game::createEnemy(GameObjectSpec spec)
     CollisionComponent c_comp;
     c_comp.resolver = ResolverType::Player;
 
-    TargetComponent t_comp;
-    t_comp.p_target = &m_player;
+    // TargetComponent t_comp;
+    // t_comp.p_target = &m_player;
 
     MotionComponent m_comp;
     m_comp.max_vel = 0.5;
@@ -697,7 +697,19 @@ EntityId Game::createEnemy(GameObjectSpec spec)
     };
     time_comp.event_id = std::get<TimedEventSystem>(m_systems).getScheduler().addInfiniteEvent(shoot_bullet, 3.f, 0.5f);
 
-    m_world.insertComponent(new_id, t_comp, time_comp, s_comp, c_comp, m_comp);
+    NavigationComponent nav_comp;
+    nav_comp.target = m_player.pos;
+    nav_comp.on_target_visible = [this, &enemy](auto& comp){
+        GameObjectSpec spec;
+        spec.pos = enemy.pos;
+        spec.vel = 3.f * enemy.vel;
+        spec.size = {enemy.scale.x, enemy.scale.y};
+        createBullet(spec);
+        comp.active = false;
+    };
+    nav_comp.active = true;
+
+    m_world.insertComponent(new_id, time_comp, s_comp, c_comp, m_comp, nav_comp);
 
     createShield(new_id, 10.f);
 
@@ -752,3 +764,5 @@ EntityId Game::createShield(EntityId parent_id, float duration)
 
     return new_id;
 }
+
+

@@ -3,6 +3,8 @@
 #include "Utils/RandomTools.h"
 #include "Simplex.h"
 
+using Vec2 = utils::Vector2f;
+
 struct osn_context *ctx = nullptr;
 
 std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord, float cave_size)
@@ -30,7 +32,7 @@ std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord, float cave_size)
         for (int yi = 0; yi < CHUNK_SIZE; ++yi)
         {
             int tile_id = yi * CHUNK_SIZE + xi;
-            float value = open_simplex_noise2(ctx, (double)xi * TILE_DIM / (cave_size/4.f), (double)yi * TILE_DIM / (cave_size/4.f));
+            float value = open_simplex_noise2(ctx, (double)xi * TILE_DIM / (cave_size/10.f), (double)yi * TILE_DIM / (cave_size/10.f));
             if (value > 0.5 && chunk.tiles.at(tile_id).type != TileType::None)
             {
                 chunk.tiles.at(yi * CHUNK_SIZE + xi).type = TileType::Gold;
@@ -43,8 +45,8 @@ std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord, float cave_size)
         for (int yi = 0; yi < CHUNK_SIZE; ++yi)
         {
             int tile_id = yi * CHUNK_SIZE + xi;
-            float value = open_simplex_noise2(ctx, (double)xi * TILE_DIM / (cave_size/4.f), (double)yi * TILE_DIM / (cave_size/4.f));
-            if (value > 0.3 && chunk.tiles.at(tile_id).type != TileType::None)
+            float value = open_simplex_noise2(ctx, (double)xi * TILE_DIM / (cave_size/10.f), (double)yi * TILE_DIM / (cave_size/10.f));
+            if (value > 0.7 && chunk.tiles.at(tile_id).type != TileType::None)
             {
                 chunk.tiles.at(yi * CHUNK_SIZE + xi).type = TileType::Uranium;
             }
@@ -72,6 +74,7 @@ void generateWorld()
         }
     }
 }
+
 void smoothWorld()
 {
     for (ChunkId chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
@@ -117,25 +120,6 @@ void smoothWorld()
     }
 }
 
-void generateHexWorld(float cave_size)
-{
-    open_simplex_noise(utils::randi(10000), &ctx);
-
-    for (int xi = 0; xi < HEX_COUNT; ++xi)
-    {
-        for (int yi = 0; yi < HEX_COUNT; ++yi)
-        {
-            float value = open_simplex_noise2(ctx,
-                                              (double)xi * TILE_DIM / (cave_size),
-                                              (double)yi * TILE_DIM / (cave_size));
-            if (value > 0.15)
-            {
-                g_hex_tiles.at(xi + yi * HEX_COUNT).type = TileType::Rock;
-            }
-        }
-    }
-}
-using Vec2 = utils::Vector2f;
 
 static void collideWithChunk(const MapChunk &chunk,
                              utils::Vector2f chunk_lower_left,
@@ -218,59 +202,4 @@ void collideWithMap(const Map &map, utils::Vector2f &pos, utils::Vector2f &vel, 
             }
         }
     }
-}
-
-RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vector2f dir, float max_distance)
-{
-    RayCastResultTile result;
-    result.pos = start + dir * max_distance;
-    result.distance = max_distance;
-
-    int dx = 2 * (dir.x > 0.f) - 1;
-    int dy = 2 * (dir.y > 0.f) - 1;
-    int dtile_x = (dir.x > 0.f);
-    int dtile_y = (dir.y > 0.f);
-
-    if (!findChunkAt(start))
-    {
-        return result;
-    }
-
-    utils::Vector2f point = start;
-    dir /= utils::norm(dir);
-
-    int tile_x = tileCoordAt(start).x;
-    int tile_y = tileCoordAt(start).y;
-    TileType tile = g_map.tileAt({tile_x, tile_y}).type;
-
-    Vec2 pos = start;
-    float distance = 0.f;
-    while (distance < max_distance &&
-           tile == TileType::None)
-    {
-        Vec2 v_ur = TILE_DIM * Vec2{tile_x + dtile_x, tile_y + dtile_y} - pos - WORLD_CENTER;
-
-        bool goes_up = (dx * dy) * utils::cross(v_ur, dir) > 0.f;
-        if (goes_up)
-        {
-            pos.x += dir.x / dir.y * v_ur.y;
-            pos.y += v_ur.y;
-            tile_y += dy;
-        }
-        else
-        {
-            pos.x += v_ur.x;
-            pos.y += dir.y / dir.x * v_ur.x;
-            tile_x += dx;
-        }
-
-        tile = g_map.tileAt(TileCoord{tile_x, tile_y}).type;
-        distance = utils::dist(pos, start);
-    }
-    result.distance = distance;
-    result.tile = tile;
-    result.pos = pos;
-    result.coord = {tile_x, tile_y};
-
-    return result;
 }

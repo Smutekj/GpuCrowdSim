@@ -131,7 +131,6 @@ namespace render
         auto old_view = canvas.m_view;
 
         s_environment_buffer->bind();
-        // s_environment_buffer->clear({0, 0, 0, 0});
         glViewport(0,
                    0,
                    s_environment_buffer->getSize().x,
@@ -141,38 +140,17 @@ namespace render
         s_tile_light_shader->setUniform("u_chunks_in_map_count", (int)CHUNKS_IN_MAP_COUNT);
         s_tile_light_shader->use();
 
+        //! draw enivornment data into framebuffer
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, s_map_ssbo);
-        glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(g_map.chunks), g_map.chunks.data());
         glBindVertexArray(s_tile_vao);
         glBindBuffer(GL_ARRAY_BUFFER, s_tile_vbo);
         glCheckError();
-
         glDrawArraysInstanced(GL_TRIANGLES, 0, 6, g_map.chunks.size() * g_map.chunks.front().tiles.size());
-        // for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
-        // {
-        //     const MapChunk &chunk = g_map.chunks.at(chunk_id);
-        //     const ChunkInfo &info = g_map.chunks_info.at(chunk_id);
-
-        //     if (info.state != ChunkState::Loaded ||
-        //         !info.intersetcts(bounds))
-        //     {
-        //         continue;
-        //     }
-
-        //     // glActiveTexture(GL_TEXTURE0 + 0);
-        //     // glBindTexture(GL_TEXTURE_2D, assets.atlases.getAtlas("Tiles").getTexture().getHandle());
-        //     // glCheckError();
-
-        //     // glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(chunk.tiles), chunk.tiles.data());
-
-        //     glCheckError();
-        // }
         glBindBuffer(GL_ARRAY_BUFFER, 0);
         glBindVertexArray(0);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, 0);
 
-        static bool drawn = false;
-
+        //! draw light sources
         canvas.setTarget(*s_light_buffer1);
         canvas.m_view = canvas.getDefaultView();
         BlendParams blend = {BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha, BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha};
@@ -181,28 +159,20 @@ namespace render
         setBlendParams(blend);
         Vec2 buffer_size = s_light_buffer1->getSize();
         Vec2 buffer_offset = g_map.chunks_info.at(0).lowerLeft();
-        // if (!drawn)
+        for (const auto &light : lights)
         {
-            for (const auto &light : lights)
-            {
-                canvas.drawCricleBatched((light.pos - buffer_offset) / TILE_DIM, light.radius / TILE_DIM, light.color);
-            }
-            canvas.drawAll();
-            drawn = true;
+            canvas.drawCricleBatched((light.pos - buffer_offset) / TILE_DIM, light.radius / TILE_DIM, light.color);
         }
-        // writeTextureToFile("../", "lights-before.png", *s_light_buffer1);
+        canvas.drawAll();
 
-        setBlendParams(blend);
         //! simulate light evolution
-        for (int i = 0; i < 2; ++i)
+        for (int i = 0; i < 5; ++i)
         {
             s_screen_sprite->draw(*s_light_buffer2, *s_light_simulation_shader, s_light_buffer1->getTexture(), s_environment_buffer->getTexture());
-            // writeTextureToFile("../", "lights-after2.png", *s_light_buffer2);
             s_screen_sprite->draw(*s_light_buffer1, *s_light_simulation_shader, s_light_buffer2->getTexture(), s_environment_buffer->getTexture());
-            // writeTextureToFile("../", "lights-after1.png", *s_light_buffer1);
         }
 
-        //! multiply scene in window by light
+        //! multiply scene in window by light values
         blend = {BlendFactor::Zero, BlendFactor::SrcColor, BlendFactor::Zero, BlendFactor::Zero};
         setBlendParams(blend);
         glCheckError();
@@ -219,6 +189,7 @@ namespace render
         canvas.m_blend_factors = old_blend;
         canvas.setTarget(*old_target);
         canvas.m_view = old_view;
+        setBlendParams(old_blend);
         glCheckError();
     }
 

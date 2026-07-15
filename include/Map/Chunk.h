@@ -192,6 +192,3 @@ inline Tile tileAt(utils::Vector2f pos)
 bool loadChunk(ChunkCoord chunk_coord, MapChunk &chunk);
 void loadChunksAroundPlayer(utils::Vector2f player_pos, utils::Vector2f distance);
 void saveChunk(const MapChunk &chunk, ChunkCoord coord);
-
-inline static constexpr int32_t HEX_COUNT = 11;
-extern std::array<Tile, HEX_COUNT * HEX_COUNT> g_hex_tiles;

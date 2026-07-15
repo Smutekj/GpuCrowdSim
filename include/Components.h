@@ -117,8 +117,27 @@ struct MotionComponent
 {
     inline static constexpr std::size_t COUNT = MAX_ENTITY_COUNT;
     
+    float break_factor = 2.f;
     float max_vel = std::numeric_limits<float>::infinity();
     float max_acc = -1.f;
+};
+
+struct NavigationComponent
+{
+    inline static constexpr std::size_t COUNT = MAX_ENTITY_COUNT/4;
+    
+    utils::Vector2f next;
+    utils::Vector2f next_next;
+    utils::Vector2f target;
+    float radius;
+    
+    std::function<void(NavigationComponent&)> on_target_visible;
+    std::function<void(NavigationComponent&)> on_target_reached;
+    
+    bool active = true;
+    bool needs_next = true;
+    bool target_visible = false;
+    bool target_reached = false;
 };
 
 struct LifetimeComponent

@@ -109,6 +109,7 @@ public:
         ParentOffsetSystem,
         LifetimeSystem,
         AnimationSystem,
+        NavigationSystem,
         TimedEventSystem>
         m_systems;
 
@@ -116,4 +117,8 @@ public:
     
 
     std::vector<EntityId> m_enemy_ids;
+    
+    std::deque<utils::Vector2f> m_path;
+    
+    bool m_render_lights = true;
 };

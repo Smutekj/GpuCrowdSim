@@ -61,5 +61,3 @@ void saveChunk(const MapChunk &chunk, ChunkCoord coord)
     file.write((const char *)chunk.tiles.data(), sizeof(chunk.tiles));
     file.flush();
 }
-
-std::array<Tile, HEX_COUNT * HEX_COUNT> g_hex_tiles;

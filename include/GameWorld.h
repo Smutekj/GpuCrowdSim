@@ -100,6 +100,7 @@ private:
         CompsHolder<MotionComponent>,
         CompsHolder<CollisionComponent>,
         CompsHolder<LifetimeComponent>,
+        CompsHolder<NavigationComponent>,
         CompsHolder<PhysicsComponent>>
         m_components;
 
