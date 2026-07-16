@@ -23,7 +23,6 @@
 #include "HexaGrid.h"
 #include "PathFinder.h"
 
-
 using namespace utils;
 Game::Game(Renderer &window,
            KeyBindings &bindings,
@@ -67,7 +66,7 @@ Game::Game(Renderer &window,
     initializeGameListeners();
     restartGame();
 
-    loadChunksAroundPlayer(m_player.pos, m_camera.getView().getSize() * 50);
+    loadChunksAroundPlayer(m_player.pos, utils::Vector2f{50, 50});
 }
 
 void Game::initializeLayers()
@@ -241,7 +240,7 @@ void Game::restartGame()
 
 void Game::handleEvent(const SDL_Event &event)
 {
-    SDL_CaptureMouse(SDL_bool::SDL_TRUE);
+    SDL_CaptureMouse(SDL_bool::SDL_FALSE);
     // if (m_dev_ui.handleEvent(event))
     // {
     //     return;
@@ -286,7 +285,6 @@ void Game::handleEvent(const SDL_Event &event)
         {
             m_mining = true;
         }
-        m_path = findPath(m_player.pos, mouse_pos);
     }
     if (event.type == SDL_MOUSEBUTTONUP)
     {
@@ -329,6 +327,10 @@ void Game::handleEvent(const SDL_Event &event)
         {
             m_player.m_strafing_right = true;
         }
+        if (key_sym == SDLK_h)
+        {
+            m_testing_raycast_speed = true;
+        }
     }
     if (event.type == SDL_KEYUP)
     {
@@ -348,6 +350,10 @@ void Game::handleEvent(const SDL_Event &event)
         if (key_sym == SDLK_a || key_sym == SDLK_LEFT)
         {
             m_player.m_is_turning_left = false;
+        }
+        if (key_sym == SDLK_h)
+        {
+            m_testing_raycast_speed = false;
         }
         if (key_sym == SDLK_q)
         {
@@ -389,6 +395,7 @@ static TimeType s_last_tic;
 static double s_frame_time = 0.;
 static double s_update_time = 0.;
 static double s_draw_time = 0.;
+static double s_raycast_time = 0.;
 static int s_frame_id = 0;
 static double s_collisions_time = 0.;
 static double s_max_frame_time = 0.;
@@ -401,6 +408,22 @@ void Game::update(float dt)
     TimeType tic = utils::timeNow();
     s_frame_time = getDt(tic, s_last_tic);
     s_last_tic = tic;
+    
+    if (m_testing_raycast_speed)
+    {
+        float md = 0.f;
+        for (int i = 0; i < 20000; ++i)
+        {
+            RayCastResultTile cast = rayCastMap(g_map,
+                                                m_player.pos,
+                                                utils::angle2dir(utils::randf(0, 2.f * std::numbers::pi_v<float>)),
+                                                1);
+            md = std::max(cast.distance, md);
+        }
+        LOGI("distance: %f", md);
+        s_raycast_time = getDt(utils::timeNow(), tic);
+    }
+
 
     m_camera.update(dt);
     m_player.update(dt);
@@ -448,7 +471,7 @@ void Game::update(float dt)
             m_mined_tile = cast.tile;
             m_mine_start_time = m_time;
         }
-        if (m_time - m_mine_start_time > 1.f &&
+        if (m_time - m_mine_start_time > 0.2f &&
             m_mined_tile != TileType::None)
         {
             g_map.tileAt(m_mined_tile_coord).type = TileType::None;
@@ -515,7 +538,6 @@ void Game::draw(Renderer &window)
         r.m_color = {0, 0.5, 0, 0.4};
         m_layers.getCanvas("UnitTop").drawRectangle(r);
     }
-
 
     m_layers.drawInto(m_window);
     for (std::size_t i = 1; i < m_path.size(); ++i)
@@ -625,6 +647,9 @@ void Game::drawUI()
     fps.setText("Update: " + std::to_string(s_update_time) + " ms");
     m_window.drawText2(fps);
     fps.setPosition(fps.getPosition().x, fps.getPosition().y - line_height);
+    fps.setText("Raycast: " + std::to_string(s_raycast_time) + " ms");
+    m_window.drawText2(fps);
+    fps.setPosition(fps.getPosition().x, fps.getPosition().y - line_height);
     fps.setText("Tx: " + std::to_string(t_coord.x) + " Ty: " + std::to_string(t_coord.y));
     m_window.drawText2(fps);
 }
@@ -699,7 +724,8 @@ EntityId Game::createEnemy(GameObjectSpec spec)
 
     NavigationComponent nav_comp;
     nav_comp.target = m_player.pos;
-    nav_comp.on_target_visible = [this, &enemy](auto& comp){
+    nav_comp.on_target_visible = [this, &enemy](auto &comp)
+    {
         GameObjectSpec spec;
         spec.pos = enemy.pos;
         spec.vel = 3.f * enemy.vel;
@@ -765,4 +791,66 @@ EntityId Game::createShield(EntityId parent_id, float duration)
     return new_id;
 }
 
+enum class CombatState
+{
+    Stunned,
 
+    Count,
+};
+
+enum class ShieldType
+{
+    Metal,
+    Carbon,
+    Energy,
+};
+
+#include <bitset>
+struct CombatComponent
+{
+    std::bitset<(int)CombatState::Count> states;
+
+    float health;
+    float shield;
+    float health_regen;
+
+    float combat_range;
+    float pursue_time;
+    bool in_combat = false;
+};
+
+enum class DamageType
+{
+    Physical,
+    Light,
+    Heat,
+    Electric,
+    Nuclear,
+};
+
+struct DamageEvent
+{
+    DamageType type;
+    float value;
+};
+
+enum class StatusType
+{
+    Timed,
+    DamageOverTime,
+    Debuff,
+    Buff,
+};
+
+struct StatusEffect
+{
+    StatusType type;
+
+    float time;
+    float duration;
+    float tick_period;
+
+    std::function<void()> on_apply;
+    std::function<void()> on_tick;
+    std::function<void()> on_remove;
+};

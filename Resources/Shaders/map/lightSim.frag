@@ -8,7 +8,7 @@ uniform sampler2D u_light;
 uniform sampler2D u_environment;
 
 uniform float u_diffusivity = 0.05;
-uniform float u_dt = 0.000005;
+uniform float u_dt = 0.000001;
 uniform float u_absorptivity = 100000.f;
 
 out vec4 FragColor;

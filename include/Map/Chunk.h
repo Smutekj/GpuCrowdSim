@@ -7,14 +7,18 @@
 #include "Settings.h"
 
 #define CONFIG_TILE_DIM 0.0625f
-#define CHUNK_SIZE 64
-#define CHUNKS_IN_MAP_COUNT 8 
-#define WORLD_CHUNK_COUNT 100
+#define CONFIG_CHUNK_SIZE 64
+#define CONFIG_CHUNKS_IN_MAP_COUNT 16 
+#define CONFIG_WORLD_CHUNK_COUNT 100
 
 inline constexpr float TILE_DIM = CONFIG_TILE_DIM;
+inline constexpr int CHUNK_SIZE = CONFIG_CHUNK_SIZE;
+inline constexpr int CHUNKS_IN_MAP_COUNT = CONFIG_CHUNKS_IN_MAP_COUNT;
+inline constexpr int WORLD_CHUNK_COUNT = CONFIG_WORLD_CHUNK_COUNT;
 inline constexpr float CHUNK_DIM = CHUNK_SIZE * TILE_DIM;
 inline constexpr float WORLD_DIM = CHUNK_DIM * WORLD_CHUNK_COUNT;
 inline constexpr utils::Vector2f WORLD_CENTER = {WORLD_DIM / 2.f, WORLD_DIM / 2.f};
+
 using ChunkCoord = utils::Vector2u;
 using TileCoord = utils::Vector2u;
 
@@ -103,11 +107,12 @@ struct Map
 
     Tile &tileAt(TileCoord coord)
     {
-        MapChunk &chunk = chunks.at(chunkIdAt(coord));
-        ChunkInfo info = chunks_info.at(chunkIdAt(coord));
+        int chunk_id = chunkIdAt(coord);
+        MapChunk &chunk = chunks[chunk_id];
+        ChunkInfo info = chunks_info[chunk_id];
         int x = coord.x - info.coords.x * CHUNK_SIZE;
         int y = coord.y - info.coords.y * CHUNK_SIZE;
-        return chunk.tiles.at(x + y * CHUNK_SIZE);
+        return chunk.tiles[x + y * CHUNK_SIZE];
     }
 
     ChunkId chunkIdAt(TileCoord coord)

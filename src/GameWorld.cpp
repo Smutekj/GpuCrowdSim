@@ -20,7 +20,6 @@ void GameWorld::update(float dt)
     while (curr != NULL_ENTITY)
     {
         Entity &entity = m_entities.at(curr);
-        entity.acc = {0.f};
         curr = m_entities.at(curr).next;
     }
 }
@@ -33,6 +32,7 @@ void GameWorld::postUpdate(float dt)
     {
         Entity &entity = m_entities.at(curr);
         entity.pos += entity.vel * dt;
+        entity.acc = {0.f};
         curr = m_entities.at(curr).next;
     }
 }

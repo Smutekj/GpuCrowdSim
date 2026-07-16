@@ -8,6 +8,14 @@
             "program": "${workspaceFolder}/build-Debug/main",
             "args": [],
             "cwd": "${workspaceFolder}/build-Debug",
+        },
+        {
+            "name": "Release",
+            "type": "lldb",
+            "request": "launch",
+            "program": "${workspaceFolder}/build-Release/main",
+            "args": [],
+            "cwd": "${workspaceFolder}/build-Release"
         }
     ]
 }

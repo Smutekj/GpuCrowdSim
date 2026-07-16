@@ -12,6 +12,12 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
     struct TilePathPoint
     {
         TileCoord coord;
+        float g_value = std::numeric_limits<float>::infinity();
+    };
+    struct QueueEntry
+    {
+        TileCoord coord;
+        float g_value = std::numeric_limits<float>::infinity();
         float f_value = std::numeric_limits<float>::infinity();
     };
 
@@ -20,10 +26,10 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
     //! find path from tiles
     int path_chunk_size = 2 * CHUNK_SIZE;
     int tiles_count = path_chunk_size * path_chunk_size;
-    std::vector<TilePathPoint> tile_f_values(tiles_count,
+    std::vector<TilePathPoint> tile_g_values(tiles_count,
                                              TilePathPoint{
                                                  .coord = TileCoord{0, 0},
-                                                 .f_value = std::numeric_limits<float>::infinity()});
+                                                 .g_value = std::numeric_limits<float>::infinity()});
     TileCoord start_tile = tileCoordAt(start_pos);
     TileCoord end_tile = tileCoordAt(end_pos);
     TileCoord lower_left_tile = start_tile - TileCoord{path_chunk_size / 2, path_chunk_size / 2};
@@ -33,14 +39,14 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
         auto dy = coord.y - lower_left_tile.y;
         return dx + dy * path_chunk_size;
     };
-    tile_f_values.at(tileId(start_tile)).f_value = 0;
+    tile_g_values.at(tileId(start_tile)).g_value = 0.f;
 
-    std::vector<TilePathPoint> to_visit_storage;
-    auto min_distance_comparator = [](const TilePathPoint &p1, const TilePathPoint &p2)
+    std::vector<QueueEntry> to_visit_storage;
+    to_visit_storage.reserve(tiles_count);
+    auto min_distance_comparator = [](const QueueEntry &p1, const QueueEntry &p2)
     {
         return p1.f_value > p2.f_value;
     };
-
     std::priority_queue to_visit{to_visit_storage.begin(), to_visit_storage.end(), min_distance_comparator};
 
     std::array<utils::Vector2i, 8> offsets = {
@@ -57,20 +63,21 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
     };
 
     to_visit.push(
-        TilePathPoint{
+        QueueEntry{
             start_tile,
+            0,
             0,
         });
     bool end_found = false;
     while (!to_visit.empty())
     {
-        auto [coord, f_value] = to_visit.top();
+        auto [coord, g_value, f_value] = to_visit.top();
         to_visit.pop();
 
         if (coord == end_tile)
         {
             end_found = true;
-            continue;
+            break;
         }
 
         for (auto [dx, dy] : offsets)
@@ -90,13 +97,15 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
             }
 
             int neighbour_id = tileId(neighbour_coord);
-            float new_f_value = f_value + std::sqrt(dx * dx + dy * dy);
-            if (new_f_value < tile_f_values.at(neighbour_id).f_value)
+            Vec2 center = Vec2{(neighbour_coord.x + 0.5f) * TILE_DIM, (neighbour_coord.y + 0.5f) * TILE_DIM};
+            float new_g_value = g_value + std::sqrt(dx * dx + dy * dy);
+            float new_f_value = new_g_value + utils::norm(center - end_pos);
+            if (new_g_value < tile_g_values.at(neighbour_id).g_value)
             {
-                to_visit.push({neighbour_coord, new_f_value});
-                tile_f_values.at(tileId(neighbour_coord)) = {
+                to_visit.push({.coord = neighbour_coord, .g_value = new_g_value, .f_value = new_f_value});
+                tile_g_values.at(tileId(neighbour_coord)) = {
                     coord,
-                    new_f_value};
+                    new_g_value};
             }
         }
     }
@@ -107,17 +116,27 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
     }
     TileCoord current = end_tile;
 
+    //! smooth the path
+    Vec2 prev_path_point = end_pos;
     path.push_front(end_pos);
     while (current != start_tile)
     {
-        TileCoord next = tile_f_values.at(tileId(current)).coord;
+        TileCoord next = tile_g_values.at(tileId(current)).coord;
 
-        path.push_front(Vec2{
+        Vec2 path_point = {
             (next.x + 0.5f) * TILE_DIM - WORLD_CENTER.x,
-            (next.y + 0.5f) * TILE_DIM - WORLD_CENTER.y});
+            (next.y + 0.5f) * TILE_DIM - WORLD_CENTER.y};
+
+        RayCastResultDirect cast = rayCastDirect(g_map, path_point, path.front());
+        if (!cast.reached_target)
+        {
+            path.push_front(prev_path_point);
+        }
+
+        prev_path_point = path_point;
         current = next;
     }
-
+    path.push_front(start_pos);
     return path;
 }
 
@@ -153,7 +172,7 @@ RayCastResultDirect rayCastDirect(const Map &map, utils::Vector2f start, utils::
         {
             result.reached_target = false;
             result.hit_point = pos;
-            result.distance =distance;
+            result.distance = distance;
             return result;
         }
         Vec2 v_ur = TILE_DIM * Vec2{tile_x + dtile_x, tile_y + dtile_y} - pos - WORLD_CENTER;
@@ -176,7 +195,7 @@ RayCastResultDirect rayCastDirect(const Map &map, utils::Vector2f start, utils::
         distance = utils::dist(pos, start);
     }
     result.distance = max_distance;
-    result.hit_point = target ;
+    result.hit_point = target;
     result.reached_target = true;
     return result;
 }
@@ -204,6 +223,8 @@ RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vecto
     int tile_y = tileCoordAt(start).y;
     TileType tile = g_map.tileAt({tile_x, tile_y}).type;
 
+    float gradient = dir.y / dir.x;
+    float inv_gradient = dir.x / dir.y;
     Vec2 pos = start;
     float distance = 0.f;
     while (distance < max_distance &&
@@ -214,14 +235,14 @@ RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vecto
         bool goes_up = (dx * dy) * utils::cross(v_ur, dir) > 0.f;
         if (goes_up)
         {
-            pos.x += dir.x / dir.y * v_ur.y;
+            pos.x += inv_gradient * v_ur.y;
             pos.y += v_ur.y;
             tile_y += dy;
         }
         else
         {
             pos.x += v_ur.x;
-            pos.y += dir.y / dir.x * v_ur.x;
+            pos.y += gradient * v_ur.x;
             tile_x += dx;
         }
 

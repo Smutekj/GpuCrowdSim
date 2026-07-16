@@ -28,7 +28,7 @@ class NavigationSystem : public SystemI<NavigationSystem, NavigationComponent>
 {
 public:
     void preUpdate(float dt, EntityArray &entities){}
-    void postUpdate(float dt, EntityArray &entities);
+    void postUpdate(float dt, EntityArray &entities){};
     void update(float dt, EntityArray &entities);
 
 private:

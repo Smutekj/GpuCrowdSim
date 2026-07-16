@@ -49,16 +49,8 @@ void ParentOffsetSystem::update(float dt, EntityArray &entities)
     }
 }
 
-void NavigationSystem::update(float dt, EntityArray &entities)
-{
-    std::size_t comp_count = m_components.size();
-    for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
-    {
-        auto &[comp, entity_id] = m_components[comp_id];
-    }
-}
 
-void NavigationSystem::postUpdate(float dt, EntityArray &entities)
+void NavigationSystem::update(float dt, EntityArray &entities)
 {
     auto comps = m_components;
     std::size_t comp_count = comps.size();
@@ -109,6 +101,6 @@ void NavigationSystem::postUpdate(float dt, EntityArray &entities)
         }
         utils::Vector2f dr = comp.next - entity.pos;
         float distance = utils::norm(dr);
-        entity.acc = dr/distance*TILE_DIM*5.f;
+        entity.acc = dr/distance*TILE_DIM*50.f;
     }
 }

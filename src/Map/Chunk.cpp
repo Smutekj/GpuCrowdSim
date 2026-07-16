@@ -3,6 +3,8 @@
 #include <filesystem>
 #include <fstream>
 
+#include "Utils/Logging.h"
+
 static constexpr char MAP_FILENAME[] = "../WorldState/chunk";
 
 Map g_map;
@@ -19,6 +21,8 @@ bool loadChunk(ChunkCoord chunk_coord, MapChunk &chunk)
 {
     std::filesystem::path chunk_path = chunkPath(chunk_coord);
 
+    LOGI("Curr dir: %s", std::filesystem::current_path().c_str());
+    LOGI("Loading chunk from file: %s", chunk_path.c_str());
     if (!std::filesystem::exists(chunk_path))
     {
         return false;
@@ -45,7 +49,10 @@ void loadChunksAroundPlayer(utils::Vector2f player_pos, utils::Vector2f distance
             MapChunk &chunk = g_map.chunks.at(yi * CHUNKS_IN_MAP_COUNT + xi);
             ChunkInfo &info = g_map.chunks_info.at(yi * CHUNKS_IN_MAP_COUNT + xi);
             ChunkCoord coord = g_map.lower_left_coord + ChunkCoord{xi, yi};
-            assert(loadChunk(coord, chunk));
+            if(!loadChunk(coord, chunk))
+            {
+                LOGE("FAILED TO LOAD CHUNK AT: [%d, %d]", coord.x, coord.y);
+            }
 
             info.coords = coord;
             info.state = ChunkState::Loaded;

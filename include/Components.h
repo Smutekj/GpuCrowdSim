@@ -117,7 +117,7 @@ struct MotionComponent
 {
     inline static constexpr std::size_t COUNT = MAX_ENTITY_COUNT;
     
-    float break_factor = 2.f;
+    float break_factor = 6.f;
     float max_vel = std::numeric_limits<float>::infinity();
     float max_acc = -1.f;
 };

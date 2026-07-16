@@ -121,4 +121,6 @@ public:
     std::deque<utils::Vector2f> m_path;
     
     bool m_render_lights = true;
+    bool m_testing_raycast_speed = false;
 };
+
