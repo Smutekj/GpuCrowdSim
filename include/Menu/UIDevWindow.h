@@ -20,11 +20,11 @@ public:
     float height;
 };
 
-class UI
+class DevUI
 {
 public:
-    UI(Window &window);
-    ~UI();
+    DevUI(Window &window);
+    ~DevUI();
 
     bool handleEvent(const SDL_Event &event);
     void draw();

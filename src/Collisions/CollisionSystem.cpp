@@ -718,7 +718,8 @@ namespace collisions
         {
             auto &comp = it->comp;
             Entity &entity = entities.at(it->entity_id);
-            collideWithMap(g_map, entity.pos, entity.vel, entity.scale * 2.f);
+            collideWithMap(g_map, entity.pos, entity.vel, entity.scale * 2.f, comp.on_wall_collision);
+
         }
     }
 

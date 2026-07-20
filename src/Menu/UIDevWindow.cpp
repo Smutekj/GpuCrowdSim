@@ -8,7 +8,7 @@
 
 #include <Window.h>
 
-UI::UI(Window &window)
+DevUI::DevUI(Window &window)
 {
     // Decide GL+GLSL versions
 #if defined(IMGUI_IMPL_OPENGL_ES2)
@@ -59,14 +59,14 @@ UI::UI(Window &window)
     ImGui_ImplOpenGL3_Init(glsl_version);
     /*---------------------------------------*/
 }
-UI::~UI()
+DevUI::~DevUI()
 {
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplSDL2_Shutdown();
     ImGui::DestroyContext();
 }
 
-void UI::draw()
+void DevUI::draw()
 {
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplSDL2_NewFrame();
@@ -81,7 +81,7 @@ void UI::draw()
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 }
 
-bool UI::handleEvent(const SDL_Event &event)
+bool DevUI::handleEvent(const SDL_Event &event)
 {
 
     ImGui_ImplSDL2_ProcessEvent(&event);
@@ -102,7 +102,7 @@ bool UI::handleEvent(const SDL_Event &event)
     return false;
 }
 
-void UI::addWindow(std::string id, std::shared_ptr<UIWindow> p_window)
+void DevUI::addWindow(std::string id, std::shared_ptr<UIWindow> p_window)
 {
     m_windows.push_back(p_window);
 }

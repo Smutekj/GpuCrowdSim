@@ -9,25 +9,21 @@
 enum class ResolverType : uint32_t
 {
     Player = 0,
+    Projectile,
     Obstacle,
     StaticObstacle,
     Pickup,
     Count,
 };
 
+struct Tile;
+
 struct CollisionComponent
 {
     inline static constexpr std::size_t COUNT = 3000;
     inline static int x = 0;
 
-    CollisionComponent()
-    {
-        x++;
-    }
-    ~CollisionComponent()
-    {
-        x--;
-    }
+    CollisionComponent() = default;
     explicit CollisionComponent(ResolverType type);
     CollisionComponent(ResolverType type, std::size_t vert_count);
     CollisionComponent(ResolverType type, std::initializer_list<utils::Vector2f> verts);
@@ -51,6 +47,7 @@ struct CollisionComponent
     AABB bounding_rect_bvh;
 
     std::function<void(int, ObjectType)> on_collision = [](auto, auto) {};
+    std::function<void(Tile& tile)> on_wall_collision = [](Tile& tile) {};
 };
 
 struct CollisionData

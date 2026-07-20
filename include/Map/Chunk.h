@@ -8,7 +8,7 @@
 
 #define CONFIG_TILE_DIM 0.0625f
 #define CONFIG_CHUNK_SIZE 64
-#define CONFIG_CHUNKS_IN_MAP_COUNT 16 
+#define CONFIG_CHUNKS_IN_MAP_COUNT 8
 #define CONFIG_WORLD_CHUNK_COUNT 100
 
 inline constexpr float TILE_DIM = CONFIG_TILE_DIM;
@@ -31,7 +31,6 @@ enum class TileDir : int
     UpLeft,
     Count
 };
-
 
 DESCRIBED_ENUM(TileType, int,
                None,
@@ -56,7 +55,7 @@ enum class ChunkState
     Saving,
 };
 
-using ChunkId = int;
+using ChunkId = uint32_t;
 static inline constexpr ChunkId NULL_CHUNK_ID = std::numeric_limits<ChunkId>::max();
 struct MapChunk
 {
@@ -67,6 +66,7 @@ struct ChunkInfo
 {
 
     ChunkCoord coords;
+    ChunkId id;
 
     ChunkState state = ChunkState::Unloaded;
 
@@ -108,11 +108,11 @@ struct Map
     Tile &tileAt(TileCoord coord)
     {
         int chunk_id = chunkIdAt(coord);
-        MapChunk &chunk = chunks[chunk_id];
+        MapChunk &chunk = chunks.at(chunk_id);
         ChunkInfo info = chunks_info[chunk_id];
         int x = coord.x - info.coords.x * CHUNK_SIZE;
         int y = coord.y - info.coords.y * CHUNK_SIZE;
-        return chunk.tiles[x + y * CHUNK_SIZE];
+        return chunk.tiles.at(x + y * CHUNK_SIZE);
     }
 
     ChunkId chunkIdAt(TileCoord coord)
@@ -173,14 +173,34 @@ inline ChunkCoord chunkFromTile(TileCoord coord)
         coord.y / CHUNK_SIZE};
 }
 
-inline Tile tileAt(utils::Vector2f pos)
+inline Tile& getTileAt(utils::Vector2f pos)
 {
 
+    ChunkId id = g_map.chunkIdAt(tileCoordAt(pos));
+    assert(id >= CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT);
+
+    ChunkInfo &chunk_info = g_map.chunks_info.at(id);
+    utils::Vector2f ll = chunk_info.lowerLeft();
+    int ix = std::floor((pos.x - ll.x) / TILE_DIM);
+    int iy = std::floor((pos.y - ll.y) / TILE_DIM);
+    int tile_ind = iy * CHUNK_SIZE + ix;
+    assert(tile_ind >= 0 && tile_ind < CHUNK_SIZE * CHUNK_SIZE);
+    return g_map.chunks.at(id).tiles.at(tile_ind);
+}
+
+inline Tile& getTileAt(TileCoord coord)
+{
+    return g_map.tileAt(coord);
+}
+
+inline Tile tileAt(utils::Vector2f pos)
+{
     ChunkId id = g_map.chunkIdAt(tileCoordAt(pos));
     if (id >= CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT)
     {
         return Tile{.type = TileType::None};
     }
+
     ChunkInfo &chunk_info = g_map.chunks_info.at(id);
     utils::Vector2f ll = chunk_info.lowerLeft();
     int ix = std::floor((pos.x - ll.x) / TILE_DIM);
@@ -197,3 +217,33 @@ inline Tile tileAt(utils::Vector2f pos)
 bool loadChunk(ChunkCoord chunk_coord, MapChunk &chunk);
 void loadChunksAroundPlayer(utils::Vector2f player_pos, utils::Vector2f distance);
 void saveChunk(const MapChunk &chunk, ChunkCoord coord);
+
+inline utils::Vector2f snapToGrid(utils::Vector2f pos)
+{
+    return {
+        std::floor(pos.x / TILE_DIM) * TILE_DIM,
+        std::floor(pos.y / TILE_DIM) * TILE_DIM,
+    };
+}
+enum class SnapMode
+{
+    Center,
+    Corner,
+};
+
+inline utils::Vector2f snapToGrid(utils::Vector2f pos, SnapMode mode_x, SnapMode mode_y)
+{
+    return {
+        (std::floor(pos.x / TILE_DIM) + 0.5*(mode_x == SnapMode::Center)) * TILE_DIM,         
+        (std::floor(pos.y / TILE_DIM) + 0.5*(mode_y == SnapMode::Center)) * TILE_DIM,
+    };
+}
+
+inline utils::Vector2f cornerPos(TileCoord coord)
+{
+    return utils::Vector2f{coord}*TILE_DIM - WORLD_CENTER;
+}
+inline utils::Vector2f centerPos(TileCoord coord)
+{
+    return utils::Vector2f{coord}*TILE_DIM + utils::Vector2f{TILE_DIM/2.f} - WORLD_CENTER;
+}

@@ -25,7 +25,7 @@ void MotionSystem::postUpdate(float dt, EntityArray &entities)
         auto &[comp, entity_id] = comps[comp_id];
 
         Entity &entity = entities.at(entity_id);
-        entity.vel += (entity.acc - entity.vel * comp.break_factor)* dt;
+        entity.vel += (entity.acc - entity.vel * comp.break_factor) * dt;
         float speed = utils::norm(entity.vel);
         if (speed > comp.max_vel)
         {
@@ -49,7 +49,6 @@ void ParentOffsetSystem::update(float dt, EntityArray &entities)
     }
 }
 
-
 void NavigationSystem::update(float dt, EntityArray &entities)
 {
     auto comps = m_components;
@@ -61,10 +60,6 @@ void NavigationSystem::update(float dt, EntityArray &entities)
         Entity &entity = entities.at(entity_id);
         entity.vel += entity.acc * dt;
 
-        if(!comp.active)
-        {
-            continue;
-        }
         //! shorten the path if next_next point is visible
         RayCastResultDirect cast = rayCastDirect(g_map, entity.pos, comp.next_next);
         if (cast.reached_target)
@@ -72,22 +67,32 @@ void NavigationSystem::update(float dt, EntityArray &entities)
             comp.next = comp.next_next;
             comp.needs_next = true;
         }
+
+        comp.target = comp.target_entity ? comp.target_entity->pos : comp.target;
+
         cast = rayCastDirect(g_map, entity.pos, comp.target);
-        if (cast.reached_target)
+        if (!comp.target_visible && cast.reached_target)
         {
-            comp.target_visible = true;
-            if (comp.on_target_visible)
-            {
-                comp.on_target_visible(comp);
-            }
+            comp.on_target_visible(comp);
         }
+        else if (comp.target_visible && !cast.reached_target)
+        {
+            comp.on_target_disappear(comp);
+        }
+        comp.target_visible = cast.reached_target;
+
+        if (!comp.active)
+        {
+            continue;
+        }
+
         if (comp.needs_next)
         {
             std::deque<utils::Vector2f> path = findPath(entity.pos, comp.target);
-            if(path.size() == 1)
-                {
-                    comp.active = false;
-                }
+            if (path.size() == 1)
+            {
+                comp.active = false;
+            }
             if (path.size() == 2)
             {
                 comp.target_reached = true;
@@ -101,6 +106,6 @@ void NavigationSystem::update(float dt, EntityArray &entities)
         }
         utils::Vector2f dr = comp.next - entity.pos;
         float distance = utils::norm(dr);
-        entity.acc = dr/distance*TILE_DIM*50.f;
+        entity.acc = dr / distance * TILE_DIM * 50.f;
     }
 }

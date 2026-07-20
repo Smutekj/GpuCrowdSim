@@ -4,6 +4,7 @@
 #include <Renderer.h>
 #include <Shader.h>
 #include <ViewMatrix.h>
+#include <PostEffects.h>
 #include <Rectangle.h>
 
 #include "Assets.h"
@@ -17,6 +18,7 @@ namespace render
     GLuint s_tileset_ubo = 0;
 
     std::unique_ptr<Shader> s_chunk_shader;
+    std::unique_ptr<Shader> s_shiny_chunk_shader;
     std::array<Rectf, (int)TileType::Count> tile_atlas;
 
     std::unique_ptr<Shader> s_tile_light_shader;
@@ -25,13 +27,23 @@ namespace render
     std::unique_ptr<FrameBuffer> s_environment_buffer; //! contains info about pixels light permitivity
     std::unique_ptr<FrameBuffer> s_light_buffer1;      //! contains info about pixels light permitivity
     std::unique_ptr<FrameBuffer> s_light_buffer2;      //! contains info about pixels light permitivity
+    std::unique_ptr<BloomPhysical> s_bloom_effect;
 
     std::unique_ptr<ScreenSprite> s_screen_sprite;
 
     static void initTileMap(Assets &assets);
 
-    void init(Assets &assets)
+    void init(Assets &assets, int width, int height)
     {
+        TextureOptions bloom_options;
+        bloom_options.wrap_x = TexWrapParam::ClampEdge;
+        bloom_options.wrap_y = TexWrapParam::ClampEdge;
+        bloom_options.internal_format = TextureFormat::R11G11B10F;
+        bloom_options.format = TextureFormat::RGB;
+        bloom_options.data_type = TextureDataTypes::HalfFloat;
+        bloom_options.mag_param = TexMappingParam::Linear;
+        bloom_options.min_param = TexMappingParam::Linear;
+        s_bloom_effect = std::make_unique<BloomPhysical>(width, height, 3, bloom_options);
         initTileMap(assets);
 
         std::filesystem::path vert_sim_light_path = std::string{RESOURCES_DIR} + "Shaders/map/lightSim.vert";
@@ -70,9 +82,11 @@ namespace render
     {
     }
 
-    void renderMap2(Rectf bounds, Renderer &canvas, Assets &assets)
+    void renderMap(Rectf bounds,
+                   Renderer &canvas,
+                   Renderer &shiny_canvas,
+                   Assets &assets)
     {
-
         glm::mat4 view_mat = getMatrix(canvas.m_view);
         s_chunk_shader->setUniform("u_view_projection", view_mat);
         s_chunk_shader->setUniform("u_tile_dim", (float)TILE_DIM);
@@ -82,6 +96,8 @@ namespace render
         s_chunk_shader->setUniform("u_origin", Vec2{WORLD_CENTER});
 
         canvas.getTarget().bind();
+        BlendParams blend = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha, BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
+        setBlendParams(blend);
 
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, s_map_ssbo);
         glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(g_map.chunks), g_map.chunks.data());
@@ -114,12 +130,37 @@ namespace render
             glDrawArraysInstanced(GL_TRIANGLES, 0, 6, chunk.tiles.size());
             glCheckError();
         }
+
+        shiny_canvas.getTarget().bind();
+        s_shiny_chunk_shader->setUniform("u_view_projection", view_mat);
+        s_shiny_chunk_shader->setUniform("u_tile_dim", (float)TILE_DIM);
+        s_shiny_chunk_shader->setUniform("u_chunk_size", (int)CHUNK_SIZE);
+        s_shiny_chunk_shader->setUniform("u_chunks_in_map_count", (int)CHUNKS_IN_MAP_COUNT);
+        s_shiny_chunk_shader->setUniform("u_lower_left_chunk_coord", utils::Vector2i{g_map.lower_left_coord});
+        s_shiny_chunk_shader->setUniform("u_origin", Vec2{WORLD_CENTER});
+        glActiveTexture(GL_TEXTURE0 + 0);
+        glBindTexture(GL_TEXTURE_2D, assets.atlases.getAtlas("Tiles").getTexture().getHandle());
+        for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
+        {
+            const MapChunk &chunk = g_map.chunks.at(chunk_id);
+            const ChunkInfo &info = g_map.chunks_info.at(chunk_id);
+
+            if (info.state != ChunkState::Loaded || !info.intersetcts(bounds))
+            {
+                continue;
+            }
+
+            s_shiny_chunk_shader->setUniform("u_chunk_coord", utils::Vector2i{info.coords});
+            s_shiny_chunk_shader->use();
+
+            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, chunk.tiles.size());
+        }
+        s_bloom_effect->process(static_cast<FrameBuffer &>(shiny_canvas.getTarget()).getTexture(), canvas);
+
         glBindBuffer(GL_ARRAY_BUFFER, 0);
         glBindVertexArray(0);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, 0);
         glBindBufferBase(GL_UNIFORM_BUFFER, 3, 0);
-
-        canvas.drawAll();
     }
 
     void renderLights(Rectf bounds,
@@ -193,60 +234,13 @@ namespace render
         glCheckError();
     }
 
-    void renderMap(const Map &map, Rectf bounds, Renderer &canvas, Assets &assets)
-    {
-        std::vector<Vertex> tri(3);
-        for (auto &v : tri)
-        {
-            v.color = {1, 1, 1, 1};
-        }
-
-        for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
-        {
-            const MapChunk &chunk = map.chunks.at(chunk_id);
-            const ChunkInfo &info = map.chunks_info.at(chunk_id);
-
-            if (info.state != ChunkState::Loaded ||
-                !info.intersetcts(bounds))
-            {
-                continue;
-            }
-
-            utils::Vector2f ll = info.lowerLeft();
-            Sprite tile_sprite = assets.atlases.getSprite("Meteor");
-            tile_sprite.setScale(TILE_DIM / 2.f, TILE_DIM / 2.f);
-            for (int iy = 0; iy < CHUNK_SIZE; ++iy)
-            {
-                for (int ix = 0; ix < CHUNK_SIZE; ++ix)
-                {
-                    auto ll_tile = ll + TILE_DIM * Vec2{ix, iy};
-                    const Tile &tile = chunk.tiles[ix + iy * CHUNK_SIZE];
-                    tile_sprite.setPosition(ll + Vec2{(ix + 0.5f) * TILE_DIM, (iy + 0.5f) * TILE_DIM});
-                    tile_sprite.m_color.a = tile.type == TileType::Rock ? 255 : 0;
-                    // tile_sprite.m_tex_rect = {ll_tile.x, ll_tile.y, TILE_DIM, TILE_DIM};
-                    if (tile.dir == TileDir::UpRight && tile.type == TileType::Rock)
-                    {
-                        tri[0].pos = ll + Vec2{(ix)*TILE_DIM, (iy)*TILE_DIM};
-                        tri[1].pos = ll + Vec2{(ix + 1) * TILE_DIM, (iy)*TILE_DIM};
-                        tri[2].pos = ll + Vec2{(ix)*TILE_DIM, (iy + 1) * TILE_DIM};
-                        tri[0].tex_coord = tri[0].pos;
-                        tri[1].tex_coord = tri[1].pos;
-                        tri[2].tex_coord = tri[2].pos;
-                        canvas.drawVertices(tri, canvas.getShader("Meteor"), tile_sprite.m_texture_handles);
-                    }
-                    else
-                    {
-                        canvas.drawSprite(tile_sprite);
-                    }
-                }
-            }
-        }
-    }
     static void initTileMap(Assets &assets)
     {
         std::filesystem::path vert_path = std::string{RESOURCES_DIR} + "Shaders/map/chunk.vert";
         std::filesystem::path frag_path = std::string{RESOURCES_DIR} + "Shaders/map/tile.frag";
+        std::filesystem::path shiny_frag_path = std::string{RESOURCES_DIR} + "Shaders/map/shinyTile.frag";
         s_chunk_shader = std::make_unique<Shader>(vert_path, frag_path);
+        s_shiny_chunk_shader = std::make_unique<Shader>(vert_path, shiny_frag_path);
 
         struct TileData
         {
@@ -310,6 +304,11 @@ namespace render
         glBufferData(GL_UNIFORM_BUFFER, sizeof(tile_atlas), tile_atlas.data(), GL_STATIC_DRAW); // allocate 152 bytes of memory
         glBindBuffer(GL_UNIFORM_BUFFER, 0);
         glCheckError();
+    }
+
+    void clearLight(Color color)
+    {
+        s_light_buffer1->clear(color);
     }
 
 } // namespace render

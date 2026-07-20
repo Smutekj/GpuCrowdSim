@@ -7,7 +7,7 @@ struct Tile {
     int dir;
 };
 
-layout(std430, binding = 2) buffer Map{
+layout(std430, binding = 2) buffer Map {
 Tile chunks[];
 };
 
@@ -58,6 +58,10 @@ float ld = step(0., - uv.x) * step(0., - uv.y);
 float lu = step(0., - uv.x) * step(0., uv.y);
 
 float radius = 1. * (right * down * rd + right * up * ru + left * down * ld + left * up * lu);
+float up_pos = up * step(0.8, uv.y);
+float down_pos = down * step(0.8, - uv.y);
+float left_pos = left * step(0.8, - uv.x);
+float right_pos = right * step(0.8, uv.x);
 
     // Calculate distance to edge.   
 // float shape_sdf = roundedBoxSDF(v_uv* u_tile_size - vec2(u_tile_size/2.f), vec2(u_tile_size/2.f), radius);
@@ -66,6 +70,9 @@ float shape = 1. - smoothstep(- 0.02, 0., shape_sdf);
 
 float non_empty_tile = float(v_tile != 0);
 float alpha = non_empty_tile * step(0., - shape_sdf) * tile_color.a;
-FragColor = vec4(tile_color.rgb * alpha, alpha);
+float border_region = right_pos + up_pos + left_pos + down_pos -
+    (up_pos * left_pos + left_pos * down_pos + right_pos * down_pos + right_pos * up_pos);
+
+FragColor = vec4(mix(tile_color.rgb, vec3(0.7804, 0.7804, 0.7804), border_region) * alpha, alpha);
 
 }

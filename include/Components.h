@@ -71,7 +71,7 @@ struct SpriteComponent
     inline static constexpr std::size_t COUNT = 10000;
 
     Renderer *p_canvas = nullptr;
-    char shader_id[16] = "SpriteDefault";
+    std::string shader_id = "SpriteDefault";
     Sprite sprite;
 };
 
@@ -129,9 +129,11 @@ struct NavigationComponent
     utils::Vector2f next;
     utils::Vector2f next_next;
     utils::Vector2f target;
+    Entity* target_entity = nullptr;
     float radius;
     
     std::function<void(NavigationComponent&)> on_target_visible;
+    std::function<void(NavigationComponent&)> on_target_disappear;
     std::function<void(NavigationComponent&)> on_target_reached;
     
     bool active = true;

@@ -21,6 +21,13 @@
       },
       "path": "Textures/Meteor.png"
     },
+    "MagnetTower": {
+      "options": {
+        "wrap_x": 1,
+        "wrap_y": 1
+      },
+      "path": "Textures/MagnetTower.png"
+    },
     "Space": {
       "options": {
         "wrap_x": 0,
@@ -190,6 +197,10 @@
     "TileSet": {
       "path": "Textures/Atlases/Tiles.png",
       "json_path": "Textures/Atlases/Tiles.json"
+    },
+    "Parts": {
+      "path": "Textures/Atlases/Parts.png",
+      "json_path": "Textures/Atlases/Parts.json"
     },
     "BlueExplosion": {
       "path": "Textures/Animations/BlueExplosion.png",

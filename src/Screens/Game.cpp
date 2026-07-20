@@ -36,7 +36,6 @@ Game::Game(Renderer &window,
       m_camera({0.f, 0.f},
                {1.f, 1.f},
                m_messenger),
-      //   m_dev_ui(static_cast<Window &>(window.getTarget())),
       m_player({}),
       m_systems(
           SpriteSystem{m_layers},
@@ -49,7 +48,9 @@ Game::Game(Renderer &window,
           TimedEventSystem{messenger, m_scheduler}),
       m_collision_system(m_messenger,
                          m_world.getComponents<CollisionComponent>(),
-                         m_world.getComponents<PhysicsComponent>())
+                         m_world.getComponents<PhysicsComponent>()),
+      m_dev_ui(static_cast<Window &>(window.getTarget())),
+      m_mining_particles(100)
 {
     SoundSystem::setMasterVolume(0.f);
     LOGD("WINDOW SIZE %d : %d", window.getTargetSize().x, window.getTargetSize().y);
@@ -61,28 +62,79 @@ Game::Game(Renderer &window,
     initializeLayers();
     registerSystems();
 
-    //     m_dev_ui.addWindow("Player UI", std::make_shared<GameDevUI>(*this, *m_playerx));
+    m_dev_ui.addWindow("Graphics UI", std::make_shared<GameDevUI>(*this));
 
     initializeGameListeners();
     restartGame();
 
     loadChunksAroundPlayer(m_player.pos, utils::Vector2f{50, 50});
+
+    auto basic_updater = [this](Particle &part, float dt)
+    {
+        float particle_slow_factor = 2.f;
+        part.vel += (part.acc - part.vel * particle_slow_factor) * dt;
+        part.pos = part.pos + part.vel * dt;
+        part.angle += 3.1 * dt;
+
+        float fall_off_time_threshold = part.life_time * 0.3f;
+        float alpha = (part.life_time - part.time) / (part.life_time - fall_off_time_threshold);
+        part.color.a = std::clamp(alpha, 0.5f, 1.f);
+    };
+    auto basic_emitter = [this](utils::Vector2f pos) -> Particle
+    {
+        Particle p;
+        p.life_time = 1.f;
+        p.pos = pos + utils::randf(-TILE_DIM / 8.f, TILE_DIM / 8.f);
+        Vec2 dir = utils::angle2dir(utils::randf(0, 2.f * std::numbers::pi_v<float>));
+        Vec2 perp_dir = {dir.y, -dir.x};
+        p.vel = dir * TILE_DIM * 2.;
+        p.scale = Vec2{TILE_DIM / 10.f};
+        p.acc = Vec2{0.f};
+        float grey = utils::randf(0.3, 0.6);
+        p.color = Color(grey, grey, grey, 1.f);
+        return p;
+    };
+    m_mining_particles.setPeriod(0.02);
+    m_mining_particles.setUpdater(basic_updater);
+    m_mining_particles.setEmitter(basic_emitter);
+    m_mining_particles.setShader("roundedRect");
+
+    m_lights = {
+        render::LightSource{
+            .pos = m_player.pos,
+            .radius = TILE_DIM * 12.f,
+            .color = Color{30000, 30000, 30000, 1}},
+        render::LightSource{
+            .pos = m_window.getMouseInWorld(),
+            .radius = TILE_DIM * 3.f,
+            .color = Color{0, 0, 0, 0}}};
+
+    m_node_sprites = {
+        m_assets.atlases.getSprite("XPart"),
+        m_assets.atlases.getSprite("EndPart"),
+        m_assets.atlases.getSprite("IPart"),
+        m_assets.atlases.getSprite("TPart"),
+        m_assets.atlases.getSprite("XPart"),
+        m_assets.atlases.getSprite("LPart"),
+    };
 }
 
 void Game::initializeLayers()
 {
-    render::init(m_assets);
-
-    m_layers = {};
-
     auto width = m_window.getTargetSize().x;
     auto height = m_window.getTargetSize().y;
+
+    render::init(m_assets, width, height);
+
+    m_layers = {};
 
     TextureOptions bloom_options;
     bloom_options.wrap_x = TexWrapParam::ClampEdge;
     bloom_options.wrap_y = TexWrapParam::ClampEdge;
-    bloom_options.internal_format = TextureFormat::R11G11B10F;
-    bloom_options.format = TextureFormat::RGB;
+    bloom_options.internal_format = TextureFormat::RGBA16F;
+    bloom_options.format = TextureFormat::RGBA;
+    // bloom_options.internal_format = TextureFormat::R11G11B10F;
+    // bloom_options.format = TextureFormat::RGB;
     bloom_options.data_type = TextureDataTypes::HalfFloat;
     bloom_options.mag_param = TexMappingParam::Linear;
     bloom_options.min_param = TexMappingParam::Linear;
@@ -150,6 +202,7 @@ void Game::initializeLayers()
     unittop_layer.m_canvas.registerDrawable<BlurredRect>();
     unittop_layer.m_canvas.addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
     unittop_layer.m_canvas.addShader("smoothLine", "basictex.vert", "smoothLineMeteor.frag");
+    unittop_layer.m_canvas.addShader("field", "basicinstanced.vert", "effects/field.frag");
 
     m_window.setShadersPath(shaders_directory);
     //    m_window.addShader("Shiny", "basicinstanced.vert", "shiny.frag");
@@ -241,10 +294,10 @@ void Game::restartGame()
 void Game::handleEvent(const SDL_Event &event)
 {
     SDL_CaptureMouse(SDL_bool::SDL_FALSE);
-    // if (m_dev_ui.handleEvent(event))
-    // {
-    //     return;
-    // }
+    if (m_dev_ui.handleEvent(event))
+    {
+        return;
+    }
 
     auto mouse_position = m_window.getMouseInWorld();
     utils::Vector2f window_size = {m_window.getTargetSize().x, m_window.getTargetSize().y};
@@ -281,16 +334,24 @@ void Game::handleEvent(const SDL_Event &event)
     }
     if (event.type == SDL_MOUSEBUTTONDOWN)
     {
-        if (!m_mining)
+        if (event.button.button == SDL_BUTTON_RIGHT)
         {
-            m_mining = true;
+            m_player_turns_with_mouse = true;
+        }
+        else if (event.button.button == SDL_BUTTON_LEFT)
+        {
+            m_player_holds_left = true;
         }
     }
     if (event.type == SDL_MOUSEBUTTONUP)
     {
-        if (m_mining)
+        if (event.button.button == SDL_BUTTON_RIGHT)
         {
-            m_mining = false;
+            m_player_turns_with_mouse = false;
+        }
+        else if (event.button.button == SDL_BUTTON_LEFT)
+        {
+            m_player_holds_left = false;
         }
     }
     if (event.type == SDL_MOUSEMOTION)
@@ -299,6 +360,10 @@ void Game::handleEvent(const SDL_Event &event)
     if (event.type == SDL_KEYDOWN)
     {
         auto key_sym = event.key.keysym.sym;
+        if (key_sym == SDLK_LSHIFT)
+        {
+            m_player_holds_left_shift = true;
+        }
         if (key_sym == SDLK_ESCAPE)
         {
             m_messenger.send(ChangeGameStateEvent::Pause);
@@ -319,6 +384,16 @@ void Game::handleEvent(const SDL_Event &event)
         {
             m_player.m_is_turning_left = true;
         }
+        if (key_sym == SDLK_b)
+        {
+            m_building = true;
+            m_mining = false;
+        }
+        if (key_sym == SDLK_r)
+        {
+            m_mining = true;
+            m_building = false;
+        }
         if (key_sym == SDLK_q)
         {
             m_player.m_strafing_left = true;
@@ -335,6 +410,10 @@ void Game::handleEvent(const SDL_Event &event)
     if (event.type == SDL_KEYUP)
     {
         auto key_sym = event.key.keysym.sym;
+        if (key_sym == SDLK_LSHIFT)
+        {
+            m_player_holds_left_shift = false;
+        }
         if (key_sym == SDLK_w || key_sym == SDLK_UP)
         {
             m_player.m_accelerating = false;
@@ -362,6 +441,14 @@ void Game::handleEvent(const SDL_Event &event)
         if (key_sym == SDLK_e)
         {
             m_player.m_strafing_right = false;
+        }
+        if (key_sym == SDLK_t)
+        {
+            GameObjectSpec spec;
+            spec.pos = snapToGrid(mouse_pos, SnapMode::Center, SnapMode::Corner);
+            spec.size = Vec2{TILE_DIM, TILE_DIM * 2};
+            spec.vel = 0.f;
+            createMagnetTower(spec);
         }
         if (key_sym == SDLK_g)
         {
@@ -405,12 +492,47 @@ void Game::update(float dt)
     dt *= m_time_slow_factor * g_game_settings.speed;
     m_dt = dt;
 
+    if (m_building && m_player_holds_left)
+    {
+        m_changing_wire_time += dt;
+        //! debounce
+        if (m_changing_wire_time > 0.f)
+        {
+            m_changing_wire_time = 0.f;
+
+            TileCoord tile_coord = tileCoordAt(m_window.getMouseInWorld());
+            NodeId node_id = findNodeAt(tile_coord);
+            if (node_id != NULL_NODE && m_player_holds_left_shift)
+            {
+                eraseWireNode(node_id);
+            }
+            if (node_id == NULL_NODE && !m_player_holds_left_shift)
+            {
+                insertWireNode(tile_coord);
+            }
+        }
+    }
+
     TimeType tic = utils::timeNow();
     s_frame_time = getDt(tic, s_last_tic);
     s_last_tic = tic;
-    
+
+    m_mining_particles.update(dt);
+
+    if (m_player_turns_with_mouse)
+    {
+        Vec2 mouse_pos = m_window.getMouseInWorld();
+        Vec2 mouse2player = mouse_pos - m_player.pos;
+        mouse2player /= utils::norm(mouse2player);
+        float direction = 2.f * (utils::cross(mouse2player, m_player.orient) > 0.f) - 1.f;
+        float angle = utils::angleBetween(mouse2player, m_player.orient);
+        m_player.orient -= (m_player.orient - turn_responsivity_factor * mouse2player) * turn_speed_factor * dt;
+        m_player.orient /= utils::norm(m_player.orient);
+    }
+
     if (m_testing_raycast_speed)
     {
+
         float md = 0.f;
         for (int i = 0; i < 20000; ++i)
         {
@@ -423,7 +545,6 @@ void Game::update(float dt)
         LOGI("distance: %f", md);
         s_raycast_time = getDt(utils::timeNow(), tic);
     }
-
 
     m_camera.update(dt);
     m_player.update(dt);
@@ -462,20 +583,30 @@ void Game::update(float dt)
     m_world.insertQueuedEntities();
     m_world.eraseQueuedEntities();
 
-    if (m_mining)
+    //! mining (or some other action)
+    if (m_mining && m_player_holds_left)
     {
         RayCastResultTile cast = rayCastMap(g_map, m_player.pos, m_window.getMouseInWorld() - m_player.pos, 1);
+        m_mining_particles.setSpawnPos(cast.pos);
         if (cast.coord != m_mined_tile_coord)
         {
             m_mined_tile_coord = cast.coord;
             m_mined_tile = cast.tile;
             m_mine_start_time = m_time;
+            m_mining_particles.m_active = true;
+            // m_mining_particles.setSpawnPos(Vec2{cast.coord}*TILE_DIM - WORLD_CENTER);
         }
-        if (m_time - m_mine_start_time > 0.2f &&
+        if (m_time - m_mine_start_time > mining_time &&
             m_mined_tile != TileType::None)
         {
             g_map.tileAt(m_mined_tile_coord).type = TileType::None;
+            m_mining_particles.m_active = false;
         }
+    }
+    else
+    {
+        m_mined_tile_coord = {0, 0};
+        m_mining_particles.m_active = false;
     }
 
     s_update_time = utils::getDt(utils::timeNow(), tic);
@@ -513,15 +644,27 @@ void Game::draw(Renderer &window)
     }
     m_window.m_view = m_camera.getView();
 
+    render::s_chunk_shader->setUniform("u_mined_tile_coord", utils::Vector2i{m_mined_tile_coord});
+    render::s_chunk_shader->setUniform("u_mining_time", (float)(m_time - m_mine_start_time));
+    render::renderMap(Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
+                            m_camera.getPostition().y - m_camera.getView().getScale().y,
+                            m_camera.getView().getSize().x,
+                            m_camera.getView().getSize().y},
+                      m_window,
+                      m_layers.getCanvas("Bloom"),
+                      m_assets);
+
     m_layers.clearAllLayers();
     m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
+
+    m_mining_particles.draw(m_layers.getCanvas("UnitTop"));
 
     m_layers.setView(m_camera.getView());
     m_player.draw(m_layers, m_assets);
     Vec2 mouse_pos = m_window.getMouseInWorld();
 
     RayCastResultTile cast = rayCastMap(g_map, m_player.pos, mouse_pos - m_player.pos, 1.f);
-    if (cast.tile != TileType::None)
+    if (cast.tile != TileType::None && m_mining)
     {
         m_layers.getCanvas("UnitTop").drawLineBatched(m_player.pos, cast.pos, TILE_DIM / 20.f, Color{0, 1, 0, 1});
     }
@@ -539,44 +682,38 @@ void Game::draw(Renderer &window)
         m_layers.getCanvas("UnitTop").drawRectangle(r);
     }
 
-    m_layers.drawInto(m_window);
-    for (std::size_t i = 1; i < m_path.size(); ++i)
+    for (WireNode &node : m_nodes)
     {
-        Vec2 prev = m_path.at(i - 1);
-        Vec2 curr = m_path.at(i);
-
-        m_window.drawLineBatched(curr, prev, TILE_DIM / 20.f, Color{1, 0, 0, 1});
+        if (node.active)
+        {
+            Sprite node_sprite = getNodeSprite(node);
+            m_layers.getCanvas("UnitTop").drawSprite(node_sprite);
+        }
     }
-    m_window.drawAll();
 
-    render::renderMap2(Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
-                             m_camera.getPostition().y - m_camera.getView().getScale().y,
-                             m_camera.getView().getSize().x,
-                             m_camera.getView().getSize().y},
-                       m_window,
-                       m_assets);
+    m_layers.drawInto(m_window);
 
     if (m_render_lights)
     {
-        std::vector<render::LightSource> lights = {
-            render::LightSource{
-                .pos = m_player.pos,
-                .radius = TILE_DIM * 12.f,
-                .color = Color{3000, 3000, 3000, 1}},
-            render::LightSource{
-                .pos = m_window.getMouseInWorld(),
-                .radius = TILE_DIM * 3.f,
-                .color = Color{200, 100, 500, 1}}};
+        m_lights[0].pos = m_player.pos;
+        m_lights[0].radius = player_light_radius;
+        m_lights[1].pos = mouse_pos;
+
+        render::s_light_add_shader->setUniform("u_light_hardness", light_hardness);
+        render::s_light_add_shader->setUniform("u_ambient_light", ambient_light);
+        render::s_light_simulation_shader->setUniform("u_absorptivity", absorptivity);
+        render::s_light_simulation_shader->setUniform("u_cutoff", light_cutoff);
+
         render::renderLights(Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
                                    m_camera.getPostition().y - m_camera.getView().getScale().y,
                                    m_camera.getView().getSize().x,
                                    m_camera.getView().getSize().y},
                              m_window,
                              m_assets,
-                             lights);
+                             m_lights);
     }
 
-    // m_dev_ui.draw();
+    m_dev_ui.draw();
 
     auto tic_ui = utils::timeNow();
     drawUI();
@@ -689,6 +826,46 @@ void Game::activate()
     positionUI();
 }
 
+EntityId Game::createMagnetTower(GameObjectSpec spec)
+{
+    EntityId new_id = m_world.insertEntity();
+    Entity &enemy = m_world.get(new_id);
+
+    enemy.pos = spec.pos;
+    enemy.scale = spec.size / 2.f;
+
+    SpriteComponent s_comp;
+    s_comp.p_canvas = m_layers.getCanvasP("Unit");
+    s_comp.sprite = m_assets.atlases.getSprite("MagnetTower");
+    CollisionComponent c_comp;
+    c_comp.resolver = ResolverType::Player;
+
+    m_world.insertComponent(new_id, s_comp, c_comp);
+
+    //! create field effect
+    EntityId effect_id = m_world.insertEntity(new_id);
+    Entity &effect = m_world.get(effect_id);
+
+    float dy = (1. - 17. / 105.) * spec.size.y / 2.f;
+    effect.pos = {spec.pos.x, spec.pos.y + dy};
+    effect.scale = {spec.size.x / 2.f, spec.size.x / 2.f};
+
+    SpriteComponent s_comp2;
+    s_comp2.p_canvas = m_layers.getCanvasP("UnitTop");
+    s_comp2.sprite = m_assets.atlases.getSprite("MagnetTower");
+    s_comp2.shader_id = "field";
+
+    m_world.insertComponent(effect_id, s_comp2);
+
+    m_lights.push_back(render::LightSource{
+        .pos = spec.pos,
+        .radius = spec.size.y * 8.f,
+        .color = Color{50.f, 50.f, 50.f, 1.f},
+    });
+
+    return new_id;
+}
+
 EntityId Game::createEnemy(GameObjectSpec spec)
 {
     EntityId new_id = m_world.insertEntity();
@@ -715,22 +892,35 @@ EntityId Game::createEnemy(GameObjectSpec spec)
     {
         GameObjectSpec spec;
         spec.pos = enemy.pos;
-        spec.vel = 3.f * enemy.vel;
+        spec.vel = 50.f * enemy.vel;
         spec.size = {enemy.scale.x, enemy.scale.y};
         createBullet(spec);
         return true;
     };
-    time_comp.event_id = std::get<TimedEventSystem>(m_systems).getScheduler().addInfiniteEvent(shoot_bullet, 3.f, 0.5f);
+    time_comp.event_id = std::get<TimedEventSystem>(m_systems).getScheduler().addInfiniteEvent(shoot_bullet, 2.f, 0.2f);
 
-    NavigationComponent nav_comp;
-    nav_comp.target = m_player.pos;
-    nav_comp.on_target_visible = [this, &enemy](auto &comp)
+    struct ProjectileComponent
     {
-        GameObjectSpec spec;
-        spec.pos = enemy.pos;
-        spec.vel = 3.f * enemy.vel;
-        spec.size = {enemy.scale.x, enemy.scale.y};
-        createBullet(spec);
+        EntityId owner;
+        Color color;
+        Vec2 size;
+    };
+    NavigationComponent nav_comp;
+    nav_comp.target_entity = &m_player;
+    nav_comp.target = m_player.pos;
+    nav_comp.on_target_disappear = [this, new_id, &enemy, shoot_bullet](auto &comp)
+    {
+        m_world.get<NavigationComponent>(new_id).active = true;
+    };
+    nav_comp.on_target_visible = [this, new_id, &enemy, shoot_bullet](auto &comp)
+    {
+        auto &time_comp = m_world.get<TimedEventComponent>(new_id);
+        auto &nav_comp = m_world.get<NavigationComponent>(new_id);
+        if (time_comp.event_id != NULL_TIME_EVENT)
+        {
+            std::get<TimedEventSystem>(m_systems).getScheduler().cancelEvent(time_comp.event_id);
+        }
+        time_comp.event_id = std::get<TimedEventSystem>(m_systems).getScheduler().addInfiniteEvent(shoot_bullet, 0.5f, 0.2f);
         comp.active = false;
     };
     nav_comp.active = true;
@@ -745,24 +935,33 @@ EntityId Game::createEnemy(GameObjectSpec spec)
 EntityId Game::createBullet(GameObjectSpec spec)
 {
     EntityId new_id = m_world.insertEntity();
-    Entity &enemy = m_world.get(new_id);
+    Entity &bullet = m_world.get(new_id);
 
-    enemy.pos = spec.pos;
-    enemy.vel = spec.vel;
-    enemy.scale = spec.size / 2.f;
+    bullet.pos = spec.pos;
+    bullet.acc = spec.vel;
+    bullet.scale = spec.size / 2.f;
 
     SpriteComponent s_comp;
     s_comp.p_canvas = m_layers.getCanvasP("Unit");
     s_comp.sprite = m_assets.atlases.getSprite("Rocket");
     CollisionComponent c_comp;
-    c_comp.resolver = ResolverType::Player;
+    c_comp.resolver = ResolverType::Projectile;
+    c_comp.on_wall_collision = [this, new_id](Tile &tile)
+    {
+        m_world.eraseEnqueue(new_id);
+    };
 
     TargetComponent t_comp;
+    t_comp.targetting_strength = 300.f;
     t_comp.p_target = &m_player;
+    t_comp.on_reaching_target = [this, new_id]()
+    {
+        m_world.eraseEnqueue(new_id);
+    };
 
     MotionComponent m_comp;
-    m_comp.max_vel = 2.5;
-    LifetimeComponent l_comp = {.life_time = 3.f};
+    m_comp.max_vel = TILE_DIM * 10.f;
+    LifetimeComponent l_comp = {.life_time = 10.f};
 
     m_world.insertComponent(new_id, t_comp, s_comp, c_comp, m_comp, l_comp);
 
@@ -841,7 +1040,6 @@ enum class StatusType
     Debuff,
     Buff,
 };
-
 struct StatusEffect
 {
     StatusType type;
@@ -853,4 +1051,20 @@ struct StatusEffect
     std::function<void()> on_apply;
     std::function<void()> on_tick;
     std::function<void()> on_remove;
+};
+
+struct CombatEvent
+{
+    union
+    {
+        DamageEvent dmg;
+        StatusEffect status;
+    };
+};
+
+struct CombatSystem
+{
+
+    std::deque<CombatEvent> events;
+    std::vector<StatusEffect> statuses;
 };

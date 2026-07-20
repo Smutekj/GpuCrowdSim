@@ -9,7 +9,9 @@ uniform sampler2D u_environment;
 
 uniform float u_diffusivity = 0.05;
 uniform float u_dt = 0.000001;
-uniform float u_absorptivity = 100000.f;
+
+uniform float u_absorptivity = 10000.f;
+uniform float u_cutoff = 50.f;
 
 out vec4 FragColor;
 
@@ -45,6 +47,6 @@ void main() {
     vec4 absorption = (1. - step(0.5, environmemt.r))*center*u_absorptivity;
     vec4 df_dt = (ddf_dx2 + ddf_dy2) * u_diffusivity - absorption;
     vec4 result = center + df_dt * u_dt;
-    //alpha channel holds light permitivity info, so it does not change
-    FragColor = vec4(max(result.rgb, vec3(0.)), 1.f);
+    vec3 above_cutoff = step(u_cutoff, result.rgb);
+    FragColor = vec4(max(above_cutoff*result.rgb, vec3(0.)), 1.f);
 }

@@ -1,5 +1,7 @@
 #include "MapGenerator.h"
 
+#include <functional>
+
 #include "Utils/RandomTools.h"
 #include "Simplex.h"
 
@@ -7,52 +9,137 @@ using Vec2 = utils::Vector2f;
 
 struct osn_context *ctx = nullptr;
 
-std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord, float cave_size)
+static std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord,
+                                                   Vec2 planet_center,
+                                                   float planet_radius,
+                                                   float cave_dimension);
+void addNodes(MapChunk &chunk, ChunkInfo info, utils::Vector2f planet_center, float planet_radius);
+
+static void generatePlanet(Vec2 planet_center,
+                           float planet_radius);
+
+static std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord,
+                                                   Vec2 planet_center,
+                                                   float planet_radius,
+                                                   float cave_dimension)
 {
 
     open_simplex_noise(utils::randi(10000), &ctx);
 
+    Vec2 chunk_center = CHUNK_DIM * Vec2{coord} + TILE_DIM * Vec2{CHUNK_SIZE / 2 + 0.5f, CHUNK_SIZE / 2 + 0.5f};
     MapChunk chunk;
     ChunkInfo info;
+    info.coords = coord;
+    addNodes(chunk, info, chunk_center, CHUNK_DIM);
+
+    float threshold = -0.1;
+
+    float cave_size = cave_dimension * (1.5 - utils::dist(chunk_center, planet_center) / planet_radius);
     info.coords = coord;
     for (int xi = 0; xi < CHUNK_SIZE; ++xi)
     {
         for (int yi = 0; yi < CHUNK_SIZE; ++yi)
         {
-            float value = open_simplex_noise2(ctx, (double)xi * TILE_DIM / (cave_size), (double)yi * TILE_DIM / (cave_size));
-            if (value > 0.15)
+            Vec2 center = CHUNK_DIM * Vec2{coord} + TILE_DIM * Vec2{xi + 0.5f, yi + 0.5f};
+            float dist_to_center = utils::dist(center, planet_center);
+
+            float value = open_simplex_noise2(ctx, (double)center.x / (cave_size), (double)center.y / (cave_size));
+
+            TileType &tile_type = chunk.tiles.at(yi * CHUNK_SIZE + xi).type;
+            if (tile_type == TileType::None &&
+                value > threshold &&
+                dist_to_center < planet_radius)
             {
-                chunk.tiles.at(yi * CHUNK_SIZE + xi).type = TileType::Rock;
+                tile_type = TileType::Rock;
+            }
+            else if (tile_type != TileType::None && value < threshold)
+            {
+                tile_type = TileType::None;
             }
         }
     }
-    open_simplex_noise(utils::randi(10000), &ctx);
-    for (int xi = 0; xi < CHUNK_SIZE; ++xi)
-    {
-        for (int yi = 0; yi < CHUNK_SIZE; ++yi)
-        {
-            int tile_id = yi * CHUNK_SIZE + xi;
-            float value = open_simplex_noise2(ctx, (double)xi * TILE_DIM / (cave_size/10.f), (double)yi * TILE_DIM / (cave_size/10.f));
-            if (value > 0.5 && chunk.tiles.at(tile_id).type != TileType::None)
-            {
-                chunk.tiles.at(yi * CHUNK_SIZE + xi).type = TileType::Gold;
-            }
-        }
-    }
-    open_simplex_noise(utils::randi(10000), &ctx);
-    for (int xi = 0; xi < CHUNK_SIZE; ++xi)
-    {
-        for (int yi = 0; yi < CHUNK_SIZE; ++yi)
-        {
-            int tile_id = yi * CHUNK_SIZE + xi;
-            float value = open_simplex_noise2(ctx, (double)xi * TILE_DIM / (cave_size/10.f), (double)yi * TILE_DIM / (cave_size/10.f));
-            if (value > 0.7 && chunk.tiles.at(tile_id).type != TileType::None)
-            {
-                chunk.tiles.at(yi * CHUNK_SIZE + xi).type = TileType::Uranium;
-            }
-        }
-    }
+
     return {chunk, info};
+}
+
+void addNodes(MapChunk &chunk, ChunkInfo info, utils::Vector2f planet_center, float planet_radius)
+{
+
+    Vec2 chunk_ll = CHUNK_DIM * Vec2{info.coords.x, info.coords.y};
+    Vec2 chunk_center = chunk_ll + Vec2{CHUNK_DIM / 2.f};
+
+    struct Node
+    {
+        Vec2 center;
+        std::function<int(int)> line_generator;
+        std::function<utils::Vector2f(int i)> pos_generator;
+        std::function<bool(utils::Vector2f, utils::Vector2f, float)> shape_generator;
+        int total_count = 1000;
+        float min_distance = TILE_DIM * 10;
+        TileType type;
+    };
+    std::vector<Node> nodes;
+    nodes.push_back(Node{
+        .center = planet_center,
+        .pos_generator = [=](int i)
+        { return utils::randomPosInBox(chunk_center - Vec2{CHUNK_DIM / 2.f}, Vec2{CHUNK_DIM}); },
+        .shape_generator = [=](utils::Vector2f pos, utils::Vector2f node_pos, float node_size) -> bool
+        {
+            float distance = utils::dist(pos, node_pos);
+            float perturb = 2.f * TILE_DIM * open_simplex_noise2(ctx, pos.x / (0.3 * node_size), pos.y / (0.3 * node_size));
+            return distance + perturb < node_size;
+        },
+        .total_count = 10,
+        .type = TileType::Gold});
+    nodes.push_back(Node{
+        .center = planet_center,
+        .pos_generator = [=](int i)
+        { return utils::randomPosInBox(chunk_center - Vec2{CHUNK_DIM / 2.f}, Vec2{CHUNK_DIM}); },
+        .shape_generator = [=](utils::Vector2f pos, utils::Vector2f node_pos, float node_size) -> bool
+        {
+            float distance = utils::dist(pos, node_pos);
+            float perturb = TILE_DIM * open_simplex_noise2(ctx, pos.x / (1.3 * node_size), pos.y / (1.3 * node_size));
+            return distance + perturb < node_size;
+        },
+        .total_count = 15,
+        .min_distance = TILE_DIM * 20.f,
+        .type = TileType::Uranium});
+
+    for (Node &node : nodes)
+    {
+        for (int i = 0; i < node.total_count; ++i)
+        {
+            Vec2 node_pos = node.pos_generator(i);
+            float node_size = utils::randf(TILE_DIM * 0.5, TILE_DIM * 2.f);
+
+            utils::Vector2i node_tile_coord = tileCoordAt(node_pos - WORLD_CENTER);
+            utils::Vector2i chunk_tile_coord = CHUNK_SIZE * info.coords;
+            int dx = std::floor(2 * node_size / TILE_DIM);
+            for (int diy = -dx / 2; diy <= dx / 2; ++diy)
+            {
+
+                for (int dix = -dx / 2; dix <= dx / 2; ++dix)
+                {
+                    Vec2 tile_pos = node_pos + TILE_DIM * Vec2{dix, diy};
+
+                    utils::Vector2i tile_coord = TileCoord{
+                        node_tile_coord.x + dix,
+                        node_tile_coord.y + diy,
+                    };
+                    if (tile_coord.x / CHUNK_SIZE != info.coords.x ||
+                        tile_coord.y / CHUNK_SIZE != info.coords.y)
+                    {
+                        continue;
+                    }
+                    if (node.shape_generator(tile_pos, node_pos, node_size))
+                    {
+                        tile_coord -= chunk_tile_coord;
+                        chunk.tiles.at(tile_coord.x + tile_coord.y * CHUNK_SIZE).type = node.type;
+                    }
+                }
+            }
+        }
+    }
 }
 
 void generateWorld()
@@ -61,6 +148,9 @@ void generateWorld()
     constexpr int CHUNK_COUNT = 20;
     constexpr int CENTER_CHUNK = chunkCoordAt({0.f, 0.f}).x;
 
+    utils::Vector2f planet_center = WORLD_CENTER;
+    float planet_radius = TILE_DIM * 300;
+
     for (int ix = -CHUNK_COUNT / 2; ix <= CHUNK_COUNT / 2; ++ix)
     {
         for (int iy = -CHUNK_COUNT / 2; iy <= CHUNK_COUNT / 2; ++iy)
@@ -68,7 +158,7 @@ void generateWorld()
             MapChunk chunk;
             ChunkInfo info;
             ChunkCoord coords = {ix + CENTER_CHUNK, iy + CENTER_CHUNK};
-            chunk = generateCave(coords, 0.4f).first;
+            chunk = generateCave(coords, planet_center, planet_radius, 0.4f).first;
 
             saveChunk(chunk, coords);
         }
@@ -120,19 +210,21 @@ void smoothWorld()
     }
 }
 
-
-static void collideWithChunk(const MapChunk &chunk,
+static void collideWithChunk(MapChunk &chunk,
                              utils::Vector2f chunk_lower_left,
                              utils::Vector2f &pos,
                              utils::Vector2f &vel,
-                             utils::Vector2f size)
+                             utils::Vector2f size,
+                             std::function<void(Tile&)> on_collision
+                            )
 {
     Rectf collider = {pos.x - size.x / 2.f, pos.y - size.y / 2.f, size.x, size.y};
     for (int yi = 0; yi < CHUNK_SIZE; ++yi)
     {
         for (int xi = 0; xi < CHUNK_SIZE; ++xi)
         {
-            if (chunk.tiles.at(yi * CHUNK_SIZE + xi).type == TileType::None)
+            Tile& tile = chunk.tiles.at(yi * CHUNK_SIZE + xi);
+            if (tile.type == TileType::None)
             {
                 continue;
             }
@@ -176,10 +268,15 @@ static void collideWithChunk(const MapChunk &chunk,
                     vel.y = 0;
                 }
             }
+            on_collision(tile);
         }
     }
 }
-void collideWithMap(const Map &map, utils::Vector2f &pos, utils::Vector2f &vel, utils::Vector2f size)
+void collideWithMap(Map &map,
+                    utils::Vector2f &pos,
+                    utils::Vector2f &vel,
+                    utils::Vector2f size,
+                    std::function<void(Tile &)> on_collision)
 {
     Vec2 ll = pos - size / 2.f;
     Vec2 ur = pos + size / 2.f;
@@ -198,7 +295,28 @@ void collideWithMap(const Map &map, utils::Vector2f &pos, utils::Vector2f &vel, 
                                  g_map.chunks_info.at(chunk_id).lowerLeft(),
                                  pos,
                                  vel,
-                                 size);
+                                 size,
+                                 on_collision);
+            }
+        }
+    }
+}
+
+static void generatePlanet(Vec2 planet_center, float planet_radius)
+{
+
+    uint32_t dx = std::floor(planet_radius / TILE_DIM);
+    TileCoord planet_center_tile_coord = tileCoordAt(planet_center - WORLD_CENTER);
+    TileCoord tile_lower_left = planet_center_tile_coord - dx;
+
+    for (uint32_t ty = tile_lower_left.y; ty <= tile_lower_left.y + dx; ++ty)
+    {
+        for (uint32_t tx = tile_lower_left.x; tx <= tile_lower_left.x + dx; ++tx)
+        {
+            Vec2 center = TILE_DIM * Vec2{tx + 0.5f, ty + 0.5f};
+            if (utils::norm2(center - planet_center) > planet_radius * planet_radius)
+            {
+                getTileAt(TileCoord{tx, ty}).type = TileType::None;
             }
         }
     }

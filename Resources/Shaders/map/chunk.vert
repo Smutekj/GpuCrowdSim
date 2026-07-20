@@ -46,6 +46,10 @@ uniform int u_chunks_in_map_count;
 uniform vec2 u_origin;
 
 uniform ivec2 u_chunk_coord;
+uniform ivec2 u_mined_tile_coord;
+uniform float u_mining_time;
+uniform float u_mining_displacement_speed = 10.;
+uniform float u_mining_displacement_amplitude = 0.05;
 
 ivec2 chunkCoordFromTileCoord(ivec2 coord) {
 return ivec2(coord.x / u_chunk_size, coord.y / u_chunk_size);
@@ -81,7 +85,10 @@ ivec2 tile_coord_offset = ivec2(mod(gl_InstanceID, u_chunk_size), gl_InstanceID 
 ivec2 tile_coord = chunk_tile_ll + tile_coord_offset;
 vec2 tile_pos = vec2(float(tile_coord.x) * u_tile_dim, float(tile_coord.y) * u_tile_dim);
 
-vec2 pos = a_position * u_tile_dim + tile_pos;
+float t = u_mining_time * u_mining_displacement_speed;
+vec2 mining_disp = u_mining_displacement_amplitude * u_tile_dim * vec2(sin(3.12312 * t) + cos(1.212412 * t + 0.12312), cos(4.1232 * t));
+float is_mined = float(tile_coord == u_mined_tile_coord);
+vec2 pos = a_position * u_tile_dim + tile_pos + is_mined * (mining_disp);
 gl_Position = u_view_projection * vec4(pos - u_origin, 0., 1.0);
 
 //! determine neighbourhood

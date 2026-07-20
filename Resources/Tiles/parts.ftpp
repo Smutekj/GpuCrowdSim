@@ -1,0 +1,61 @@
+{
+  "meta": {
+    "version": "0.6.7"
+  },
+  "savePath": "/home/smutekj/projects/DysonSphere/Resources/Textures/Atlases",
+  "images": [
+    {
+      "name": "EndPart.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Tiles/EndPart.png",
+      "folder": ""
+    },
+    {
+      "name": "IPart.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Tiles/IPart.png",
+      "folder": ""
+    },
+    {
+      "name": "LPart.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Tiles/LPart.png",
+      "folder": ""
+    },
+    {
+      "name": "TPart.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Tiles/TPart.png",
+      "folder": ""
+    },
+    {
+      "name": "XPart.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Tiles/XPart.png",
+      "folder": ""
+    }
+  ],
+  "folders": [],
+  "packOptions": {
+    "textureName": "Parts",
+    "textureFormat": "png",
+    "removeFileExtension": true,
+    "prependFolderName": true,
+    "base64Export": false,
+    "tinify": false,
+    "tinifyKey": "",
+    "scale": 1,
+    "filter": "none",
+    "exporter": "JSON (array)",
+    "fileName": "pack-result",
+    "savePath": "/home/smutekj/projects/DysonSphere/Resources/Textures/Atlases",
+    "width": 2048,
+    "height": 2048,
+    "fixedSize": false,
+    "powerOfTwo": false,
+    "padding": 0,
+    "extrude": 0,
+    "allowRotation": false,
+    "allowTrim": false,
+    "trimMode": "trim",
+    "alphaThreshold": "0",
+    "detectIdentical": true,
+    "packer": "OptimalPacker",
+    "packerMethod": "Automatic"
+  }
+}

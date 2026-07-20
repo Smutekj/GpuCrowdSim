@@ -219,7 +219,8 @@ void PlayerShip::update(float dt)
     Vec2 dir = vel;
     dir /= current_speed + 0.00001;
     float angle = utils::dir2angle(orient);
-    Vec2 target_dir = utils::angle2dir(angle + strafe_dir * (90 - 45 * m_accelerating));
+    constexpr auto pi = std::numbers::pi_v<float>;
+    Vec2 target_dir = utils::angle2dir(angle + strafe_dir * (pi/2.f- pi/4.f* m_accelerating));
     Vec2 target_vel = (thruster_force / slow_factor) * target_dir;
     Vec2 dir_change = (target_dir - dir);
 
@@ -399,7 +400,6 @@ void PlayerShip::onCreation()
         part.angle += utils::randf(-5.f, 5.f);
 
         part.scale += utils::Vector2f{0.05} * dt;
-
         float fall_off_time_threshold = part.life_time * 0.3f;
         float alpha = (part.life_time - part.time) / (part.life_time - fall_off_time_threshold);
         part.color.a = std::clamp(alpha, 0.f, 1.f);
