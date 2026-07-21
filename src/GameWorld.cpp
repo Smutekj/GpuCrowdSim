@@ -17,7 +17,7 @@ GameWorld::GameWorld(PostOffice &messenger)
 void GameWorld::update(float dt)
 {
     EntityId curr = m_entities.at(NULL_ENTITY).child;
-    while (curr != NULL_ENTITY)
+    for(EntityId i = 0; i < m_entity_count; ++i)
     {
         Entity &entity = m_entities.at(curr);
         curr = m_entities.at(curr).next;
@@ -28,7 +28,7 @@ void GameWorld::postUpdate(float dt)
 {
     //! integrate positions
     EntityId curr = m_entities.at(NULL_ENTITY).child;
-    while (curr != NULL_ENTITY)
+    for(EntityId i = 0; i < m_entity_count; ++i)
     {
         Entity &entity = m_entities.at(curr);
         entity.pos += entity.vel * dt;
@@ -57,6 +57,8 @@ EntityId GameWorld::insertEntity(EntityId parent_id)
     new_entity.prev = first_child.prev;
     first_child.prev = new_id;
 
+
+        m_entity_count++;
     return new_id;
 }
 void GameWorld::eraseEnqueue(EntityId id)
@@ -93,6 +95,7 @@ void GameWorld::erase(EntityId id)
         {
             continue;
         }
+        m_entity_count--;
 
         EntityId curr = m_entities.at(removed).child;
         EntityId first_child = curr;

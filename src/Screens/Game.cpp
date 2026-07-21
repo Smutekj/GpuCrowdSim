@@ -406,6 +406,21 @@ void Game::handleEvent(const SDL_Event &event)
         {
             m_testing_raycast_speed = true;
         }
+        if (key_sym == SDLK_v)
+        {
+            TileCoord mouse_tile_coord = tileCoordAt(mouse_pos);
+            int dx = 3;
+
+            WaterId id;
+            for (int iy = -dx / 2; iy <= dx / 2; ++iy)
+            {
+                for (int ix = -dx / 2; ix <= dx / 2; ++ix)
+                {
+                    id = addWaterTile(TileCoord{mouse_tile_coord.x + ix, mouse_tile_coord.y + iy}, 8);
+                }
+            }
+            fixSurface(id);
+        }
     }
     if (event.type == SDL_KEYUP)
     {
@@ -491,6 +506,8 @@ void Game::update(float dt)
 {
     dt *= m_time_slow_factor * g_game_settings.speed;
     m_dt = dt;
+    
+    // updateWater(dt);
 
     if (m_building && m_player_holds_left)
     {
@@ -689,6 +706,18 @@ void Game::draw(Renderer &window)
             Sprite node_sprite = getNodeSprite(node);
             m_layers.getCanvas("UnitTop").drawSprite(node_sprite);
         }
+    }
+
+    BlurredRect rect;
+    rect.fill_color = Color{0, 0.6, 1, 1};
+    rect.scale = TILE_DIM / 2.f;
+    rect.corner_radius = 0.f;
+    for (WaterId id = 1; id < m_max_watertiles; ++id)
+    {
+        WaterTile& tile = m_water_tiles.at(id);
+        rect.fill_color.a = (tile.value / 8.f);
+        rect.pos = Vec2{tile.tile_coord} * TILE_DIM + Vec2{TILE_DIM / 2.f} - WORLD_CENTER;
+        m_layers.getCanvas("UnitTop").drawBatched(rect, "roundedRect");
     }
 
     m_layers.drawInto(m_window);
@@ -897,7 +926,6 @@ EntityId Game::createEnemy(GameObjectSpec spec)
         createBullet(spec);
         return true;
     };
-    time_comp.event_id = std::get<TimedEventSystem>(m_systems).getScheduler().addInfiniteEvent(shoot_bullet, 2.f, 0.2f);
 
     struct ProjectileComponent
     {
@@ -911,6 +939,8 @@ EntityId Game::createEnemy(GameObjectSpec spec)
     nav_comp.on_target_disappear = [this, new_id, &enemy, shoot_bullet](auto &comp)
     {
         m_world.get<NavigationComponent>(new_id).active = true;
+        auto &time_comp = m_world.get<TimedEventComponent>(new_id);
+        std::get<TimedEventSystem>(m_systems).getScheduler().cancelEvent(time_comp.event_id);
     };
     nav_comp.on_target_visible = [this, new_id, &enemy, shoot_bullet](auto &comp)
     {

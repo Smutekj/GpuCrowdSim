@@ -42,7 +42,7 @@ void GameDevUI::draw()
         ImGui::InputFloat("Turn Reactivity", (float *)&m_game.turn_responsivity_factor);
         ImGui::InputFloat("Mining Time", (float *)&m_game.mining_time);
         static float mining_anim_amplitude = 0.05;
-        static float mining_anim_speed= 10.f;
+        static float mining_anim_speed = 10.f;
         if (ImGui::InputFloat("Mining Anim Amplitude", &mining_anim_amplitude))
         {
             render::s_chunk_shader->setUniform("u_mining_displacement_amplitude", mining_anim_amplitude);
@@ -50,6 +50,15 @@ void GameDevUI::draw()
         if (ImGui::InputFloat("Mining Anim Speed", &mining_anim_speed))
         {
             render::s_chunk_shader->setUniform("u_mining_displacement_speed", mining_anim_speed);
+        }
+    }
+    ImGui::End();
+    if (ImGui::Begin("Water", &is_open))
+    {
+        ImGui::InputFloat("Water Update dt", &m_game.water_dt);
+        if (ImGui::Button("Update Water"))
+        {
+            m_game.updateWater(m_game.water_dt);
         }
     }
     ImGui::End();

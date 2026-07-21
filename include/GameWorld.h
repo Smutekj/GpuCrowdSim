@@ -92,6 +92,7 @@ private:
 
     EntityId m_freelist_head = NULL_ENTITY;
     EntityId m_max_entity_count = 0;
+    EntityId m_entity_count = 0;
 
     EntityArray m_entities;
 

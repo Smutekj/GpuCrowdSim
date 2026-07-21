@@ -28,6 +28,11 @@ int up;
 int right;
 int down;
 int left;
+
+int up_right;
+int up_left;
+int down_left;
+int down_right;
 };
 
 // //! instance attributes
@@ -96,17 +101,30 @@ ivec2 up_coord = ivec2(tile_coord.x, tile_coord.y + 1);
 ivec2 right_coord = ivec2(tile_coord.x + 1, tile_coord.y);
 ivec2 down_coord = ivec2(tile_coord.x, tile_coord.y - 1);
 ivec2 left_coord = ivec2(tile_coord.x - 1, tile_coord.y);
+ivec2 up_right_coord = ivec2(tile_coord.x + 1, tile_coord.y + 1);
+ivec2 up_left_coord = ivec2(tile_coord.x - 1, tile_coord.y + 1);
+ivec2 down_left_coord = ivec2(tile_coord.x - 1, tile_coord.y - 1);
+ivec2 down_right_coord = ivec2(tile_coord.x + 1, tile_coord.y - 1);
 
 int up_id = mapIdFromTileCoord(up_coord);
 int right_id = mapIdFromTileCoord(right_coord);
 int down_id = mapIdFromTileCoord(down_coord);
 int left_id = mapIdFromTileCoord(left_coord);
+int up_right_id = mapIdFromTileCoord(up_right_coord);
+int up_left_id = mapIdFromTileCoord(up_left_coord);
+int down_left_id = mapIdFromTileCoord(down_left_coord);
+int down_right_id = mapIdFromTileCoord(down_right_coord);
 
 Neighbours neig;
 neig.up = int(chunks[up_id].id != 0);
 neig.right = int(chunks[right_id].id != 0);
 neig.down = int(chunks[down_id].id != 0);
 neig.left = int(chunks[left_id].id != 0);
+
+neig.up_right = int(chunks[up_right_id].id != 0);
+neig.up_left = int(chunks[up_left_id].id != 0);
+neig.down_left = int(chunks[down_left_id].id != 0);
+neig.down_right = int(chunks[down_right_id].id != 0);
 v_neighbours = neig;
 
 int id = mapIdFromTileCoord(tile_coord);
@@ -115,6 +133,6 @@ v_tile = tile_set_id;
 
 vec2 tex_rect_pos = tile_atlas[tile_set_id].pos;
 vec2 tex_rect_size = tile_atlas[tile_set_id].size;
-v_tex_coord = vec2(tex_rect_pos.x + tex_rect_size.x * a_position.x, tex_rect_pos.y + tex_rect_size.y * (1. - a_position.y));
+v_tex_coord = vec2(tex_rect_pos.x + tex_rect_size.x * a_position.x, tex_rect_pos.y - tex_rect_size.y * (1. - a_position.y));
 v_uv = a_position;
 }

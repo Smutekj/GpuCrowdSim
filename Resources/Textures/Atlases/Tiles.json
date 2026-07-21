@@ -3,9 +3,9 @@
     {
       "filename": "Gold",
       "frame": {
-        "x": 5,
-        "y": 5,
-        "w": 101,
+        "x": 0,
+        "y": 0,
+        "w": 100,
         "h": 100
       },
       "rotated": false,
@@ -13,36 +13,11 @@
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 101,
+        "w": 100,
         "h": 100
       },
       "sourceSize": {
-        "w": 101,
-        "h": 100
-      },
-      "pivot": {
-        "x": 0.5,
-        "y": 0.5
-      }
-    },
-    {
-      "filename": "Uranium",
-      "frame": {
-        "x": 116,
-        "y": 5,
-        "w": 101,
-        "h": 100
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 101,
-        "h": 100
-      },
-      "sourceSize": {
-        "w": 101,
+        "w": 100,
         "h": 100
       },
       "pivot": {
@@ -53,8 +28,8 @@
     {
       "filename": "Platinum",
       "frame": {
-        "x": 227,
-        "y": 5,
+        "x": 100,
+        "y": 0,
         "w": 100,
         "h": 100
       },
@@ -78,8 +53,33 @@
     {
       "filename": "Rock",
       "frame": {
-        "x": 337,
-        "y": 5,
+        "x": 0,
+        "y": 100,
+        "w": 100,
+        "h": 100
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 100,
+        "h": 100
+      },
+      "sourceSize": {
+        "w": 100,
+        "h": 100
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "Uranium",
+      "frame": {
+        "x": 100,
+        "y": 100,
         "w": 100,
         "h": 100
       },
@@ -107,8 +107,8 @@
     "image": "Tiles.png",
     "format": "RGBA8888",
     "size": {
-      "w": 442,
-      "h": 110
+      "w": 200,
+      "h": 200
     },
     "scale": 1
   }

@@ -432,4 +432,270 @@ public:
         }
         return it - begin(m_nodes);
     }
+
+    using WaterId = uint32_t;
+
+    float water_dt = 1.f;
+
+    static inline constexpr WaterId NULL_WATER_ID = 0u;
+    struct WaterTile
+    {
+        int value = 0;
+        utils::Vector2f vel = {0.f};
+
+        TileCoord tile_coord;
+
+        std::array<WaterId, 4> neighbours = {
+            NULL_WATER_ID,
+            NULL_WATER_ID,
+            NULL_WATER_ID,
+            NULL_WATER_ID,
+        };
+    };
+
+    std::vector<WaterId> m_water_blobs;
+    std::array<WaterTile, 10000> m_water_tiles;
+    WaterId m_watertile_freelist = NULL_WATER_ID;
+    WaterId m_max_watertiles = 0;
+
+    std::vector<WaterId> to_remove;
+    std::vector<TileCoord> to_add;
+    void updateWater(float dt)
+    {
+        assert(m_water_tiles.at(NULL_WATER_ID).value == 0);
+
+        for (WaterId id = 1; id <= m_max_watertiles; ++id)
+        {
+            WaterTile &tile = m_water_tiles.at(id);
+
+            //! check if we should remove the tile because neighbours are NULL or empty
+            int neighbours_value =
+                std::accumulate(begin(tile.neighbours), end(tile.neighbours), 0, [this](int prev_value, WaterId neighbour_id)
+                                { return prev_value + m_water_tiles.at(neighbour_id).value; });
+            if (tile.value == 0 && neighbours_value == 0)
+            {
+                to_remove.push_back(id);
+                continue;
+            }
+
+            int value_right = m_water_tiles.at(tile.neighbours[0]).value;
+
+            //! update fluxes
+            const float MG = 1.f;
+            Vec2 center = TILE_DIM * Vec2{tile.tile_coord.x, tile.tile_coord.y} - WORLD_CENTER;
+            float distance_to_core = utils::dist(center, Vec2{0, 0});
+            Vec2 flux_change = -3.f * tile.vel - (MG * center / (distance_to_core * distance_to_core * distance_to_core));
+            if (tile.value != 0)
+            {
+                tile.vel += dt * (flux_change / tile.value);
+            }
+
+            int right_value = m_water_tiles.at(tile.neighbours[0]).value;
+            Vec2 right_flux = right_value * m_water_tiles.at(tile.neighbours[0]).vel;
+            int up_value = m_water_tiles.at(tile.neighbours[1]).value;
+            Vec2 up_flux = up_value * m_water_tiles.at(tile.neighbours[1]).vel;
+            int left_value = m_water_tiles.at(tile.neighbours[2]).value;
+            Vec2 left_flux = left_value * m_water_tiles.at(tile.neighbours[2]).vel;
+            int down_value = m_water_tiles.at(tile.neighbours[3]).value;
+            Vec2 down_flux = down_value * m_water_tiles.at(tile.neighbours[3]).vel;
+
+            if (
+                tile.neighbours[0] != NULL_WATER_ID &&
+                g_map.tileAt(m_water_tiles.at(tile.neighbours[0]).tile_coord).type != TileType::None)
+            {
+                right_flux = 0.f;
+                tile.vel.x = std::min(tile.vel.x, 0.f);
+            }
+            if (
+                tile.neighbours[1] != NULL_WATER_ID &&
+                g_map.tileAt(m_water_tiles.at(tile.neighbours[1]).tile_coord).type != TileType::None)
+            {
+                up_flux = 0.f;
+                tile.vel.y = std::min(tile.vel.y, 0.f);
+            }
+            if (
+                tile.neighbours[2] != NULL_WATER_ID &&
+                g_map.tileAt(m_water_tiles.at(tile.neighbours[2]).tile_coord).type != TileType::None)
+            {
+                left_flux = 0.f;
+                tile.vel.x = std::max(tile.vel.x, 0.f);
+            }
+            if (
+                tile.neighbours[3] != NULL_WATER_ID &&
+                g_map.tileAt(m_water_tiles.at(tile.neighbours[3]).tile_coord).type != TileType::None)
+            {
+                down_flux = 0.f;
+                tile.vel.y = std::max(tile.vel.y, 0.f);
+            }
+            float value_change =
+                right_value * std::max(-right_flux.x, 0.f) +
+                left_value * std::max(left_flux.x, 0.f) +
+                up_value * std::max(-up_flux.y, 0.f) +
+                down_value * std::max(down_flux.y, 0.f) -
+                tile.value * std::abs(tile.vel.x) -
+                tile.value * std::abs(tile.vel.y);
+            int old_value = tile.value;
+            tile.value += (int)(value_change * dt);
+            tile.value = std::clamp(0, 8, tile.value);
+            if (g_map.tileAt(tile.tile_coord).type != TileType::None)
+            {
+                tile.value = 0;
+                tile.vel = 0;
+            }
+
+            TileCoord tile_coord = tile.tile_coord;
+            std::array<TileCoord, 4> neighbour_coords = {
+                TileCoord{tile_coord.x + 1, tile_coord.y},
+                TileCoord{tile_coord.x, tile_coord.y + 1},
+                TileCoord{tile_coord.x - 1, tile_coord.y},
+                TileCoord{tile_coord.x, tile_coord.y - 1},
+            };
+            if (old_value == 0 && tile.value > 0)
+            {
+                for (int i = 0; i < 4; ++i)
+                {
+                    WaterId neighbour_id = tile.neighbours[i];
+                    if (neighbour_id == NULL_WATER_ID)
+                    {
+                        to_add.push_back(neighbour_coords[i]);
+                    }
+                }
+            }
+        }
+
+        for (WaterId id : to_remove)
+        {
+            removeWaterTile(id);
+        }
+        for (TileCoord coord : to_add)
+        {
+            addWaterTile(coord, 0);
+        }
+        to_remove.clear();
+        to_add.clear();
+    }
+    void insertWaterTileToFreelist(WaterId id)
+    {
+        m_water_tiles.at(id).neighbours[0] = m_watertile_freelist;
+        m_watertile_freelist = id;
+    }
+    WaterId takeWaterTileFromFreelist()
+    {
+        if (m_watertile_freelist == NULL_WATER_ID)
+        {
+            m_max_watertiles++;
+            return m_max_watertiles;
+        }
+        WaterId new_id = m_watertile_freelist;
+        m_watertile_freelist = m_water_tiles.at(m_watertile_freelist).neighbours[0];
+        m_water_tiles.at(new_id).neighbours.fill(NULL_WATER_ID);
+        return new_id;
+    }
+    WaterId addWaterTile(TileCoord tile_coord, int value)
+    {
+
+        auto it =
+            std::find_if(begin(m_water_tiles), end(m_water_tiles), [tile_coord](const WaterTile &tile)
+                         { return tile.tile_coord == tile_coord; });
+        WaterId id = it - begin(m_water_tiles);
+        if (id == m_water_tiles.size())
+        {
+            //! this tile is not yet active
+            id = takeWaterTileFromFreelist();
+        }
+        std::array<TileCoord, 4> neighbour_coords = {
+            TileCoord{tile_coord.x + 1, tile_coord.y},
+            TileCoord{tile_coord.x, tile_coord.y + 1},
+            TileCoord{tile_coord.x - 1, tile_coord.y},
+            TileCoord{tile_coord.x, tile_coord.y - 1},
+        };
+
+        WaterTile &tile = m_water_tiles.at(id);
+        tile.value = value;
+        tile.tile_coord = tile_coord;
+        for (int i = 0; i < 4; ++i)
+        {
+            it =
+                std::find_if(begin(m_water_tiles), end(m_water_tiles), [tile_coord = neighbour_coords[i]](const WaterTile &tile)
+                             { return tile.tile_coord == tile_coord; });
+
+            if (it == end(m_water_tiles))
+            {
+                tile.neighbours[i] = NULL_WATER_ID;
+            }
+            else
+            {
+                WaterId neighbour_id = it - begin(m_water_tiles);
+                int opposite_i = (i + 2) % neighbour_coords.size();
+                it->neighbours[opposite_i] = id;
+                tile.neighbours[i] = neighbour_id;
+            }
+        }
+        return id;
+    };
+
+    void removeWaterTile(WaterId id)
+    {
+        WaterTile &tile = m_water_tiles.at(id);
+        for (int i = 0; i < tile.neighbours.size(); ++i)
+        {
+            WaterId neighbour = tile.neighbours[i];
+            if (neighbour != NULL_WATER_ID)
+            {
+                int opposite_i = (i + 2) % tile.neighbours.size();
+                m_water_tiles.at(neighbour).neighbours[opposite_i] = NULL_WATER_ID;
+            }
+        }
+
+        insertWaterTileToFreelist(id);
+    }
+
+    void fixSurface(WaterId id)
+    {
+
+        struct Node
+        {
+            WaterId id;
+            TileCoord coord;
+        };
+        std::deque<Node> to_visit;
+        to_visit.push_back(Node{id, m_water_tiles.at(id).tile_coord});
+
+        std::unordered_set<WaterId> visited;
+
+        while (!to_visit.empty())
+        {
+            auto [curr_id, tile_coord] = to_visit.front();
+            to_visit.pop_front();
+
+            if (visited.contains(curr_id))
+            {
+                continue;
+            }
+            visited.insert(curr_id);
+
+            WaterTile &curr = m_water_tiles.at(curr_id);
+            std::array<TileCoord, 4> neighbour_coords = {
+                TileCoord{tile_coord.x + 1, tile_coord.y},
+                TileCoord{tile_coord.x, tile_coord.y + 1},
+                TileCoord{tile_coord.x - 1, tile_coord.y},
+                TileCoord{tile_coord.x, tile_coord.y - 1},
+            };
+
+            if (curr.value > 0)
+            {
+                for (int i = 0; i < curr.neighbours.size(); ++i)
+                {
+                    if (curr.neighbours[i] == NULL_WATER_ID)
+                    {
+                        addWaterTile(neighbour_coords[i], 0);
+                    }
+                    else
+                    {
+                        to_visit.push_back({curr.neighbours[i], neighbour_coords[i]});
+                    }
+                }
+            }
+        }
+    }
 };

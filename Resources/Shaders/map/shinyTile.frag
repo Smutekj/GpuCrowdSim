@@ -16,6 +16,11 @@ int up;
 int right;
 int down;
 int left;
+
+int up_right;
+int up_left;
+int down_left;
+int down_right;
 };
 
 in vec2 v_tex_coord;

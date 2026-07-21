@@ -301,7 +301,7 @@ namespace render
         tile_atlas[(int)TileType::None] = Rectf{0, 0, 1, 1};
         glGenBuffers(1, &s_tileset_ubo);
         glBindBuffer(GL_UNIFORM_BUFFER, s_tileset_ubo);
-        glBufferData(GL_UNIFORM_BUFFER, sizeof(tile_atlas), tile_atlas.data(), GL_STATIC_DRAW); // allocate 152 bytes of memory
+        glBufferData(GL_UNIFORM_BUFFER, sizeof(tile_atlas), tile_atlas.data(), GL_STATIC_DRAW); 
         glBindBuffer(GL_UNIFORM_BUFFER, 0);
         glCheckError();
     }

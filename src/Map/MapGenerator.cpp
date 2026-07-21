@@ -32,9 +32,9 @@ static std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord,
     info.coords = coord;
     addNodes(chunk, info, chunk_center, CHUNK_DIM);
 
-    float threshold = -0.1;
+    float threshold = 0.1;
 
-    float cave_size = cave_dimension * (1.5 - utils::dist(chunk_center, planet_center) / planet_radius);
+    float cave_size = cave_dimension * (1.1 - utils::dist(chunk_center, planet_center) / planet_radius);
     info.coords = coord;
     for (int xi = 0; xi < CHUNK_SIZE; ++xi)
     {
@@ -68,7 +68,11 @@ void addNodes(MapChunk &chunk, ChunkInfo info, utils::Vector2f planet_center, fl
     Vec2 chunk_ll = CHUNK_DIM * Vec2{info.coords.x, info.coords.y};
     Vec2 chunk_center = chunk_ll + Vec2{CHUNK_DIM / 2.f};
 
-    struct Node
+    struct VeinNode
+    {
+        Vec2 asdd;
+    };
+    struct BlopNode
     {
         Vec2 center;
         std::function<int(int)> line_generator;
@@ -78,8 +82,8 @@ void addNodes(MapChunk &chunk, ChunkInfo info, utils::Vector2f planet_center, fl
         float min_distance = TILE_DIM * 10;
         TileType type;
     };
-    std::vector<Node> nodes;
-    nodes.push_back(Node{
+    std::vector<BlopNode> nodes;
+    nodes.push_back(BlopNode{
         .center = planet_center,
         .pos_generator = [=](int i)
         { return utils::randomPosInBox(chunk_center - Vec2{CHUNK_DIM / 2.f}, Vec2{CHUNK_DIM}); },
@@ -91,7 +95,7 @@ void addNodes(MapChunk &chunk, ChunkInfo info, utils::Vector2f planet_center, fl
         },
         .total_count = 10,
         .type = TileType::Gold});
-    nodes.push_back(Node{
+    nodes.push_back(BlopNode{
         .center = planet_center,
         .pos_generator = [=](int i)
         { return utils::randomPosInBox(chunk_center - Vec2{CHUNK_DIM / 2.f}, Vec2{CHUNK_DIM}); },
@@ -105,7 +109,7 @@ void addNodes(MapChunk &chunk, ChunkInfo info, utils::Vector2f planet_center, fl
         .min_distance = TILE_DIM * 20.f,
         .type = TileType::Uranium});
 
-    for (Node &node : nodes)
+    for (BlopNode &node : nodes)
     {
         for (int i = 0; i < node.total_count; ++i)
         {

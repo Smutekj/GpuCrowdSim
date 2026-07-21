@@ -43,14 +43,14 @@
     "height": 2048,
     "fixedSize": false,
     "powerOfTwo": false,
-    "padding": 5,
+    "padding": 0,
     "extrude": 0,
     "allowRotation": false,
     "allowTrim": false,
     "trimMode": "trim",
     "alphaThreshold": "0",
     "detectIdentical": true,
-    "packer": "OptimalPacker",
-    "packerMethod": "Automatic"
+    "packer": "MaxRectsPacker",
+    "packerMethod": "Smart"
   }
 }
