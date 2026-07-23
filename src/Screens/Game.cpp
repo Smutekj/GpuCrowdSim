@@ -23,6 +23,10 @@
 #include "HexaGrid.h"
 #include "PathFinder.h"
 
+static GLuint s_particle_neighbours_ssbo;
+static GLuint s_particle_in_ssbo;
+static GLuint s_particle_out_ssbo;
+
 using namespace utils;
 Game::Game(Renderer &window,
            KeyBindings &bindings,
@@ -220,6 +224,46 @@ void Game::initializeLayers()
     m_layers.getLayer("Unit")->setBackground({0.f, 0.f, 0.f, 0.f});
     m_layers.getLayer("Bloom")->setBackground({0.f, 0.f, 0.f, 0.f});
     m_layers.getLayer("UnitTop")->setBackground({0.f, 0.f, 0.f, 0.f});
+
+    m_water_buffer = std::make_unique<FrameBuffer>(
+        width, height, bloom_options);
+    m_water_canvas = std::make_unique<Renderer>(*m_water_buffer);
+    m_water_canvas->addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
+    m_water_canvas->addShader("waterEffect", "blurredRect.vert", "water/waterEffect.frag");
+    m_water_canvas->addShader("waterEffectGPU", "water/particleRect.vert", "water/waterEffect.frag");
+    m_water_canvas->registerDrawable<BlurredRect>();
+
+    std::filesystem::path vert_water_path = std::string{RESOURCES_DIR} + "Shaders/water/water.vert";
+    std::filesystem::path frag_water_path = std::string{RESOURCES_DIR} + "Shaders/water/waterShader.frag";
+    m_water_shader = std::make_unique<Shader>(vert_water_path, frag_water_path);
+
+    m_distribute_on_grid_shader;
+    std::filesystem::path distribute_on_grid_path = std::string{RESOURCES_DIR} + "Shaders/water/distributeOnGrid.vert";
+    m_distribute_on_grid_shader.pushShader(distribute_on_grid_path, ShaderType::Compute);
+    m_distribute_on_grid_shader.linkShaders();
+
+    m_simulate_particles_shader;
+    std::filesystem::path simulate_particles_path = std::string{RESOURCES_DIR} + "Shaders/water/simulateParticles.vert";
+    m_simulate_particles_shader.pushShader(simulate_particles_path, ShaderType::Compute);
+    m_simulate_particles_shader.linkShaders();
+    // std::filesystem::path draw_particles_vert_path = std::string{RESOURCES_DIR} + "Shaders/water/drawParticles.vert";
+    // std::filesystem::path draw_particles_frag_path = std::string{RESOURCES_DIR} + "Shaders/water/drawParticles.frag";
+    // m_draw_particles_shader.pushShader(draw_particles_vert_path, ShaderType::Vertex);
+    // m_draw_particles_shader.pushShader(draw_particles_frag_path, ShaderType::Fragment);
+
+    float neighbour_grid_dim = TILE_DIM / 2.f;
+    utils::Vector2i neighbour_grid_size = {128, 128};
+
+    glGenBuffers(1, &s_particle_neighbours_ssbo);
+    glGenBuffers(1, &s_particle_in_ssbo);
+    glGenBuffers(1, &s_particle_out_ssbo);
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, s_particle_neighbours_ssbo);
+    glBufferData(GL_SHADER_STORAGE_BUFFER, neighbour_grid_size.x * neighbour_grid_size.y * sizeof(ParticleNeighbourData), nullptr, GL_DYNAMIC_DRAW);
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, s_particle_out_ssbo);
+    glBufferData(GL_SHADER_STORAGE_BUFFER, MAX_PARTICLE_COUNT * sizeof(WaterParticle), nullptr, GL_DYNAMIC_DRAW);
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, s_particle_in_ssbo);
+    glBufferData(GL_SHADER_STORAGE_BUFFER, MAX_PARTICLE_COUNT * sizeof(WaterParticle), nullptr, GL_DYNAMIC_DRAW);
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
 }
 
 void Game::initializeGameListeners()
@@ -416,7 +460,7 @@ void Game::handleEvent(const SDL_Event &event)
             {
                 for (int ix = -dx / 2; ix <= dx / 2; ++ix)
                 {
-                    id = addWaterTile(TileCoord{mouse_tile_coord.x + ix, mouse_tile_coord.y + iy}, 8);
+                    id = addWaterTile(TileCoord{mouse_tile_coord.x + ix, mouse_tile_coord.y + iy}, false, m_max_water_value);
                 }
             }
             fixSurface(id);
@@ -490,6 +534,10 @@ void Game::handleEvent(const SDL_Event &event)
             }
             m_enemy_ids.clear();
         }
+        if (key_sym == SDLK_c)
+        {
+            addWaterParticles(mouse_pos, m_particles_insert_size, m_particles_insert_count);
+        }
     }
 }
 
@@ -506,8 +554,11 @@ void Game::update(float dt)
 {
     dt *= m_time_slow_factor * g_game_settings.speed;
     m_dt = dt;
-    
-    // updateWater(dt);
+
+    if (m_simulate_water)
+    {
+        updateWater(m_water_dt);
+    }
 
     if (m_building && m_player_holds_left)
     {
@@ -549,7 +600,6 @@ void Game::update(float dt)
 
     if (m_testing_raycast_speed)
     {
-
         float md = 0.f;
         for (int i = 0; i < 20000; ++i)
         {
@@ -708,19 +758,91 @@ void Game::draw(Renderer &window)
         }
     }
 
+    //! draw water grid with numbers showing values
     BlurredRect rect;
-    rect.fill_color = Color{0, 0.6, 1, 1};
+    rect.fill_color = Color{0, 0, 1, 1};
     rect.scale = TILE_DIM / 2.f;
     rect.corner_radius = 0.f;
-    for (WaterId id = 1; id < m_max_watertiles; ++id)
+    Text number_text(m_assets.fonts.at("Moonhouse").get(), "0");
+    number_text.m_color = {255, 0, 0, 255};
+    for (WaterId id = 1; id <= m_max_watertiles; ++id)
     {
-        WaterTile& tile = m_water_tiles.at(id);
-        rect.fill_color.a = (tile.value / 8.f);
+        WaterTile &tile = m_water_tiles.at(id);
+        if (!tile.is_active)
+        {
+            continue;
+        }
+        rect.fill_color.g = (tile.value / (float)m_max_water_value);
         rect.pos = Vec2{tile.tile_coord} * TILE_DIM + Vec2{TILE_DIM / 2.f} - WORLD_CENTER;
+        rect.fill_color.r = tile.is_surface ? 1 : 0;
         m_layers.getCanvas("UnitTop").drawBatched(rect, "roundedRect");
+
+        number_text.setText(std::to_string((int)(tile.value * 100)));
+        Rectf bb = number_text.getBoundingBox();
+        number_text.setScale(rect.scale.x / bb.width, rect.scale.x / bb.width);
+        number_text.centerAround(rect.pos);
+        number_text.m_depth = 1.f;
+        Color inverse_color = Color{1 - rect.fill_color.r, 1 - rect.fill_color.g, -1 - rect.fill_color.b, 1.};
+        number_text.m_color = ColorByte{inverse_color};
+        m_layers.getCanvas("UnitTop").drawText2(number_text);
+        number_text.setScale(1., 1.);
+
+        if (utils::norm(tile.vel) > 0.f)
+        {
+            m_layers.getCanvas("UnitTop").drawLineBatched(rect.pos,
+                                                          rect.pos + TILE_DIM * 0.75 * tile.vel / utils::norm(tile.vel),
+                                                          TILE_DIM / 20.f,
+                                                          Color{0, 1, 0, 1});
+        }
     }
 
     m_layers.drawInto(m_window);
+
+    m_water_canvas->m_blend_factors = {
+        BlendFactor::One,
+        BlendFactor::One,
+        BlendFactor::One,
+        BlendFactor::One,
+    };
+
+    m_water_canvas->clear(Color{0, 0, 0, 0});
+    m_water_canvas->m_view = m_camera.getView();
+    m_water_canvas->getShader("waterEffect").setUniform("u_radius_perturbation", m_radius_perturbation);
+    m_water_canvas->getShader("waterEffect").setUniform("u_radius_size_factor", m_radius_size_factor);
+    m_water_canvas->getShader("waterEffect").setUniform("u_radius_time_factor", m_radius_time_factor);
+    m_water_canvas->getShader("waterEffect").setUniform("u_threshold_value", m_threshold_value);
+    m_water_canvas->getShader("waterEffect").setUniform("u_threshold_perturbation", m_threshold_perturbation);
+    m_water_canvas->getShader("waterEffect").setUniform("u_threshold_size_factor", m_threshold_size_factor);
+    m_water_canvas->getShader("waterEffect").setUniform("u_threshold_time_factor", m_threshold_time_factor);
+    m_water_canvas->getShader("waterEffectGPU").setUniform("u_radius_perturbation", m_radius_perturbation);
+    m_water_canvas->getShader("waterEffectGPU").setUniform("u_radius_size_factor", m_radius_size_factor);
+    m_water_canvas->getShader("waterEffectGPU").setUniform("u_radius_time_factor", m_radius_time_factor);
+    m_water_canvas->getShader("waterEffectGPU").setUniform("u_threshold_value", m_threshold_value);
+    m_water_canvas->getShader("waterEffectGPU").setUniform("u_threshold_perturbation", m_threshold_perturbation);
+    m_water_canvas->getShader("waterEffectGPU").setUniform("u_threshold_size_factor", m_threshold_size_factor);
+    m_water_canvas->getShader("waterEffectGPU").setUniform("u_threshold_time_factor", m_threshold_time_factor);
+    m_water_shader->setUniform("u_water_range", m_water_range);
+
+    for (auto p_it = begin(m_water_particles); p_it != begin(m_water_particles) + m_particles_count; ++p_it)
+    {
+        rect.corner_radius = 0.5;
+        rect.fill_color = {0, 1, 1, 1};
+        rect.blur = std::distance(p_it, begin(m_water_particles));
+        rect.pos = p_it->pos;
+        rect.scale = Vec2{p_it->size * m_render_particle_size_factor};
+        m_water_canvas->drawBatched(rect, m_cpu_particle_update ? "waterEffect" : "waterEffectGPU");
+    }
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, s_particle_in_ssbo);
+    // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, m_particles_count * sizeof(WaterParticle), m_water_particles.data());
+    m_water_canvas->drawAll();
+    BlendParams params = {
+        BlendFactor::SrcAlpha,
+        BlendFactor::OneMinusSrcAlpha,
+        BlendFactor::SrcAlpha,
+        BlendFactor::OneMinusSrcAlpha,
+    };
+    setBlendParams(params);
+    m_screen_sprite.draw(m_window.getTarget(), *m_water_shader, m_water_buffer->getTexture());
 
     if (m_render_lights)
     {
@@ -1098,3 +1220,93 @@ struct CombatSystem
     std::deque<CombatEvent> events;
     std::vector<StatusEffect> statuses;
 };
+
+constexpr int NEIGHBOUR_GRID_SIZE = 128;
+constexpr float NEIGHBOUR_GRID_DIM = TILE_DIM;
+static std::array<ParticleNeighbourData, NEIGHBOUR_GRID_SIZE * NEIGHBOUR_GRID_SIZE> s_null_neighbours;
+
+void Game::drawParticles()
+{
+    //! clear neighbour grid
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 4, s_particle_neighbours_ssbo);
+    glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, s_null_neighbours.size() * sizeof(ParticleNeighbourData), s_null_neighbours.data());
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, s_particle_in_ssbo);
+    // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, m_particles_count * sizeof(WaterParticle), m_water_particles.data());
+    utils::Vector2i grid_size = {NEIGHBOUR_GRID_SIZE, NEIGHBOUR_GRID_SIZE};
+    m_distribute_on_grid_shader.setUniform("u_grid_dim", NEIGHBOUR_GRID_DIM);
+    m_distribute_on_grid_shader.setUniform("u_grid_size", grid_size);
+    m_distribute_on_grid_shader.setUniform("u_particle_count", (int)m_particles_count);
+    m_distribute_on_grid_shader.setUniform("u_grid_lower_left", m_player.pos - utils::Vector2f{grid_size / 2} * NEIGHBOUR_GRID_DIM);
+    m_distribute_on_grid_shader.use();
+
+    constexpr int LOCAL_SIZE = 64;
+    uint32_t groups = (m_particles_count + LOCAL_SIZE - 1) / LOCAL_SIZE;
+    glDispatchCompute(groups, 1, 1);
+    glCheckError();
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_ATOMIC_COUNTER_BARRIER_BIT);
+    glCheckError();
+
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 4, s_particle_neighbours_ssbo);
+    decltype(s_null_neighbours) test;
+    glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, test.size() * sizeof(ParticleNeighbourData), test.data());
+    int total_count_on_grid =
+        std::accumulate(begin(test), end(test), 0, [](int prev_value, auto &d)
+                        { return prev_value + d.count; });
+    int max_count_in_cell = std::max_element(begin(test), end(test), [](auto &d1, auto &d2)
+                                             { return d1.count < d2.count; })
+                                ->count;
+    Vec2 avg_pos = std::accumulate(begin(test), end(test), Vec2{0}, [](Vec2 prev_value, auto &d)
+                    { return prev_value + d.neighbours[0].pos; }) / m_particles_count;
+    LOGI("Count: %d", total_count_on_grid);
+
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, s_particle_in_ssbo);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 6, s_particle_out_ssbo);
+    glCheckError();
+    m_simulate_particles_shader.setUniform("u_grid_dim", NEIGHBOUR_GRID_DIM);
+    m_simulate_particles_shader.setUniform("u_grid_size", grid_size);
+    m_simulate_particles_shader.setUniform("u_grid_lower_left", m_player.pos - utils::Vector2f{grid_size / 2} * NEIGHBOUR_GRID_DIM);
+    m_simulate_particles_shader.setUniform("u_particle_count", (int)m_particles_count);
+    m_simulate_particles_shader.setUniform("u_repulsion", m_water_repulsion);
+    m_simulate_particles_shader.setUniform("u_attraction", m_water_attraction);
+    m_simulate_particles_shader.setUniform("u_slow", m_water_slow);
+    m_simulate_particles_shader.setUniform("u_gravity", m_mass_gravity);
+    m_simulate_particles_shader.setUniform("u_dt", m_water_dt);
+    m_simulate_particles_shader.use();
+    glDispatchCompute(groups, 1, 1);
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_ATOMIC_COUNTER_BARRIER_BIT);
+    std::swap(s_particle_in_ssbo, s_particle_out_ssbo);
+
+    // glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, s_particle_in_ssbo);
+    // m_water_particles.fill(WaterParticle{});
+    // glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, m_particles_count * sizeof(WaterParticle), m_water_particles.data());
+
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 4, 0);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, 0);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 6, 0);
+}
+
+void Game::addWaterParticles(Vec2 pos, float size, int count)
+{
+    int ix_max = std::sqrt(count);
+    int iy_max = ix_max;
+    for (int iy = 0; iy < iy_max; ++iy)
+    {
+        for (int ix = 0; ix < ix_max; ++ix)
+        {
+            WaterParticle p = {
+                .pos = pos + Vec2{ix * size / ix_max, iy * size / iy_max},
+                .vel = {0.f},
+                .size = size / ix_max};
+            int p_id = ix + iy * ix_max;
+            m_water_particles.at(m_particles_count + p_id) = p;
+        }
+    }
+
+    m_particles_count += count;
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, s_particle_in_ssbo);
+    glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, m_particles_count * sizeof(WaterParticle), m_water_particles.data());
+}
+void Game::clearWaterParticles()
+{
+    m_particles_count = 0;
+}

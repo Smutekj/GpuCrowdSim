@@ -25,7 +25,19 @@
 #include "Animation.h"
 #include "MotionSystem.h"
 #include "MapRenderer.h"
+#include "MapGenerator.h"
 
+static inline constexpr int MAX_PARTICLE_IN_CELL_COUNT = 4;
+struct ParticleData
+{
+    alignas(8) utils::Vector2f pos = {0.f, 0.f};
+    float size = 0.f;
+};
+struct ParticleNeighbourData
+{
+    int count = 0;
+    std::array<ParticleData, MAX_PARTICLE_IN_CELL_COUNT> neighbours;
+};
 class GameWorld;
 
 class Game : public Screen
@@ -59,6 +71,8 @@ public:
     void initializeUI();
     void positionUI();
     void drawUI();
+
+    void drawParticles();
 
     EntityId createShield(EntityId parent, float duration);
     EntityId createMagnetTower(GameObjectSpec spec);
@@ -435,14 +449,16 @@ public:
 
     using WaterId = uint32_t;
 
-    float water_dt = 1.f;
-
     static inline constexpr WaterId NULL_WATER_ID = 0u;
     struct WaterTile
     {
-        int value = 0;
+        float value = 0;
+        float value_change = 0;
         utils::Vector2f vel = {0.f};
+        utils::Vector2f momentum_change;
 
+        bool is_surface = false;
+        bool is_active = false;
         TileCoord tile_coord;
 
         std::array<WaterId, 4> neighbours = {
@@ -454,89 +470,205 @@ public:
     };
 
     std::vector<WaterId> m_water_blobs;
+    float m_max_water_value = 100.f;
+    float m_overflow_threshold = 1.01f * m_max_water_value;
+    float m_min_water_value = 0.f; // m_overflow_threshold - m_max_water_value;
+    float m_mass_gravity = 0.1;
+    float m_surface_tension = 0.00001f;
+    float m_water_dt = 0.016f;
+    bool m_simulate_water = false;
     std::array<WaterTile, 10000> m_water_tiles;
     WaterId m_watertile_freelist = NULL_WATER_ID;
     WaterId m_max_watertiles = 0;
 
-    std::vector<WaterId> to_remove;
-    std::vector<TileCoord> to_add;
-    void updateWater(float dt)
+    struct NewTileData
     {
+        TileCoord tile_coord;
+        bool is_surface;
+        int value;
+    };
+    std::vector<WaterId> to_remove;
+    std::vector<NewTileData> to_add;
+
+    float totalWaterValue() const
+    {
+        float total_value = 0.f;
+        for (WaterId id = 1; id <= m_max_watertiles; ++id)
+        {
+            const WaterTile &tile = m_water_tiles.at(id);
+            if (!tile.is_active)
+            {
+                continue;
+            }
+            total_value += tile.value;
+        }
+        return total_value;
+    }
+    float totalSurfaceEnergyValue() const
+    {
+        float total_value = 0.f;
+        for (WaterId id = 1; id <= m_max_watertiles; ++id)
+        {
+            const WaterTile &tile = m_water_tiles.at(id);
+            if (!tile.is_active)
+            {
+                continue;
+            }
+            const float MG = m_mass_gravity;
+            Vec2 center = TILE_DIM * Vec2{tile.tile_coord.x, tile.tile_coord.y} - WORLD_CENTER;
+            float distance_to_core = utils::dist(center, Vec2{0, 0});
+
+            float surface_size = TILE_DIM *
+                                 std::count_if(begin(tile.neighbours), end(tile.neighbours), [this](WaterId neighbour_id)
+                                               { return neighbour_id == NULL_WATER_ID; });
+            Vec2 surface_force = (tile.neighbours[0] == NULL_WATER_ID) * Vec2{-1.f, 0.f} +
+                                 (tile.neighbours[1] == NULL_WATER_ID) * Vec2{0.f, -1.f} +
+                                 (tile.neighbours[2] == NULL_WATER_ID) * Vec2{+1.f, 0.f} +
+                                 (tile.neighbours[3] == NULL_WATER_ID) * Vec2{0.f, +1.f};
+            if (surface_size > 0)
+            {
+                surface_force /= utils::norm(surface_force);
+            }
+            total_value += tile.value * surface_size * m_surface_tension;
+        }
+        return total_value;
+    }
+    float totalGravityEnergy() const
+    {
+        float total_value = 0.f;
+        for (WaterId id = 1; id <= m_max_watertiles; ++id)
+        {
+            const WaterTile &tile = m_water_tiles.at(id);
+            if (!tile.is_active)
+            {
+                continue;
+            }
+            Vec2 center = TILE_DIM * Vec2{tile.tile_coord.x, tile.tile_coord.y} - WORLD_CENTER;
+            float distance_to_core = utils::dist(center, Vec2{0, 0});
+            total_value += tile.value * (m_mass_gravity * distance_to_core);
+        }
+        return total_value;
+    }
+
+    void updateParticles(float dt)
+    {
+        for (std::size_t id1 = 0; id1 < m_particles_count; ++id1)
+        {
+            WaterParticle &p1 = m_water_particles[id1];
+
+            for (std::size_t id2 = 0; id2 <m_particles_count; ++id2)
+            {
+                if (id1 == id2)
+                {
+                    continue;
+                }
+                const WaterParticle &p2 = m_water_particles[id2];
+
+                Vec2 dr = p2.pos - p1.pos;
+                float distance = utils::norm(dr);
+
+                float d = std::max(0.1f, (distance / p1.size));
+                float d3 = d * d * d;
+                float d6 = d3 * d3;
+                p1.acc_new += m_water_attraction * (dr / distance) / (distance) / d3 -
+                              m_water_repulsion * (dr / distance) / (distance) / d6;
+                utils::truncate(p1.vel, TILE_DIM * 1.f);
+                if (distance < p1.size + p2.size && utils::dot(p2.vel - p1.vel, dr) < 0.f)
+                {
+                    float intersection = (p1.size + p2.size) - distance;
+                    p1.vel -= m_repulsion_force * intersection / (p1.size + p2.size) * dr / (distance + m_force_smooth_distance) * (distance + m_force_smooth_distance);
+                }
+            }
+            Vec2 gravity_center = Vec2{0.f} - p1.pos;
+            p1.acc_new -= p1.vel * m_water_slow;
+            p1.acc_new += gravity_center * m_mass_gravity;
+        }
+        
+        for (std::size_t id1 = 0; id1 < m_particles_count; ++id1)
+        {
+            WaterParticle &p1 = m_water_particles[id1];
+
+            collideWithMap(g_map, p1.pos, p1.vel, p1.size);
+
+            p1.pos += p1.vel * dt + 0.5f * p1.acc * dt * dt;
+            p1.vel += 0.5 * (p1.acc + p1.acc_new) * dt;
+            p1.acc = p1.acc_new;
+            p1.acc_new = {0.f};
+        }
         assert(m_water_tiles.at(NULL_WATER_ID).value == 0);
 
+    }
+
+    void updateWater(float dt)
+    {
+        if (m_cpu_particle_update)
+        {
+            updateParticles(dt);
+        }
+        else
+        {
+            drawParticles();
+        }
+
+        //! update grid
         for (WaterId id = 1; id <= m_max_watertiles; ++id)
         {
             WaterTile &tile = m_water_tiles.at(id);
-
-            //! check if we should remove the tile because neighbours are NULL or empty
-            int neighbours_value =
-                std::accumulate(begin(tile.neighbours), end(tile.neighbours), 0, [this](int prev_value, WaterId neighbour_id)
-                                { return prev_value + m_water_tiles.at(neighbour_id).value; });
-            if (tile.value == 0 && neighbours_value == 0)
+            if (!tile.is_active)
             {
-                to_remove.push_back(id);
                 continue;
             }
 
-            int value_right = m_water_tiles.at(tile.neighbours[0]).value;
+            float right_value = m_water_tiles.at(tile.neighbours[0]).value;
+            Vec2 right_vel = m_water_tiles.at(tile.neighbours[0]).vel;
+            float right_influx = right_value * std::max(-right_vel.x, 0.f);
+            float up_value = m_water_tiles.at(tile.neighbours[1]).value;
+            Vec2 up_vel = m_water_tiles.at(tile.neighbours[1]).vel;
+            float up_influx = up_value * std::max(-up_vel.y, 0.f);
+            float left_value = m_water_tiles.at(tile.neighbours[2]).value;
+            Vec2 left_vel = m_water_tiles.at(tile.neighbours[2]).vel;
+            float left_influx = left_value * std::max(left_vel.x, 0.f);
+            WaterTile &down_tile = m_water_tiles.at(tile.neighbours[3]);
+            float down_value = down_tile.value;
+            Vec2 down_vel = down_tile.vel;
+            float down_influx = down_value * std::max(down_vel.y, 0.f);
+
+            float right_outflux = std::max(tile.vel.x, 0.f) * tile.value;
+            float up_outflux = std::max(tile.vel.y, 0.f) * tile.value;
+            float left_outflux = std::max(-tile.vel.x, 0.f) * tile.value;
+            float down_outflux = std::max(-tile.vel.y, 0.f) * tile.value;
 
             //! update fluxes
-            const float MG = 1.f;
+            const float MG = m_mass_gravity;
             Vec2 center = TILE_DIM * Vec2{tile.tile_coord.x, tile.tile_coord.y} - WORLD_CENTER;
             float distance_to_core = utils::dist(center, Vec2{0, 0});
-            Vec2 flux_change = -3.f * tile.vel - (MG * center / (distance_to_core * distance_to_core * distance_to_core));
-            if (tile.value != 0)
-            {
-                tile.vel += dt * (flux_change / tile.value);
-            }
 
-            int right_value = m_water_tiles.at(tile.neighbours[0]).value;
-            Vec2 right_flux = right_value * m_water_tiles.at(tile.neighbours[0]).vel;
-            int up_value = m_water_tiles.at(tile.neighbours[1]).value;
-            Vec2 up_flux = up_value * m_water_tiles.at(tile.neighbours[1]).vel;
-            int left_value = m_water_tiles.at(tile.neighbours[2]).value;
-            Vec2 left_flux = left_value * m_water_tiles.at(tile.neighbours[2]).vel;
-            int down_value = m_water_tiles.at(tile.neighbours[3]).value;
-            Vec2 down_flux = down_value * m_water_tiles.at(tile.neighbours[3]).vel;
+            float surface_size = TILE_DIM *
+                                 std::count_if(begin(tile.neighbours), end(tile.neighbours), [this](WaterId neighbour_id)
+                                               { return neighbour_id == NULL_WATER_ID; });
+            Vec2 surface_force = (tile.neighbours[0] == NULL_WATER_ID) * Vec2{-1.f, 0.f} +
+                                 (tile.neighbours[1] == NULL_WATER_ID) * Vec2{0.f, -1.f} +
+                                 (tile.neighbours[2] == NULL_WATER_ID) * Vec2{+1.f, 0.f} +
+                                 (tile.neighbours[3] == NULL_WATER_ID) * Vec2{0.f, +1.f};
+            if (surface_size > 0)
+            {
+                surface_force /= utils::norm(surface_force);
+            }
+            Vec2 force = -(MG * center / (distance_to_core));
+            Vec2 momentum_change = right_influx * right_vel * dt * (TILE_DIM) +
+                                   up_influx * up_vel * dt * (TILE_DIM) +
+                                   left_influx * left_vel * dt * (TILE_DIM) +
+                                   down_influx * down_vel * dt * (TILE_DIM) -
+                                   ((right_outflux + up_outflux + left_outflux + down_outflux) * tile.vel) * dt * TILE_DIM +
+                                   tile.value * (TILE_DIM * TILE_DIM) * force * dt +
+                                   surface_size * m_surface_tension * surface_force * tile.value;
 
-            if (
-                tile.neighbours[0] != NULL_WATER_ID &&
-                g_map.tileAt(m_water_tiles.at(tile.neighbours[0]).tile_coord).type != TileType::None)
-            {
-                right_flux = 0.f;
-                tile.vel.x = std::min(tile.vel.x, 0.f);
-            }
-            if (
-                tile.neighbours[1] != NULL_WATER_ID &&
-                g_map.tileAt(m_water_tiles.at(tile.neighbours[1]).tile_coord).type != TileType::None)
-            {
-                up_flux = 0.f;
-                tile.vel.y = std::min(tile.vel.y, 0.f);
-            }
-            if (
-                tile.neighbours[2] != NULL_WATER_ID &&
-                g_map.tileAt(m_water_tiles.at(tile.neighbours[2]).tile_coord).type != TileType::None)
-            {
-                left_flux = 0.f;
-                tile.vel.x = std::max(tile.vel.x, 0.f);
-            }
-            if (
-                tile.neighbours[3] != NULL_WATER_ID &&
-                g_map.tileAt(m_water_tiles.at(tile.neighbours[3]).tile_coord).type != TileType::None)
-            {
-                down_flux = 0.f;
-                tile.vel.y = std::max(tile.vel.y, 0.f);
-            }
-            float value_change =
-                right_value * std::max(-right_flux.x, 0.f) +
-                left_value * std::max(left_flux.x, 0.f) +
-                up_value * std::max(-up_flux.y, 0.f) +
-                down_value * std::max(down_flux.y, 0.f) -
-                tile.value * std::abs(tile.vel.x) -
-                tile.value * std::abs(tile.vel.y);
-            int old_value = tile.value;
-            tile.value += (int)(value_change * dt);
-            tile.value = std::clamp(0, 8, tile.value);
+            float mass_change =
+                (right_influx + left_influx + up_influx + down_influx) * dt * (TILE_DIM) -
+                (right_outflux + left_outflux + up_outflux + down_outflux) * dt * (TILE_DIM);
+            float old_value = tile.value;
+            tile.momentum_change = momentum_change;
+            tile.value_change = mass_change / (TILE_DIM * TILE_DIM);
             if (g_map.tileAt(tile.tile_coord).type != TileType::None)
             {
                 tile.value = 0;
@@ -550,16 +682,186 @@ public:
                 TileCoord{tile_coord.x - 1, tile_coord.y},
                 TileCoord{tile_coord.x, tile_coord.y - 1},
             };
-            if (old_value == 0 && tile.value > 0)
+        }
+        //! force boundary conditions
+        for (WaterId id = 1; id <= m_max_watertiles; ++id)
+        {
+            WaterTile &tile = m_water_tiles.at(id);
+            if (!tile.is_active)
             {
+                continue;
+            }
+            if (
+                tile.neighbours[0] == NULL_WATER_ID ||
+                g_map.tileAt(m_water_tiles.at(tile.neighbours[0]).tile_coord).type != TileType::None)
+            {
+                tile.vel.x = std::min(tile.vel.x, 0.f);
+            }
+            if (
+                tile.neighbours[1] == NULL_WATER_ID ||
+                g_map.tileAt(m_water_tiles.at(tile.neighbours[1]).tile_coord).type != TileType::None)
+            {
+                tile.vel.y = std::min(tile.vel.y, 0.f);
+            }
+            if (
+                tile.neighbours[2] == NULL_WATER_ID ||
+                g_map.tileAt(m_water_tiles.at(tile.neighbours[2]).tile_coord).type != TileType::None)
+            {
+                tile.vel.x = std::max(tile.vel.x, 0.f);
+            }
+            if (
+                tile.neighbours[3] == NULL_WATER_ID ||
+                g_map.tileAt(m_water_tiles.at(tile.neighbours[3]).tile_coord).type != TileType::None)
+            {
+                tile.vel.y = std::max(tile.vel.y, 0.f);
+            }
+        }
+
+        for (WaterId id = 1; id <= m_max_watertiles; ++id)
+        {
+            WaterTile &tile = m_water_tiles.at(id);
+            if (!tile.is_active)
+            {
+                continue;
+            }
+
+            //! check if we should remove the tile because neighbours are NULL or empty
+            int neighbours_value =
+                std::accumulate(begin(tile.neighbours), end(tile.neighbours), 0, [this](int prev_value, WaterId neighbour_id)
+                                { return prev_value + m_water_tiles.at(neighbour_id).value; });
+            if (tile.is_surface && tile.value <= 0 && neighbours_value <= 0)
+            {
+                to_remove.push_back(id);
+                continue;
+            }
+
+            TileCoord tile_coord = tile.tile_coord;
+            std::array<TileCoord, 4> neighbour_coords = {
+                TileCoord{tile_coord.x + 1, tile_coord.y},
+                TileCoord{tile_coord.x, tile_coord.y + 1},
+                TileCoord{tile_coord.x - 1, tile_coord.y},
+                TileCoord{tile_coord.x, tile_coord.y - 1},
+            };
+            float new_value = tile.value + tile.value_change;
+
+            //! apply boundary conditions
+            float right_value = m_water_tiles.at(tile.neighbours[0]).value;
+            Vec2 right_vel = m_water_tiles.at(tile.neighbours[0]).vel;
+            Vec2 right_influx = right_value * right_vel;
+            float up_value = m_water_tiles.at(tile.neighbours[1]).value;
+            Vec2 up_vel = m_water_tiles.at(tile.neighbours[1]).vel;
+            Vec2 up_influx = up_value * up_vel;
+            float left_value = m_water_tiles.at(tile.neighbours[2]).value;
+            Vec2 left_vel = m_water_tiles.at(tile.neighbours[2]).vel;
+            Vec2 left_influx = left_value * left_vel;
+            float down_value = m_water_tiles.at(tile.neighbours[3]).value;
+            Vec2 down_vel = m_water_tiles.at(tile.neighbours[3]).vel;
+            Vec2 down_influx = down_value * down_vel;
+            auto old_value = tile.value;
+            if (tile.value > m_min_water_value)
+            {
+                tile.vel += (tile.momentum_change / (tile.value * TILE_DIM * TILE_DIM));
+            }
+            else
+            {
+                tile.vel = {0.f};
+            }
+
+            if (!tile.is_surface)
+            {
+                tile.momentum_change = {0.f};
+                tile.value_change = 0;
+                // tile.value = std::clamp(tile.value, 0.f, m_max_water_value);
+                // continue;
+            }
+
+            tile.value = new_value;
+
+            if (new_value < m_min_water_value && tile.is_surface)
+            {
+                //! cell evaporated
+                tile.value = 0;
+                float rest = new_value - m_min_water_value;
+                int new_surfaces_count =
+                    std::count_if(begin(tile.neighbours), end(tile.neighbours), [&](WaterId id)
+                                  { return id != NULL_WATER_ID && !m_water_tiles.at(id).is_surface; });
                 for (int i = 0; i < 4; ++i)
                 {
                     WaterId neighbour_id = tile.neighbours[i];
-                    if (neighbour_id == NULL_WATER_ID)
+                    if (neighbour_id != NULL_WATER_ID)
                     {
-                        to_add.push_back(neighbour_coords[i]);
+                        WaterTile &neighbour_tile = m_water_tiles.at(neighbour_id);
+                        if (!neighbour_tile.is_surface)
+                        {
+                            neighbour_tile.is_surface = true;
+                            neighbour_tile.value += rest / new_surfaces_count;
+                            std::max(neighbour_tile.value, 0.f);
+                        }
                     }
                 }
+                to_remove.push_back(id);
+            }
+            else if (new_value > m_overflow_threshold && tile.is_surface)
+            {
+                //! cell filled
+                //! distribute the rest to new neighbours
+                tile.value = m_max_water_value;
+                float rest = new_value - m_overflow_threshold;
+                tile.is_surface = false;
+                int new_surfaces_count =
+                    std::count_if(begin(tile.neighbours), end(tile.neighbours), [&](WaterId id)
+                                  { return id == NULL_WATER_ID || m_water_tiles.at(id).is_surface; });
+                for (int i = 0; i < 4; ++i)
+                {
+                    if (tile.neighbours[i] == NULL_WATER_ID)
+                    {
+                        to_add.emplace_back(neighbour_coords[i], true, rest / new_surfaces_count);
+                    }
+                    else
+                    {
+                        m_water_tiles.at(tile.neighbours[i]).value += rest / new_surfaces_count;
+                        std::min(m_water_tiles.at(tile.neighbours[i]).value, m_max_water_value);
+                    }
+                }
+            }
+            // tile.value = std::clamp(tile.value, 0.f, m_max_water_value);
+            tile.value = std::max(tile.value, 0.f);
+
+            tile.momentum_change = {0.f};
+            tile.value_change = 0;
+        }
+
+        //! force boundary conditions
+        for (WaterId id = 1; id <= m_max_watertiles; ++id)
+        {
+            WaterTile &tile = m_water_tiles.at(id);
+            if (!tile.is_active)
+            {
+                continue;
+            }
+            if (
+                tile.neighbours[0] == NULL_WATER_ID ||
+                g_map.tileAt(m_water_tiles.at(tile.neighbours[0]).tile_coord).type != TileType::None)
+            {
+                tile.vel.x = std::min(tile.vel.x, 0.f);
+            }
+            if (
+                tile.neighbours[1] == NULL_WATER_ID ||
+                g_map.tileAt(m_water_tiles.at(tile.neighbours[1]).tile_coord).type != TileType::None)
+            {
+                tile.vel.y = std::min(tile.vel.y, 0.f);
+            }
+            if (
+                tile.neighbours[2] == NULL_WATER_ID ||
+                g_map.tileAt(m_water_tiles.at(tile.neighbours[2]).tile_coord).type != TileType::None)
+            {
+                tile.vel.x = std::max(tile.vel.x, 0.f);
+            }
+            if (
+                tile.neighbours[3] == NULL_WATER_ID ||
+                g_map.tileAt(m_water_tiles.at(tile.neighbours[3]).tile_coord).type != TileType::None)
+            {
+                tile.vel.y = std::max(tile.vel.y, 0.f);
             }
         }
 
@@ -567,9 +869,14 @@ public:
         {
             removeWaterTile(id);
         }
-        for (TileCoord coord : to_add)
+        WaterId new_id = NULL_WATER_ID;
+        for (auto [coord, is_surface, value] : to_add)
         {
-            addWaterTile(coord, 0);
+            new_id = addWaterTile(coord, is_surface, value);
+        }
+        if (new_id != NULL_WATER_ID)
+        {
+            fixSurface(new_id);
         }
         to_remove.clear();
         to_add.clear();
@@ -578,21 +885,28 @@ public:
     {
         m_water_tiles.at(id).neighbours[0] = m_watertile_freelist;
         m_watertile_freelist = id;
+        m_water_tiles.at(id).is_active = false;
     }
     WaterId takeWaterTileFromFreelist()
     {
+        WaterId new_id = m_watertile_freelist;
         if (m_watertile_freelist == NULL_WATER_ID)
         {
             m_max_watertiles++;
-            return m_max_watertiles;
+            new_id = m_max_watertiles;
         }
-        WaterId new_id = m_watertile_freelist;
         m_watertile_freelist = m_water_tiles.at(m_watertile_freelist).neighbours[0];
         m_water_tiles.at(new_id).neighbours.fill(NULL_WATER_ID);
+        m_water_tiles.at(new_id).is_active = true;
         return new_id;
     }
-    WaterId addWaterTile(TileCoord tile_coord, int value)
+
+    WaterId addWaterTile(TileCoord tile_coord, bool is_surface = false, float value = 1.f)
     {
+        if (g_map.tileAt(tile_coord).type != TileType::None)
+        {
+            return NULL_WATER_ID;
+        }
 
         auto it =
             std::find_if(begin(m_water_tiles), end(m_water_tiles), [tile_coord](const WaterTile &tile)
@@ -613,6 +927,8 @@ public:
         WaterTile &tile = m_water_tiles.at(id);
         tile.value = value;
         tile.tile_coord = tile_coord;
+        tile.is_surface = is_surface;
+        tile.is_active = true;
         for (int i = 0; i < 4; ++i)
         {
             it =
@@ -631,6 +947,7 @@ public:
                 tile.neighbours[i] = neighbour_id;
             }
         }
+
         return id;
     };
 
@@ -644,6 +961,7 @@ public:
             {
                 int opposite_i = (i + 2) % tile.neighbours.size();
                 m_water_tiles.at(neighbour).neighbours[opposite_i] = NULL_WATER_ID;
+                m_water_tiles.at(neighbour).is_surface = true;
             }
         }
 
@@ -652,7 +970,6 @@ public:
 
     void fixSurface(WaterId id)
     {
-
         struct Node
         {
             WaterId id;
@@ -688,7 +1005,7 @@ public:
                 {
                     if (curr.neighbours[i] == NULL_WATER_ID)
                     {
-                        addWaterTile(neighbour_coords[i], 0);
+                        curr.is_surface = true;
                     }
                     else
                     {
@@ -698,4 +1015,47 @@ public:
             }
         }
     }
+
+    struct WaterParticle
+    {
+        alignas(8) utils::Vector2f pos;
+        utils::Vector2f vel = {0.f};
+        utils::Vector2f acc = {0.f};
+        utils::Vector2f acc_new = {0.f};
+        float size;
+    };
+    std::size_t m_particles_count = 0;
+    inline static constexpr int MAX_PARTICLE_COUNT = 1200;
+    std::array<WaterParticle, MAX_PARTICLE_COUNT> m_water_particles;
+    bool m_cpu_particle_update = false;
+    float m_water_attraction = 0.0000000001;
+    float m_water_repulsion = 0.0000000005;
+    float m_force_smooth_distance = TILE_DIM * 0.1;
+    float m_repulsion_force = 0.01;
+
+    void clearWaterParticles();
+    void addWaterParticles(Vec2 pos, float size, int count);
+
+    float m_water_slow = 0.5;
+    int m_particles_insert_count = 16;
+    float m_particles_insert_size = TILE_DIM * 5.f;
+    float m_render_particle_size_factor = 1.2f;
+
+    float m_radius_perturbation = 0.01;
+    float m_radius_size_factor = 2.f;
+    float m_radius_time_factor = 1.f;
+    float m_threshold_value = 0.5;
+    float m_threshold_perturbation = 0.1;
+    float m_threshold_size_factor = 1.f;
+    float m_threshold_time_factor = 1.f;
+    float m_water_range = 2.f;
+
+    std::unique_ptr<Renderer> m_water_canvas;
+    std::unique_ptr<FrameBuffer> m_water_buffer;
+    std::unique_ptr<Shader> m_water_shader;
+    ScreenSprite m_screen_sprite;
+
+    ShaderProgram m_distribute_on_grid_shader;
+    ShaderProgram m_simulate_particles_shader;
+    ShaderProgram m_draw_particles_shader;
 };
