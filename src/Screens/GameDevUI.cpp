@@ -73,6 +73,8 @@ void GameDevUI::draw()
         ImGui::InputFloat("Repulsion", &m_game.m_water_repulsion);
         ImGui::InputFloat("Insert Size", &m_game.m_particles_insert_size);
         ImGui::InputFloat("Slow", &m_game.m_water_slow);
+        ImGui::InputFloat("Max Vel", &m_game.m_max_particle_vel);
+        ImGui::InputFloat("Max Acc", &m_game.m_max_particle_acc);
         ImGui::InputFloat("Particle Size", &m_game.m_render_particle_size_factor);
         ImGui::InputInt("Particles Count", &m_game.m_particles_insert_count);
         if (ImGui::Button("Clear Particles"))
@@ -83,6 +85,8 @@ void GameDevUI::draw()
         ImGui::InputFloat("m_radius_size_factor ", &m_game.m_radius_size_factor);
         ImGui::InputFloat("m_radius_time_factor ", &m_game.m_radius_time_factor);
         ImGui::InputFloat("m_threshold_value ", &m_game.m_threshold_value);
+        ImGui::InputFloat("Drinking Speed", &m_game.m_drinking_speed);
+        ImGui::InputFloat("Drinking Attraction", &m_game.m_drinking_player_attraction);
         ImGui::InputFloat("m_threshold_perturbation ", &m_game.m_threshold_perturbation);
         ImGui::InputFloat("m_threshold_size_factor ", &m_game.m_threshold_size_factor);
         ImGui::InputFloat("m_threshold_time_factor ", &m_game.m_threshold_time_factor);

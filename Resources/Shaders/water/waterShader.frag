@@ -21,7 +21,7 @@ void main() {
     // vec4 color = (1.f - exp(-u_range * result));
     vec4 color = clamp(result, vec4(0.), vec4(1.));
     // float alpha = color.a;
-    float alpha = 1.f - exp(-u_water_range * result.a);
+    float alpha = min(1.f - exp(-u_water_range * result.a), 0.8);
 
-    FragColor = vec4(color.rgb, alpha);
+    FragColor = vec4(color.rgb*alpha, alpha);
 }

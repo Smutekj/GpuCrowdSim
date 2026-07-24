@@ -48,7 +48,7 @@ void main()
 {                                     
     uint part_id = gl_InstanceID;
 
-    vec2 scaled_pos = a_scale * a_position; 
+    vec2 scaled_pos = particles_in[part_id].size * a_position; 
     vec2 transformed_pos = vec2(cos(a_angle)*scaled_pos.x - sin(a_angle) * scaled_pos.y,
                                  sin(a_angle)*scaled_pos.x + cos(a_angle) * scaled_pos.y);
 

@@ -21,7 +21,7 @@ struct ParticleEntry{
 };
 struct GridNeighbours{
     int count;
-    ParticleEntry entries[4];
+    ParticleEntry entries[16];
 };
 
 layout(std430, binding = 4) buffer NeighbourGrid{
@@ -50,7 +50,6 @@ int gridId(vec2 world_pos)
 
 
 void main() {
-    
     uint part_id = gl_GlobalInvocationID.x;
     
     if(part_id >= u_particle_count)
@@ -63,7 +62,7 @@ void main() {
     ivec2 gc = gridCoord(particles_in[part_id].pos);
     atomicAdd(grid[grid_id].count, 1);
     // // grid[0].entries[0].pos = vec2(gc);
-    if (entry_id < 4)
+    if (entry_id < 16)
     {
         grid[grid_id].entries[entry_id].pos = particles_in[part_id].pos;
         grid[grid_id].entries[entry_id].size = particles_in[part_id].size;

@@ -4,6 +4,7 @@
 #include <memory>
 
 #include <Color.h>
+#include <IncludesGl.h>
 
 #include "Chunk.h"
 
@@ -36,5 +37,7 @@ namespace render
    extern std::unique_ptr<Shader> s_light_add_shader;
    extern std::unique_ptr<Shader> s_light_simulation_shader;
    extern std::unique_ptr<Shader> s_chunk_shader;
+   
+   extern GLuint s_map_ssbo;
 
 } // namespace render

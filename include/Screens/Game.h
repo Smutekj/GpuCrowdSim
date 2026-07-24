@@ -27,7 +27,7 @@
 #include "MapRenderer.h"
 #include "MapGenerator.h"
 
-static inline constexpr int MAX_PARTICLE_IN_CELL_COUNT = 4;
+static inline constexpr int MAX_PARTICLE_IN_CELL_COUNT = 16;
 struct ParticleData
 {
     alignas(8) utils::Vector2f pos = {0.f, 0.f};
@@ -477,6 +477,8 @@ public:
     float m_surface_tension = 0.00001f;
     float m_water_dt = 0.016f;
     bool m_simulate_water = false;
+    float m_drinking_speed = TILE_DIM * TILE_DIM / 2.f;
+    float m_drinking_player_attraction = TILE_DIM;
     std::array<WaterTile, 10000> m_water_tiles;
     WaterId m_watertile_freelist = NULL_WATER_ID;
     WaterId m_max_watertiles = 0;
@@ -556,7 +558,7 @@ public:
         {
             WaterParticle &p1 = m_water_particles[id1];
 
-            for (std::size_t id2 = 0; id2 <m_particles_count; ++id2)
+            for (std::size_t id2 = 0; id2 < m_particles_count; ++id2)
             {
                 if (id1 == id2)
                 {
@@ -583,20 +585,19 @@ public:
             p1.acc_new -= p1.vel * m_water_slow;
             p1.acc_new += gravity_center * m_mass_gravity;
         }
-        
+
         for (std::size_t id1 = 0; id1 < m_particles_count; ++id1)
         {
             WaterParticle &p1 = m_water_particles[id1];
 
-            collideWithMap(g_map, p1.pos, p1.vel, p1.size);
-
-            p1.pos += p1.vel * dt + 0.5f * p1.acc * dt * dt;
             p1.vel += 0.5 * (p1.acc + p1.acc_new) * dt;
+            collideWithMap(g_map, p1.pos, p1.vel, p1.size);
+            p1.pos += p1.vel * dt + 0.5f * p1.acc * dt * dt;
+
             p1.acc = p1.acc_new;
             p1.acc_new = {0.f};
         }
         assert(m_water_tiles.at(NULL_WATER_ID).value == 0);
-
     }
 
     void updateWater(float dt)
@@ -1025,18 +1026,20 @@ public:
         float size;
     };
     std::size_t m_particles_count = 0;
-    inline static constexpr int MAX_PARTICLE_COUNT = 1200;
+    inline static constexpr int MAX_PARTICLE_COUNT = 1 << 16;
     std::array<WaterParticle, MAX_PARTICLE_COUNT> m_water_particles;
     bool m_cpu_particle_update = false;
     float m_water_attraction = 0.0000000001;
     float m_water_repulsion = 0.0000000005;
     float m_force_smooth_distance = TILE_DIM * 0.1;
-    float m_repulsion_force = 0.01;
+    float m_repulsion_force = 0.00005;
 
     void clearWaterParticles();
     void addWaterParticles(Vec2 pos, float size, int count);
 
     float m_water_slow = 0.5;
+    float m_max_particle_vel = TILE_DIM;
+    float m_max_particle_acc= TILE_DIM/10.f;
     int m_particles_insert_count = 16;
     float m_particles_insert_size = TILE_DIM * 5.f;
     float m_render_particle_size_factor = 1.2f;
@@ -1058,4 +1061,20 @@ public:
     ShaderProgram m_distribute_on_grid_shader;
     ShaderProgram m_simulate_particles_shader;
     ShaderProgram m_draw_particles_shader;
+
+    bool m_player_in_water = false;
+
+    float particlesGravityEnergy()
+    {
+        float energy = 0.f;
+
+        Vec2 gravity_center = {0.f, 0.f};
+        for (auto p_it = begin(m_water_particles); p_it != begin(m_water_particles) + m_particles_count; p_it++)
+        {
+            float r = utils::dist(p_it->pos, gravity_center);
+            energy += r * m_mass_gravity;
+        }
+
+        return energy;
+    }
 };

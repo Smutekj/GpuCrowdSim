@@ -560,6 +560,16 @@ void Game::update(float dt)
         updateWater(m_water_dt);
     }
 
+    m_player_in_water = false;
+    for (std::size_t p_id = 0; p_id < m_particles_count; ++p_id)
+    {
+        float dist2 = utils::norm2(m_water_particles[p_id].pos - m_player.pos);
+        if (dist2 < TILE_DIM * TILE_DIM)
+        {
+            m_player_in_water = true;
+        }
+    }
+
     if (m_building && m_player_holds_left)
     {
         m_changing_wire_time += dt;
@@ -940,6 +950,9 @@ void Game::drawUI()
     fps.setPosition(fps.getPosition().x, fps.getPosition().y - line_height);
     fps.setText("Tx: " + std::to_string(t_coord.x) + " Ty: " + std::to_string(t_coord.y));
     m_window.drawText2(fps);
+    fps.setPosition(fps.getPosition().x, fps.getPosition().y - line_height);
+    fps.setText("In water: " + std::to_string(m_player_in_water));
+    m_window.drawText2(fps);
 }
 
 void Game::positionUI()
@@ -1243,42 +1256,61 @@ void Game::drawParticles()
     uint32_t groups = (m_particles_count + LOCAL_SIZE - 1) / LOCAL_SIZE;
     glDispatchCompute(groups, 1, 1);
     glCheckError();
-    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_ATOMIC_COUNTER_BARRIER_BIT);
+    // glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_ATOMIC_COUNTER_BARRIER_BIT);
     glCheckError();
-
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 4, s_particle_neighbours_ssbo);
-    decltype(s_null_neighbours) test;
-    glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, test.size() * sizeof(ParticleNeighbourData), test.data());
-    int total_count_on_grid =
-        std::accumulate(begin(test), end(test), 0, [](int prev_value, auto &d)
-                        { return prev_value + d.count; });
-    int max_count_in_cell = std::max_element(begin(test), end(test), [](auto &d1, auto &d2)
-                                             { return d1.count < d2.count; })
-                                ->count;
-    Vec2 avg_pos = std::accumulate(begin(test), end(test), Vec2{0}, [](Vec2 prev_value, auto &d)
-                    { return prev_value + d.neighbours[0].pos; }) / m_particles_count;
-    LOGI("Count: %d", total_count_on_grid);
+    //
+    // glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 4, s_particle_neighbours_ssbo);
+    // decltype(s_null_neighbours) test;
+    // glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, test.size() * sizeof(ParticleNeighbourData), test.data());
+    // int total_count_on_grid =
+    //     std::accumulate(begin(test), end(test), 0, [](int prev_value, auto &d)
+    //                     { return prev_value + d.count; });
+    // int max_count_in_cell = std::max_element(begin(test), end(test), [](auto &d1, auto &d2)
+    //                                          { return d1.count < d2.count; })
+    //                             ->count;
+    // Vec2 avg_pos = std::accumulate(begin(test), end(test), Vec2{0}, [](Vec2 prev_value, auto &d)
+    //                                { return prev_value + d.neighbours[0].pos; }) /
+    //                m_particles_count;
+    // LOGI("Count: %d", total_count_on_grid);
 
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, s_particle_in_ssbo);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 6, s_particle_out_ssbo);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, render::s_map_ssbo);
     glCheckError();
+    //! neighbour grid
     m_simulate_particles_shader.setUniform("u_grid_dim", NEIGHBOUR_GRID_DIM);
     m_simulate_particles_shader.setUniform("u_grid_size", grid_size);
     m_simulate_particles_shader.setUniform("u_grid_lower_left", m_player.pos - utils::Vector2f{grid_size / 2} * NEIGHBOUR_GRID_DIM);
+    //! interractions
     m_simulate_particles_shader.setUniform("u_particle_count", (int)m_particles_count);
     m_simulate_particles_shader.setUniform("u_repulsion", m_water_repulsion);
     m_simulate_particles_shader.setUniform("u_attraction", m_water_attraction);
     m_simulate_particles_shader.setUniform("u_slow", m_water_slow);
     m_simulate_particles_shader.setUniform("u_gravity", m_mass_gravity);
+    m_simulate_particles_shader.setUniform("u_drinking_speed", m_drinking_speed);
+    m_simulate_particles_shader.setUniform("u_drinking_player_attraction", m_drinking_player_attraction);
+    m_simulate_particles_shader.setUniform("u_player_pos", m_player.pos);
+    m_simulate_particles_shader.setUniform("u_player_vel", m_player.vel);
+    m_simulate_particles_shader.setUniform("u_max_vel", m_max_particle_vel);
+    m_simulate_particles_shader.setUniform("u_max_acc", m_max_particle_acc);
     m_simulate_particles_shader.setUniform("u_dt", m_water_dt);
+    m_simulate_particles_shader.setUniform("u_force_smooth_distance", m_force_smooth_distance);
+    m_simulate_particles_shader.setUniform("u_boundary_force", m_repulsion_force);
+    //! tiles
+    m_simulate_particles_shader.setUniform("u_tile_dim", (float)TILE_DIM);
+    m_simulate_particles_shader.setUniform("u_chunk_size", (int)CHUNK_SIZE);
+    m_simulate_particles_shader.setUniform("u_chunks_in_map_count", (int)CHUNKS_IN_MAP_COUNT);
+    m_simulate_particles_shader.setUniform("u_lower_left_chunk_coord", utils::Vector2i{g_map.lower_left_coord});
+    m_simulate_particles_shader.setUniform("u_origin", Vec2{WORLD_CENTER});
     m_simulate_particles_shader.use();
     glDispatchCompute(groups, 1, 1);
-    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_ATOMIC_COUNTER_BARRIER_BIT);
-    std::swap(s_particle_in_ssbo, s_particle_out_ssbo);
+    // glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_ATOMIC_COUNTER_BARRIER_BIT);
 
-    // glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, s_particle_in_ssbo);
-    // m_water_particles.fill(WaterParticle{});
-    // glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, m_particles_count * sizeof(WaterParticle), m_water_particles.data());
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, s_particle_in_ssbo);
+    m_water_particles.fill(WaterParticle{});
+    glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, m_particles_count * sizeof(WaterParticle), m_water_particles.data());
+
+    std::swap(s_particle_in_ssbo, s_particle_out_ssbo);
 
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 4, 0);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, 0);
