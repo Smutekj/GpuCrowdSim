@@ -18,6 +18,7 @@ namespace ui
     {
         m_root = getFromFreelist();
         get(m_root).parent = m_root;
+        get(m_root).size = Vec2{window.getSize()};
     }
 
     UIElement &UI::get(UIElementId id)
@@ -178,17 +179,17 @@ namespace ui
                     if (is_click && !current.mouse_held && listener.last_click_time > CLICK_DEBOUNCE_TIME)
                     {
                         listener.last_click_time = 0.;
-                        result = std::get<MouseClickCallback>(listener.callback)(event, current, mouse_position, listener.data);
+                        result = std::get<MouseClickCallback>(listener.callback).fn(event, current, mouse_position, listener.data);
                     }
                     else if (is_down)
                     {
-                        result = std::get<MouseButtonDownCallback>(listener.callback)(event, current, mouse_position, listener.data);
+                        result = std::get<MouseButtonDownCallback>(listener.callback).fn(event, current, mouse_position, listener.data);
                     }
                 }
                 else if (event.type == SDL_MOUSEBUTTONUP &&
                          std::holds_alternative<MouseButtonUpCallback>(listener.callback))
                 {
-                    result = std::get<MouseButtonUpCallback>(listener.callback)(event, current, mouse_position, listener.data);
+                    result = std::get<MouseButtonUpCallback>(listener.callback).fn(event, current, mouse_position, listener.data);
                 }
 
                 listener_id = listener.next;
@@ -255,7 +256,7 @@ namespace ui
                 if (is_wheel)
                 {
                     //! only one element get's wheel event, so we stop propagating
-                    std::get<MouseWheelCallback>(listener.callback)(event, current, mouse_position, listener.data);
+                    std::get<MouseWheelCallback>(listener.callback).fn(event, current, mouse_position, listener.data);
                     return;
                 }
                 listener_id = listener.next;
@@ -275,16 +276,12 @@ namespace ui
                 if (std::holds_alternative<KeyDownCallback>(listener.callback) &&
                     event.type == SDL_KEYDOWN)
                 {
-                    std::get<KeyDownCallback>(listener.callback)(event,
-                                                                 elements.at(m_focused_element_id),
-                                                                 listener.data);
+                    std::get<KeyDownCallback>(listener.callback).fn(event, elements.at(m_focused_element_id), listener.data);
                 }
                 if (std::holds_alternative<KeyUpCallback>(listener.callback) &&
                     event.type == SDL_KEYUP)
                 {
-                    std::get<KeyUpCallback>(listener.callback)(event,
-                                                               elements.at(m_focused_element_id),
-                                                               listener.data);
+                    std::get<KeyUpCallback>(listener.callback).fn(event, elements.at(m_focused_element_id), listener.data);
                 }
                 listener_id = listener.next;
             }
@@ -302,9 +299,7 @@ namespace ui
                 EventListener &listener = listeners.at(listener_id);
                 if (std::holds_alternative<TextInputCallback>(listener.callback))
                 {
-                    std::get<TextInputCallback>(listener.callback)(event,
-                                                                   elements.at(m_focused_element_id),
-                                                                   listener.data);
+                    std::get<TextInputCallback>(listener.callback).fn(event, elements.at(m_focused_element_id), listener.data);
                 }
                 listener_id = listener.next;
             }
@@ -324,10 +319,7 @@ namespace ui
                 EventListener &listener = listeners.at(listener_id);
                 if (std::holds_alternative<MouseMotionCallback>(listener.callback))
                 {
-                    std::get<MouseMotionCallback>(listener.callback)(event,
-                                                                     elements.at(m_focused_element_id),
-                                                                     mouse_position,
-                                                                     listener.data);
+                    std::get<MouseMotionCallback>(listener.callback).fn(event, elements.at(m_focused_element_id), mouse_position, listener.data);
                 }
                 listener_id = listener.next;
             }
@@ -361,7 +353,7 @@ namespace ui
                         EventListener &listener = listeners.at(listener_id);
                         if (std::holds_alternative<MouseLeftCallback>(listener.callback))
                         {
-                            std::get<MouseLeftCallback>(listener.callback)(current, mouse_position, listener.data);
+                            std::get<MouseLeftCallback>(listener.callback).fn(current, mouse_position, listener.data);
                         }
                         listener_id = listener.next;
                     }
@@ -375,12 +367,12 @@ namespace ui
                 EventListener &listener = listeners.at(listener_id);
                 if (std::holds_alternative<MouseMotionCallback>(listener.callback))
                 {
-                    std::get<MouseMotionCallback>(listener.callback)(event, current, mouse_position, listener.data);
+                    std::get<MouseMotionCallback>(listener.callback).fn(event, current, mouse_position, listener.data);
                 }
                 if (std::holds_alternative<MouseEnteredCallback>(listener.callback) &&
                     !current.mouse_hovered)
                 {
-                    std::get<MouseEnteredCallback>(listener.callback)(current, mouse_position, listener.data);
+                    std::get<MouseEnteredCallback>(listener.callback).fn(current, mouse_position, listener.data);
                 }
                 listener_id = listener.next;
             }
@@ -416,6 +408,10 @@ namespace ui
     void UI::drawRecursion(Renderer &window, DrawParams &params, UIElementId id, int depth)
     {
         const UIElement &element = elements.at(id);
+        if (!element.visible)
+        {
+            return;
+        }
         if (element.scrollable)
         {
             //! flush everything in pipeline to prevent scrollable from cutting it off
@@ -453,7 +449,7 @@ namespace ui
         drawRecursion(window, params, m_root, 0);
     }
 
-    void UI::drawBoundingBoxes(Renderer &canvas, Assets &assets)
+    void UI::drawBoundingBoxes(Renderer &canvas)
     {
         auto draw_bounding_box = [&](UIElementId id)
         {
@@ -1042,11 +1038,12 @@ namespace ui
         animations.clear(elements.at(id).animation_head_id);
     }
 
-    void UI::addListener(UIElementId element_id, EventListener listener)
+    EventListenerId UI::addListener(UIElementId element_id, EventListener listener)
     {
         EventListenerId head_id = elements.at(element_id).listener_head_id;
         EventListenerId new_listener_id = listeners.add(listener, head_id);
         elements.at(element_id).listener_head_id = new_listener_id;
+        return new_listener_id;
     }
     void UI::removeListener(EventListenerId id, EventListenerId &listener_list_head)
     {
@@ -1058,23 +1055,17 @@ namespace ui
     }
 
     EventListenerId UI::addClickCallback(UIElementId element_id,
-                                         void (*callback)(utils::Vector2f))
+                                         std::function<void(utils::Vector2f)> callback)
     {
         assert(false);
-        // ui::EventListener on_click;
-        // on_click.data = callback;
-        // on_click.callback = ui::MouseClickCallback{
-        //     [](const SDL_MouseButtonEvent &event, ui::UIElement &el, utils::Vector2f mouse_pos, void *data)
-        //     {
-        //         auto callback = (void(*)(utils::Vector2f))(data);
-        //         if(!callback)
-        //             {
-        //                 return ui::EventListenerResult::Pass;
-        //             }
-        //         callback(mouse_pos);
-        //         return ui::EventListenerResult::ConsumeEvent;
-        //     }};
-        // addListener(element_id, on_click);
+        ui::EventListener on_click;
+        on_click.callback = ui::MouseClickCallback{
+            [callback](const SDL_MouseButtonEvent &event, ui::UIElement &el, utils::Vector2f mouse_pos, void *data)
+            {
+                callback(mouse_pos);
+                return ui::EventListenerResult::ConsumeEvent;
+            }};
+        return addListener(element_id, on_click);
     }
 
     float UI::totalChildrenWidth(UIElementId query_id) const

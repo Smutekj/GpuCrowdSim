@@ -209,47 +209,42 @@ namespace ui
     class UIElement;
     using EventListenerId = uint32_t;
 
-    template <typename FnSignature>
+    template <class...FnArgumentsT>
     struct TypedCallback
     {
-        template <typename... Args>
-        auto operator()(Args &&...args) const
-        {
-            return fn(std::forward<Args>(args)...);
-        }
+        std::function<ui::EventListenerResult(FnArgumentsT...)> fn;
+    };
+    struct MouseClickCallback : TypedCallback<const SDL_MouseButtonEvent &, UIElement &, utils::Vector2f, void *>
+    {
+    };
+    struct MouseButtonDownCallback : TypedCallback<const SDL_MouseButtonEvent &, UIElement &, utils::Vector2f, void *>
+    {
+    };
+    struct MouseButtonUpCallback : TypedCallback<const SDL_MouseButtonEvent &, UIElement &, utils::Vector2f, void *>
+    {
+    };
+    struct MouseMotionCallback : TypedCallback<const SDL_MouseMotionEvent &, UIElement &, utils::Vector2f, void *>
+    {
+    };
+    struct MouseWheelCallback : TypedCallback<const SDL_MouseWheelEvent &, UIElement &, utils::Vector2f, void *>
+    {
+    };
+    struct MouseEnteredCallback : TypedCallback<UIElement &, utils::Vector2f, void *>
+    {
+    };
+    struct MouseLeftCallback : TypedCallback<UIElement &, utils::Vector2f, void *>
+    {
+    };
+    struct TextInputCallback : TypedCallback<const SDL_TextInputEvent &, UIElement &, void *>
+    {
+    };
+    struct KeyUpCallback : TypedCallback<const SDL_KeyboardEvent &, UIElement &, void *>
+    {
+    };
+    struct KeyDownCallback : TypedCallback<const SDL_KeyboardEvent &, UIElement &, void *>
+    {
+    };
 
-        FnSignature *fn;
-    };
-    struct MouseClickCallback : TypedCallback<EventListenerResult(const SDL_MouseButtonEvent &, UIElement &, utils::Vector2f, void *)>
-    {
-    };
-    struct MouseButtonDownCallback : TypedCallback<EventListenerResult(const SDL_MouseButtonEvent &, UIElement &, utils::Vector2f, void *)>
-    {
-    };
-    struct MouseButtonUpCallback : TypedCallback<EventListenerResult(const SDL_MouseButtonEvent &, UIElement &, utils::Vector2f, void *)>
-    {
-    };
-    struct MouseMotionCallback : TypedCallback<EventListenerResult(const SDL_MouseMotionEvent &, UIElement &, utils::Vector2f, void *)>
-    {
-    };
-    struct MouseWheelCallback : TypedCallback<EventListenerResult(const SDL_MouseWheelEvent &, UIElement &, utils::Vector2f, void *)>
-    {
-    };
-    struct MouseEnteredCallback : TypedCallback<EventListenerResult(UIElement &, utils::Vector2f, void *)>
-    {
-    };
-    struct MouseLeftCallback : TypedCallback<EventListenerResult(UIElement &, utils::Vector2f, void *)>
-    {
-    };
-    struct TextInputCallback : TypedCallback<EventListenerResult(const SDL_TextInputEvent &, UIElement &, void *)>
-    {
-    };
-    struct KeyUpCallback : TypedCallback<EventListenerResult(const SDL_KeyboardEvent &, UIElement &, void *)>
-    {
-    };
-    struct KeyDownCallback : TypedCallback<EventListenerResult(const SDL_KeyboardEvent &, UIElement &, void *)>
-    {
-    };
     using EventCallback = std::variant<
         MouseButtonUpCallback,
         MouseButtonDownCallback,
@@ -318,12 +313,12 @@ namespace ui
         Assets &assets;
         utils::Vector2f win_size;
         utils::Vector2f win_pos;
-        int depth; //!< depth in the tree
+        int depth = 0; //!< depth in the tree
     };
 
     struct UIElement
     {
-        using DrawFunc = void (*)(const UIElement &element, DrawParams &params);
+        using DrawFunc = std::function<void(const UIElement &element, DrawParams &params)>;
 
         LayoutStrategy layout;                  //<! how children will be layed out
         PositionStrategy position = LayedOut{}; //<! how I will be positioned
@@ -430,7 +425,7 @@ namespace ui
         void draw(DrawParams &params);
         void drawRecursion(Renderer &window, DrawParams params);
         void drawRecursion(Renderer &window, DrawParams &params, UIElementId id, int depth);
-        void drawBoundingBoxes(Renderer &canvas, Assets &assets);
+        void drawBoundingBoxes(Renderer &canvas);
 
         std::pair<UIElement &, UIElementId> addElementToBack2(UIElementId parent_id);
         std::pair<UIElement &, UIElementId> addElementAsRightSibling2(UIElementId parent_id);
@@ -456,7 +451,7 @@ namespace ui
         void removeAnimation(AnimationId id, AnimationId &anim_list_head);
         void clearAnimations(UIElementId id);
 
-        void addListener(UIElementId element_id, EventListener listener);
+        EventListenerId addListener(UIElementId element_id, EventListener listener);
         void removeListener(EventListenerId id, EventListenerId &listener_list_head);
         void clearListeners(UIElementId id);
 
@@ -468,7 +463,7 @@ namespace ui
         UIElementId getId(const UIElement &) const;
 
         EventListenerId addClickCallback(UIElementId element_id,
-                                         void (*callback)(utils::Vector2f));
+                                         std::function<void(utils::Vector2f)> callback);
 
     private:
         void updateAnimations(float dt);

@@ -22,6 +22,7 @@
 #include "Chunk.h"
 #include "HexaGrid.h"
 #include "PathFinder.h"
+#include "Menu/Layout.h"
 
 static GLuint s_particle_neighbours_ssbo;
 static GLuint s_particle_in_ssbo;
@@ -54,7 +55,8 @@ Game::Game(Renderer &window,
                          m_world.getComponents<CollisionComponent>(),
                          m_world.getComponents<PhysicsComponent>()),
       m_dev_ui(static_cast<Window &>(window.getTarget())),
-      m_mining_particles(100)
+      m_mining_particles(100),
+      m_ui(m_window.getTarget())
 {
     SoundSystem::setMasterVolume(0.f);
     LOGD("WINDOW SIZE %d : %d", window.getTargetSize().x, window.getTargetSize().y);
@@ -121,6 +123,8 @@ Game::Game(Renderer &window,
         m_assets.atlases.getSprite("XPart"),
         m_assets.atlases.getSprite("LPart"),
     };
+
+    initializeInventory();
 }
 
 void Game::initializeLayers()
@@ -337,6 +341,8 @@ void Game::restartGame()
 
 void Game::handleEvent(const SDL_Event &event)
 {
+    m_ui.handleEvent(event);
+
     SDL_CaptureMouse(SDL_bool::SDL_FALSE);
     if (m_dev_ui.handleEvent(event))
     {
@@ -428,11 +434,6 @@ void Game::handleEvent(const SDL_Event &event)
         {
             m_player.m_is_turning_left = true;
         }
-        if (key_sym == SDLK_b)
-        {
-            m_building = true;
-            m_mining = false;
-        }
         if (key_sym == SDLK_r)
         {
             m_mining = true;
@@ -445,6 +446,10 @@ void Game::handleEvent(const SDL_Event &event)
         if (key_sym == SDLK_e)
         {
             m_player.m_strafing_right = true;
+        }
+        if (key_sym == SDLK_b)
+        {
+            m_ui.get(m_ui_inventory_id).visible = !m_ui.get(m_ui_inventory_id).visible;
         }
         if (key_sym == SDLK_h)
         {
@@ -689,6 +694,8 @@ void Game::update(float dt)
     s_update_time = utils::getDt(utils::timeNow(), tic);
 
     m_time += dt;
+
+    m_ui.applyLayout(dt);
 }
 
 HexTileCoord t_coord;
@@ -880,6 +887,8 @@ void Game::draw(Renderer &window)
     drawUI();
     window.drawAll();
     m_window.m_view = old_view;
+
+    drawGameUI();
 
     s_frame_id++;
     if (s_frame_id % 300 == 0)
@@ -1341,4 +1350,393 @@ void Game::addWaterParticles(Vec2 pos, float size, int count)
 void Game::clearWaterParticles()
 {
     m_particles_count = 0;
+}
+
+enum class SubstanceId
+{
+    //! gases
+    O2 = 0,
+    N2,
+    H2,
+    CH4,
+    CO2,
+
+    //! liquids
+    H2O,
+    NH3,
+    HNO3,
+
+    //! non-metals/half-metals
+    C,
+    Si,
+    P,
+
+    //! building metals
+    Al,
+    Fe,
+    Ti,
+
+    //! special metals
+    Mn,
+    Co,
+    Ni,
+    Pt,
+    Cu,
+    Ag,
+    Au,
+    Count,
+    //! Weapons
+
+};
+
+enum class ItemId
+{
+    Solid,
+    Storage,
+    SolarPanel,
+    GasReactor,
+    LiquidReactor,
+    MetalFactory,
+    GasTank,
+    LiquidTank,
+    Battery,
+    Drill,
+    LaserDrill,
+    Bomb,
+    Plating,
+};
+
+std::array<const char *, (int)SubstanceId::Count> g_substance_names = {
+    "Oxygen",
+    "Nitrogen",
+    "Hydrogen",
+    "Methane",
+    "Carbon Dioxide",
+    "Water",
+    "Ammonia",
+    "Nitric Acid",
+    "Carbon",
+    "Silicone",
+    "Phosphorus",
+    "Alluminium",
+    "Iron",
+    "Titanium",
+    "Manganese",
+    "Cobalt",
+    "Nickel",
+    "Platinum",
+    "Copper",
+    "Silver",
+    "Gold",
+};
+
+struct Substance
+{
+    SubstanceId id;
+    int amount = 0;
+};
+
+enum class EquipmentId
+{
+    Drill,
+    Bomb,
+    Count,
+};
+
+enum class WeaponId
+{
+    Rocket,
+    Laser,
+    //...
+};
+
+struct WeaponData
+{
+};
+
+struct InventoryEntry
+{
+    enum Trait
+    {
+        Equipable = 1 << 0,
+        Usable = 1 << 1,
+        Stackable = 1 << 2,
+        Storable = 1 << 3,
+    };
+
+    int id;
+
+    Trait traits;
+
+    Sprite icon;
+
+    utils::Vector2i size = {1, 1};
+
+    char *name;
+    char *description;
+};
+
+static constexpr int INVENTORY_MAX_ROWS_COUNT = 8;
+static constexpr int INVENTORY_MAX_COLS_COUNT = 16;
+static int s_inventory_rows_count = 4;
+static int s_inventory_cols_count = 8;
+
+std::vector<InventoryEntry> m_inventory_entries;
+
+using InventoryItemId = int;
+constexpr InventoryItemId NULL_ITEM = -1;
+struct InventoryItem
+{
+    int id = NULL_ITEM;
+    int amount;
+    float cooldown;
+    utils::Vector2i inventory_coord;
+    bool is_grabbed = false;
+
+    bool contains(utils::Vector2i inventory_grid_coord) const
+    {
+        if (id == NULL_ITEM)
+        {
+            return false;
+        }
+        assert(id >= 0 && id < m_inventory_entries.size());
+        utils::Vector2i size = m_inventory_entries.at(id).size;
+
+        for (int iy = inventory_coord.y; iy < inventory_coord.y + size.y; ++iy)
+        {
+            for (int ix = inventory_coord.x; ix < inventory_coord.x + size.x; ++ix)
+            {
+                if (utils::Vector2i{ix, iy} == inventory_grid_coord)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+};
+
+struct Inventory
+{
+
+    std::array<InventoryEntry, INVENTORY_MAX_COLS_COUNT * INVENTORY_MAX_ROWS_COUNT> m_inventory;
+};
+
+struct Reactor
+{
+};
+
+std::vector<InventoryItem> m_inventory;
+
+static utils::Vector2f s_grid_location;
+static ui::UIElementId s_grid_id;
+static InventoryItemId s_selected_inventory_item = NULL_ITEM;
+static InventoryItemId s_grabbed_inventory_item = NULL_ITEM;
+static utils::Vector2i s_grabbed_inventory_item_offset = {0, 0};
+constexpr float ITEM_SIZE = 40.f;
+constexpr float ITEM_MARGIN = 0.f;
+constexpr float GRID_WIDTH = ITEM_SIZE * INVENTORY_MAX_COLS_COUNT + 2.f * ITEM_MARGIN * (INVENTORY_MAX_COLS_COUNT - 1);
+constexpr float GRID_HEIGHT = ITEM_SIZE * INVENTORY_MAX_ROWS_COUNT + 2.f * ITEM_MARGIN * (INVENTORY_MAX_ROWS_COUNT - 1);
+
+void Game::initializeInventory()
+{
+    m_inventory_entries.push_back(InventoryEntry{
+        .id = 0,
+        .icon = m_assets.atlases.getSprite("Star")});
+    m_inventory_entries.push_back(InventoryEntry{
+        .id = 1,
+        .icon = m_assets.atlases.getSprite("PlayIcon"),
+        .size = {1, 3}});
+    m_inventory.push_back(InventoryItem{
+        .id = 0,
+        .amount = 2,
+        .inventory_coord = {0, 0},
+        .is_grabbed = false});
+    m_inventory.push_back(InventoryItem{
+        .id = 1,
+        .amount = 1,
+        .inventory_coord = {2, 2},
+        .is_grabbed = false});
+
+    m_ui.get(0).layout.direction = ui::LayoutDirection::Column;
+    m_ui.get(0).layout.arrangement = ui::Arrangement::Center;
+    m_ui.get(0).layout.alignment = ui::Alignment::Center;
+    m_ui.get(0).size_strategy_x = (float)m_window.getTargetSize().x;
+    m_ui.get(0).size_strategy_y = (float)m_window.getTargetSize().y;
+    m_ui.get(0).padding = {10, 10};
+
+    auto [inventory, inventory_id] = m_ui.addElementToBack2(0);
+    auto [items_grid, items_grid_id] = m_ui.addElementToBack2(inventory_id);
+    auto [header, header_id] = m_ui.addElementToBack2(inventory_id);
+
+    inventory.position = ui::ParentAnchor{.type = ui::AnchorPosition::Center};
+    inventory.size_strategy_x = GRID_WIDTH + ITEM_SIZE * 3;
+    inventory.size_strategy_y = GRID_HEIGHT + 200.f + ITEM_SIZE * 2;
+    inventory.layout.direction = ui::LayoutDirection::Column;
+    inventory.layout.arrangement = ui::Arrangement::Center;
+    inventory.padding = {ITEM_SIZE};
+
+    header.size_strategy_x = inventory.size_strategy_x;
+    header.size_strategy_y = 160.f;
+
+    items_grid.size_strategy_x = GRID_WIDTH;
+    items_grid.size_strategy_y = GRID_HEIGHT;
+    items_grid.layout.direction = ui::LayoutDirection::Grid;
+    items_grid.layout.arrangement = ui::Arrangement::Center;
+    items_grid.layout.margin = {ITEM_MARGIN};
+    s_grid_id = items_grid_id;
+
+    m_ui_inventory_id = inventory_id;
+    inventory.visible = false;
+    auto draw_background = [](const ui::UIElement &element, ui::DrawParams &params)
+    {
+        BlurredRect rect;
+        rect.pos = element.getCenter();
+        rect.scale = element.getContentSize() / 2.f;
+        rect.fill_color = Color{0.3, 0.3, 0.3, 1.};
+        rect.corner_radius = 0.1;
+        rect.depth = params.depth;
+        params.layers.getCanvas("Unit").drawBatched(rect, "roundedRect");
+    };
+    inventory.draw = draw_background;
+
+    auto draw_item = [](const ui::UIElement &element, ui::DrawParams &params)
+    {
+        // auto& content = *(InventoryItem*)element.content;
+
+        BlurredRect rect;
+        rect.pos = element.getCenter();
+        rect.scale = element.size / 2.f;
+        rect.fill_color = element.mouse_hovered ? Color{0, 0.5, 0, 0.7} : Color{0.5, 0.5, 0.5, 0.3};
+        rect.corner_radius = 0.2;
+        rect.depth = params.depth;
+        params.layers.getCanvas("Unit").drawBatched(rect, "roundedRect");
+    };
+
+    for (int iy = 0; iy < INVENTORY_MAX_ROWS_COUNT; ++iy)
+    {
+        for (int ix = 0; ix < INVENTORY_MAX_COLS_COUNT; ++ix)
+        {
+            auto [item, item_id] = m_ui.addElementToBack2(items_grid_id);
+
+            item.layout.margin = {ITEM_MARGIN};
+            item.size_strategy_x = ITEM_SIZE;
+            item.size_strategy_y = ITEM_SIZE;
+
+            item.content = nullptr;
+            item.draw = draw_item;
+
+            auto inventory_grid_coord = utils::Vector2i{ix, iy};
+            ui::MouseButtonDownCallback on_mouse_down = {
+                [this, inventory_grid_coord](const SDL_MouseButtonEvent &, ui::UIElement &, utils::Vector2f, void *)
+                {
+                    auto item_it = std::find_if(begin(m_inventory), end(m_inventory), [inventory_grid_coord](auto &item)
+                                                { return item.contains(inventory_grid_coord); });
+                    if (item_it == end(m_inventory))
+                    {
+                        return ui::EventListenerResult::ConsumeEvent;
+                    }
+
+                    s_selected_inventory_item = item_it - begin(m_inventory);
+                    s_grabbed_inventory_item = item_it - begin(m_inventory);
+                    s_grabbed_inventory_item_offset = item_it->inventory_coord - inventory_grid_coord;
+                    item_it->is_grabbed = true;
+                    return ui::EventListenerResult::ConsumeEvent;
+                }};
+            m_ui.addListener(item_id, ui::EventListener{.callback = on_mouse_down});
+            ui::MouseButtonUpCallback on_mouse_up = {
+                [this, inventory_grid_coord](const SDL_MouseButtonEvent &, ui::UIElement &, utils::Vector2f, void *)
+                {
+                    bool no_overlap =
+                        std::none_of(begin(m_inventory), end(m_inventory), [inventory_grid_coord](auto &item)
+                                     { return item.contains(inventory_grid_coord); });
+                    if (no_overlap)
+                    {
+                        if (s_grabbed_inventory_item != NULL_ITEM)
+                        {
+
+                            InventoryItem &item = m_inventory.at(s_grabbed_inventory_item);
+                            Vec2i item_grid_size = m_inventory_entries.at(item.id).size;
+                            Vec2i grid_pos = inventory_grid_coord + s_grabbed_inventory_item_offset;
+                            grid_pos.x = std::clamp(grid_pos.x, 0, INVENTORY_MAX_COLS_COUNT - item_grid_size.x);
+                            grid_pos.y = std::clamp(grid_pos.y, item_grid_size.y - 1, INVENTORY_MAX_ROWS_COUNT - 1);
+                            item.inventory_coord = grid_pos;
+                            item.is_grabbed = false;
+                        }
+                        s_selected_inventory_item = NULL_ITEM;
+                        s_grabbed_inventory_item = NULL_ITEM;
+                    }
+                    else
+                    {
+                        if (s_grabbed_inventory_item != NULL_ITEM)
+                        {
+                            m_inventory.at(s_selected_inventory_item).is_grabbed = false;
+                        }
+                        s_selected_inventory_item = NULL_ITEM;
+                        s_grabbed_inventory_item = NULL_ITEM;
+                    }
+                    return ui::EventListenerResult::ConsumeEvent;
+                }};
+            m_ui.addListener(item_id, ui::EventListener{.callback = on_mouse_up});
+        }
+    }
+}
+
+void Game::drawGameUI()
+{
+    auto old_view = m_window.m_view;
+    m_window.m_view = m_window.getDefaultView();
+    m_layers.getCanvas("Unit").m_view = m_window.getDefaultView();
+
+    s_grid_location = m_ui.get(s_grid_id).pos;
+    Vec2 grid_size = m_ui.get(s_grid_id).size;
+    m_layers.clearAllLayers();
+    ui::DrawParams params = {.layers = m_layers, .assets = m_assets, .win_size = m_window.getTargetSize()};
+    m_ui.drawRecursion(m_window, params);
+
+    bool inventory_visible = m_ui.get(m_ui_inventory_id).visible;
+    for (InventoryItem &item : m_inventory)
+    {
+        Vec2 item_pos = Vec2{item.inventory_coord.x, INVENTORY_MAX_ROWS_COUNT - 1 - item.inventory_coord.y} * ITEM_SIZE + s_grid_location;
+        Vec2i item_grid_size = m_inventory_entries.at(item.id).size;
+        Vec2 item_size = item_grid_size * ITEM_SIZE;
+        Vec2i item_grid_pos = item_pos;
+        if (item.is_grabbed)
+        {
+            Vec2 dr = m_window.getMouseInWorld() - s_grid_location;
+            utils::Vector2i grid_pos = {(int)(dr.x / ITEM_SIZE), (int)(dr.y / ITEM_SIZE)};
+            grid_pos.x = std::clamp(grid_pos.x, 0, INVENTORY_MAX_COLS_COUNT - item_grid_size.x);
+            grid_pos.y = std::clamp(grid_pos.y, item_grid_size.y - 1, INVENTORY_MAX_ROWS_COUNT - 1);
+            item_grid_pos = s_grid_location + (grid_pos - s_grabbed_inventory_item_offset) * ITEM_SIZE;
+            item_pos = m_window.getMouseInWorld() -
+                       Vec2{s_grabbed_inventory_item_offset.x, s_grabbed_inventory_item_offset.y} * ITEM_SIZE;
+            BlurredRect rect;
+            rect.fill_color = {0, 0.5, 0, 0.5};
+            item_grid_pos += Vec2{0, ITEM_SIZE} + Vec2{item_size.x / 2.f, -item_size.y / 2.f};
+            rect.pos = item_grid_pos;
+            rect.scale = item_size / 2.f;
+            rect.depth = 1000.f;
+            Sprite &icon = m_inventory_entries.at(item.id).icon;
+            icon.setPosition(item_pos);
+            icon.setScale(item_size / 2.f);
+            icon.depth = 1000.f;
+            m_layers.getCanvas("Unit").drawBatched(rect, "roundedRect");
+            m_layers.getCanvas("Unit").drawSprite(icon);
+        }
+        else
+        {
+            item_pos += Vec2{0, ITEM_SIZE} + Vec2{item_size.x / 2.f, -item_size.y / 2.f};
+            Sprite &icon = m_inventory_entries.at(item.id).icon;
+            icon.setPosition(item_pos);
+            icon.setScale(item_size / 2.f);
+            icon.depth = 1000.f;
+            if (inventory_visible)
+            {
+                m_layers.getCanvas("Unit").drawSprite(icon);
+            }
+        }
+    }
+    m_layers.drawInto(m_window);
+    // m_ui.drawBoundingBoxes(m_window);
+    m_window.m_view = old_view;
 }

@@ -26,6 +26,7 @@
 #include "MotionSystem.h"
 #include "MapRenderer.h"
 #include "MapGenerator.h"
+#include "Menu/Layout.h"
 
 static inline constexpr int MAX_PARTICLE_IN_CELL_COUNT = 16;
 struct ParticleData
@@ -71,6 +72,8 @@ public:
     void initializeUI();
     void positionUI();
     void drawUI();
+    void drawGameUI();
+    void initializeInventory();
 
     void drawParticles();
 
@@ -1077,4 +1080,7 @@ public:
 
         return energy;
     }
+
+    ui::UI m_ui;
+    ui::UIElementId m_ui_inventory_id;
 };
