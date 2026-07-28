@@ -219,10 +219,8 @@ namespace collisions
                 }
                 callback(obj1, obj2, c_data);
 
-                // c_data.other_type = comp2.resolver;
-                // obj1.onCollisionWith(obj2, c_data);
-                // c_data.other_type = comp1.resolver;
-                // obj2.onCollisionWith(obj1, c_data);
+                comp1.on_collision(i2);
+                comp2.on_collision(i1);
             }
         }
     }

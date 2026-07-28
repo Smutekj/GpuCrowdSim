@@ -4,7 +4,6 @@
 
 namespace utils
 {
-
     template <class DataType, class IdType, std::size_t MAX_SIZE>
     class ArrayOfLists
     {
@@ -112,6 +111,148 @@ namespace utils
 
     private:
         IdType m_freelist_head = 0;
+        IdType m_count = 0;
+        IdType m_max_count = 0;
+    };
+
+    template <class DataType, class IdType, std::size_t MAX_SIZE>
+    class ArrayList
+    {
+        static constexpr IdType HEAD_ELEMENT = MAX_SIZE;
+        static constexpr IdType NULL_ELEMENT = MAX_SIZE + 1;
+        struct Item
+        {
+            DataType datum;
+
+            IdType next = NULL_ELEMENT;
+            IdType prev = NULL_ELEMENT;
+        };
+
+    public:
+        ArrayList()
+        {
+            m_data.at(HEAD_ELEMENT).next = HEAD_ELEMENT;
+            m_data.at(HEAD_ELEMENT).prev = HEAD_ELEMENT;
+        }
+        
+        DataType &at(IdType id)
+        {
+            return m_data.at(id).datum;
+        }
+
+        bool empty() const
+        {
+            return m_count == 0;
+        }
+
+        bool contains(IdType query) const
+        {
+            return query < m_max_count &&
+                   m_data.at(query).prev != NULL_ELEMENT;
+        }
+
+        IdType insert(DataType datum)
+        {
+            assert(m_count < MAX_SIZE);
+
+            IdType new_id = takeIdFromFreelist();
+
+            //! add to back of the list
+            //! tail always points to head
+            IdType tail_id = m_data.at(HEAD_ELEMENT).prev;
+            m_data.at(new_id) = {
+                .datum = datum,
+                .next = HEAD_ELEMENT,
+                .prev = tail_id,
+            };
+            m_data.at(tail_id).next = new_id;
+            m_data.at(HEAD_ELEMENT).prev= new_id;
+            return new_id;
+        }
+
+        //! removes one element from the list
+        bool erase(IdType id)
+        {
+            if (!contains(id))
+            {
+                return false;
+            }
+            assert(m_count > 0);
+
+            IdType prev_id = m_data.at(id).prev;
+            IdType next_id = m_data.at(id).next;
+
+            m_data.at(prev_id).next = next_id;
+            m_data.at(next_id).prev = prev_id;
+
+            returnToFreelist(id);
+
+            return true;
+        }
+        //! removes all elements of the list
+        void clear()
+        {
+            m_data.at(HEAD_ELEMENT).next = HEAD_ELEMENT;
+            m_data.at(HEAD_ELEMENT).prev = HEAD_ELEMENT;
+            m_freelist_head = NULL_ELEMENT;
+            m_count = 0;
+            m_max_count = 0;
+        }
+
+        template <class Callback>
+        void forEach(Callback &&action)
+        {
+            IdType current_id = m_data.at(HEAD_ELEMENT).next;
+            while (current_id != HEAD_ELEMENT)
+            {
+                action(m_data.at(current_id).datum);
+                current_id = m_data.at(current_id).next;
+            }
+        }
+
+        template <class Callback>
+        int find(Callback &&action)
+        {
+            IdType current_id = m_data.at(HEAD_ELEMENT).next;
+            while (current_id != HEAD_ELEMENT)
+            {
+                if (action(m_data.at(current_id).datum))
+                {
+                    return current_id;
+                }
+                current_id = m_data.at(current_id).next;
+            }
+            return -1;
+        }
+
+    private:
+        IdType takeIdFromFreelist()
+        {
+            IdType new_id = m_freelist_head;
+            if (m_freelist_head == NULL_ELEMENT)
+            {
+                new_id = m_max_count;
+                m_max_count++;
+            }
+
+            m_freelist_head = m_data.at(m_freelist_head).next;
+            m_count++;
+
+            return new_id;
+        }
+
+        void returnToFreelist(IdType id)
+        {
+            m_data.at(id).next = m_freelist_head;
+            m_data.at(id).prev = NULL_ELEMENT;
+            m_freelist_head = id;
+            m_count--;
+        }
+
+    private:
+        std::array<Item, MAX_SIZE + 2> m_data;
+
+        IdType m_freelist_head = NULL_ELEMENT;
         IdType m_count = 0;
         IdType m_max_count = 0;
     };

@@ -46,7 +46,7 @@ struct CollisionComponent
 
     AABB bounding_rect_bvh;
 
-    std::function<void(int, ObjectType)> on_collision = [](auto, auto) {};
+    std::function<void(int)> on_collision = [](auto) {};
     std::function<void(Tile& tile)> on_wall_collision = [](Tile& tile) {};
 };
 

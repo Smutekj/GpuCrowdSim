@@ -198,6 +198,10 @@
       "path": "Textures/Atlases/Tiles.png",
       "json_path": "Textures/Atlases/Tiles.json"
     },
+    "Icons": {
+      "path": "Textures/Atlases/Icons.png",
+      "json_path": "Textures/Atlases/Icons.json"
+    },
     "Parts": {
       "path": "Textures/Atlases/Parts.png",
       "json_path": "Textures/Atlases/Parts.json"

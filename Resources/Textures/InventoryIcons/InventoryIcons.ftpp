@@ -1,0 +1,61 @@
+{
+  "meta": {
+    "version": "0.6.7"
+  },
+  "savePath": "/home/smutekj/projects/DysonSphere/Resources/Textures/InventoryIcons",
+  "images": [
+    {
+      "name": "CoalIcon.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/InventoryIcons/CoalIcon.png",
+      "folder": ""
+    },
+    {
+      "name": "IronIngot.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/InventoryIcons/IronIngot.png",
+      "folder": ""
+    },
+    {
+      "name": "OxygenBubble.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/InventoryIcons/OxygenBubble.png",
+      "folder": ""
+    },
+    {
+      "name": "OxygenIcon.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/InventoryIcons/OxygenIcon.png",
+      "folder": ""
+    },
+    {
+      "name": "OxygenTank.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/InventoryIcons/OxygenTank.png",
+      "folder": ""
+    }
+  ],
+  "folders": [],
+  "packOptions": {
+    "textureName": "Icons",
+    "textureFormat": "png",
+    "removeFileExtension": true,
+    "prependFolderName": true,
+    "base64Export": false,
+    "tinify": false,
+    "tinifyKey": "",
+    "scale": 1,
+    "filter": "none",
+    "exporter": "JSON (array)",
+    "fileName": "pack-result",
+    "savePath": "/home/smutekj/projects/DysonSphere/Resources/Textures/InventoryIcons",
+    "width": 2048,
+    "height": 2048,
+    "fixedSize": false,
+    "powerOfTwo": false,
+    "padding": 2,
+    "extrude": 0,
+    "allowRotation": false,
+    "allowTrim": false,
+    "trimMode": "trim",
+    "alphaThreshold": "0",
+    "detectIdentical": true,
+    "packer": "OptimalPacker",
+    "packerMethod": "Automatic"
+  }
+}

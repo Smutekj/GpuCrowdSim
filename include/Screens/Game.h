@@ -27,6 +27,28 @@
 #include "MapRenderer.h"
 #include "MapGenerator.h"
 #include "Menu/Layout.h"
+    
+enum class ItemId
+    {
+        Oxygen = 0,
+        IronIngot,
+        Coal,
+        Water,
+        IronOre,
+        Storage,
+        SolarPanel,
+        GasReactor,
+        LiquidReactor,
+        MetalFactory,
+        GasTank,
+        LiquidTank,
+        Battery,
+        Drill,
+        LaserDrill,
+        Bomb,
+        Plating,
+        Count,
+    };
 
 static inline constexpr int MAX_PARTICLE_IN_CELL_COUNT = 16;
 struct ParticleData
@@ -81,6 +103,7 @@ public:
     EntityId createMagnetTower(GameObjectSpec spec);
     EntityId createEnemy(GameObjectSpec spec);
     EntityId createBullet(GameObjectSpec spec);
+    EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
 
 public:
     PostOffice &m_messenger;
@@ -114,6 +137,7 @@ public:
     Stats m_stats;
 
     PlayerShip m_player;
+    EntityId m_player_id;
     std::vector<Tile> m_tiles;
 
     bool m_building = false;
@@ -1042,7 +1066,7 @@ public:
 
     float m_water_slow = 0.5;
     float m_max_particle_vel = TILE_DIM;
-    float m_max_particle_acc= TILE_DIM/10.f;
+    float m_max_particle_acc = TILE_DIM / 10.f;
     int m_particles_insert_count = 16;
     float m_particles_insert_size = TILE_DIM * 5.f;
     float m_render_particle_size_factor = 1.2f;

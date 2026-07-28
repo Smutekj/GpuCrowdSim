@@ -344,14 +344,6 @@ void PlayerShip::onBoostUp()
 
 void PlayerShip::onCreation()
 {
-    CollisionComponent c_comp(ResolverType::Player, {{-1, -1}, {-0.2, -1}, {1, -0.3}, {1, +0.3}, {-0.2, 1}, {-1, 1}});
-    TimedEventComponent t_comp;
-    HealthComponent h_comp = {m_max_health, m_max_health, 0};
-    PhysicsComponent p_comp = {.mass = 1, .moment_of_inertia = std::numeric_limits<float>::infinity(), .angle_vel = 0};
-    // AnimationComponent a_comp = {.id = AnimationId::FrontShield2, .cycle_duration = 0.25f};
-
-    // m_world->m_systems.addEntity(getId(), c_comp, t_comp, h_comp, p_comp);
-
     m_particles_left = std::make_unique<Particles>(60);
     m_particles_right = std::make_unique<Particles>(60);
 
