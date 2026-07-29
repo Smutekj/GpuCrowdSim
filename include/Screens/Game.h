@@ -83,6 +83,7 @@ public:
     EntityId createEnemy(GameObjectSpec spec);
     EntityId createBullet(GameObjectSpec spec);
     EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
+    EntityId createStorage(TileCoord tile_coord, int rows, int cols);
 
     void eraseFromInventory(Inventory &inventory, InventoryItemId id);
     InventoryItemId insertToInventory(Inventory &inventory, InventoryItem item);
@@ -1094,4 +1095,18 @@ public:
 
     InventoryId m_player_inventory_id;
     InventoryId m_player_reaction_inventory_id;
+    
+    struct StorageBuilding
+    {
+        bool inventory_visible = false;
+        InventoryId inventory;
+        
+        TileCoord tile_coord;
+        Vec2i size = {2,2};
+        
+     bool containsItem(ItemId item_id)const;
+    };
+    
+    utils::ArrayList<StorageBuilding, int, 100> m_storages;
 };
+

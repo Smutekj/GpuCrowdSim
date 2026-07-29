@@ -392,11 +392,29 @@ void Game::handleEvent(const SDL_Event &event)
             m_camera.zoom(1. / 0.9f);
         }
     }
+    auto mouse_in_building = [=, this](StorageBuilding &building)
+    {
+        Vec2 tile_pos = Vec2{building.tile_coord} * TILE_DIM - WORLD_CENTER;
+        Vec2 size = Vec2{building.size} * TILE_DIM;
+        Rectf bb{tile_pos.x, tile_pos.y, size.x, size.y};
+        return bb.contains(mouse_pos);
+    };
+    int building_id = m_storages.find(mouse_in_building);
     if (event.type == SDL_MOUSEBUTTONDOWN)
     {
         if (event.button.button == SDL_BUTTON_RIGHT)
         {
-            m_player_turns_with_mouse = true;
+            if (building_id != -1)
+            {
+                InventoryId inventory = m_storages.at(building_id).inventory;
+                ui::UIElementId ui_id = g_inventories.at(inventory).window_id;
+                m_ui.get(ui_id).visible = !m_ui.get(ui_id).visible;
+                g_inventories.at(inventory).visible = !g_inventories.at(inventory).visible;
+            }
+            else
+            {
+                m_player_turns_with_mouse = true;
+            }
         }
         else if (event.button.button == SDL_BUTTON_LEFT)
         {
@@ -412,6 +430,15 @@ void Game::handleEvent(const SDL_Event &event)
         else if (event.button.button == SDL_BUTTON_LEFT)
         {
             m_player_holds_left = false;
+            if (building_id != -1 && s_grabbed_inventory_item.id_in_inventory != NULL_INVENTORY)
+            {
+                Inventory &source_inv = g_inventories.at(s_grabbed_inventory_item.inventory);
+                Inventory &target_inv = g_inventories.at(m_storages.at(building_id).inventory);
+                auto &source_inv_items = source_inv.items;
+                InventoryItem item = source_inv_items.at(s_grabbed_inventory_item.id_in_inventory);
+                eraseFromInventory(source_inv, s_grabbed_inventory_item.id_in_inventory);
+                insertToInventory(target_inv, item);
+            }
         }
     }
     if (event.type == SDL_MOUSEMOTION)
@@ -463,6 +490,10 @@ void Game::handleEvent(const SDL_Event &event)
             Inventory &player_reaction_inventory = g_inventories.at(m_player_reaction_inventory_id);
             m_ui.get(player_inventory.window_id).visible = !m_ui.get(player_inventory.window_id).visible;
             m_ui.get(player_reaction_inventory.window_id).visible = !m_ui.get(player_reaction_inventory.window_id).visible;
+        }
+        if (key_sym == SDLK_z)
+        {
+            createStorage(tileCoordAt(mouse_pos), 4, 4);
         }
         if (key_sym == SDLK_h)
         {
@@ -761,6 +792,24 @@ void Game::draw(Renderer &window)
                       m_assets);
 
     m_layers.clearAllLayers();
+    auto draw_storage = [this](StorageBuilding &building)
+    {
+        Vec2 tile_pos = Vec2{building.tile_coord} * TILE_DIM - WORLD_CENTER;
+        Vec2 size = Vec2{building.size} * TILE_DIM;
+
+        Rectf bb{tile_pos.x, tile_pos.y, size.x, size.y};
+        bool mouse_hovered = bb.contains(m_window.getMouseInWorld());
+
+        BlurredRect rect;
+        rect.pos = tile_pos + size / 2.f;
+        rect.scale = size / 2.f;
+        rect.corner_radius = 0.2;
+        rect.fill_color = {1, 1, 1, 1};
+        rect.outline_color = mouse_hovered ? Color{0, 0, 1, 1} : Color{0, 0, 0, 1};
+        rect.outline_width = size.x / 10.f;
+        m_layers.getCanvas("Unit").drawBatched(rect, "roundedRect");
+    };
+    m_storages.forEach(draw_storage);
     m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
 
     m_mining_particles.draw(m_layers.getCanvas("UnitTop"));
@@ -804,36 +853,36 @@ void Game::draw(Renderer &window)
     rect.corner_radius = 0.f;
     Text number_text(m_assets.fonts.at("Moonhouse").get(), "0");
     number_text.m_color = {255, 0, 0, 255};
-    for (WaterId id = 1; id <= m_max_watertiles; ++id)
-    {
-        WaterTile &tile = m_water_tiles.at(id);
-        if (!tile.is_active)
-        {
-            continue;
-        }
-        rect.fill_color.g = (tile.value / (float)m_max_water_value);
-        rect.pos = Vec2{tile.tile_coord} * TILE_DIM + Vec2{TILE_DIM / 2.f} - WORLD_CENTER;
-        rect.fill_color.r = tile.is_surface ? 1 : 0;
-        m_layers.getCanvas("UnitTop").drawBatched(rect, "roundedRect");
+    // for (WaterId id = 1; id <= m_max_watertiles; ++id)
+    // {
+    //     WaterTile &tile = m_water_tiles.at(id);
+    //     if (!tile.is_active)
+    //     {
+    //         continue;
+    //     }
+    //     rect.fill_color.g = (tile.value / (float)m_max_water_value);
+    //     rect.pos = Vec2{tile.tile_coord} * TILE_DIM + Vec2{TILE_DIM / 2.f} - WORLD_CENTER;
+    //     rect.fill_color.r = tile.is_surface ? 1 : 0;
+    //     m_layers.getCanvas("UnitTop").drawBatched(rect, "roundedRect");
 
-        number_text.setText(std::to_string((int)(tile.value * 100)));
-        Rectf bb = number_text.getBoundingBox();
-        number_text.setScale(rect.scale.x / bb.width, rect.scale.x / bb.width);
-        number_text.centerAround(rect.pos);
-        number_text.m_depth = 1.f;
-        Color inverse_color = Color{1 - rect.fill_color.r, 1 - rect.fill_color.g, -1 - rect.fill_color.b, 1.};
-        number_text.m_color = ColorByte{inverse_color};
-        m_layers.getCanvas("UnitTop").drawText2(number_text);
-        number_text.setScale(1., 1.);
+    //     number_text.setText(std::to_string((int)(tile.value * 100)));
+    //     Rectf bb = number_text.getBoundingBox();
+    //     number_text.setScale(rect.scale.x / bb.width, rect.scale.x / bb.width);
+    //     number_text.centerAround(rect.pos);
+    //     number_text.m_depth = 1.f;
+    //     Color inverse_color = Color{1 - rect.fill_color.r, 1 - rect.fill_color.g, -1 - rect.fill_color.b, 1.};
+    //     number_text.m_color = ColorByte{inverse_color};
+    //     m_layers.getCanvas("UnitTop").drawText2(number_text);
+    //     number_text.setScale(1., 1.);
 
-        if (utils::norm(tile.vel) > 0.f)
-        {
-            m_layers.getCanvas("UnitTop").drawLineBatched(rect.pos,
-                                                          rect.pos + TILE_DIM * 0.75 * tile.vel / utils::norm(tile.vel),
-                                                          TILE_DIM / 20.f,
-                                                          Color{0, 1, 0, 1});
-        }
-    }
+    //     if (utils::norm(tile.vel) > 0.f)
+    //     {
+    //         m_layers.getCanvas("UnitTop").drawLineBatched(rect.pos,
+    //                                                       rect.pos + TILE_DIM * 0.75 * tile.vel / utils::norm(tile.vel),
+    //                                                       TILE_DIM / 20.f,
+    //                                                       Color{0, 1, 0, 1});
+    //     }
+    // }
 
     m_layers.drawInto(m_window);
 
@@ -1885,4 +1934,64 @@ EntityId Game::createPickableItem(GameObjectSpec spec, ItemId item_id)
     m_world.insertComponent(new_id, s_comp, c_comp, m_comp, l_comp);
 
     return new_id;
+}
+
+EntityId Game::createStorage(TileCoord tile_coord, int rows, int cols)
+{
+
+    StorageBuilding new_building = {
+        .tile_coord = tile_coord,
+    };
+    new_building.inventory = g_inventories.insert({});
+
+    auto [inventory, inventory_id] = m_ui.addElementToBack2(0);
+    auto [items_grid, items_grid_id] = m_ui.addElementToBack2(inventory_id);
+    auto [header, header_id] = m_ui.addElementToBack2(inventory_id);
+
+    float grid_width = ITEM_SIZE * cols + 2.f * ITEM_MARGIN * (cols - 1);
+    float grid_height = ITEM_SIZE * rows + 2.f * ITEM_MARGIN * (rows - 1);
+
+    inventory.visible = false;
+    inventory.position = ui::ParentAnchor{.type = ui::AnchorPosition::BottomLeft};
+    inventory.size_strategy_x = grid_width + ITEM_SIZE * 3;
+    inventory.size_strategy_y = grid_height + 200.f + ITEM_SIZE * 2;
+    inventory.layout.direction = ui::LayoutDirection::Column;
+    inventory.layout.arrangement = ui::Arrangement::Center;
+    inventory.padding = {ITEM_SIZE};
+    auto draw_background = [](const ui::UIElement &element, ui::DrawParams &params)
+    {
+        BlurredRect rect;
+        rect.pos = element.getCenter();
+        rect.scale = element.getContentSize() / 2.f;
+        rect.fill_color = Color{0.3, 0.3, 0.3, 1.};
+        rect.corner_radius = 0.1;
+        rect.depth = params.depth;
+        params.layers.getCanvas("Unit").drawBatched(rect, "roundedRect");
+    };
+    inventory.draw = draw_background;
+
+    header.size_strategy_x = inventory.size_strategy_x;
+    header.size_strategy_y = 160.f;
+    header.layout.direction = ui::LayoutDirection::Row;
+    header.layout.alignment = ui::Alignment::Center;
+    header.layout.arrangement = ui::Arrangement::Center;
+
+    items_grid.size_strategy_x = grid_width;
+    items_grid.size_strategy_y = grid_height;
+    items_grid.layout.direction = ui::LayoutDirection::Grid;
+    items_grid.layout.arrangement = ui::Arrangement::Center;
+    items_grid.layout.margin = {ITEM_MARGIN};
+
+    for (int iy = 0; iy < rows; ++iy)
+    {
+        for (int ix = 0; ix < cols; ++ix)
+        {
+            makeInventoryUIRect(m_ui, items_grid_id, new_building.inventory);
+        }
+    }
+    g_inventories.at(new_building.inventory).window_id = inventory_id;
+    g_inventories.at(new_building.inventory).grid_id = items_grid_id;
+
+    m_storages.insert(new_building);
+    return 0;
 }

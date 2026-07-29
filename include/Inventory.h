@@ -9,8 +9,8 @@
 #include "Utils/ArrayOfLists.h"
 
 
-constexpr int INVENTORY_MAX_ROWS_COUNT = 8;
-constexpr int INVENTORY_MAX_COLS_COUNT = 16;
+constexpr int INVENTORY_MAX_ROWS_COUNT = 6;
+constexpr int INVENTORY_MAX_COLS_COUNT = 10;
 constexpr float ITEM_SIZE = 60.f;
 constexpr float ITEM_MARGIN = 0.f;
 constexpr float GRID_WIDTH = ITEM_SIZE * INVENTORY_MAX_COLS_COUNT + 2.f * ITEM_MARGIN * (INVENTORY_MAX_COLS_COUNT - 1);
