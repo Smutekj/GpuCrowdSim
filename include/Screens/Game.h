@@ -27,28 +27,7 @@
 #include "MapRenderer.h"
 #include "MapGenerator.h"
 #include "Menu/Layout.h"
-    
-enum class ItemId
-    {
-        Oxygen = 0,
-        IronIngot,
-        Coal,
-        Water,
-        IronOre,
-        Storage,
-        SolarPanel,
-        GasReactor,
-        LiquidReactor,
-        MetalFactory,
-        GasTank,
-        LiquidTank,
-        Battery,
-        Drill,
-        LaserDrill,
-        Bomb,
-        Plating,
-        Count,
-    };
+#include "Inventory.h"
 
 static inline constexpr int MAX_PARTICLE_IN_CELL_COUNT = 16;
 struct ParticleData
@@ -104,6 +83,11 @@ public:
     EntityId createEnemy(GameObjectSpec spec);
     EntityId createBullet(GameObjectSpec spec);
     EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
+
+    void eraseFromInventory(Inventory &inventory, InventoryItemId id);
+    InventoryItemId insertToInventory(Inventory &inventory, InventoryItem item);
+    InventoryItemId insertToInventory(Inventory &inventory, InventoryItem item, ui::UIElementId position_id);
+    ui::UIElementId makeInventoryUIRect(ui::UI &ui, ui::UIElementId parent_id, InventoryId inventory_id);
 
 public:
     PostOffice &m_messenger;
@@ -1107,4 +1091,7 @@ public:
 
     ui::UI m_ui;
     ui::UIElementId m_ui_inventory_id;
+
+    InventoryId m_player_inventory_id;
+    InventoryId m_player_reaction_inventory_id;
 };
