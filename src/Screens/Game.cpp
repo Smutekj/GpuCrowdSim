@@ -720,7 +720,8 @@ void Game::update(float dt)
     m_camera.update(dt);
     // m_player.update(dt);
     
-    m_player.vel = m_player.m_max_thrust_speed * Vec2{m_right_move - m_left_move, m_up_move - m_down_move};
+    // m_player.vel = m_player.m_max_thrust_speed * Vec2{m_right_move - m_left_move, m_up_move - m_down_move};
+    m_player.vel = m_player.m_max_thrust_speed * (m_up_move - m_down_move) * (m_player.orient);
     utils::truncate(m_player.vel, m_player.m_max_thrust_speed*0.8);
     collideWithMap(g_map, m_player.pos, m_player.vel, m_player.scale * 2.f);
     m_player.pos += m_player.vel * dt;

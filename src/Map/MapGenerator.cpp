@@ -258,7 +258,7 @@ static void collideWithChunk(MapChunk &chunk,
 
             if (overlap_x < overlap_y)
             {
-                pos.x += (dx > 0 ? -overlap_x : overlap_x);
+                pos.x += 0.1*(dx > 0 ? -overlap_x : overlap_x);
                 if (vel.x * dx > 0.f)
                 {
                     vel.x = 0;
@@ -266,7 +266,7 @@ static void collideWithChunk(MapChunk &chunk,
             }
             else
             {
-                pos.y += (dy > 0 ? -overlap_y : overlap_y);
+                pos.y += 0.1*(dy > 0 ? -overlap_y : overlap_y);
                 if (vel.y * dy > 0.f)
                 {
                     vel.y = 0;
