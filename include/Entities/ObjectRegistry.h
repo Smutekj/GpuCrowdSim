@@ -1,10 +1,12 @@
 #pragma once
 
+#include "Entity.h"
+
 #define OBJ_LIST(X) \
-    X(GameObject)   \
+    X(Entity)    \
     X(PlayerShip)   
 
-#define TYPE_LIST GameObject, PlayerShip 
+#define TYPE_LIST  Entity, PlayerShip 
 #define STRINGIFY(x) #x
 
 /*-----------------*/

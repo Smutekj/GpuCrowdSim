@@ -7,6 +7,7 @@
 #include <Window.h>
 #include <Shader.h>
 #include <PostEffects.h>
+#include <BlurredRect.h>
 
 #include "SoundSystem.h"
 #include "Settings.h"
@@ -46,6 +47,7 @@ Game::Game(Renderer &window,
       m_player({}),
       m_systems(
           SpriteSystem{m_layers},
+          RectSystem{m_layers},
           TargetSystem{},
           MotionSystem{},
           ParentOffsetSystem{},
@@ -177,8 +179,6 @@ void Game::initializeLayers()
     unit_layer.m_canvas.registerDrawable<AnimatedSpritex>();
     unit_layer.m_canvas.addShader("ElectroWall", "basicinstanced.vert", "ElectroWall.frag");
     unit_layer.m_canvas.addShader("lightningBolt", "basicinstanced.vert", "lightningBolt.frag");
-    unit_layer.m_canvas.addShader("Meteor", "basictex.vert", "Meteor.frag");
-    unit_layer.m_canvas.addShader("fireWall", "basicinstanced.vert", "fireWall.frag");
     unit_layer.m_canvas.addShader("borderPathInside", "basictex.vert", "borderInside.frag");
     unit_layer.m_canvas.addShader("blurredRect", "blurredRect.vert", "blurredRect2.frag");
     unit_layer.m_canvas.addShader("laserAim", "basicinstanced.vert", "laserAim.frag");
@@ -413,6 +413,17 @@ void Game::handleEvent(const SDL_Event &event)
             }
             else
             {
+                // if (utils::dist(mouse_pos, m_player.pos) < TILE_DIM / 2.f)
+                // {
+                //     m_player.m_accelerating = false;
+                // }
+                // else
+                // {
+                //     std::deque path = findPath(m_player.pos, mouse_pos);
+                //     Vec2 dr = path.at(1) - m_player.pos;
+                //     m_player.orient = dr / utils::norm(dr);
+                //     m_player.m_accelerating = true;
+                // }
                 m_player_turns_with_mouse = true;
             }
         }
@@ -446,6 +457,7 @@ void Game::handleEvent(const SDL_Event &event)
     }
     if (event.type == SDL_KEYDOWN)
     {
+        static std::unordered_set<EntityId> inserted;
         auto key_sym = event.key.keysym.sym;
         if (key_sym == SDLK_LSHIFT)
         {
@@ -457,19 +469,19 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_w || key_sym == SDLK_UP)
         {
-            m_player.m_accelerating = true;
+            m_up_move = 1;
         }
         if (key_sym == SDLK_s || key_sym == SDLK_DOWN)
         {
-            m_player.m_breaking = true;
+            m_down_move = 1;
         }
         if (key_sym == SDLK_d || key_sym == SDLK_RIGHT)
         {
-            m_player.m_is_turning_right = true;
+            m_right_move = 1;
         }
         if (key_sym == SDLK_a || key_sym == SDLK_LEFT)
         {
-            m_player.m_is_turning_left = true;
+            m_left_move = 1;
         }
         if (key_sym == SDLK_r)
         {
@@ -483,6 +495,22 @@ void Game::handleEvent(const SDL_Event &event)
         if (key_sym == SDLK_e)
         {
             m_player.m_strafing_right = true;
+        }
+        if (key_sym == SDLK_1)
+        {
+            m_player_shooting = true;
+        }
+        if (key_sym == SDLK_i)
+        {
+            inserted.insert(m_world.insertEntity());
+        }
+        if (key_sym == SDLK_o)
+        {
+            if (!inserted.empty())
+            {
+                m_world.erase(*inserted.begin());
+                inserted.erase(inserted.begin());
+            }
         }
         if (key_sym == SDLK_b)
         {
@@ -524,19 +552,23 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_w || key_sym == SDLK_UP)
         {
-            m_player.m_accelerating = false;
+            m_up_move = 0;
+            // m_player.m_accelerating = false;
         }
         if (key_sym == SDLK_s || key_sym == SDLK_DOWN)
         {
-            m_player.m_breaking = false;
+            m_down_move = 0;
+            // m_player.m_breaking = false;
         }
         if (key_sym == SDLK_d || key_sym == SDLK_RIGHT)
         {
-            m_player.m_is_turning_right = false;
+            m_right_move = 0;
+            // m_player.m_is_turning_right = false;
         }
         if (key_sym == SDLK_a || key_sym == SDLK_LEFT)
         {
-            m_player.m_is_turning_left = false;
+            m_left_move = 0;
+            // m_player.m_is_turning_left = false;
         }
         if (key_sym == SDLK_h)
         {
@@ -549,6 +581,10 @@ void Game::handleEvent(const SDL_Event &event)
         if (key_sym == SDLK_e)
         {
             m_player.m_strafing_right = false;
+        }
+        if (key_sym == SDLK_1)
+        {
+            m_player_shooting = false;
         }
         if (key_sym == SDLK_t)
         {
@@ -627,6 +663,7 @@ void Game::update(float dt)
         }
     }
 
+    m_player_shooting = m_player_holds_left;
     if (m_building && m_player_holds_left)
     {
         m_changing_wire_time += dt;
@@ -654,7 +691,7 @@ void Game::update(float dt)
 
     m_mining_particles.update(dt);
 
-    if (m_player_turns_with_mouse)
+    // if (m_player_turns_with_mouse)
     {
         Vec2 mouse_pos = m_window.getMouseInWorld();
         Vec2 mouse2player = mouse_pos - m_player.pos;
@@ -681,25 +718,39 @@ void Game::update(float dt)
     }
 
     m_camera.update(dt);
-    m_player.update(dt);
+    // m_player.update(dt);
+    
+    m_player.vel = m_player.m_max_thrust_speed * Vec2{m_right_move - m_left_move, m_up_move - m_down_move};
+    utils::truncate(m_player.vel, m_player.m_max_thrust_speed*0.8);
     collideWithMap(g_map, m_player.pos, m_player.vel, m_player.scale * 2.f);
     m_player.pos += m_player.vel * dt;
-    m_world.get(m_player_id) = m_player;
+    m_world.get(m_player_id).pos = m_player.pos;
+    m_world.get(m_player_id).vel = m_player.vel;
+    m_world.get(m_player_id).acc = m_player.orient;
+    m_world.get(m_player_id).orient = m_player.orient;
+    m_world.get(m_player_id).scale = m_player.scale;
+    m_world.checkEntities();
 
     m_world.update(dt);
+    m_world.checkEntities();
     //! preupdate
     m_collision_system.preUpdate(dt, m_world.getEntities());
+    m_world.checkEntities();
     auto preupdate_system = [dt, this](auto &...system)
     {
         ((system.preUpdateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())), ...);
+        m_world.checkEntities();
     };
     std::apply(preupdate_system, m_systems);
 
     //! update
     m_collision_system.update(dt, m_world.getEntities());
+    m_world.checkEntities();
     auto update_system = [dt, this](auto &...system)
     {
+        m_world.checkEntities();
         ((system.updateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())), ...);
+        m_world.checkEntities();
     };
     std::apply(update_system, m_systems);
 
@@ -711,12 +762,15 @@ void Game::update(float dt)
     std::apply(postupdate_system, m_systems);
     m_collision_system.postUpdate(dt, m_world.getEntities());
     m_world.postUpdate(dt);
+    m_world.checkEntities();
 
     m_scheduler.update(dt);
     m_messenger.distributeMessages();
+    m_world.checkEntities();
 
     m_world.insertQueuedEntities();
     m_world.eraseQueuedEntities();
+    m_world.checkEntities();
 
     //! mining (or some other action)
     if (m_mining && m_player_holds_left)
@@ -744,11 +798,27 @@ void Game::update(float dt)
         m_mining_particles.m_active = false;
     }
 
-    s_update_time = utils::getDt(utils::timeNow(), tic);
+    if (m_player_shooting)
+    {
+        m_shoot_timer += dt;
+        if (m_shoot_timer >= m_shoot_cooldown)
+        {
+            m_shoot_timer = 0.f;
+            GameObjectSpec spec;
+            spec.pos = m_player.pos;
+            spec.size = {TILE_DIM / 4.f, TILE_DIM / 16.f};
+            Vec2 dir = m_window.getMouseInWorld() - m_player.pos;
+            dir /= utils::norm(dir);
+            spec.vel = dir * TILE_DIM * 20.f;
+            spec.orient = dir;
+            createBullet(spec);
+        }
+    }
 
     m_time += dt;
-
     m_ui.applyLayout(dt);
+
+    s_update_time = utils::getDt(utils::timeNow(), tic);
 }
 
 HexTileCoord t_coord;
@@ -973,19 +1043,18 @@ void Game::draw(Renderer &window)
 
 void Game::registerSystems()
 {
-    // auto die_first = [](GameObject &obj1, GameObject &obj2, CollisionData c_data)
-    // {
-    //     obj1.kill();
-    // };
-    // auto die_second = [](GameObject &obj1, GameObject &obj2, CollisionData c_data)
-    // {
-    //     obj2.kill();
-    // };
-    m_collision_system.registerResolver(ResolverType::Player, ResolverType::Pickup, collisions::bounceFromSecond);
-    // collider.registerResolver(ResolverType::Player, ResolverType::StaticObstacle, collisions::bounceFromSecond);
-    // collider.registerResolver(ResolverType::Player, ResolverType::Pickup, die_second);
-    // collider.registerResolver(ResolverType::Obstacle, ResolverType::Obstacle);
-    // collider.registerResolver(ResolverType::Obstacle, ResolverType::StaticObstacle, collisions::bounceFromSecond);
+    auto die_first = [this](EntityId id1, EntityId id2, CollisionData c_data)
+    {
+        m_world.eraseEnqueue(id1);
+    };
+    auto die_second = [this](EntityId id1, EntityId id2, CollisionData c_data)
+    {
+        m_world.eraseEnqueue(id2);
+    };
+    m_collision_system.registerResolver(ResolverType::Player, ResolverType::Pickup, die_second);
+    m_collision_system.registerResolver(ResolverType::Player, ResolverType::EnemyProjectile, die_second);
+    m_collision_system.registerResolver(ResolverType::Projectile, ResolverType::StaticObstacle, die_first);
+    m_collision_system.registerResolver(ResolverType::Enemy, ResolverType::Projectile, die_second);
 
     auto &animation_system = std::get<AnimationSystem>(m_systems);
     auto &atlases = m_assets.atlases;
@@ -1122,7 +1191,7 @@ EntityId Game::createEnemy(GameObjectSpec spec)
     s_comp.p_canvas = m_layers.getCanvasP("Unit");
     s_comp.sprite = m_assets.atlases.getSprite("PlayerShip1");
     CollisionComponent c_comp;
-    c_comp.resolver = ResolverType::Player;
+    c_comp.resolver = ResolverType::Enemy;
 
     // TargetComponent t_comp;
     // t_comp.p_target = &m_player;
@@ -1137,7 +1206,7 @@ EntityId Game::createEnemy(GameObjectSpec spec)
         spec.pos = enemy.pos;
         spec.vel = 50.f * enemy.vel;
         spec.size = {enemy.scale.x, enemy.scale.y};
-        createBullet(spec);
+        createRocket(spec);
         return true;
     };
 
@@ -1183,13 +1252,58 @@ EntityId Game::createBullet(GameObjectSpec spec)
 
     bullet.pos = spec.pos;
     bullet.acc = spec.vel;
+    bullet.vel = spec.vel;
+    bullet.orient = spec.orient;
+    bullet.scale = spec.size / 2.f;
+
+    RectComponent s_comp;
+    s_comp.p_canvas = m_layers.getCanvasP("Bloom");
+    s_comp.rect = BlurredRect{
+        .fill_color = {0.7, 0.7, 0., 1.},
+        .outline_color = {2.0, 0.7, 0.1, 1.},
+        .corner_radius = 0.2,
+        .outline_width = spec.size.y,
+    };
+    CollisionComponent c_comp;
+    c_comp.resolver = ResolverType::Projectile;
+    c_comp.on_wall_collision = [this, new_id](Tile &tile)
+    {
+        m_world.eraseEnqueue(new_id);
+    };
+    c_comp.on_collision = [this, new_id](EntityId id)
+    {
+        Entity &collided = m_world.get(id);
+        Entity bullet = m_world.get(new_id);
+        Vec2 dr = collided.pos - bullet.pos;
+        dr /= utils::norm(dr);
+        collided.vel += dr * TILE_DIM * 2.f;
+    };
+
+    // MotionComponent m_comp;
+    // m_comp.max_vel = TILE_DIM * 20.f;
+    // m_comp.break_factor = 0.f;
+    LifetimeComponent l_comp = {.life_time = 10.f};
+
+    m_world.insertComponent(new_id, s_comp, c_comp, l_comp);
+
+    return new_id;
+}
+
+EntityId Game::createRocket(GameObjectSpec spec)
+{
+    EntityId new_id = m_world.insertEntity();
+    Entity &bullet = m_world.get(new_id);
+
+    bullet.pos = spec.pos;
+    bullet.acc = spec.vel;
+    bullet.orient = spec.orient;
     bullet.scale = spec.size / 2.f;
 
     SpriteComponent s_comp;
     s_comp.p_canvas = m_layers.getCanvasP("Unit");
     s_comp.sprite = m_assets.atlases.getSprite("Rocket");
     CollisionComponent c_comp;
-    c_comp.resolver = ResolverType::Projectile;
+    c_comp.resolver = ResolverType::EnemyProjectile;
     c_comp.on_wall_collision = [this, new_id](Tile &tile)
     {
         m_world.eraseEnqueue(new_id);
@@ -1227,9 +1341,9 @@ EntityId Game::createShield(EntityId parent_id, float duration)
     a_comp.id = "LongShield";
     a_comp.cycle_duration = 0.4f;
     CollisionComponent c_comp;
-    c_comp.resolver = ResolverType::Player;
+    c_comp.resolver = ResolverType::Enemy;
     LifetimeComponent l_comp = {.life_time = 3.f};
-    m_world.insertComponent(new_id, a_comp, c_comp, offset_comp, l_comp);
+    m_world.insertComponent(new_id, a_comp, offset_comp, l_comp);
 
     return new_id;
 }
@@ -1387,7 +1501,7 @@ void Game::drawParticles()
 
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, s_particle_in_ssbo);
     m_water_particles.fill(WaterParticle{});
-    glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, m_particles_count * sizeof(WaterParticle), m_water_particles.data());
+    // glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, m_particles_count * sizeof(WaterParticle), m_water_particles.data());
 
     std::swap(s_particle_in_ssbo, s_particle_out_ssbo);
 
@@ -1640,25 +1754,41 @@ ui::UIElementId Game::makeInventoryUIRect(ui::UI &ui, ui::UIElementId parent_id,
     ui::MouseButtonUpCallback on_mouse_up = {
         [=, this](const SDL_MouseButtonEvent &, ui::UIElement &, utils::Vector2f, void *)
         {
-            bool no_overlap = true;
-            auto overlaps = [&no_overlap, item_ui_id](InventoryItem &item)
-            {
-                no_overlap &= !item.contains(item_ui_id);
-            };
             Inventory &target_inv = g_inventories.at(inventory_id);
             auto &target_inv_items = target_inv.items;
-            target_inv_items.forEach(overlaps);
-            if (no_overlap)
+
+            auto overlaps = [item_ui_id](InventoryItem &item)
             {
-                if (s_grabbed_inventory_item.inventory != NULL_INVENTORY && s_grabbed_inventory_item.id_in_inventory != NULL_ITEM)
+                return item.contains(item_ui_id);
+            };
+            InventoryItemId target_item_id = target_inv.items.find(overlaps);
+
+            bool no_overlap = target_item_id == NULL_ITEM;
+            bool item_grabbed = s_grabbed_inventory_item.inventory != NULL_INVENTORY &&
+                                s_grabbed_inventory_item.id_in_inventory != NULL_ITEM;
+            if (item_grabbed)
+            {
+                Inventory &source_inv = g_inventories.at(s_grabbed_inventory_item.inventory);
+                auto &source_inv_items = source_inv.items;
+                InventoryItem item = source_inv_items.at(s_grabbed_inventory_item.id_in_inventory);
+                ui::UIElementId source_ui_id = item.ui_id;
+                item.is_grabbed = false;
+                if (no_overlap)
                 {
                     //! move from old inventory/spot to the new one
-                    Inventory &source_inv = g_inventories.at(s_grabbed_inventory_item.inventory);
-                    auto &source_inv_items = source_inv.items;
-                    InventoryItem item = source_inv_items.at(s_grabbed_inventory_item.id_in_inventory);
                     eraseFromInventory(source_inv, s_grabbed_inventory_item.id_in_inventory);
                     insertToInventory(target_inv, item, item_ui_id);
                 }
+                else if (item_ui_id != source_ui_id)
+                {
+                    InventoryItem target_item = target_inv_items.at(target_item_id);
+                    //! swap with overlapped item
+                    eraseFromInventory(source_inv, s_grabbed_inventory_item.id_in_inventory);
+                    eraseFromInventory(target_inv, target_item_id);
+                    insertToInventory(target_inv, item, item_ui_id);
+                    insertToInventory(source_inv, target_item, source_ui_id);
+                }
+                source_inv_items.at(s_grabbed_inventory_item.id_in_inventory).is_grabbed = false;
             }
             s_grabbed_inventory_item = {NULL_INVENTORY, NULL_ITEM};
             return ui::EventListenerResult::ConsumeEvent;
@@ -1676,10 +1806,12 @@ void Game::eraseFromInventory(Inventory &inventory, InventoryItemId item_id)
 {
     ui::UIElement &items_grid = m_ui.get(inventory.grid_id);
 
-    inventory.ui_ids.insert(inventory.items.at(item_id).ui_id);
-    bool success = inventory.items.erase(item_id);
-    assert(success);
+    if (inventory.items.erase(item_id))
+    {
+        inventory.ui_ids.insert(inventory.items.at(item_id).ui_id);
+    }
 }
+
 InventoryItemId Game::insertToInventory(Inventory &inventory, InventoryItem item, ui::UIElementId position_id)
 {
     ui::UIElement &items_grid = m_ui.get(inventory.grid_id);
@@ -1814,80 +1946,80 @@ void Game::initializeInventory()
 
 void Game::drawGameUI()
 {
-    auto old_view = m_window.m_view;
-    m_window.m_view = m_window.getDefaultView();
-    m_layers.getCanvas("Unit").m_view = m_window.getDefaultView();
+    /*     auto old_view = m_window.m_view;
+        m_window.m_view = m_window.getDefaultView();
+        m_layers.getCanvas("Unit").m_view = m_window.getDefaultView();
 
-    m_layers.clearAllLayers();
-    ui::DrawParams params = {.layers = m_layers, .assets = m_assets, .win_size = m_window.getTargetSize()};
-    m_ui.drawRecursion(m_window, params);
+        m_layers.clearAllLayers();
+        ui::DrawParams params = {.layers = m_layers, .assets = m_assets, .win_size = m_window.getTargetSize()};
+        m_ui.drawRecursion(m_window, params);
 
-    auto draw_inventory = [=, this](Inventory &inventory)
-    {
-        ui::UIElementId window_id = inventory.window_id;
-        if (!m_ui.get(window_id).visible)
+        auto draw_inventory = [=, this](Inventory &inventory)
         {
-            return;
-        }
-
-        Vec2 grid_location = m_ui.get(inventory.grid_id).pos;
-        Vec2 grid_size = m_ui.get(inventory.grid_id).size;
-        auto draw_inventory_item = [=, this](InventoryItem &item)
-        {
-            const InventoryEntry &entry = g_inventory_entries.at(item.id);
-
-            Vec2 item_pos = m_ui.get(item.ui_id).getCenter();
-            // Vec2 item_pos = Vec2{item.inventory_coord.x, INVENTORY_MAX_ROWS_COUNT - 1 - item.inventory_coord.y} * ITEM_SIZE + grid_location;
-            Vec2i item_grid_size = g_inventory_entries.at(item.id).size;
-            Vec2 item_size = item_grid_size * ITEM_SIZE;
-            Vec2i item_grid_pos = item_pos;
-            if (item.is_grabbed)
+            ui::UIElementId window_id = inventory.window_id;
+            if (!m_ui.get(window_id).visible)
             {
-                Vec2 dr = m_window.getMouseInWorld() - grid_location;
-                utils::Vector2i grid_pos = {(int)(dr.x / ITEM_SIZE), (int)(dr.y / ITEM_SIZE)};
-                grid_pos.x = std::clamp(grid_pos.x, 0, INVENTORY_MAX_COLS_COUNT - item_grid_size.x);
-                grid_pos.y = std::clamp(grid_pos.y, item_grid_size.y - 1, INVENTORY_MAX_ROWS_COUNT - 1);
-                item_grid_pos = grid_location + (grid_pos)*ITEM_SIZE;
-                item_pos = m_window.getMouseInWorld();
-                BlurredRect rect;
-                rect.fill_color = {0, 0.5, 0, 0.5};
-                item_grid_pos += Vec2{0, ITEM_SIZE} + Vec2{item_size.x / 2.f, -item_size.y / 2.f};
-                rect.pos = item_grid_pos;
-                rect.scale = item_size / 2.f;
-                rect.depth = 1000.f;
-                Sprite &icon = g_inventory_entries.at(item.id).icon;
-                icon.setPosition(item_pos);
-                icon.setScale(item_size / 2.f);
-                icon.depth = 1000.f;
-                m_layers.getCanvas("Unit").drawBatched(rect, "roundedRect");
-                m_layers.getCanvas("Unit").drawSprite(icon);
+                return;
             }
-            else
+
+            Vec2 grid_location = m_ui.get(inventory.grid_id).pos;
+            Vec2 grid_size = m_ui.get(inventory.grid_id).size;
+            auto draw_inventory_item = [=, this](InventoryItem &item)
             {
-                // item_pos += Vec2{0, ITEM_SIZE};// + Vec2{item_size.x / 2.f, -item_size.y / 2.f};
-                Sprite &icon = g_inventory_entries.at(item.id).icon;
-                icon.setPosition(item_pos);
-                icon.setScale(item_size / 2.f);
-                icon.depth = 1000.f;
-                m_layers.getCanvas("Unit").drawSprite(icon);
-                if ((entry.traits & ItemTrait::STACKABLE) != 0)
+                const InventoryEntry &entry = g_inventory_entries.at(item.id);
+
+                Vec2 item_pos = m_ui.get(item.ui_id).getCenter();
+                // Vec2 item_pos = Vec2{item.inventory_coord.x, INVENTORY_MAX_ROWS_COUNT - 1 - item.inventory_coord.y} * ITEM_SIZE + grid_location;
+                Vec2i item_grid_size = g_inventory_entries.at(item.id).size;
+                Vec2 item_size = item_grid_size * ITEM_SIZE;
+                Vec2i item_grid_pos = item_pos;
+                if (item.is_grabbed)
                 {
-                    Text count{m_assets.fonts.at("Moonhouse").get(), std::to_string(item.amount)};
-                    count.centerAround(icon.getPosition() + icon.getScale() / 2.f);
-                    count.m_color = {255, 255, 255, 255};
-                    count.m_edge_color = {0, 0, 0, 255};
-                    count.m_depth = icon.depth + 1.f;
-                    m_layers.getCanvas("Unit").drawText2(count);
+                    Vec2 dr = m_window.getMouseInWorld() - grid_location;
+                    utils::Vector2i grid_pos = {(int)(dr.x / ITEM_SIZE), (int)(dr.y / ITEM_SIZE)};
+                    grid_pos.x = std::clamp(grid_pos.x, 0, INVENTORY_MAX_COLS_COUNT - item_grid_size.x);
+                    grid_pos.y = std::clamp(grid_pos.y, item_grid_size.y - 1, INVENTORY_MAX_ROWS_COUNT - 1);
+                    item_grid_pos = grid_location + (grid_pos)*ITEM_SIZE;
+                    item_pos = m_window.getMouseInWorld();
+                    BlurredRect rect;
+                    rect.fill_color = {0, 0.5, 0, 0.5};
+                    item_grid_pos += Vec2{0, ITEM_SIZE} + Vec2{item_size.x / 2.f, -item_size.y / 2.f};
+                    rect.pos = item_grid_pos;
+                    rect.scale = item_size / 2.f;
+                    rect.depth = 1000.f;
+                    Sprite &icon = g_inventory_entries.at(item.id).icon;
+                    icon.setPosition(item_pos);
+                    icon.setScale(item_size / 2.f);
+                    icon.depth = 1000.f;
+                    m_layers.getCanvas("Unit").drawBatched(rect, "roundedRect");
+                    m_layers.getCanvas("Unit").drawSprite(icon);
                 }
-            }
-        };
+                else
+                {
+                    // item_pos += Vec2{0, ITEM_SIZE};// + Vec2{item_size.x / 2.f, -item_size.y / 2.f};
+                    Sprite &icon = g_inventory_entries.at(item.id).icon;
+                    icon.setPosition(item_pos);
+                    icon.setScale(item_size / 2.f);
+                    icon.depth = 1000.f;
+                    m_layers.getCanvas("Unit").drawSprite(icon);
+                    if ((entry.traits & ItemTrait::STACKABLE) != 0)
+                    {
+                        Text count{m_assets.fonts.at("Moonhouse").get(), std::to_string(item.amount)};
+                        count.centerAround(icon.getPosition() + icon.getScale() / 2.f);
+                        count.m_color = {255, 255, 255, 255};
+                        count.m_edge_color = {0, 0, 0, 255};
+                        count.m_depth = icon.depth + 1.f;
+                        m_layers.getCanvas("Unit").drawText2(count);
+                    }
+                }
+            };
 
-        inventory.items.forEach(draw_inventory_item);
-    };
-    g_inventories.forEach(draw_inventory);
-    m_layers.drawInto(m_window);
-    // m_ui.drawBoundingBoxes(m_window);
-    m_window.m_view = old_view;
+            inventory.items.forEach(draw_inventory_item);
+        };
+        g_inventories.forEach(draw_inventory);
+        m_layers.drawInto(m_window);
+        // m_ui.drawBoundingBoxes(m_window);
+        m_window.m_view = old_view; */
 }
 
 EntityId Game::createPickableItem(GameObjectSpec spec, ItemId item_id)
@@ -1938,7 +2070,6 @@ EntityId Game::createPickableItem(GameObjectSpec spec, ItemId item_id)
 
 EntityId Game::createStorage(TileCoord tile_coord, int rows, int cols)
 {
-
     StorageBuilding new_building = {
         .tile_coord = tile_coord,
     };

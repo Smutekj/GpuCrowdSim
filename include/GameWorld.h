@@ -53,7 +53,7 @@ public:
         std::get<CompsHolder<CompT>>(m_components).eraseEnqueue(entity_id);
     }
     template <class CompT>
-    CompT& get(EntityId entity_id)
+    CompT &get(EntityId entity_id)
     {
         return std::get<CompsHolder<CompT>>(m_components).get(entity_id);
     }
@@ -62,7 +62,7 @@ public:
     {
         std::get<CompsHolder<CompT>>(m_components).erase(entity_id);
     }
-    
+
     template <class CompT>
     CompsHolder<CompT> &getComponents()
     {
@@ -83,6 +83,8 @@ public:
     void insertQueuedEntities();
     void eraseQueuedEntities();
 
+    void checkEntities();
+
 private:
     void putOnFreeList(EntityId id);
     EntityId takeFromFreelist();
@@ -101,6 +103,7 @@ private:
         CompsHolder<TargetComponent>,
         CompsHolder<TimedEventComponent>,
         CompsHolder<SpriteComponent>,
+        CompsHolder<RectComponent>,
         CompsHolder<ParentOffsetComponent>,
         CompsHolder<AnimationComponent>,
         CompsHolder<MotionComponent>,

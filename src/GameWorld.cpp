@@ -17,20 +17,41 @@ GameWorld::GameWorld(PostOffice &messenger)
 void GameWorld::update(float dt)
 {
     EntityId curr = m_entities.at(NULL_ENTITY).child;
-    for(EntityId i = 0; i < m_entity_count; ++i)
+    for (EntityId i = 0; i < m_entity_count; ++i)
     {
         Entity &entity = m_entities.at(curr);
-        curr = m_entities.at(curr).next;
+        curr = entity.next;
     }
 }
 
+void GameWorld::checkEntities()
+{
+    EntityId curr = m_entities.at(NULL_ENTITY).child;
+    for (EntityId i = 0; i < m_entity_count; ++i)
+    {
+        Entity &entity = m_entities.at(curr);
+        assert(!std::isnan(entity.vel.x) && !std::isnan(entity.vel.y));
+        assert(!std::isnan(entity.acc.x) && !std::isnan(entity.acc.y));
+        curr = entity.next;
+    }
+    //! check freelist
+    int free_count = 0;
+    curr = m_freelist_head;
+    while (curr != NULL_ENTITY)
+    {
+        free_count++;
+        curr = m_entities.at(curr).next;
+    }
+    assert(free_count + m_entity_count == m_max_entity_count);
+}
 void GameWorld::postUpdate(float dt)
 {
     //! integrate positions
     EntityId curr = m_entities.at(NULL_ENTITY).child;
-    for(EntityId i = 0; i < m_entity_count; ++i)
+    for (EntityId i = 0; i < m_entity_count; ++i)
     {
         Entity &entity = m_entities.at(curr);
+        assert(!std::isnan(entity.vel.x));
         entity.pos += entity.vel * dt;
         entity.acc = {0.f};
         curr = m_entities.at(curr).next;
@@ -41,33 +62,74 @@ EntityId GameWorld::insertEnqueue(EntityId parent_id)
 {
     assert(false);
 }
+void GameWorld::putOnFreeList(EntityId id)
+{
+    m_entities.at(id).parent = NULL_ENTITY;
+    m_entities.at(id).child = NULL_ENTITY;
+    m_entities.at(id).prev = NULL_ENTITY;
+    m_entities.at(id).next = m_freelist_head;
+    m_freelist_head = id;
+}
+
+EntityId GameWorld::takeFromFreelist()
+{
+    EntityId new_id = m_freelist_head;
+    if (new_id == NULL_ENTITY)
+    {
+        m_max_entity_count++;
+        return m_max_entity_count - 1;
+    }
+    m_freelist_head = m_entities.at(m_freelist_head).next;
+    return new_id;
+}
+
+std::unordered_set<EntityId> ids;
 
 EntityId GameWorld::insertEntity(EntityId parent_id)
 {
     EntityId new_id = takeFromFreelist();
+    assert(!ids.contains(new_id));
     Entity &parent = m_entities.at(parent_id);
     EntityId first_child_id = parent.child;
     Entity &first_child = m_entities.at(first_child_id);
-    Entity &last_child = m_entities.at(first_child.prev);
     Entity &new_entity = m_entities.at(new_id);
 
     parent.child = new_id;
-    new_entity.next = first_child_id;
     new_entity.parent = parent_id;
-    new_entity.prev = first_child.prev;
-    first_child.prev = new_id;
+    if (first_child_id == NULL_ENTITY)
+    {
+        new_entity.next = new_id;
+        new_entity.prev = new_id;
+    }
+    else
+    {
+        Entity &last_child = m_entities.at(first_child.prev);
+        new_entity.next = first_child_id;
+        new_entity.prev = first_child.prev;
+        first_child.prev = new_id;
+        last_child.next = new_id;
+    }
 
-
-        m_entity_count++;
+    ids.insert(new_id);
+    m_entity_count++;
     return new_id;
 }
+
 void GameWorld::eraseEnqueue(EntityId id)
 {
     m_to_erase.push_back(id);
 }
+
 void GameWorld::erase(EntityId id)
 {
     Entity &removed_entity = m_entities.at(id);
+    if (removed_entity.child == NULL_ENTITY &&
+        removed_entity.prev == NULL_ENTITY &&
+        removed_entity.parent == NULL_ENTITY)
+    {
+        return;
+    }
+    assert(ids.contains(id));
     Entity &parent = m_entities.at(removed_entity.parent);
     EntityId first_child_id = parent.child;
     Entity &first_child = m_entities.at(first_child_id);
@@ -79,6 +141,10 @@ void GameWorld::erase(EntityId id)
     if (id == first_child_id)
     {
         parent.child = next_sibling_id;
+        if (next_sibling_id == id)
+        {
+            parent.child = NULL_ENTITY;
+        }
     }
     prev_sibling.next = next_sibling_id;
     next_sibling.prev = prev_sibling_id;
@@ -108,6 +174,7 @@ void GameWorld::erase(EntityId id)
             } while (curr != first_child);
         }
         putOnFreeList(removed);
+        ids.erase(removed);
     }
 }
 
@@ -133,27 +200,6 @@ EntityId GameWorld::getId(const Entity &entity) const
     return id;
 }
 
-void GameWorld::putOnFreeList(EntityId id)
-{
-    m_entities.at(id).parent = NULL_ENTITY;
-    m_entities.at(id).child = NULL_ENTITY;
-    m_entities.at(id).prev= NULL_ENTITY;
-    m_entities.at(id).next = m_freelist_head;
-    m_freelist_head = id;
-}
-
-EntityId GameWorld::takeFromFreelist()
-{
-    EntityId new_id = m_freelist_head;
-    if (new_id == NULL_ENTITY)
-    {
-        m_max_entity_count++;
-        return m_max_entity_count - 1;
-    }
-    m_freelist_head = m_entities.at(m_freelist_head).next;
-    return new_id;
-}
-
 void GameWorld::insertQueuedEntities()
 {
     auto add_queued_comps = [this](auto &...comps)
@@ -164,7 +210,7 @@ void GameWorld::insertQueuedEntities()
             {
                 using CompT = std::decay_t<decltype(comp)>;
                 holder.insert(comp, id);
-                m_messenger.send(ComponentInsertedEvent<CompT>{comp, id});
+                m_messenger.sendNow(ComponentInsertedEvent<CompT>{comp, id});
             }
             holder.to_insert.clear();
         };
@@ -189,7 +235,7 @@ void GameWorld::eraseQueuedEntities()
                     using CompT = std::decay_t<decltype(component)>;
 
                     holder.erase(erased_id);
-                    m_messenger.send(ComponentErasedEvent<CompT>{component, erased_id});
+                    m_messenger.sendNow(ComponentErasedEvent<CompT>{component, erased_id});
                 }
             };
 

@@ -13,10 +13,10 @@ struct GameObjectSpec
     utils::Vector2f pos = {0.f};
     utils::Vector2f size = {5.f};
     utils::Vector2f vel = {0.f};
-    float angle = 0.f;
+    utils::Vector2f orient = {1.f, 0.f};
     float max_speed = 250.f;
     float max_acc = 70.f;
 
-    TypeId obj_type = TypeId::GameObject;
+    TypeId obj_type = TypeId::Entity;
 };
-BOOST_DESCRIBE_STRUCT(GameObjectSpec, (), (pos, size, vel, angle, max_speed, obj_type));
+BOOST_DESCRIBE_STRUCT(GameObjectSpec, (), (pos, size, vel, orient, max_speed, obj_type));

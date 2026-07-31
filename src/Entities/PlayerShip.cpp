@@ -185,7 +185,6 @@ PlayerShip::PlayerShip(const Spec &spec)
       m_steering(spec.control),
       m_slow_factor(spec.slow_factor)
 {
-
     onCreation();
 }
 

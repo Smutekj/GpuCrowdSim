@@ -1,6 +1,7 @@
 #include "LoadingScreen.h"
 
 #include <PostEffects.h>
+#include <BlurredRect.h>
 
 #include "Menu/UIButtons.h"
 #include "Bindings/Bridge.h"

@@ -1,6 +1,7 @@
 #include "SettingsScreen.h"
 
 #include "Utils/Logging.h"
+#include "BlurredRect.h"
 
 #include "PlayerState.h"
 #include "Settings.h"

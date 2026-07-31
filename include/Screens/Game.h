@@ -82,6 +82,7 @@ public:
     EntityId createMagnetTower(GameObjectSpec spec);
     EntityId createEnemy(GameObjectSpec spec);
     EntityId createBullet(GameObjectSpec spec);
+    EntityId createRocket(GameObjectSpec spec);
     EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
     EntityId createStorage(TileCoord tile_coord, int rows, int cols);
 
@@ -127,13 +128,21 @@ public:
 
     bool m_building = false;
     bool m_mining = true;
+    bool m_player_shooting = false;
     bool m_player_holds_left_shift = false;
     TileCoord m_mined_tile_coord;
     TileType m_mined_tile = TileType::None;
     double m_mine_start_time = 0.f;
+    float m_shoot_timer = 0.2f;
+    float m_shoot_cooldown = 0.1f;
+    int m_right_move = 0;
+    int m_left_move = 0;
+    int m_up_move = 0;
+    int m_down_move = 0;
 
     std::tuple<
         SpriteSystem,
+        RectSystem,
         TargetSystem,
         MotionSystem,
         ParentOffsetSystem,
@@ -1108,5 +1117,7 @@ public:
     };
     
     utils::ArrayList<StorageBuilding, int, 100> m_storages;
+    
+    
 };
 

@@ -13,7 +13,7 @@
 template <typename T>
 constexpr TypeId getTypeId()
 {
-    return TypeId::GameObject;
+    return TypeId::Entity;
 }
 template <typename T>
 constexpr int getTypeIndex()

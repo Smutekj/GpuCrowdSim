@@ -37,7 +37,6 @@ namespace collisions
     {
         auto bounding_rect = comp.shape.getBoundingRect().inflate(1.5f);
 
-        // m_object_type2tree[obj_type].addObject(bounding_rect, obj_id);
         m_resolver_trees[comp.resolverId()].addObject(bounding_rect, entity_id);
         m_collision_tree.addObject(bounding_rect, entity_id);
     }
@@ -217,7 +216,7 @@ namespace collisions
                 {
                     m_manifolds.push_back(manifold);
                 }
-                callback(obj1, obj2, c_data);
+                callback(i1, i2, c_data);
 
                 comp1.on_collision(i2);
                 comp2.on_collision(i1);
@@ -422,7 +421,7 @@ namespace collisions
         if (!callback)
         {
             //! let objects deal with collisions themselves by deafult
-            callback = [type_a, type_b](auto &, auto &, auto)
+            callback = [type_a, type_b](auto , auto , auto)
             {
                 // obj_a.onCollisionWith(obj_b, c_data);
                 // obj_b.onCollisionWith(obj_a, c_data);
@@ -717,6 +716,7 @@ namespace collisions
             auto &comp = it->comp;
             Entity &entity = entities.at(it->entity_id);
             collideWithMap(g_map, entity.pos, entity.vel, entity.scale * 2.f, comp.on_wall_collision);
+            assert(!std::isnan(entity.vel.x));
 
         }
     }

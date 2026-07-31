@@ -5,13 +5,14 @@
 #include <string>
 #include <limits>
 
-#include "Utils/Vector2.h"
 #include "Rect.h"
 #include "Color.h"
 #include "Sprite.h"
+#include "BlurredRect.h"
+#include "Utils/Vector2.h"
+
 #include "Entity.h"
 
-class GameObject;
 class Entity;
 
 struct HealthComponent
@@ -73,6 +74,14 @@ struct SpriteComponent
     Renderer *p_canvas = nullptr;
     std::string shader_id = "SpriteDefault";
     Sprite sprite;
+};
+struct RectComponent
+{
+    inline static constexpr std::size_t COUNT = 10000;
+
+    Renderer *p_canvas = nullptr;
+    std::string shader_id = "roundedRect";
+    BlurredRect rect;
 };
 
 struct BoidComponent

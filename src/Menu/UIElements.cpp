@@ -2,6 +2,7 @@
 
 #include "DrawLayer.h"
 #include "Text.h"
+#include "BlurredRect.h"
 
 #include "Assets.h"
 

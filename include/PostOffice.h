@@ -30,14 +30,17 @@ class MessageHolder : public MessageHolderI
 public:
     ~MessageHolder() override = default;
 
-    void sendNow(MessageType message)
-    {
-        assert(false); //! TODO will implement
-    }
-
     void send(MessageType message)
     {
         messages.push_back(message);
+    }
+    
+    void sendNow(MessageType message)
+    {
+        for (auto &call_back : m_subscribers.data())
+        {
+            call_back(message);
+        }
     }
 
     int subscribe(OnMessageCallback<MessageType> subscriber)
@@ -63,10 +66,10 @@ public:
     {
         for (auto &call_back : m_subscribers.data())
         {
-            for(const auto& message : messages)
-                {
-                    call_back(message);
-                }
+            for (const auto &message : messages)
+            {
+                call_back(message);
+            }
         }
         messages.clear();
 
@@ -92,6 +95,9 @@ public:
 
     template <class MessageDataT>
     void send(MessageDataT message);
+    
+    template <class MessageDataT>
+    void sendNow(MessageDataT message);
 
     template <class MessageDataT>
     void registerEvent();

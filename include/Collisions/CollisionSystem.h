@@ -43,7 +43,7 @@ namespace collisions
         }
     };
 
-    using CollisionCallbackT = std::function<void(Entity &, Entity &, CollisionData)>;
+    using CollisionCallbackT = std::function<void(EntityId , EntityId , CollisionData)>;
     class CollisionSystem
     {
 

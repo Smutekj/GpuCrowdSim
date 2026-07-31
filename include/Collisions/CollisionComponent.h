@@ -5,11 +5,14 @@
 
 #include "ObjectRegistry.h"
 #include "Shape.h"
+#include "Entity.h"
 
 enum class ResolverType : uint32_t
 {
     Player = 0,
+    Enemy,
     Projectile,
+    EnemyProjectile,
     Obstacle,
     StaticObstacle,
     Pickup,
@@ -46,7 +49,7 @@ struct CollisionComponent
 
     AABB bounding_rect_bvh;
 
-    std::function<void(int)> on_collision = [](auto) {};
+    std::function<void(EntityId)> on_collision = [](EntityId) {};
     std::function<void(Tile& tile)> on_wall_collision = [](Tile& tile) {};
 };
 

@@ -1,6 +1,8 @@
 
 #include "PauseScreen.h"
 
+#include "BlurredRect.h"
+
 PauseScreen::PauseScreen(Renderer &window,
                          Assets &assets,
                          PostOffice &messenger)

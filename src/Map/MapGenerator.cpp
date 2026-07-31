@@ -304,6 +304,7 @@ void collideWithMap(Map &map,
             }
         }
     }
+    assert(!std::isnan(vel.x));
 }
 
 static void generatePlanet(Vec2 planet_center, float planet_radius)

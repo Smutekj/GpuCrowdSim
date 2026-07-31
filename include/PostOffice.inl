@@ -15,6 +15,12 @@ inline void PostOffice::send(MessageDataT message)
 }
 
 template <class MessageDataT>
+inline void PostOffice::sendNow(MessageDataT message)
+{
+    getHolder<MessageDataT>().sendNow(message);
+}
+
+template <class MessageDataT>
 inline int PostOffice::subscribeTo(OnMessageCallback<MessageDataT> &subscriber)
 {
     auto &holder = getHolder<MessageDataT>();

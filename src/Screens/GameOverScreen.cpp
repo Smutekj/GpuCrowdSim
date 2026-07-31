@@ -1,6 +1,7 @@
 #include "GameOverScreen.h"
 
 #include <PostEffects.h>
+#include <BlurredRect.h>
 
 #include "Utils/RandomTools.h"
 #include "Menu/UIButtons.h"
