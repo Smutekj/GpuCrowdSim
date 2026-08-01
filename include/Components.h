@@ -89,11 +89,9 @@ struct BoidComponent
     inline static constexpr std::size_t COUNT = 1000;
 
     utils::Vector2f target_pos = {0, 0};
-    utils::Vector2f pos = {0, 0};
-    utils::Vector2f vel = {0, 0};
-    utils::Vector2f acc = {0, 0}; //! resulting acceleration;
-    float avoid_radius = 35.f;
-    float align_radius = 45.f;
+    utils::Vector2f acc  = {0, 0};
+    float avoid_radius;
+    float align_radius;
     float avoid_strength = 250.f;
     float align_strength = 100.f;
 };
@@ -149,6 +147,24 @@ struct NavigationComponent
     bool needs_next = true;
     bool target_visible = false;
     bool target_reached = false;
+};
+
+struct CombatEvent
+{
+    float damage;
+    EntityId source;
+    EntityId target;
+};
+
+struct CombatComponent
+{
+    inline static constexpr std::size_t COUNT = MAX_ENTITY_COUNT/2;
+
+    bool in_combat = false;
+    EntityId target = NULL_ENTITY;
+    
+    float health = 100;
+    float max_health = 100;
 };
 
 struct LifetimeComponent

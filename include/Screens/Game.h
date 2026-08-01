@@ -18,6 +18,7 @@
 #include "Chunk.h"
 #include "Screens/GameDevUI.h"
 #include "SpriteSystem.h"
+#include "CombatSystem.h"
 #include "TargetSystem.h"
 #include "TimedEventSystem.h"
 #include "CollisionSystem.h"
@@ -86,6 +87,8 @@ public:
     EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
     EntityId createStorage(TileCoord tile_coord, int rows, int cols);
 
+    // void createEnemyWave(Vec2 pos);
+
     void eraseFromInventory(Inventory &inventory, InventoryItemId id);
     InventoryItemId insertToInventory(Inventory &inventory, InventoryItem item);
     InventoryItemId insertToInventory(Inventory &inventory, InventoryItem item, ui::UIElementId position_id);
@@ -149,6 +152,8 @@ public:
         LifetimeSystem,
         AnimationSystem,
         NavigationSystem,
+        BoidSystem,
+        CombatSystem,
         TimedEventSystem>
         m_systems;
 

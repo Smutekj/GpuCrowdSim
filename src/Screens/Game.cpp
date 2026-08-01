@@ -54,6 +54,8 @@ Game::Game(Renderer &window,
           LifetimeSystem{messenger},
           AnimationSystem{m_layers, m_assets},
           NavigationSystem{},
+          BoidSystem{m_world},
+            CombatSystem{m_messenger, m_world},
           TimedEventSystem{messenger, m_scheduler}),
       m_collision_system(m_messenger,
                          m_world.getComponents<CollisionComponent>(),
@@ -719,10 +721,10 @@ void Game::update(float dt)
 
     m_camera.update(dt);
     // m_player.update(dt);
-    
+
     // m_player.vel = m_player.m_max_thrust_speed * Vec2{m_right_move - m_left_move, m_up_move - m_down_move};
     m_player.vel = m_player.m_max_thrust_speed * (m_up_move - m_down_move) * (m_player.orient);
-    utils::truncate(m_player.vel, m_player.m_max_thrust_speed*0.8);
+    utils::truncate(m_player.vel, m_player.m_max_thrust_speed * 0.8);
     collideWithMap(g_map, m_player.pos, m_player.vel, m_player.scale * 2.f);
     m_player.pos += m_player.vel * dt;
     m_world.get(m_player_id).pos = m_player.pos;
@@ -1051,6 +1053,14 @@ void Game::registerSystems()
     auto die_second = [this](EntityId id1, EntityId id2, CollisionData c_data)
     {
         m_world.eraseEnqueue(id2);
+        if (m_world.contains<CombatComponent>(id1))
+        {
+            m_messenger.send(CombatEvent{
+                .damage = 25,
+                .source = id2,
+                .target = id1,
+            });
+        }
     };
     m_collision_system.registerResolver(ResolverType::Player, ResolverType::Pickup, die_second);
     m_collision_system.registerResolver(ResolverType::Player, ResolverType::EnemyProjectile, die_second);
@@ -1194,6 +1204,14 @@ EntityId Game::createEnemy(GameObjectSpec spec)
     CollisionComponent c_comp;
     c_comp.resolver = ResolverType::Enemy;
 
+    CombatComponent comb_comp;
+    comb_comp.target = m_player_id;
+
+    BoidComponent b_comp;
+    b_comp.target_pos = m_player.pos;
+    b_comp.align_radius = 1.5*TILE_DIM;
+    b_comp.avoid_radius  = TILE_DIM;
+
     // TargetComponent t_comp;
     // t_comp.p_target = &m_player;
 
@@ -1239,7 +1257,7 @@ EntityId Game::createEnemy(GameObjectSpec spec)
     };
     nav_comp.active = true;
 
-    m_world.insertComponent(new_id, time_comp, s_comp, c_comp, m_comp, nav_comp);
+    m_world.insertComponent(new_id, time_comp, comb_comp, b_comp, s_comp, c_comp, m_comp, nav_comp);
 
     createShield(new_id, 10.f);
 
@@ -1348,85 +1366,6 @@ EntityId Game::createShield(EntityId parent_id, float duration)
 
     return new_id;
 }
-
-enum class CombatState
-{
-    Stunned,
-
-    Count,
-};
-
-enum class ShieldType
-{
-    Metal,
-    Carbon,
-    Energy,
-};
-
-#include <bitset>
-struct CombatComponent
-{
-    std::bitset<(int)CombatState::Count> states;
-
-    float health;
-    float shield;
-    float health_regen;
-
-    float combat_range;
-    float pursue_time;
-    bool in_combat = false;
-};
-
-enum class DamageType
-{
-    Physical,
-    Light,
-    Heat,
-    Electric,
-    Nuclear,
-};
-
-struct DamageEvent
-{
-    DamageType type;
-    float value;
-};
-
-enum class StatusType
-{
-    Timed,
-    DamageOverTime,
-    Debuff,
-    Buff,
-};
-struct StatusEffect
-{
-    StatusType type;
-
-    float time;
-    float duration;
-    float tick_period;
-
-    std::function<void()> on_apply;
-    std::function<void()> on_tick;
-    std::function<void()> on_remove;
-};
-
-struct CombatEvent
-{
-    union
-    {
-        DamageEvent dmg;
-        StatusEffect status;
-    };
-};
-
-struct CombatSystem
-{
-
-    std::deque<CombatEvent> events;
-    std::vector<StatusEffect> statuses;
-};
 
 constexpr int NEIGHBOUR_GRID_SIZE = 128;
 constexpr float NEIGHBOUR_GRID_DIM = TILE_DIM;

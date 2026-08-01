@@ -48,7 +48,7 @@ namespace utils
         using GridNodeType = utils::ContiguousColony<DataType, int>;
 
     public:
-        SparseGridNeighbourSearcher(float max_radius = 30.f)
+        SparseGridNeighbourSearcher(float max_radius = 1.f)
             : grid_size(max_radius)
         {
         }

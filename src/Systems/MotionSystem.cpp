@@ -2,6 +2,7 @@
 
 #include "PathFinder.h"
 #include "Chunk.h"
+#include "GameWorld.h"
 
 void MotionSystem::preUpdate(float dt, EntityArray &entities)
 {
@@ -112,4 +113,120 @@ void NavigationSystem::update(float dt, EntityArray &entities)
         float distance = utils::norm(dr);
         entity.acc = dr / distance * TILE_DIM * 50.f;
     }
+}
+
+void BoidSystem::preUpdate(float dt, EntityArray &entities)
+{
+    auto comps = m_components;
+    std::size_t comp_count = comps.size();
+    for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
+    {
+        auto &[comp, entity_id] = comps[comp_id];
+        //! fetch postition of the owning entity
+        m_neighbour_searcher.insertAt(entities.at(entity_id).pos, entities.at(entity_id).pos, comp_id);
+
+        comp.target_pos = m_world.get<NavigationComponent>(entity_id).next;
+    }
+}
+
+BoidSystem::BoidSystem(GameWorld &world)
+    : m_world(world), m_neighbour_searcher(2.*TILE_DIM)
+{}
+
+void BoidSystem::postUpdate(float dt, EntityArray &entities)
+{
+    auto comps = m_components;
+    std::size_t comp_count = comps.size();
+    for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
+    {
+        auto &[comp, entity_id] = comps[comp_id];
+        entities.at(entity_id).acc += comp.acc;
+        comp.acc *= 0.;
+    }
+    m_neighbour_searcher.clear();
+}
+void BoidSystem::update(float dt, EntityArray &entities)
+{
+    auto comps = m_components;
+    std::size_t comp_count = comps.size();
+    for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
+    {
+        auto &[comp, entity_id] = comps[comp_id];
+        steer(comp, entities.at(entity_id).pos, entities.at(entity_id).vel, comp_id, dt);
+    }
+}
+
+void BoidSystem::steer(BoidComponent &comp,
+                       Vec2 pos,
+                       Vec2 vel,
+                       int comp_id,
+                       float dt)
+{
+    auto neighbours2 = m_neighbour_searcher.getNeighbourList(comp_id, pos, std::max(comp.align_radius, comp.avoid_radius));
+
+    utils::Vector2f repulsion_force(0, 0);
+    utils::Vector2f push_force(0, 0);
+    utils::Vector2f scatter_force(0, 0);
+    utils::Vector2f cohesion_force(0, 0);
+    utils::Vector2f seek_force(0, 0);
+    float n_neighbours = 0;
+    float n_neighbours_group = 0;
+    utils::Vector2f dr_nearest_neighbours(0, 0);
+    utils::Vector2f average_neighbour_position(0, 0);
+
+    utils::Vector2f align_direction = {0, 0};
+    int align_neighbours_count = 0;
+
+    const float scatter_multiplier = comp.avoid_strength;
+    const float align_multiplier = comp.align_strength;
+
+    auto range_scatter_sq = comp.avoid_radius * comp.avoid_radius;
+    auto range_align_sq = comp.align_radius * comp.align_radius;
+
+    for (auto [neighbour_pos, id] : neighbours2)
+    {
+        const auto dr = neighbour_pos - pos;
+        const auto dist2 = utils::norm2(dr);
+
+        if (dist2 < range_align_sq)
+        {
+            align_direction += vel;
+            align_neighbours_count++;
+        }
+
+        if (dist2 < range_scatter_sq)
+        {
+            scatter_force -= scatter_multiplier * dr / (std::sqrt(dist2) + 0.1);
+            dr_nearest_neighbours += dr / (dist2 + 0.1);
+            n_neighbours++;
+        }
+        if (dist2 < range_scatter_sq * 2.f)
+        {
+            average_neighbour_position += dr;
+            n_neighbours_group++;
+        }
+    }
+
+    dr_nearest_neighbours /= n_neighbours;
+
+    if (n_neighbours > 0 && norm2(dr_nearest_neighbours) >= 0.00001f)
+    {
+        scatter_force += -scatter_multiplier * dr_nearest_neighbours / norm(dr_nearest_neighbours) - vel;
+    }
+
+    average_neighbour_position /= n_neighbours_group;
+    if (n_neighbours_group > 0)
+    {
+        // cohesion_force =   * average_neighbour_position - comp.vel;
+    }
+
+    auto dr_to_target = comp.target_pos - pos;
+    utils::Vector2f align_force = {0, 0};
+    if (align_neighbours_count > 0 && norm2(align_direction) >= 0.001f)
+    {
+        align_force = align_multiplier * align_direction / norm(align_direction) - vel;
+    }
+
+    comp.acc = (scatter_force + align_force + seek_force + cohesion_force);
+    // truncate(comp.acc, max_acc);
 }
