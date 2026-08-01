@@ -1,19 +1,16 @@
 #pragma once
 
 #include "SDL2/SDL_events.h"
-#include "UIDevWindow.h"
 
+#include "Utils/Vector2.h"
+
+class Window;
 class Game;
 
-class GameDevUI : public UIWindow
+namespace devui
 {
-public:
-    GameDevUI(Game& game);
-
-    void draw() override;
-private:
-    Game &m_game;
-    std::string m_selected_level_id = "";
-    int m_selected_difficulty = 0;
-
-};
+    void init(Window &window);
+    void deinit();
+    void draw(utils::Vector2i window_size, Game &m_game);
+    bool handleEvent(const SDL_Event &event);
+} //! namespace devui

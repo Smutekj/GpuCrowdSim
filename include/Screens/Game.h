@@ -51,6 +51,7 @@ public:
          KeyBindings &bindings,
          Assets &assets,
          PostOffice &messenger);
+    ~Game();
 
     void update(float dt) override;
     void activate() override;
@@ -167,8 +168,6 @@ public:
     bool m_testing_raycast_speed = false;
     bool m_player_turns_with_mouse = false;
     bool m_player_holds_left = false;
-
-    DevUI m_dev_ui;
 
     std::vector<render::LightSource> m_lights;
 

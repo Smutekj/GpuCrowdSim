@@ -256,5 +256,4 @@ private:
     std::function<void(Particle &part, float dt)> m_boost_updater;
     std::function<void(Particle &part, float dt)> m_basic_updater;
 
-    friend GameDevUI;
 };

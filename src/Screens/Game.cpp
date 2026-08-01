@@ -55,15 +55,16 @@ Game::Game(Renderer &window,
           AnimationSystem{m_layers, m_assets},
           NavigationSystem{},
           BoidSystem{m_world},
-            CombatSystem{m_messenger, m_world},
+          CombatSystem{m_messenger, m_world},
           TimedEventSystem{messenger, m_scheduler}),
       m_collision_system(m_messenger,
                          m_world.getComponents<CollisionComponent>(),
                          m_world.getComponents<PhysicsComponent>()),
-      m_dev_ui(static_cast<Window &>(window.getTarget())),
       m_mining_particles(100),
       m_ui(m_window.getTarget())
 {
+    devui::init(static_cast<Window &>(m_window.getTarget()));
+
     SoundSystem::setMasterVolume(0.f);
     LOGD("WINDOW SIZE %d : %d", window.getTargetSize().x, window.getTargetSize().y);
     auto seed = time(NULL);
@@ -73,8 +74,6 @@ Game::Game(Renderer &window,
 
     initializeLayers();
     registerSystems();
-
-    m_dev_ui.addWindow("Graphics UI", std::make_shared<GameDevUI>(*this));
 
     initializeGameListeners();
     restartGame();
@@ -139,6 +138,10 @@ Game::Game(Renderer &window,
 
     m_player_id = m_world.insertEntity();
     m_world.insertComponent(m_player_id, c_comp, h_comp, p_comp);
+}
+Game::~Game()
+{
+    devui::deinit();
 }
 
 void Game::initializeLayers()
@@ -356,7 +359,7 @@ void Game::handleEvent(const SDL_Event &event)
     m_ui.handleEvent(event);
 
     SDL_CaptureMouse(SDL_bool::SDL_FALSE);
-    if (m_dev_ui.handleEvent(event))
+    if (devui::handleEvent(event))
     {
         return;
     }
@@ -741,8 +744,14 @@ void Game::update(float dt)
     m_world.checkEntities();
     auto preupdate_system = [dt, this](auto &...system)
     {
-        ((system.preUpdateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())), ...);
-        m_world.checkEntities();
+        // ((system.preUpdateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())), ...);
+        auto update = [dt, this](auto &system)
+        {
+            system.preUpdateI(dt, m_world.getEntities(),
+                              m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>());
+            m_world.checkEntities();
+        };
+        (update(system), ...);
     };
     std::apply(preupdate_system, m_systems);
 
@@ -751,9 +760,14 @@ void Game::update(float dt)
     m_world.checkEntities();
     auto update_system = [dt, this](auto &...system)
     {
-        m_world.checkEntities();
-        ((system.updateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())), ...);
-        m_world.checkEntities();
+        auto update = [dt, this](auto &system)
+        {
+            system.updateI(dt, m_world.getEntities(),
+                           m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>());
+            m_world.checkEntities();
+        };
+        (update(system), ...);
+        // ((system.updateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())), ...);
     };
     std::apply(update_system, m_systems);
 
@@ -1025,7 +1039,7 @@ void Game::draw(Renderer &window)
                              m_lights);
     }
 
-    m_dev_ui.draw();
+    devui::draw(m_window.getTargetSize(), *this);
 
     auto tic_ui = utils::timeNow();
     drawUI();
@@ -1209,8 +1223,8 @@ EntityId Game::createEnemy(GameObjectSpec spec)
 
     BoidComponent b_comp;
     b_comp.target_pos = m_player.pos;
-    b_comp.align_radius = 1.5*TILE_DIM;
-    b_comp.avoid_radius  = TILE_DIM;
+    b_comp.align_radius = 1.5 * TILE_DIM;
+    b_comp.avoid_radius = TILE_DIM;
 
     // TargetComponent t_comp;
     // t_comp.p_target = &m_player;

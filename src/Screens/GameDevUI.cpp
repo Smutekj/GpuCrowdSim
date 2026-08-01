@@ -7,21 +7,17 @@
 
 #include "Bridge.h"
 #include "Game.h"
+#include "Window.h"
 
-Color s_light_clear_color;
-static bool is_open_ratings = true;
+namespace devui
+{
 
-GameDevUI::GameDevUI(Game &game)
-    : m_game(game)
-{
-}
-void GameDevUI::draw()
-{
-    if (ImGui::Begin("Graphics", &is_open))
+    static void drawLightsUI(Game &m_game)
     {
+        static Color s_light_clear_color;
+
         ImGui::Text("Light Properties");
         ImGui::Checkbox("Lights", &m_game.m_render_lights);
-        Color color;
         ImGui::InputFloat4("Player Light Color", (float *)&m_game.m_lights.at(0).color);
         ImGui::InputFloat4("Mouse Light Color", (float *)&m_game.m_lights.at(1).color);
         ImGui::InputFloat("Absorptivity", (float *)&m_game.absorptivity);
@@ -36,24 +32,8 @@ void GameDevUI::draw()
         }
         ImGui::SameLine();
         ImGui::InputFloat4("Light Clear Color", (float *)&s_light_clear_color);
-
-        ImGui::Text("Playr Motion");
-        ImGui::InputFloat("Turn Speed", (float *)&m_game.turn_speed_factor);
-        ImGui::InputFloat("Turn Reactivity", (float *)&m_game.turn_responsivity_factor);
-        ImGui::InputFloat("Mining Time", (float *)&m_game.mining_time);
-        static float mining_anim_amplitude = 0.05;
-        static float mining_anim_speed = 10.f;
-        if (ImGui::InputFloat("Mining Anim Amplitude", &mining_anim_amplitude))
-        {
-            render::s_chunk_shader->setUniform("u_mining_displacement_amplitude", mining_anim_amplitude);
-        }
-        if (ImGui::InputFloat("Mining Anim Speed", &mining_anim_speed))
-        {
-            render::s_chunk_shader->setUniform("u_mining_displacement_speed", mining_anim_speed);
-        }
     }
-    ImGui::End();
-    if (ImGui::Begin("Water", &is_open))
+    static void drawWaterUI(Game &m_game)
     {
         ImGui::InputFloat("Water Update dt", &m_game.m_water_dt);
         ImGui::InputFloat("Evaporation Threshold", &m_game.m_min_water_value);
@@ -95,5 +75,196 @@ void GameDevUI::draw()
         ImGui::InputFloat("u_water_range ", &m_game.m_water_range);
         ImGui::Checkbox("Use CPU", &m_game.m_cpu_particle_update);
     }
-    ImGui::End();
-}
+
+    static void drawPlayerUI(Game &m_game)
+    {
+        ImGui::Text("Player Motion");
+        ImGui::InputFloat("Turn Speed", (float *)&m_game.turn_speed_factor);
+        ImGui::InputFloat("Turn Reactivity", (float *)&m_game.turn_responsivity_factor);
+        ImGui::InputFloat("Mining Time", (float *)&m_game.mining_time);
+        static float mining_anim_amplitude = 0.05;
+        static float mining_anim_speed = 10.f;
+        if (ImGui::InputFloat("Mining Anim Amplitude", &mining_anim_amplitude))
+        {
+            render::s_chunk_shader->setUniform("u_mining_displacement_amplitude", mining_anim_amplitude);
+        }
+        if (ImGui::InputFloat("Mining Anim Speed", &mining_anim_speed))
+        {
+            render::s_chunk_shader->setUniform("u_mining_displacement_speed", mining_anim_speed);
+        }
+    }
+
+    static void drawCombatUI(Game &m_game)
+    {
+        static float s_boid_repulsion_radius = TILE_DIM;
+        static float s_boid_repulsion_strength = TILE_DIM;
+        static float s_boid_align_radius = TILE_DIM;
+        static float s_boid_align_strength = TILE_DIM;
+        ImGui::Text("Combat");
+        bool value_changed = false;
+        value_changed |= ImGui::InputFloat("Repulsion Radius", &s_boid_repulsion_radius);
+        value_changed |= ImGui::InputFloat("Align Radius", &s_boid_align_radius);
+        value_changed |= ImGui::InputFloat("Repulsion Strength", &s_boid_repulsion_strength);
+        value_changed |= ImGui::InputFloat("Align Strength", &s_boid_align_strength);
+
+        if (value_changed)
+        {
+        }
+    }
+
+    void draw(utils::Vector2i window_size, Game &m_game)
+    {
+        ImGui_ImplOpenGL3_NewFrame();
+        ImGui_ImplSDL2_NewFrame();
+        ImGui::NewFrame();
+
+        struct UIWindowState
+        {
+            const char *name;
+            bool is_open = false;
+            ImVec2 position;
+            ImVec2 size;
+            void (*draw)(Game &) = nullptr;
+        };
+        static std::array<UIWindowState, 5> s_windows = {
+            UIWindowState{
+                .name = "Lights",
+                .draw = drawLightsUI,
+            },
+            UIWindowState{
+                .name = "Combat",
+                .draw = drawCombatUI,
+            },
+            UIWindowState{
+                .name = "Physics",
+            },
+            UIWindowState{
+                .name = "Player",
+                .draw = drawPlayerUI,
+            },
+            UIWindowState{
+                .name = "Water",
+                .draw = drawWaterUI,
+            },
+        };
+
+        constexpr int NAV_BAR_HEIGHT = 20;
+        ImVec2 window_pos = {0, 0};
+        ImGui::SetNextWindowPos(window_pos);
+        // ImGui::SetNextWindowSize({window_size.x, NAV_BAR_HEIGHT});
+        if (ImGui::Begin("TopNavBar", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoTitleBar))
+        {
+            for (UIWindowState &window_state : s_windows)
+            {
+                if (ImGui::Button(window_state.name, ImVec2{window_size.x / s_windows.size(), NAV_BAR_HEIGHT}))
+                {
+                    window_state.is_open = !window_state.is_open;
+                }
+                ImGui::SameLine();
+            }
+        }
+        int height = ImGui::GetWindowHeight();
+        ImGui::End();
+        window_pos.y = height;
+
+        for (UIWindowState &window_state : s_windows)
+        {
+
+            if (window_state.is_open && window_state.draw)
+            {
+                ImGui::SetNextWindowPos(window_pos);
+                if (ImGui::Begin((std::string{window_state.name} + "##0").c_str(), &window_state.is_open))
+                {
+                    window_state.draw(m_game);
+                }
+                int height = ImGui::GetWindowSize().y;
+                ImGui::End();
+
+                window_pos.y += height;
+            }
+        }
+
+        ImGui::Render();
+        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    }
+
+    bool handleEvent(const SDL_Event &event)
+    {
+        ImGui_ImplSDL2_ProcessEvent(&event);
+
+        ImGuiIO &io = ImGui::GetIO();
+        if (io.WantCaptureKeyboard && (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP))
+        {
+            return true;
+        }
+
+        if (io.WantCaptureMouse &&
+            (event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP ||
+             event.type == SDL_MOUSEMOTION || event.type == SDL_MOUSEWHEEL))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    void init(Window &window)
+    {
+        // Decide GL+GLSL versions
+#if defined(IMGUI_IMPL_OPENGL_ES2)
+        // GL ES 2.0 + GLSL 100 (WebGL 1.0)
+        const char *glsl_version = "#version 100";
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+#elif defined(IMGUI_IMPL_OPENGL_ES3)
+        // GL ES 3.0 + GLSL 300 es (WebGL 2.0)
+        const char *glsl_version = "#version 300 es";
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+#elif defined(__APPLE__)
+        // GL 3.2 Core + GLSL 150
+        const char *glsl_version = "#version 150";
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG); // Always required on Mac
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 2);
+#else
+        // GL 3.0 + GLSL 130
+        const char *glsl_version = "#version 130";
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+#endif
+
+        // Setup Dear ImGui context
+        IMGUI_CHECKVERSION();
+        ImGui::CreateContext();
+        ImGuiIO &io = ImGui::GetIO();
+        (void)io;
+        io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard; // Enable Keyboard Controls
+        io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;  // Enable Gamepad Controls
+
+        // Setup Dear ImGui style
+        ImGui::StyleColorsDark();
+        // ImGui::StyleColorsLight();
+        ImGuiStyle &style = ImGui::GetStyle();
+        // style.ScaleAllSizes(10.f); // Bake a fixed style scale. (until we have a solution for dynamic style scaling, changing this requires resetting Style + calling this again)
+        // Setup Platform/Renderer backends
+        ImGui_ImplSDL2_InitForOpenGL(window.getHandle(), window.getContext());
+        ImGui_ImplOpenGL3_Init(glsl_version);
+        /*---------------------------------------*/
+    }
+
+    void deinit()
+    {
+        ImGui_ImplOpenGL3_Shutdown();
+        ImGui_ImplSDL2_Shutdown();
+        ImGui::DestroyContext();
+    }
+
+} //! namespace devui

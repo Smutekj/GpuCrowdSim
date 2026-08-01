@@ -153,6 +153,7 @@ void BoidSystem::update(float dt, EntityArray &entities)
     {
         auto &[comp, entity_id] = comps[comp_id];
         steer(comp, entities.at(entity_id).pos, entities.at(entity_id).vel, comp_id, dt);
+        entities.at(entity_id).acc += comp.acc;
     }
 }
 
@@ -229,4 +230,6 @@ void BoidSystem::steer(BoidComponent &comp,
 
     comp.acc = (scatter_force + align_force + seek_force + cohesion_force);
     // truncate(comp.acc, max_acc);
+    // 
+    
 }
