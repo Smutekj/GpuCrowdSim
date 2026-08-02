@@ -138,6 +138,9 @@ struct NavigationComponent
     utils::Vector2f target;
     Entity* target_entity = nullptr;
     float radius;
+    float strength = 1.;
+    float obstacle_avoidance_strength = 1.;
+    float obstacle_avoidance_distance = 0.0625;
     
     std::function<void(NavigationComponent&)> on_target_visible;
     std::function<void(NavigationComponent&)> on_target_disappear;

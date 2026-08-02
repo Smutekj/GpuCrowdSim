@@ -72,6 +72,13 @@ void NavigationSystem::update(float dt, EntityArray &entities)
             comp.next = comp.next_next;
             comp.needs_next = true;
         }
+        //! get new path if next point became not visible
+        cast = rayCastDirect(g_map, entity.pos, comp.next);
+        if (!cast.reached_target)
+        {
+            // comp.next = comp.next_next;
+            comp.needs_next = true;
+        }
 
         comp.target = comp.target_entity ? comp.target_entity->pos : comp.target;
 
@@ -98,9 +105,11 @@ void NavigationSystem::update(float dt, EntityArray &entities)
             {
                 comp.active = false;
             }
-            if (path.size() == 2)
+            else if (path.size() == 2)
             {
                 comp.target_reached = true;
+                comp.next = path.at(1);
+                comp.next_next = comp.next;
             }
             else
             {
@@ -110,8 +119,33 @@ void NavigationSystem::update(float dt, EntityArray &entities)
             comp.needs_next = false;
         }
         utils::Vector2f dr = comp.next - entity.pos;
-        float distance = utils::norm(dr);
-        entity.acc = dr / distance * TILE_DIM * 50.f;
+        float distance = utils::norm(dr) + TILE_DIM / 100.f;
+        entity.acc += dr / distance * comp.strength;
+    }
+    //! move away from walls
+    for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
+    {
+        auto &[comp, entity_id] = comps[comp_id];
+        Entity &entity = entities.at(entity_id);
+        if (!comp.active)
+        {
+            continue;
+        }
+
+        Vec2 dr = comp.next - entity.pos;
+        dr /= utils::norm(dr) + TILE_DIM / 10.f;
+        Vec2 dr_left = utils::rotate(dr, std::numbers::pi_v<float> / 4.f);
+        Vec2 dr_right = utils::rotate(dr, -std::numbers::pi_v<float> / 4.f);
+        RayCastResultDirect cast_left = rayCastDirect(g_map, entity.pos, entity.pos + comp.obstacle_avoidance_distance * dr_left);
+        if (!cast_left.reached_target)
+        {
+            entity.acc += dr_right * comp.obstacle_avoidance_strength - entity.vel;
+        }
+        RayCastResultDirect cast_right = rayCastDirect(g_map, entity.pos, entity.pos + comp.obstacle_avoidance_distance * dr_right);
+        if (!cast_right.reached_target)
+        {
+            entity.acc += dr_left * comp.obstacle_avoidance_strength - entity.vel;
+        }
     }
 }
 
@@ -130,8 +164,9 @@ void BoidSystem::preUpdate(float dt, EntityArray &entities)
 }
 
 BoidSystem::BoidSystem(GameWorld &world)
-    : m_world(world), m_neighbour_searcher(2.*TILE_DIM)
-{}
+    : m_world(world), m_neighbour_searcher(2. * TILE_DIM)
+{
+}
 
 void BoidSystem::postUpdate(float dt, EntityArray &entities)
 {
@@ -145,6 +180,7 @@ void BoidSystem::postUpdate(float dt, EntityArray &entities)
     }
     m_neighbour_searcher.clear();
 }
+
 void BoidSystem::update(float dt, EntityArray &entities)
 {
     auto comps = m_components;
@@ -197,11 +233,11 @@ void BoidSystem::steer(BoidComponent &comp,
 
         if (dist2 < range_scatter_sq)
         {
-            scatter_force -= scatter_multiplier * dr / (std::sqrt(dist2) + 0.1);
+            scatter_force -= scatter_multiplier * dr / (std::sqrt(dist2) + 0.1) - vel;
             dr_nearest_neighbours += dr / (dist2 + 0.1);
             n_neighbours++;
         }
-        if (dist2 < range_scatter_sq * 2.f)
+        if (dist2 < range_scatter_sq)
         {
             average_neighbour_position += dr;
             n_neighbours_group++;
@@ -212,13 +248,13 @@ void BoidSystem::steer(BoidComponent &comp,
 
     if (n_neighbours > 0 && norm2(dr_nearest_neighbours) >= 0.00001f)
     {
-        scatter_force += -scatter_multiplier * dr_nearest_neighbours / norm(dr_nearest_neighbours) - vel;
+        // scatter_force += -scatter_multiplier * dr_nearest_neighbours / norm(dr_nearest_neighbours) - vel;
     }
 
     average_neighbour_position /= n_neighbours_group;
     if (n_neighbours_group > 0)
     {
-        // cohesion_force =   * average_neighbour_position - comp.vel;
+        // cohesion_force =   comp.coh* average_neighbour_position - comp.vel;
     }
 
     auto dr_to_target = comp.target_pos - pos;
@@ -230,6 +266,4 @@ void BoidSystem::steer(BoidComponent &comp,
 
     comp.acc = (scatter_force + align_force + seek_force + cohesion_force);
     // truncate(comp.acc, max_acc);
-    // 
-    
 }

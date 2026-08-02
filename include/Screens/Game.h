@@ -43,6 +43,7 @@ struct ParticleNeighbourData
 };
 class GameWorld;
 
+
 class Game : public Screen
 {
 
@@ -77,6 +78,7 @@ public:
     void drawUI();
     void drawGameUI();
     void initializeInventory();
+    void initializeAbilityBar();
 
     void drawParticles();
 
@@ -94,6 +96,7 @@ public:
     InventoryItemId insertToInventory(Inventory &inventory, InventoryItem item);
     InventoryItemId insertToInventory(Inventory &inventory, InventoryItem item, ui::UIElementId position_id);
     ui::UIElementId makeInventoryUIRect(ui::UI &ui, ui::UIElementId parent_id, InventoryId inventory_id);
+    ui::UIElementId makeAbilityUIRect(ui::UI &ui, ui::UIElementId parent_id, ItemLocationId &content);
 
 public:
     PostOffice &m_messenger;
@@ -1108,20 +1111,26 @@ public:
 
     InventoryId m_player_inventory_id;
     InventoryId m_player_reaction_inventory_id;
-    
+
     struct StorageBuilding
     {
         bool inventory_visible = false;
         InventoryId inventory;
-        
-        TileCoord tile_coord;
-        Vec2i size = {2,2};
-        
-     bool containsItem(ItemId item_id)const;
-    };
-    
-    utils::ArrayList<StorageBuilding, int, 100> m_storages;
-    
-    
-};
 
+        TileCoord tile_coord;
+        Vec2i size = {2, 2};
+
+        bool containsItem(ItemId item_id) const;
+    };
+
+    utils::ArrayList<StorageBuilding, int, 100> m_storages;
+
+    float m_boid_repulsion_radius = TILE_DIM;
+    float m_boid_repulsion_strength = 1.f;
+    float m_boid_align_radius = TILE_DIM;
+    float m_boid_align_strength = 1.f;
+    float m_boid_target_strength = 1.f;
+    float m_boid_avoid_obstacle_strength = 1.f;
+    float m_boid_avoid_obstacle_distance = TILE_DIM;
+    float m_enemy_break_factor = 0.5;
+};

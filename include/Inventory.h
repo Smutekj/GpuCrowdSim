@@ -8,7 +8,6 @@
 #include "Menu/Layout.h"
 #include "Utils/ArrayOfLists.h"
 
-
 constexpr int INVENTORY_MAX_ROWS_COUNT = 6;
 constexpr int INVENTORY_MAX_COLS_COUNT = 10;
 constexpr float ITEM_SIZE = 60.f;
@@ -45,8 +44,6 @@ enum class ItemId
     Count,
 };
 
-
-
 enum ItemTrait : int
 {
     EQUIPABLE = 1 << 0,
@@ -68,7 +65,6 @@ struct InventoryEntry
     char *name;
     char *description;
 };
-
 
 struct InventoryItem
 {
@@ -105,13 +101,18 @@ struct Inventory
     }
 };
 
-
-struct InventoryItemId2
+struct ItemLocationId
 {
-    InventoryId inventory;
-    InventoryItemId id_in_inventory;
+    InventoryId inventory = NULL_INVENTORY;
+    InventoryItemId id_in_inventory = NULL_ITEM;
+
+    bool operator==(const ItemLocationId &other) const
+    {
+        return other.inventory == inventory && other.id_in_inventory == id_in_inventory;
+    }
 };
 
+InventoryItem *getItem(ItemLocationId location);
 
 extern std::array<InventoryEntry, (int)ItemId::Count> g_inventory_entries;
 extern utils::ArrayList<Inventory, InventoryId, MAX_INVENTORY_COUNT> g_inventories;

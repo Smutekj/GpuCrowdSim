@@ -96,19 +96,46 @@ namespace devui
 
     static void drawCombatUI(Game &m_game)
     {
-        static float s_boid_repulsion_radius = TILE_DIM;
-        static float s_boid_repulsion_strength = TILE_DIM;
-        static float s_boid_align_radius = TILE_DIM;
-        static float s_boid_align_strength = TILE_DIM;
         ImGui::Text("Combat");
         bool value_changed = false;
-        value_changed |= ImGui::InputFloat("Repulsion Radius", &s_boid_repulsion_radius);
-        value_changed |= ImGui::InputFloat("Align Radius", &s_boid_align_radius);
-        value_changed |= ImGui::InputFloat("Repulsion Strength", &s_boid_repulsion_strength);
-        value_changed |= ImGui::InputFloat("Align Strength", &s_boid_align_strength);
+        value_changed |= ImGui::InputFloat("Repulsion Radius", &m_game.m_boid_repulsion_radius);
+        value_changed |= ImGui::InputFloat("Align Radius", &m_game.m_boid_align_radius);
+        value_changed |= ImGui::InputFloat("Repulsion Strength", &m_game.m_boid_repulsion_strength);
+        value_changed |= ImGui::InputFloat("Align Strength", &m_game.m_boid_align_strength);
+        value_changed |= ImGui::InputFloat("Target Strength", &m_game.m_boid_target_strength);
+        value_changed |= ImGui::InputFloat("Avoid Obstacle Dist", &m_game.m_boid_avoid_obstacle_distance);
+        value_changed |= ImGui::InputFloat("Avoid Obstacle Strength", &m_game.m_boid_avoid_obstacle_strength);
+
+        value_changed |= ImGui::InputFloat("Break Factor", &m_game.m_enemy_break_factor);
 
         if (value_changed)
         {
+            auto &boids = m_game.m_world.getComponents<BoidComponent>();
+            auto count = boids.size();
+            for (std::size_t i = 0; i < count; ++i)
+            {
+                auto &[boid, entity_id] = boids.getAll()[i];
+                boid.avoid_radius = m_game.m_boid_repulsion_radius;
+                boid.avoid_strength = m_game.m_boid_repulsion_strength;
+                boid.align_radius = m_game.m_boid_align_radius;
+                boid.align_strength = m_game.m_boid_align_strength;
+            }
+            auto &navs = m_game.m_world.getComponents<NavigationComponent>();
+            count = navs.size();
+            for (std::size_t i = 0; i < count; ++i)
+            {
+                auto &[nav, entity_id] = navs.getAll()[i];
+                nav.strength = m_game.m_boid_target_strength;
+                nav.obstacle_avoidance_distance = m_game.m_boid_avoid_obstacle_distance;
+                nav.obstacle_avoidance_strength = m_game.m_boid_avoid_obstacle_strength;
+            }
+            auto &mots= m_game.m_world.getComponents<MotionComponent>();
+            count = mots.size();
+            for (std::size_t i = 0; i < count; ++i)
+            {
+                auto &[mot, entity_id] = mots.getAll()[i];
+                mot.break_factor  = m_game.m_enemy_break_factor;
+            }
         }
     }
 
