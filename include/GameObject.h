@@ -8,8 +8,6 @@
 
 struct GameObjectSpec
 {
-    virtual ~GameObjectSpec() = default;
-
     utils::Vector2f pos = {0.f};
     utils::Vector2f size = {5.f};
     utils::Vector2f vel = {0.f};

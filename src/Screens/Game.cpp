@@ -29,7 +29,8 @@ static GLuint s_particle_neighbours_ssbo;
 static GLuint s_particle_in_ssbo;
 static GLuint s_particle_out_ssbo;
 
-static ItemLocationId s_grabbed_inventory_item = {NULL_INVENTORY, NULL_ITEM};
+static bool s_grabbed_ability = false;
+static ItemLocationId s_grabbed_item_location = {NULL_INVENTORY, NULL_ITEM};
 
 using namespace utils;
 Game::Game(Renderer &window,
@@ -447,13 +448,13 @@ void Game::handleEvent(const SDL_Event &event)
         else if (event.button.button == SDL_BUTTON_LEFT)
         {
             m_player_holds_left = false;
-            if (building_id != -1 && s_grabbed_inventory_item.id_in_inventory != NULL_INVENTORY)
+            if (building_id != -1 && s_grabbed_item_location.id_in_inventory != NULL_INVENTORY)
             {
-                Inventory &source_inv = g_inventories.at(s_grabbed_inventory_item.inventory);
+                Inventory &source_inv = g_inventories.at(s_grabbed_item_location.inventory);
                 Inventory &target_inv = g_inventories.at(m_storages.at(building_id).inventory);
                 auto &source_inv_items = source_inv.items;
-                InventoryItem item = source_inv_items.at(s_grabbed_inventory_item.id_in_inventory);
-                eraseFromInventory(source_inv, s_grabbed_inventory_item.id_in_inventory);
+                InventoryItem item = source_inv_items.at(s_grabbed_item_location.id_in_inventory);
+                eraseFromInventory(source_inv, s_grabbed_item_location.id_in_inventory);
                 insertToInventory(target_inv, item);
             }
         }
@@ -605,6 +606,10 @@ void Game::handleEvent(const SDL_Event &event)
             // m_time_slow_factor = 1.f - m_time_slow_factor;
             generateWorld();
         }
+        if (key_sym == SDLK_o)
+        {
+            createExplosionEffect(mouse_pos, TILE_DIM * 3.f, 2.f);
+        }
         if (key_sym == SDLK_l)
         {
             loadChunksAroundPlayer(m_player.pos, m_camera.getView().getSize() * 50);
@@ -615,7 +620,14 @@ void Game::handleEvent(const SDL_Event &event)
             GameObjectSpec spec;
             spec.pos = mouse_pos;
             spec.size = {0.04};
-            m_enemy_ids.push_back(createEnemy(spec));
+            createEnemy(spec);
+        }
+        if (key_sym == SDLK_h)
+        {
+            GameObjectSpec spec;
+            spec.pos = mouse_pos;
+            spec.size = {0.04};
+            createSuicideEnemy(spec);
         }
         if (key_sym == SDLK_p)
         {
@@ -623,15 +635,7 @@ void Game::handleEvent(const SDL_Event &event)
             spec.pos = mouse_pos;
             spec.size = {TILE_DIM * 0.3f};
             spec.vel = TILE_DIM * utils::angle2dir(utils::randf(0, 2.f * 3.141592f));
-            m_enemy_ids.push_back(createPickableItem(spec, ItemId::Oxygen));
-        }
-        if (key_sym == SDLK_g)
-        {
-            for (EntityId ent_id : m_enemy_ids)
-            {
-                m_world.eraseEnqueue(ent_id);
-            }
-            m_enemy_ids.clear();
+            createPickableItem(spec, ItemId::Oxygen);
         }
         if (key_sym == SDLK_c)
         {
@@ -696,6 +700,12 @@ void Game::update(float dt)
     s_last_tic = tic;
 
     m_mining_particles.update(dt);
+    auto update_particles = [this, dt](ParticleEffectData &data)
+    {
+        data.particles.setSpawnPos(m_world.get(data.id).pos);
+        data.particles.update(dt);
+    };
+    m_particles.forEach(update_particles);
 
     // if (m_player_turns_with_mouse)
     {
@@ -898,6 +908,13 @@ void Game::draw(Renderer &window)
         m_layers.getCanvas("Unit").drawBatched(rect, "roundedRect");
     };
     m_storages.forEach(draw_storage);
+
+    auto draw_particles = [this](ParticleEffectData &data)
+    {
+        data.particles.draw(*data.p_canvas);
+    };
+    m_particles.forEach(draw_particles);
+
     m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
 
     m_mining_particles.draw(m_layers.getCanvas("UnitTop"));
@@ -1047,7 +1064,7 @@ void Game::draw(Renderer &window)
     window.drawAll();
     m_window.m_view = old_view;
 
-    drawGameUI();
+    // drawGameUI();
 
     s_frame_id++;
     if (s_frame_id % 300 == 0)
@@ -1273,6 +1290,106 @@ EntityId Game::createEnemy(GameObjectSpec spec)
         }
         time_comp.event_id = std::get<TimedEventSystem>(m_systems).getScheduler().addInfiniteEvent(shoot_bullet, 0.5f, 0.2f);
         comp.active = false;
+    };
+    nav_comp.active = true;
+
+    m_world.insertComponent(new_id, time_comp, comb_comp, b_comp, s_comp, c_comp, m_comp, nav_comp);
+
+    createShield(new_id, 10.f);
+
+    return new_id;
+}
+
+EntityId Game::createSuicideEnemy(GameObjectSpec spec)
+{
+    EntityId new_id = m_world.insertEntity();
+    Entity &enemy = m_world.get(new_id);
+
+    enemy.pos = spec.pos;
+    enemy.vel = spec.vel;
+    enemy.scale = spec.size / 2.f;
+
+    SpriteComponent s_comp;
+    s_comp.p_canvas = m_layers.getCanvasP("Unit");
+    s_comp.sprite = m_assets.atlases.getSprite("PlayerShip4");
+    CollisionComponent c_comp;
+    c_comp.resolver = ResolverType::Enemy;
+
+    CombatComponent comb_comp;
+    comb_comp.target = m_player_id;
+
+    BoidComponent b_comp;
+    b_comp.target_pos = m_player.pos;
+    b_comp.align_radius = m_boid_align_radius;
+    b_comp.avoid_radius = m_boid_repulsion_radius;
+    b_comp.align_strength = m_boid_align_strength;
+    b_comp.avoid_strength = m_boid_repulsion_strength;
+
+    MotionComponent m_comp;
+    m_comp.max_vel = 0.5;
+
+    TimedEventComponent time_comp;
+    auto start_suicide = [this, new_id, &enemy]()
+    {
+        enemy.acc *= 3.f;
+        enemy.vel *= 3.f;
+
+        TargetComponent t_comp;
+        t_comp.target_pos = m_world.get<NavigationComponent>(new_id).target;
+        t_comp.targetting_strength = 10.f;
+        t_comp.on_reaching_target = [this, new_id]()
+        {
+            m_world.eraseEnqueue(new_id);
+
+            //! explode cells around the enemy
+            Vec2 pos = m_world.get(new_id).pos;
+            TileCoord center_coord = tileCoordAt(pos);
+            for (int diy = -5; diy <= 5; ++diy)
+            {
+                for (int dix = -5; dix <= 5; ++dix)
+                {
+                    TileCoord tile_coord = TileCoord{center_coord.x + dix, center_coord.y + diy};
+                    Vec2 center = centerPos(tile_coord);
+                    if (utils::norm2(center - pos) > (TILE_DIM * 5.f) * (TILE_DIM * 5.f))
+                    {
+                        continue;
+                    }
+                    TileType &tile = g_map.tileAt(tile_coord).type;
+
+                    if (tile != TileType::None)
+                    {
+                        tile = TileType::None;
+                        //! make some particle explosion?
+                    }
+                }
+                createExplosionEffect(pos, TILE_DIM * 5.f, 0.5f);
+            }
+        };
+        m_world.insertComponent(new_id, t_comp);
+        m_world.get<MotionComponent>(new_id).max_vel = 0.5f;
+        return true;
+    };
+
+    struct ProjectileComponent
+    {
+        EntityId owner;
+        Color color;
+        Vec2 size;
+    };
+    NavigationComponent nav_comp;
+    nav_comp.target_entity = &m_player;
+    nav_comp.target = m_player.pos;
+    nav_comp.obstacle_avoidance_distance = m_boid_avoid_obstacle_distance;
+    nav_comp.obstacle_avoidance_strength = m_boid_avoid_obstacle_strength;
+    nav_comp.vision_range = TILE_DIM * 10.f;
+    nav_comp.on_target_visible = [this, new_id, &enemy, start_suicide](auto &comp)
+    {
+        auto &time_comp = m_world.get<TimedEventComponent>(new_id);
+        auto &nav_comp = m_world.get<NavigationComponent>(new_id);
+        time_comp.event_id = std::get<TimedEventSystem>(m_systems).getScheduler().runDelayed(start_suicide, 1.0f).getId();
+        comp.active = false;
+        m_world.get<MotionComponent>(new_id).max_vel = 0.f;
+        m_world.eraseComponent<NavigationComponent>(new_id);
     };
     nav_comp.active = true;
 
@@ -1703,7 +1820,7 @@ ui::UIElementId Game::makeInventoryUIRect(ui::UI &ui, ui::UIElementId parent_id,
                 return ui::EventListenerResult::ConsumeEvent;
             }
 
-            s_grabbed_inventory_item = {inventory_id, item_inv_id};
+            s_grabbed_item_location = {inventory_id, item_inv_id};
             target_inv_items.at(item_inv_id).is_grabbed = true;
             return ui::EventListenerResult::ConsumeEvent;
         }};
@@ -1720,33 +1837,33 @@ ui::UIElementId Game::makeInventoryUIRect(ui::UI &ui, ui::UIElementId parent_id,
             InventoryItemId target_item_id = target_inv.items.find(overlaps);
 
             bool no_overlap = target_item_id == NULL_ITEM;
-            bool item_grabbed = s_grabbed_inventory_item.inventory != NULL_INVENTORY &&
-                                s_grabbed_inventory_item.id_in_inventory != NULL_ITEM;
+            bool item_grabbed = s_grabbed_item_location.inventory != NULL_INVENTORY &&
+                                s_grabbed_item_location.id_in_inventory != NULL_ITEM;
             if (item_grabbed)
             {
-                Inventory &source_inv = g_inventories.at(s_grabbed_inventory_item.inventory);
+                Inventory &source_inv = g_inventories.at(s_grabbed_item_location.inventory);
                 auto &source_inv_items = source_inv.items;
-                InventoryItem item = source_inv_items.at(s_grabbed_inventory_item.id_in_inventory);
+                InventoryItem item = source_inv_items.at(s_grabbed_item_location.id_in_inventory);
                 ui::UIElementId source_ui_id = item.ui_id;
                 item.is_grabbed = false;
                 if (no_overlap)
                 {
                     //! move from old inventory/spot to the new one
-                    eraseFromInventory(source_inv, s_grabbed_inventory_item.id_in_inventory);
+                    eraseFromInventory(source_inv, s_grabbed_item_location.id_in_inventory);
                     insertToInventory(target_inv, item, item_ui_id);
                 }
                 else if (item_ui_id != source_ui_id)
                 {
                     InventoryItem target_item = target_inv_items.at(target_item_id);
                     //! swap with overlapped item
-                    eraseFromInventory(source_inv, s_grabbed_inventory_item.id_in_inventory);
+                    eraseFromInventory(source_inv, s_grabbed_item_location.id_in_inventory);
                     eraseFromInventory(target_inv, target_item_id);
                     insertToInventory(target_inv, item, item_ui_id);
                     insertToInventory(source_inv, target_item, source_ui_id);
                 }
-                source_inv_items.at(s_grabbed_inventory_item.id_in_inventory).is_grabbed = false;
+                source_inv_items.at(s_grabbed_item_location.id_in_inventory).is_grabbed = false;
             }
-            s_grabbed_inventory_item = {NULL_INVENTORY, NULL_ITEM};
+            s_grabbed_item_location = {NULL_INVENTORY, NULL_ITEM};
             return ui::EventListenerResult::ConsumeEvent;
         }};
     ui.addListener(item_ui_id, ui::EventListener{.callback = on_mouse_down});
@@ -1897,6 +2014,35 @@ void Game::initializeInventory()
     player_inventory.grid_id = items_grid_id;
     player_reaction_inventory.grid_id = header_id;
     m_ui_inventory_id = inventory_id;
+
+    //! when player places the item outside of inventory we throw it out
+    ui::MouseButtonUpCallback on_mouse_up = {
+        [this](const SDL_MouseButtonEvent &, ui::UIElement &, utils::Vector2f, void *)
+        {
+            if (!s_grabbed_item_location)
+            {
+                return ui::EventListenerResult::Pass;
+            }
+
+            InventoryItem *item = getItem(s_grabbed_item_location);
+            assert(item);
+            Inventory &source_inv = g_inventories.at(s_grabbed_item_location.inventory);
+            eraseFromInventory(source_inv, s_grabbed_item_location.id_in_inventory);
+
+            Vec2 throw_dir = m_window.getMouseInWorld() - m_player.pos;
+            throw_dir /= utils::norm(throw_dir);
+            GameObjectSpec spec{
+                .pos = m_player.pos + TILE_DIM * throw_dir,
+                .size = {TILE_DIM / 4.f},
+                .vel = throw_dir * TILE_DIM,
+            };
+            createPickableItem(spec, (ItemId)item->id);
+
+            s_grabbed_item_location = {};
+
+            return ui::EventListenerResult::ConsumeEvent;
+        }};
+    m_ui.addListener(0, ui::EventListener{.callback = on_mouse_up});
 }
 
 void Game::drawGameUI()
@@ -2010,7 +2156,10 @@ EntityId Game::createPickableItem(GameObjectSpec spec, ItemId item_id)
         {
             inv_id = insertToInventory(player_inventory, new_item);
         }
-        player_inventory.items.at(inv_id).amount++;
+        else
+        {
+            player_inventory.items.at(inv_id).amount++;
+        }
     };
 
     MotionComponent m_comp;
@@ -2144,7 +2293,7 @@ ui::UIElementId Game::makeAbilityUIRect(ui::UI &ui, ui::UIElementId parent_id, I
                 return ui::EventListenerResult::ConsumeEvent;
             }
 
-            s_grabbed_inventory_item = item_location;
+            s_grabbed_item_location = item_location;
             getItem(item_location)->is_grabbed = true;
             return ui::EventListenerResult::ConsumeEvent;
         }};
@@ -2154,8 +2303,8 @@ ui::UIElementId Game::makeAbilityUIRect(ui::UI &ui, ui::UIElementId parent_id, I
             auto &item_location = *(ItemLocationId *)(el.content);
             auto [inventory, id] = item_location;
 
-            if (s_grabbed_inventory_item.inventory == NULL_INVENTORY ||
-                s_grabbed_inventory_item.inventory == NULL_ITEM)
+            if (s_grabbed_item_location.inventory == NULL_INVENTORY ||
+                s_grabbed_item_location.inventory == NULL_ITEM)
             {
                 return ui::EventListenerResult::ConsumeEvent;
             }
@@ -2167,7 +2316,7 @@ ui::UIElementId Game::makeAbilityUIRect(ui::UI &ui, ui::UIElementId parent_id, I
             // }
 
             auto old_item_location_it =
-                std::find(begin(g_ability_bar), end(g_ability_bar), s_grabbed_inventory_item);
+                std::find(begin(g_ability_bar), end(g_ability_bar), s_grabbed_item_location);
             if (old_item_location_it != end(g_ability_bar))
             {
                 //! we are moving around abilities within the bar
@@ -2175,13 +2324,71 @@ ui::UIElementId Game::makeAbilityUIRect(ui::UI &ui, ui::UIElementId parent_id, I
             }
 
             //! we are replacing ability with something in inventory
-            item_location = s_grabbed_inventory_item;
-            getItem(s_grabbed_inventory_item)->is_grabbed = false;
-            s_grabbed_inventory_item = {};
+            item_location = s_grabbed_item_location;
+            getItem(s_grabbed_item_location)->is_grabbed = false;
+            s_grabbed_item_location = {};
             return ui::EventListenerResult::ConsumeEvent;
         }};
     ui.addListener(item_ui_id, ui::EventListener{.callback = on_mouse_down});
     ui.addListener(item_ui_id, ui::EventListener{.callback = on_mouse_up});
 
     return item_ui_id;
+}
+
+EntityId Game::createExplosionEffect(Vec2 pos, float radius, float duration)
+{
+    EntityId new_id = m_world.insertEntity();
+    Entity &effect = m_world.get(new_id);
+
+    effect.pos = pos;
+    effect.scale = {radius};
+
+    ParticleEffectData data{
+        .id = new_id,
+        .particles = Particles{30},
+        .p_canvas = m_layers.getCanvasP("Bloom"),
+    };
+    int particles_id = m_particles.insert(data);
+    Particles &particles = m_particles.at(particles_id).particles;
+
+    float particle_slow_factor = 0.8f;
+    auto basic_updater = [=, this](Particle &part, float dt)
+    {
+        part.vel += (part.acc - part.vel * particle_slow_factor) * dt;
+        part.pos = part.pos + part.vel * dt;
+        part.angle += 3. * dt;
+
+        float fall_off_time_threshold = part.life_time * 0.3f;
+        float alpha = (part.life_time - part.time) / (part.life_time - fall_off_time_threshold);
+        part.color.a = std::clamp(alpha, 0.5f, 1.f);
+    };
+    auto basic_emitter = [=, this](utils::Vector2f pos) -> Particle
+    {
+        Particle p;
+        p.life_time = duration;
+        Vec2 dir = utils::angle2dir(utils::randf(0, 2.f * std::numbers::pi_v<float>));
+        p.pos = pos + dir * utils::randf(0.f, radius / 3.f);
+        float max_vel = radius * particle_slow_factor;
+        p.vel = dir * utils::randf(max_vel /2.f, max_vel);
+        p.scale = Vec2{TILE_DIM / 10.f};
+        p.acc = Vec2{0.f};
+        p.corner_radius = 0.5f;
+        float red = utils::randf(1.f, 5.f);
+        float yellow = utils::randf(0.f, 0.5f);
+        p.color = 3.f * Color(red, yellow, 0.1f, 1.f);
+        return p;
+    };
+    particles.setRepeat(false);
+    particles.setPeriod(0.004);
+    particles.setUpdater(basic_updater);
+    particles.setEmitter(basic_emitter);
+    particles.setShader("roundedRect");
+
+    LifetimeComponent l_comp = {.life_time = duration,
+                                .on_death = [this, particles_id](EntityId id)
+                                {
+                                    m_particles.erase(particles_id);
+                                }};
+    m_world.insertComponent(new_id, l_comp);
+    return new_id;
 }

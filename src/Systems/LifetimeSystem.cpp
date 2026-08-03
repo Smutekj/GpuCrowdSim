@@ -22,6 +22,7 @@ void LifetimeSystem::update(float dt, EntityArray &entities)
         comp.life_time -= dt;
         if (comp.life_time < 0.f)
         {
+            comp.on_death(entity_id);
             m_messenger.send<MessageEvent>(KillEntityMessage{entity_id});
         }
     }

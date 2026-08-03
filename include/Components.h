@@ -61,8 +61,8 @@ struct AnimationComponent
 struct ParentOffsetComponent
 {
     inline static constexpr std::size_t COUNT = 3000;
-    
-    utils::Vector2f offset = {0.f}; 
+
+    utils::Vector2f offset = {0.f};
     bool is_absolute = false;
 };
 
@@ -89,7 +89,7 @@ struct BoidComponent
     inline static constexpr std::size_t COUNT = 1000;
 
     utils::Vector2f target_pos = {0, 0};
-    utils::Vector2f acc  = {0, 0};
+    utils::Vector2f acc = {0, 0};
     float avoid_radius;
     float align_radius;
     float avoid_strength = 250.f;
@@ -123,7 +123,7 @@ struct AvoidMeteorsComponent
 struct MotionComponent
 {
     inline static constexpr std::size_t COUNT = MAX_ENTITY_COUNT;
-    
+
     float break_factor = 6.f;
     float max_vel = std::numeric_limits<float>::infinity();
     float max_acc = -1.f;
@@ -131,21 +131,22 @@ struct MotionComponent
 
 struct NavigationComponent
 {
-    inline static constexpr std::size_t COUNT = MAX_ENTITY_COUNT/4;
-    
+    inline static constexpr std::size_t COUNT = MAX_ENTITY_COUNT / 4;
+
     utils::Vector2f next;
     utils::Vector2f next_next;
     utils::Vector2f target;
-    Entity* target_entity = nullptr;
+    Entity *target_entity = nullptr;
     float radius;
     float strength = 1.;
     float obstacle_avoidance_strength = 1.;
     float obstacle_avoidance_distance = 0.0625;
-    
-    std::function<void(NavigationComponent&)> on_target_visible;
-    std::function<void(NavigationComponent&)> on_target_disappear;
-    std::function<void(NavigationComponent&)> on_target_reached;
-    
+    float vision_range = std::numeric_limits<float>::infinity();
+
+    std::function<void(NavigationComponent &)> on_target_visible = [](auto &) {};
+    std::function<void(NavigationComponent &)> on_target_disappear = [](auto &) {};
+    std::function<void(NavigationComponent &)> on_target_reached = [](auto &) {};
+
     bool active = true;
     bool needs_next = true;
     bool target_visible = false;
@@ -161,20 +162,21 @@ struct CombatEvent
 
 struct CombatComponent
 {
-    inline static constexpr std::size_t COUNT = MAX_ENTITY_COUNT/2;
+    inline static constexpr std::size_t COUNT = MAX_ENTITY_COUNT / 2;
 
     bool in_combat = false;
     EntityId target = NULL_ENTITY;
-    
+
     float health = 100;
     float max_health = 100;
 };
 
 struct LifetimeComponent
 {
-    inline static constexpr std::size_t COUNT = MAX_ENTITY_COUNT/2;
+    inline static constexpr std::size_t COUNT = MAX_ENTITY_COUNT / 2;
 
     float life_time;
+    std::function<void(EntityId)> on_death = [](auto){};
 };
 
 template <class CompT>

@@ -10,7 +10,7 @@
 
 constexpr int INVENTORY_MAX_ROWS_COUNT = 6;
 constexpr int INVENTORY_MAX_COLS_COUNT = 10;
-constexpr float ITEM_SIZE = 60.f;
+constexpr float ITEM_SIZE = 30.f;
 constexpr float ITEM_MARGIN = 0.f;
 constexpr float GRID_WIDTH = ITEM_SIZE * INVENTORY_MAX_COLS_COUNT + 2.f * ITEM_MARGIN * (INVENTORY_MAX_COLS_COUNT - 1);
 constexpr float GRID_HEIGHT = ITEM_SIZE * INVENTORY_MAX_ROWS_COUNT + 2.f * ITEM_MARGIN * (INVENTORY_MAX_ROWS_COUNT - 1);
@@ -71,7 +71,7 @@ struct InventoryItem
     int id = NULL_ITEM;
     ui::UIElementId ui_id = ui::NULL_ELEMENT;
 
-    int amount;
+    int amount = 1;
     float cooldown;
     utils::Vector2i inventory_coord;
     bool is_grabbed = false;
@@ -109,6 +109,11 @@ struct ItemLocationId
     bool operator==(const ItemLocationId &other) const
     {
         return other.inventory == inventory && other.id_in_inventory == id_in_inventory;
+    }
+
+    bool operator!() const
+    {
+        return inventory == NULL_INVENTORY || id_in_inventory == NULL_ITEM;
     }
 };
 

@@ -82,12 +82,14 @@ void NavigationSystem::update(float dt, EntityArray &entities)
 
         comp.target = comp.target_entity ? comp.target_entity->pos : comp.target;
 
+        Vec2 dr_to_target = comp.target - entity.pos;
+        float dist_to_target = utils::norm(dr_to_target);
         cast = rayCastDirect(g_map, entity.pos, comp.target);
-        if (!comp.target_visible && cast.reached_target)
+        if (!comp.target_visible && cast.reached_target && dist_to_target <= comp.vision_range)
         {
             comp.on_target_visible(comp);
         }
-        else if (comp.target_visible && !cast.reached_target)
+        else if (comp.target_visible && (!cast.reached_target || dist_to_target > comp.vision_range))
         {
             comp.on_target_disappear(comp);
         }

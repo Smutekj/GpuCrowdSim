@@ -43,7 +43,6 @@ struct ParticleNeighbourData
 };
 class GameWorld;
 
-
 class Game : public Screen
 {
 
@@ -85,10 +84,12 @@ public:
     EntityId createShield(EntityId parent, float duration);
     EntityId createMagnetTower(GameObjectSpec spec);
     EntityId createEnemy(GameObjectSpec spec);
+    EntityId createSuicideEnemy(GameObjectSpec spec);
     EntityId createBullet(GameObjectSpec spec);
     EntityId createRocket(GameObjectSpec spec);
     EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
     EntityId createStorage(TileCoord tile_coord, int rows, int cols);
+    EntityId createExplosionEffect(Vec2 pos, float radius, float duration);
 
     // void createEnemyWave(Vec2 pos);
 
@@ -162,8 +163,6 @@ public:
         m_systems;
 
     collisions::CollisionSystem m_collision_system;
-
-    std::vector<EntityId> m_enemy_ids;
 
     std::deque<utils::Vector2f> m_path;
 
@@ -1133,4 +1132,27 @@ public:
     float m_boid_avoid_obstacle_strength = 1.f;
     float m_boid_avoid_obstacle_distance = TILE_DIM;
     float m_enemy_break_factor = 0.5;
+
+    struct SuicideEnemy
+    {
+        enum State
+        {
+            IDLE,
+            CHASING,
+            SUICIDING,
+            CHARGING,
+        };
+        State state = IDLE;
+    };
+    utils::ArrayList<SuicideEnemy, int, 100> m_suicide_enemies;
+    
+    
+    struct ParticleEffectData
+    {
+        EntityId id = NULL_ENTITY;
+        float duration;
+        Particles particles;
+        Renderer* p_canvas = nullptr;
+    };
+    utils::ArrayList<ParticleEffectData, int, 300> m_particles;
 };
