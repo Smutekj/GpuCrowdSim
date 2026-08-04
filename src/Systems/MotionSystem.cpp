@@ -271,3 +271,15 @@ void BoidSystem::steer(BoidComponent &comp,
     comp.acc = (scatter_force + align_force + seek_force + cohesion_force);
     // truncate(comp.acc, max_acc);
 }
+
+void IntegrationSystem::postUpdate(float dt, EntityArray &entities)
+{
+    auto comps = m_components;
+    std::size_t comp_count = comps.size();
+    for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
+    {
+        auto &[comp, entity_id] = comps[comp_id];
+        entities.at(entity_id).pos += entities.at(entity_id).vel * dt;
+        entities.at(entity_id).acc = {0.f};
+    }
+}

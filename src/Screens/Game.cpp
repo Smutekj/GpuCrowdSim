@@ -57,6 +57,7 @@ Game::Game(Renderer &window,
           NavigationSystem{},
           BoidSystem{m_world},
           CombatSystem{m_messenger, m_world},
+          IntegrationSystem{},
           TimedEventSystem{messenger, m_scheduler}),
       m_collision_system(m_messenger,
                          m_world.getComponents<CollisionComponent>(),
@@ -776,13 +777,14 @@ void Game::update(float dt)
     m_camera.update(dt);
 
     // m_player.update(dt);
-    m_player.vel = m_player.m_max_thrust_speed * Vec2{m_right_move - m_left_move, m_up_move - m_down_move};
+    m_player.acc = m_player.m_slow_factor * m_player.m_max_thrust_speed * Vec2{m_right_move - m_left_move, m_up_move - m_down_move};
     if (m_pulling_hook)
     {
         m_player.vel = {0.f};
     }
     // m_player.vel = m_player.m_max_thrust_speed * (m_up_move - m_down_move) * (m_player.orient);
     utils::truncate(m_player.vel, m_player.m_max_thrust_speed * 0.8);
+    m_player.vel += (m_player.acc - m_player.vel * m_player.m_slow_factor) * dt;
     collideWithMap(g_map, m_player.pos, m_player.vel, m_player.scale * 2.f, [this](Tile &tile)
                    {
         m_pulling_hook = false;
@@ -1312,7 +1314,7 @@ EntityId Game::createEnemy(GameObjectSpec spec)
     };
     nav_comp.active = true;
 
-    m_world.insertComponent(new_id, time_comp, comb_comp, b_comp, s_comp, c_comp, m_comp, nav_comp);
+    m_world.insertComponent(new_id, time_comp, comb_comp, b_comp, s_comp, c_comp, m_comp, nav_comp, IntegrationComponent{});
 
     createShield(new_id, 10.f);
 
@@ -1381,8 +1383,28 @@ EntityId Game::createSuicideEnemy(GameObjectSpec spec)
                         //! make some particle explosion?
                     }
                 }
-                createExplosionEffect(pos, TILE_DIM * 5.f, 0.5f);
             }
+            ConvexPolygon collision_body{8};
+            collision_body.setPosition(pos);
+            collision_body.setScale(Vec2{TILE_DIM * 5.f});
+            auto nearest_entities = m_collision_system.findIntersectionsEntities({ResolverType::Player}, collision_body);
+            for (int entity : nearest_entities)
+            {
+                if (m_world.contains<MotionComponent>(entity))
+                {
+                    Vec2 dr = m_world.get(entity).pos - pos;
+                    dr /= utils::norm2(dr);
+                    utils::truncate(dr, 1.f);
+                    m_world.get(entity).vel += dr * 5.f * TILE_DIM;
+                }
+            }
+            if (utils::dist(m_player.pos, pos) < TILE_DIM * 5.f)
+            {
+                Vec2 dr = m_player.pos - pos;
+                dr /= utils::norm2(dr);
+                m_player.vel += dr * 5.f * TILE_DIM;
+            }
+            createExplosionEffect(pos, TILE_DIM * 5.f, 0.5f);
         };
         m_world.insertComponent(new_id, t_comp);
         m_world.get<MotionComponent>(new_id).max_vel = 0.5f;
@@ -1412,14 +1434,15 @@ EntityId Game::createSuicideEnemy(GameObjectSpec spec)
     };
     nav_comp.active = true;
 
-    m_world.insertComponent(new_id, time_comp, comb_comp, b_comp, s_comp, c_comp, m_comp, nav_comp);
+    m_world.insertComponent(new_id, time_comp, comb_comp, b_comp, s_comp, c_comp, m_comp, nav_comp, IntegrationComponent{});
 
     createShield(new_id, 10.f);
 
     return new_id;
 }
 
-EntityId Game::createBullet(GameObjectSpec spec)
+EntityId
+Game::createBullet(GameObjectSpec spec)
 {
     EntityId new_id = m_world.insertEntity();
     Entity &bullet = m_world.get(new_id);
@@ -1458,7 +1481,7 @@ EntityId Game::createBullet(GameObjectSpec spec)
     // m_comp.break_factor = 0.f;
     LifetimeComponent l_comp = {.life_time = 10.f};
 
-    m_world.insertComponent(new_id, s_comp, c_comp, l_comp);
+    m_world.insertComponent(new_id, s_comp, c_comp, l_comp, IntegrationComponent{});
 
     return new_id;
 }
@@ -1495,7 +1518,7 @@ EntityId Game::createRocket(GameObjectSpec spec)
     m_comp.max_vel = TILE_DIM * 10.f;
     LifetimeComponent l_comp = {.life_time = 10.f};
 
-    m_world.insertComponent(new_id, t_comp, s_comp, c_comp, m_comp, l_comp);
+    m_world.insertComponent(new_id, t_comp, s_comp, c_comp, m_comp, l_comp, IntegrationComponent{});
 
     return new_id;
 }
@@ -2345,7 +2368,7 @@ EntityId Game::createExplosionEffect(Vec2 pos, float radius, float duration)
 
     ParticleEffectData data{
         .id = new_id,
-        .particles = Particles{30},
+        .particles = Particles{69},
         .p_canvas = m_layers.getCanvasP("Bloom"),
     };
     int particles_id = m_particles.insert(data);
@@ -2370,11 +2393,12 @@ EntityId Game::createExplosionEffect(Vec2 pos, float radius, float duration)
         p.pos = pos + dir * utils::randf(0.f, radius / 3.f);
         float max_vel = radius * particle_slow_factor;
         p.vel = dir * utils::randf(max_vel / 2.f, max_vel);
-        p.scale = Vec2{TILE_DIM / 10.f};
+        float x = utils::randf(0.5f, 1.f);
+        p.scale = x * Vec2{TILE_DIM / 10.f};
         p.acc = Vec2{0.f};
         p.corner_radius = 0.5f;
         float red = utils::randf(1.f, 5.f);
-        float yellow = utils::randf(0.f, 0.5f);
+        float yellow = 1.f - 1.f * x;
         p.color = 3.f * Color(red, yellow, 0.1f, 1.f);
         return p;
     };

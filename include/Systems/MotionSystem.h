@@ -24,6 +24,16 @@ public:
 private:
 };
 
+class IntegrationSystem: public SystemI<IntegrationSystem, IntegrationComponent>
+{
+public:
+    void preUpdate(float dt, EntityArray &entities) {}
+    void update(float dt, EntityArray &entities){}
+    void postUpdate(float dt, EntityArray &entities);
+
+private:
+};
+
 class NavigationSystem : public SystemI<NavigationSystem, NavigationComponent>
 {
 public:

@@ -22,8 +22,8 @@ public:
     void update(float dt);
     void postUpdate(float dt);
 
-    EntityId insertEnqueue(EntityId parent_id = NULL_ENTITY);
-    EntityId insertEntity(EntityId parent_id = NULL_ENTITY);
+    EntityId insertEnqueue(EntityId parent_id = ROOT_ENTITY);
+    EntityId insertEntity(EntityId parent_id = ROOT_ENTITY);
     void eraseEnqueue(EntityId id);
     void erase(EntityId id);
 
@@ -68,6 +68,11 @@ public:
     {
         return std::get<CompsHolder<CompT>>(m_components);
     }
+    
+    bool contains(EntityId entity_id)
+    {
+        return m_entities.at(entity_id).parent != NULL_ENTITY;
+    }
 
     template <class CompT>
     bool contains(EntityId entity_id)
@@ -111,6 +116,7 @@ private:
         CompsHolder<LifetimeComponent>,
         CompsHolder<NavigationComponent>,
         CompsHolder<CombatComponent>,
+        CompsHolder<IntegrationComponent>,
         CompsHolder<BoidComponent>,
         CompsHolder<PhysicsComponent>>
         m_components;

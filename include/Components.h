@@ -66,6 +66,12 @@ struct ParentOffsetComponent
     bool is_absolute = false;
 };
 
+struct IntegrationComponent 
+{
+    inline static constexpr std::size_t COUNT = MAX_ENTITY_COUNT;
+
+};
+
 class Renderer;
 struct SpriteComponent
 {

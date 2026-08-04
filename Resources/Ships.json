@@ -47,7 +47,7 @@
         },
         "speedControl": 16.0,
         "breakFactor": 1.0,
-        "slowFactor": 1.0,
+        "slowFactor": 5.0,
         "boostJumpFactor": 1.2,
         "mass": 1.0,
         "size": 0.06,

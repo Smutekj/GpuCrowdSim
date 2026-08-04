@@ -169,6 +169,7 @@ public:
         NavigationSystem,
         BoidSystem,
         CombatSystem,
+        IntegrationSystem,
         TimedEventSystem>
         m_systems;
 
