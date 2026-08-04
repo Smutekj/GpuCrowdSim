@@ -27,6 +27,7 @@
 #include "MotionSystem.h"
 #include "MapRenderer.h"
 #include "MapGenerator.h"
+#include "MapCollisions.h"
 #include "Menu/Layout.h"
 #include "Inventory.h"
 

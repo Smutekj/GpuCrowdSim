@@ -9,7 +9,7 @@
 #include "Utils/Time.h"
 #include "Components.h"
 #include "PostBox.h"
-#include "MapGenerator.h"
+#include "MapCollisions.h"
 
 namespace collisions
 {
@@ -421,7 +421,7 @@ namespace collisions
         if (!callback)
         {
             //! let objects deal with collisions themselves by deafult
-            callback = [type_a, type_b](auto , auto , auto)
+            callback = [type_a, type_b](auto, auto, auto)
             {
                 // obj_a.onCollisionWith(obj_b, c_data);
                 // obj_b.onCollisionWith(obj_a, c_data);
@@ -717,7 +717,6 @@ namespace collisions
             Entity &entity = entities.at(it->entity_id);
             collideWithMap(g_map, entity.pos, entity.vel, entity.scale * 2.f, comp.on_wall_collision);
             assert(!std::isnan(entity.vel.x));
-
         }
     }
 

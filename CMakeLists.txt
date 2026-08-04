@@ -30,12 +30,6 @@ include(cmake/External.cmake)
 include(cmake/CompilerFlags.cmake)
 include(cmake/Config.cmake)
 
-if (CMAKE_SYSTEM_NAME STREQUAL "Android")
-    # Add the packages from the Android Game SDK
-    find_package(games-frame-pacing REQUIRED CONFIG)
-    find_package(games-performance-tuner REQUIRED CONFIG)
-    find_library(EGL_LIB EGL)
-endif ()
 
 add_subdirectory(${CMAKE_SOURCE_DIR}/Renderer)
 if (NOT CMAKE_SYSTEM_NAME  STREQUAL "Emscripten")
@@ -61,22 +55,13 @@ file(GLOB SRC_DESKTOP
         "src/Bindings/Desktop/DesktopBridge.cpp"
         "src/Net/Network.cpp"
 )
-file(GLOB SRC_ANDROID
-        "src/Bindings/Android/AndroidBridge.cpp"
-        "src/Net/Network.cpp"
-)
-
 file(GLOB SRC_WEB
         "src/Bindings/Web/WebBridge.cpp"
         "src/Net/NetworkWeb.cpp"
 )
 
 set(PROJECT_NAME main)
-if (CMAKE_SYSTEM_NAME STREQUAL "Android")
-    add_library(main SHARED ${SRC} ${SRC_ANDROID})
-    target_compile_definitions(${PROJECT_NAME} PRIVATE RESOURCES_DIR="")
-    target_compile_options(main PRIVATE -O3)
-elseif (${CMAKE_SYSTEM_NAME} MATCHES "Emscripten")
+if (${CMAKE_SYSTEM_NAME} MATCHES "Emscripten")
     add_executable(main ${SRC} ${SRC_WEB})
     target_compile_definitions(${PROJECT_NAME} PRIVATE RESOURCES_DIR="/Resources/")
 else ()
@@ -136,19 +121,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC
         $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/external/SDL2_net/include>
 )
 
-    #    target_include_directories(${PROJECT_NAME} PUBLIC "/home/smutekj/opt/g}
-if (CMAKE_SYSTEM_NAME STREQUAL "Android")
-    target_link_libraries(${PROJECT_NAME} PRIVATE
-            renderer
-            android
-            ${EGL_LIB}
-            games-frame-pacing::swappy_static
-            games-performance-tuner::tuningfork_static
-            CDT
-            log
-            SDL2_net
-            nlohmann_json::nlohmann_json)
-elseif(CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
+if(CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
     target_link_libraries(${PROJECT_NAME} PRIVATE
             renderer
             CDT

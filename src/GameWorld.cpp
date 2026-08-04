@@ -61,6 +61,7 @@ void GameWorld::postUpdate(float dt)
 EntityId GameWorld::insertEnqueue(EntityId parent_id)
 {
     assert(false);
+    return NULL_ENTITY;
 }
 void GameWorld::putOnFreeList(EntityId id)
 {
