@@ -138,7 +138,7 @@ struct AbilityUI
 
 class GameWorld;
 
-class PlayerShip : public Entity
+struct PlayerShip : public Entity
 {
 public:
     struct Spec : public GameObjectSpec
@@ -160,57 +160,21 @@ public:
         int money;
     };
 
-public:
     PlayerShip(const Spec &spec);
 
     void update(float dt);
     void draw(LayersHolder &target, Assets &assets);
     void onCreation();
-    void onCollisionWith(EntityId obj, CollisionData &c_data);
-
-    float getHp() const;
-    void changeHp(int change);
-    void setHp(int value);
-    float getHpRatio() const;
-
-    void addFuel(float value);
-    float getMaxFuel() const;
-    float getFuelRatio() const;
-
-    void onAccelerationDown();
-    void onAccelerationUp();
-    void onBreakDown();
-    void onBreakUp();
-    void onBoostDown();
-    void onBoostUp();
-    void onBoostToggle();
-    void onBoostDown2();
-
-    float getBoostCooldownFraction() const;
 
     void updateFromLevels(const PlayerState &state);
-
-private:
-    void speedBoost(float speed_change, float duration = -1);
-    void updateBoost(float dt);
-
     void createAbilities(const PlayerState &state, const ActualShip &ship);
 
-public:
-    utils::Vector2f m_impulse_vel = {0, 0};
-
-    bool m_playing = true;
 
     float m_steering = 1.f;
     float m_acc_sensitivity = 1.f;
 
-    float m_slow_factor = 0.5;
-    float m_max_thrust_speed = 150;
-    float m_break_factor = 1.f;
-    float m_turn_speed_couple_factor = 0.f;
-    float m_impulse_decay_factor = 40.f;
-    float m_shock_slowdown_factor = 0.5f;
-
+    float m_max_thrust_speed;
+    float m_slow_factor;
     bool m_breaking = false;
     bool m_accelerating = false;
     bool m_is_turning_left = false;
@@ -248,8 +212,6 @@ public:
 private:
     std::shared_ptr<Particles> m_particles_left;
     std::shared_ptr<Particles> m_particles_right;
-
-    int m_shield_id = -1;
 
     std::function<Particle(utils::Vector2f)> m_boost_emitter;
     std::function<Particle(utils::Vector2f)> m_basic_emitter;

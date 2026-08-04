@@ -85,6 +85,7 @@ public:
     EntityId createShield(EntityId parent, float duration);
     EntityId createMagnetTower(GameObjectSpec spec);
     EntityId createEnemy(GameObjectSpec spec);
+    EntityId createHook(GameObjectSpec spec);
     EntityId createSuicideEnemy(GameObjectSpec spec);
     EntityId createBullet(GameObjectSpec spec);
     EntityId createRocket(GameObjectSpec spec);
@@ -137,6 +138,14 @@ public:
 
     bool m_building = false;
     bool m_mining = true;
+    bool m_shooting_hook = false;
+    bool m_pulling_hook = false;
+    bool m_hook_hit = false;
+    float m_hook_speed = TILE_DIM * 24.f;
+    float m_hook_range = TILE_DIM * 10.f;
+    Vec2 m_hook_target;
+    Vec2 m_hook_vel;
+    Vec2 m_hook_pos;
     bool m_player_shooting = false;
     bool m_player_holds_left_shift = false;
     TileCoord m_mined_tile_coord;
@@ -1156,4 +1165,6 @@ public:
         Renderer* p_canvas = nullptr;
     };
     utils::ArrayList<ParticleEffectData, int, 300> m_particles;
+    
+    
 };

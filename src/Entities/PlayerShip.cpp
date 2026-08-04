@@ -49,12 +49,10 @@ void PlayerShip::createAbilities(const PlayerState &state, const ActualShip &shi
                      {
                          if (ab.state == State::Ready)
                          {
-                             onBoostDown2();
                              ab.state = State::On;
                          }
                          else if (ab.state == State::On)
                          {
-                             onBoostUp();
                              ab.state = State::Ready;
                          }
                          return true;
@@ -92,7 +90,6 @@ void PlayerShip::createAbilities(const PlayerState &state, const ActualShip &shi
                              {
                                  if (ab.state == State::Ready)
                                  {
-                                     onBreakDown();
                                      ab.state = State::Toggled;
                                  }
                                  return true;
@@ -102,7 +99,6 @@ void PlayerShip::createAbilities(const PlayerState &state, const ActualShip &shi
     {
         if (state == State::Toggled)
         {
-            onBreakUp();
             state = State::Ready;
         }
     };
@@ -134,15 +130,9 @@ void PlayerShip::updateFromLevels(const PlayerState &state)
     m_mass = ship.mass;
     scale = {ship.size / 2.f};
     m_slow_factor = ship.slowFactor;
-    m_break_factor = ship.breakFactor;
     m_ship_sprite_id = ship.ship_sprite_id;
 
     m_max_health = ship.health;
-    // if (m_world->m_systems.has<HealthComponent>(getId()))
-    // {
-    //     m_world->m_systems.get<HealthComponent>(getId()).hp = m_max_health;
-    //     m_world->m_systems.get<HealthComponent>(getId()).max_hp = m_max_health;
-    // }
 
     LOGD("Slow Factor %f Speed control %f", m_slow_factor, m_steering);
     LOGD("Angle Vel %f, turn control: %f", m_max_angle_vel, m_angle_vel_decay);
@@ -180,7 +170,6 @@ PlayerShip::PlayerShip(const Spec &spec)
       m_fuel_consumption(spec.fuel_consumption),
       m_max_health(spec.max_hp),
       m_max_thrust_speed(100),
-      m_break_factor(spec.break_factor),
       m_angle_vel_decay(spec.angle_control),
       m_steering(spec.control),
       m_slow_factor(spec.slow_factor)
@@ -190,81 +179,16 @@ PlayerShip::PlayerShip(const Spec &spec)
 
 void PlayerShip::update(float dt)
 {
-    bool is_boosting = m_boost_state == BoosterState::Boosting;
-    m_fuel = std::max(m_fuel - m_accelerating * (1 * is_boosting + 1) * m_fuel_consumption * dt, 0.001f);
 
     for (auto &ability_data : m_abilities)
     {
         ability_data.ability.update(dt);
     }
 
-    vel += is_boosting * m_boost_thrust_force * orient * dt;
-
-    float turn_dir = m_is_turning_right - m_is_turning_left;
-
-    float slow_factor = m_slow_factor + m_break_factor * m_breaking;
-
-    float thruster_force = m_max_thrust_speed * slow_factor * (m_accelerating || m_strafing_left || m_strafing_right);
-    thruster_force -= m_breaking * (thruster_force);
-    thruster_force *= m_playing;
-
-    m_impulse_vel += acc * dt;
-
-    bool is_turning = m_is_turning_left != m_is_turning_right;
-
-    float strafe_dir = m_strafing_left - m_strafing_right;
-
-    float current_speed = utils::norm(vel);
-    Vec2 dir = vel;
-    dir /= current_speed + 0.00001;
-    float angle = utils::dir2angle(orient);
-    constexpr auto pi = std::numbers::pi_v<float>;
-    Vec2 target_dir = utils::angle2dir(angle + strafe_dir * (pi/2.f- pi/4.f* m_accelerating));
-    Vec2 target_vel = (thruster_force / slow_factor) * target_dir;
-    Vec2 dir_change = (target_dir - dir);
-
-    Vec2 vel_in_dir = target_dir * utils::norm(vel);
-    Vec2 vel_out_dir = vel - vel_in_dir;
-    Vec2 turning = -(vel_out_dir)*slow_factor * m_steering;
-
-    Vec2 drag = -vel_in_dir * slow_factor;
-    Vec2 thrust = thruster_force * target_dir;
-
-    acc = (turning + thrust) + drag;
-
-    Vec2 perp_dir = {-target_dir.y, target_dir.x};
-    // if (m_strafing_right)
-    // {
-    //     thruster_force = m_max_thrust_speed * slow_factor;
-    //     m_acc -= perp_dir * thruster_force;
-    // }
-    // if (m_strafing_left)
-    // {
-    //     thruster_force = m_max_thrust_speed * slow_factor;
-    //     m_acc += perp_dir * thruster_force;
-    // }
-    vel += acc * dt + m_impulse_vel;
-    m_impulse_vel -= m_impulse_vel * m_impulse_decay_factor * dt;
-
-    float turn_moment = m_max_angle_vel * m_angle_vel_decay;
-    m_angle_vel += (-turn_dir * turn_moment - m_angle_vel_decay * m_angle_vel - turn_dir * utils::norm(vel_out_dir) * m_turn_speed_couple_factor) * dt;
-    orient = utils::rotate(orient, utils::radians(m_angle_vel) * dt); // physics turning
-
-    acc = {0.f};
-
-    m_particles_left->setSpawnPos(pos - scale.x / 2. * utils::angle2dir(angle + utils::radians(40)));
+    m_particles_left->setSpawnPos(pos - scale.x / 2. * utils::rotate(orient, utils::radians(40)));
     m_particles_left->update(dt);
-    m_particles_right->setSpawnPos(pos - scale.x / 2. * utils::angle2dir(angle - utils::radians(40)));
+    m_particles_right->setSpawnPos(pos - scale.x / 2. * utils::rotate(orient, utils::radians(-40)));
     m_particles_right->update(dt);
-
-    if (m_fuel <= 0.0015f && m_playing)
-    {
-        // m_world->p_messenger->send(PlayerNoFuelEvent{});
-    }
-}
-
-void PlayerShip::onCollisionWith(EntityId obj, CollisionData &c_data)
-{
 }
 
 void PlayerShip::draw(LayersHolder &layers, Assets &assets)
@@ -293,52 +217,11 @@ void PlayerShip::draw(LayersHolder &layers, Assets &assets)
         m_particles_left->setUpdater(m_basic_updater);
         m_particles_right->setUpdater(m_basic_updater);
     }
-    if (m_playing && (m_accelerating || m_strafing_left || m_strafing_right))
+    if (m_accelerating || m_strafing_left || m_strafing_right)
     {
         m_particles_left->draw(shiny_target);
         m_particles_right->draw(shiny_target);
     }
-}
-
-void PlayerShip::onAccelerationDown()
-{
-}
-
-void PlayerShip::onAccelerationUp()
-{
-}
-
-void PlayerShip::onBreakDown()
-{
-    m_breaking = true;
-}
-
-void PlayerShip::onBreakUp()
-{
-    m_breaking = false;
-}
-
-void PlayerShip::onBoostDown2()
-{
-    vel += (m_max_thrust_speed * m_boost_jump_factor) * orient;
-    m_boost_state = BoosterState::Boosting;
-}
-
-void PlayerShip::onBoostToggle()
-{
-    if (m_boost_state == BoosterState::Boosting)
-    {
-        onBoostUp();
-    }
-    else
-    {
-        onBoostDown2();
-    }
-}
-
-void PlayerShip::onBoostUp()
-{
-    m_boost_state = BoosterState::Ready;
 }
 
 void PlayerShip::onCreation()
@@ -421,64 +304,3 @@ void PlayerShip::onCreation()
     m_particles_right->setUpdater(m_basic_updater);
 }
 
-float PlayerShip::getBoostCooldownFraction() const
-{
-    return 1.f; // std::clamp(m_boost_time, 0.f, m_boost_cooldown) / m_boost_cooldown;
-}
-
-void PlayerShip::updateBoost(float dt)
-{
-}
-
-void PlayerShip::changeHp(int change)
-{
-    // m_world->m_systems.get<HealthComponent>(getId()).hp += change;
-    // m_world->p_messenger->send(HealthChangedEvent{
-    //     .entity_id = getId(),
-    //     .old_hp = getHp() - change,
-    //     .new_hp = getHp(),
-    // });
-}
-
-void PlayerShip::setHp(int value)
-{
-    // m_world->m_systems.get<HealthComponent>(getId()).hp = value;
-}
-
-float PlayerShip::getHp() const
-{
-    // if (m_world->m_systems.has<HealthComponent>(getId()))
-    // {
-    //     return m_world->m_systems.get<HealthComponent>(getId()).hp;
-    // }
-    return 0.;
-}
-
-float PlayerShip::getHpRatio() const
-{
-    // if (m_world->m_systems.has<HealthComponent>(getId()))
-    // {
-    //     auto &comp = m_world->m_systems.get<HealthComponent>(getId());
-    //     return comp.hp / comp.max_hp;
-    // }
-    return m_health / m_max_health;
-}
-
-float PlayerShip::getFuelRatio() const
-{
-    return m_fuel / m_max_fuel;
-}
-
-void PlayerShip::addFuel(float value)
-{
-    m_fuel += value;
-    m_fuel = std::min(m_fuel, m_max_fuel);
-
-    // m_world->p_messenger->send(FuelChangedEvent{
-    //     .new_ratio = m_fuel / m_max_fuel});
-}
-
-float PlayerShip::getMaxFuel() const
-{
-    return m_max_fuel;
-}

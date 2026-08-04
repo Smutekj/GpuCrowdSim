@@ -58,7 +58,7 @@ void SettingsScreen::draw(Renderer &window)
 
     m_layers.clearAllLayers();
     m_layers.setView(window.m_view);
-    ui::DrawParams params = {m_layers, m_assets, win_size, {0, 0}};
+    ui::DrawParams params = {m_layers, m_window, m_assets, win_size, {0, 0}};
     m_ui.draw(params);
     m_layers.drawInto(window);
 

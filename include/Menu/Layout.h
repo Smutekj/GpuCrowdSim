@@ -310,6 +310,7 @@ namespace ui
     struct DrawParams
     {
         LayersHolder &layers;
+        Renderer &canvas;
         Assets &assets;
         utils::Vector2f win_size;
         utils::Vector2f win_pos;

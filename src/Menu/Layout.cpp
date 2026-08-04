@@ -415,7 +415,7 @@ namespace ui
         if (element.scrollable)
         {
             //! flush everything in pipeline to prevent scrollable from cutting it off
-            params.layers.drawInto(window);
+            window.drawAll();
         }
 
         if (element.draw && window.m_view.intersects(element.getBoundingBox()))

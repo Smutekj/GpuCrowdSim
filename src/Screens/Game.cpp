@@ -141,6 +141,7 @@ Game::Game(Renderer &window,
     m_player_id = m_world.insertEntity();
     m_world.insertComponent(m_player_id, c_comp, h_comp, p_comp);
 }
+
 Game::~Game()
 {
     devui::deinit();
@@ -497,7 +498,20 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_q)
         {
-            m_player.m_strafing_left = true;
+            if (!m_shooting_hook)
+            {
+                m_shooting_hook = true;
+                m_hook_vel = (mouse_pos - m_player.pos);
+                m_hook_vel *= m_hook_speed / utils::norm(m_hook_vel);
+                m_hook_pos = m_player.pos;
+                m_hook_target = m_hook_pos + m_hook_vel / m_hook_speed * m_hook_range;
+                RayCastResultTile cast = rayCastMap(g_map, m_hook_pos, m_hook_vel, m_hook_range);
+                m_hook_hit = cast.tile != TileType::None;
+                if (cast.tile != TileType::None)
+                {
+                    m_hook_target = cast.pos;
+                }
+            }
         }
         if (key_sym == SDLK_e)
         {
@@ -694,6 +708,32 @@ void Game::update(float dt)
             }
         }
     }
+    if (m_shooting_hook && !m_pulling_hook)
+    {
+        m_hook_pos += m_hook_vel * dt;
+        bool at_target = utils::dist(m_hook_target, m_hook_pos) < TILE_DIM / 2.f;
+        if (at_target)
+        {
+            if (m_hook_hit)
+            {
+                m_pulling_hook = true;
+            }
+            else
+            {
+                m_shooting_hook = false;
+                m_pulling_hook = false;
+            }
+        }
+    }
+    if (m_pulling_hook)
+    {
+        m_player.pos += m_hook_vel * dt;
+        if (utils::dist(m_player.pos, m_hook_pos) < TILE_DIM / 2.f)
+        {
+            m_pulling_hook = false;
+            m_shooting_hook = false;
+        }
+    }
 
     TimeType tic = utils::timeNow();
     s_frame_time = getDt(tic, s_last_tic);
@@ -737,9 +777,16 @@ void Game::update(float dt)
 
     // m_player.update(dt);
     m_player.vel = m_player.m_max_thrust_speed * Vec2{m_right_move - m_left_move, m_up_move - m_down_move};
+    if (m_pulling_hook)
+    {
+        m_player.vel = {0.f};
+    }
     // m_player.vel = m_player.m_max_thrust_speed * (m_up_move - m_down_move) * (m_player.orient);
     utils::truncate(m_player.vel, m_player.m_max_thrust_speed * 0.8);
-    collideWithMap(g_map, m_player.pos, m_player.vel, m_player.scale * 2.f);
+    collideWithMap(g_map, m_player.pos, m_player.vel, m_player.scale * 2.f, [this](Tile &tile)
+                   {
+        m_pulling_hook = false;
+        m_shooting_hook = false; });
     m_player.pos += m_player.vel * dt;
     m_world.get(m_player_id).pos = m_player.pos;
     m_world.get(m_player_id).vel = m_player.vel;
@@ -926,7 +973,13 @@ void Game::draw(Renderer &window)
     RayCastResultTile cast = rayCastMap(g_map, m_player.pos, mouse_pos - m_player.pos, 1.f);
     if (cast.tile != TileType::None && m_mining)
     {
-        m_layers.getCanvas("UnitTop").drawLineBatched(m_player.pos, cast.pos, TILE_DIM / 20.f, Color{0, 1, 0, 1});
+        // m_layers.getCanvas("UnitTop").drawLineBatched(m_player.pos, cast.pos, TILE_DIM / 20.f, Color{0, 1, 0, 1});
+    }
+
+    if (m_shooting_hook)
+    {
+        m_layers.getCanvas("UnitTop").drawLineBatched(m_player.pos, m_hook_pos, TILE_DIM / 10.f, Color{0.3, 0.3, 0.3, 1});
+        m_layers.getCanvas("UnitTop").drawCricleBatched(m_hook_pos, TILE_DIM / 4.f, Color{1., 1.0, 1.0, 1});
     }
 
     if (tileAt(mouse_pos).type != TileType::None)
@@ -951,91 +1004,57 @@ void Game::draw(Renderer &window)
         }
     }
 
-    //! draw water grid with numbers showing values
-    BlurredRect rect;
-    rect.fill_color = Color{0, 0, 1, 1};
-    rect.scale = TILE_DIM / 2.f;
-    rect.corner_radius = 0.f;
-    Text number_text(m_assets.fonts.at("Moonhouse").get(), "0");
-    number_text.m_color = {255, 0, 0, 255};
-    // for (WaterId id = 1; id <= m_max_watertiles; ++id)
-    // {
-    //     WaterTile &tile = m_water_tiles.at(id);
-    //     if (!tile.is_active)
-    //     {
-    //         continue;
-    //     }
-    //     rect.fill_color.g = (tile.value / (float)m_max_water_value);
-    //     rect.pos = Vec2{tile.tile_coord} * TILE_DIM + Vec2{TILE_DIM / 2.f} - WORLD_CENTER;
-    //     rect.fill_color.r = tile.is_surface ? 1 : 0;
-    //     m_layers.getCanvas("UnitTop").drawBatched(rect, "roundedRect");
-
-    //     number_text.setText(std::to_string((int)(tile.value * 100)));
-    //     Rectf bb = number_text.getBoundingBox();
-    //     number_text.setScale(rect.scale.x / bb.width, rect.scale.x / bb.width);
-    //     number_text.centerAround(rect.pos);
-    //     number_text.m_depth = 1.f;
-    //     Color inverse_color = Color{1 - rect.fill_color.r, 1 - rect.fill_color.g, -1 - rect.fill_color.b, 1.};
-    //     number_text.m_color = ColorByte{inverse_color};
-    //     m_layers.getCanvas("UnitTop").drawText2(number_text);
-    //     number_text.setScale(1., 1.);
-
-    //     if (utils::norm(tile.vel) > 0.f)
-    //     {
-    //         m_layers.getCanvas("UnitTop").drawLineBatched(rect.pos,
-    //                                                       rect.pos + TILE_DIM * 0.75 * tile.vel / utils::norm(tile.vel),
-    //                                                       TILE_DIM / 20.f,
-    //                                                       Color{0, 1, 0, 1});
-    //     }
-    // }
-
     m_layers.drawInto(m_window);
 
-    m_water_canvas->m_blend_factors = {
-        BlendFactor::One,
-        BlendFactor::One,
-        BlendFactor::One,
-        BlendFactor::One,
-    };
-
-    m_water_canvas->clear(Color{0, 0, 0, 0});
-    m_water_canvas->m_view = m_camera.getView();
-    m_water_canvas->getShader("waterEffect").setUniform("u_radius_perturbation", m_radius_perturbation);
-    m_water_canvas->getShader("waterEffect").setUniform("u_radius_size_factor", m_radius_size_factor);
-    m_water_canvas->getShader("waterEffect").setUniform("u_radius_time_factor", m_radius_time_factor);
-    m_water_canvas->getShader("waterEffect").setUniform("u_threshold_value", m_threshold_value);
-    m_water_canvas->getShader("waterEffect").setUniform("u_threshold_perturbation", m_threshold_perturbation);
-    m_water_canvas->getShader("waterEffect").setUniform("u_threshold_size_factor", m_threshold_size_factor);
-    m_water_canvas->getShader("waterEffect").setUniform("u_threshold_time_factor", m_threshold_time_factor);
-    m_water_canvas->getShader("waterEffectGPU").setUniform("u_radius_perturbation", m_radius_perturbation);
-    m_water_canvas->getShader("waterEffectGPU").setUniform("u_radius_size_factor", m_radius_size_factor);
-    m_water_canvas->getShader("waterEffectGPU").setUniform("u_radius_time_factor", m_radius_time_factor);
-    m_water_canvas->getShader("waterEffectGPU").setUniform("u_threshold_value", m_threshold_value);
-    m_water_canvas->getShader("waterEffectGPU").setUniform("u_threshold_perturbation", m_threshold_perturbation);
-    m_water_canvas->getShader("waterEffectGPU").setUniform("u_threshold_size_factor", m_threshold_size_factor);
-    m_water_canvas->getShader("waterEffectGPU").setUniform("u_threshold_time_factor", m_threshold_time_factor);
-    m_water_shader->setUniform("u_water_range", m_water_range);
-
-    for (auto p_it = begin(m_water_particles); p_it != begin(m_water_particles) + m_particles_count; ++p_it)
+    if (m_simulate_water)
     {
+        m_water_canvas->m_blend_factors = {
+            BlendFactor::One,
+            BlendFactor::One,
+            BlendFactor::One,
+            BlendFactor::One,
+        };
+
+        m_water_canvas->clear(Color{0, 0, 0, 0});
+        m_water_canvas->m_view = m_camera.getView();
+        m_water_canvas->getShader("waterEffect").setUniform("u_radius_perturbation", m_radius_perturbation);
+        m_water_canvas->getShader("waterEffect").setUniform("u_radius_size_factor", m_radius_size_factor);
+        m_water_canvas->getShader("waterEffect").setUniform("u_radius_time_factor", m_radius_time_factor);
+        m_water_canvas->getShader("waterEffect").setUniform("u_threshold_value", m_threshold_value);
+        m_water_canvas->getShader("waterEffect").setUniform("u_threshold_perturbation", m_threshold_perturbation);
+        m_water_canvas->getShader("waterEffect").setUniform("u_threshold_size_factor", m_threshold_size_factor);
+        m_water_canvas->getShader("waterEffect").setUniform("u_threshold_time_factor", m_threshold_time_factor);
+        m_water_canvas->getShader("waterEffectGPU").setUniform("u_radius_perturbation", m_radius_perturbation);
+        m_water_canvas->getShader("waterEffectGPU").setUniform("u_radius_size_factor", m_radius_size_factor);
+        m_water_canvas->getShader("waterEffectGPU").setUniform("u_radius_time_factor", m_radius_time_factor);
+        m_water_canvas->getShader("waterEffectGPU").setUniform("u_threshold_value", m_threshold_value);
+        m_water_canvas->getShader("waterEffectGPU").setUniform("u_threshold_perturbation", m_threshold_perturbation);
+        m_water_canvas->getShader("waterEffectGPU").setUniform("u_threshold_size_factor", m_threshold_size_factor);
+        m_water_canvas->getShader("waterEffectGPU").setUniform("u_threshold_time_factor", m_threshold_time_factor);
+        m_water_shader->setUniform("u_water_range", m_water_range);
+
+        BlurredRect rect;
         rect.corner_radius = 0.5;
-        rect.fill_color = {0, 1, 1, 1};
-        rect.blur = std::distance(p_it, begin(m_water_particles));
-        rect.pos = p_it->pos;
-        rect.scale = Vec2{p_it->size * m_render_particle_size_factor};
-        m_water_canvas->drawBatched(rect, m_cpu_particle_update ? "waterEffect" : "waterEffectGPU");
+        for (auto p_it = begin(m_water_particles); p_it != begin(m_water_particles) + m_particles_count; ++p_it)
+        {
+            rect.fill_color = {0, 1, 1, 1};
+            rect.blur = std::distance(p_it, begin(m_water_particles));
+            rect.pos = p_it->pos;
+            rect.scale = Vec2{p_it->size * m_render_particle_size_factor};
+            m_water_canvas->drawBatched(rect, m_cpu_particle_update ? "waterEffect" : "waterEffectGPU");
+        }
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, s_particle_in_ssbo);
+        // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, m_particles_count * sizeof(WaterParticle), m_water_particles.data());
+        m_water_canvas->drawAll();
+        BlendParams params = {
+            BlendFactor::SrcAlpha,
+            BlendFactor::OneMinusSrcAlpha,
+            BlendFactor::SrcAlpha,
+            BlendFactor::OneMinusSrcAlpha,
+        };
+        setBlendParams(params);
+        m_screen_sprite.draw(m_window.getTarget(), *m_water_shader, m_water_buffer->getTexture());
     }
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, s_particle_in_ssbo);
-    // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, m_particles_count * sizeof(WaterParticle), m_water_particles.data());
-    m_water_canvas->drawAll();
-    BlendParams params = {
-        BlendFactor::SrcAlpha,
-        BlendFactor::OneMinusSrcAlpha,
-        BlendFactor::SrcAlpha,
-        BlendFactor::OneMinusSrcAlpha,
-    };
-    setBlendParams(params);
-    m_screen_sprite.draw(m_window.getTarget(), *m_water_shader, m_water_buffer->getTexture());
 
     if (m_render_lights)
     {
@@ -1060,11 +1079,11 @@ void Game::draw(Renderer &window)
     devui::draw(m_window.getTargetSize(), *this);
 
     auto tic_ui = utils::timeNow();
-    drawUI();
-    window.drawAll();
+    // drawUI();
+    // window.drawAll();
     m_window.m_view = old_view;
 
-    // drawGameUI();
+    drawGameUI();
 
     s_frame_id++;
     if (s_frame_id % 300 == 0)
@@ -1739,7 +1758,7 @@ static void drawItem(const ui::UIElement &element, ui::DrawParams &params)
     rect.fill_color = element.mouse_hovered ? Color{0, 0.5, 0, 0.7} : Color{0.5, 0.5, 0.5, 0.3};
     rect.corner_radius = 0.2;
     rect.depth = params.depth;
-    params.layers.getCanvas("Unit").drawBatched(rect, "roundedRect");
+    params.canvas.drawBatched(rect, "roundedRect");
 
     if (!element.content)
     {
@@ -1760,6 +1779,17 @@ static void drawItem(const ui::UIElement &element, ui::DrawParams &params)
     icon.setPosition(rect.pos);
     icon.setScale(rect.scale);
     params.layers.getCanvas("Unit").drawSprite(icon);
+}
+
+static void drawBackground(const ui::UIElement &element, ui::DrawParams &params)
+{
+    BlurredRect rect;
+    rect.pos = element.getCenter();
+    rect.scale = element.getContentSize() / 2.f;
+    rect.fill_color = Color{0.3, 0.3, 0.3, 1.};
+    rect.corner_radius = 0.1;
+    rect.depth = params.depth;
+    params.canvas.drawBatched(rect, "roundedRect");
 }
 
 static void drawArrow(const ui::UIElement &element, ui::DrawParams &params)
@@ -1952,17 +1982,7 @@ void Game::initializeInventory()
     inventory.layout.direction = ui::LayoutDirection::Column;
     inventory.layout.arrangement = ui::Arrangement::Center;
     inventory.padding = {ITEM_SIZE};
-    auto draw_background = [](const ui::UIElement &element, ui::DrawParams &params)
-    {
-        BlurredRect rect;
-        rect.pos = element.getCenter();
-        rect.scale = element.getContentSize() / 2.f;
-        rect.fill_color = Color{0.3, 0.3, 0.3, 1.};
-        rect.corner_radius = 0.1;
-        rect.depth = params.depth;
-        params.layers.getCanvas("Unit").drawBatched(rect, "roundedRect");
-    };
-    inventory.draw = draw_background;
+    inventory.draw = drawBackground;
 
     header.size_strategy_x = inventory.size_strategy_x;
     header.size_strategy_y = 160.f;
@@ -2051,9 +2071,9 @@ void Game::drawGameUI()
     m_window.m_view = m_window.getDefaultView();
     m_layers.getCanvas("Unit").m_view = m_window.getDefaultView();
 
-    m_layers.clearAllLayers();
-    ui::DrawParams params = {.layers = m_layers, .assets = m_assets, .win_size = m_window.getTargetSize()};
+    ui::DrawParams params = {.layers = m_layers, .canvas = m_window, .assets = m_assets, .win_size = m_window.getTargetSize()};
     m_ui.drawRecursion(m_window, params);
+    m_window.drawAll();
 
     auto draw_inventory = [=, this](Inventory &inventory)
     {
@@ -2092,8 +2112,8 @@ void Game::drawGameUI()
                 icon.setPosition(item_pos);
                 icon.setScale(item_size / 2.f);
                 icon.depth = 1000.f;
-                m_layers.getCanvas("Unit").drawBatched(rect, "roundedRect");
-                m_layers.getCanvas("Unit").drawSprite(icon);
+                m_window.drawBatched(rect, "roundedRect");
+                m_window.drawSprite(icon);
             }
             else
             {
@@ -2102,7 +2122,7 @@ void Game::drawGameUI()
                 icon.setPosition(item_pos);
                 icon.setScale(item_size / 2.f);
                 icon.depth = 1000.f;
-                m_layers.getCanvas("Unit").drawSprite(icon);
+                m_window.drawSprite(icon);
                 if ((entry.traits & ItemTrait::STACKABLE) != 0)
                 {
                     Text count{m_assets.fonts.at("Moonhouse").get(), std::to_string(item.amount)};
@@ -2110,7 +2130,7 @@ void Game::drawGameUI()
                     count.m_color = {255, 255, 255, 255};
                     count.m_edge_color = {0, 0, 0, 255};
                     count.m_depth = icon.depth + 1.f;
-                    m_layers.getCanvas("Unit").drawText2(count);
+                    m_window.drawText2(count);
                 }
             }
         };
@@ -2118,7 +2138,7 @@ void Game::drawGameUI()
         inventory.items.forEach(draw_inventory_item);
     };
     g_inventories.forEach(draw_inventory);
-    m_layers.drawInto(m_window);
+    m_window.drawAll();
     // m_ui.drawBoundingBoxes(m_window);
     m_window.m_view = old_view;
 }
@@ -2193,17 +2213,7 @@ EntityId Game::createStorage(TileCoord tile_coord, int rows, int cols)
     inventory.layout.direction = ui::LayoutDirection::Column;
     inventory.layout.arrangement = ui::Arrangement::Center;
     inventory.padding = {ITEM_SIZE};
-    auto draw_background = [](const ui::UIElement &element, ui::DrawParams &params)
-    {
-        BlurredRect rect;
-        rect.pos = element.getCenter();
-        rect.scale = element.getContentSize() / 2.f;
-        rect.fill_color = Color{0.3, 0.3, 0.3, 1.};
-        rect.corner_radius = 0.1;
-        rect.depth = params.depth;
-        params.layers.getCanvas("Unit").drawBatched(rect, "roundedRect");
-    };
-    inventory.draw = draw_background;
+    inventory.draw = drawBackground;
 
     header.size_strategy_x = inventory.size_strategy_x;
     header.size_strategy_y = 160.f;
@@ -2248,17 +2258,7 @@ void Game::initializeAbilityBar()
     bar.layout.direction = ui::LayoutDirection::Column;
     bar.layout.arrangement = ui::Arrangement::Center;
     bar.padding = {ITEM_SIZE * 0.5, ITEM_SIZE * 0.15};
-    auto draw_background = [](const ui::UIElement &element, ui::DrawParams &params)
-    {
-        BlurredRect rect;
-        rect.pos = element.getCenter();
-        rect.scale = element.getContentSize() / 2.f;
-        rect.fill_color = Color{0.3, 0.3, 0.3, 1.};
-        rect.corner_radius = 0.1;
-        rect.depth = params.depth;
-        params.layers.getCanvas("Unit").drawBatched(rect, "roundedRect");
-    };
-    bar.draw = draw_background;
+    bar.draw = drawBackground;
 
     items_grid.size_strategy_x = BAR_WIDTH;
     items_grid.size_strategy_y = ITEM_SIZE;
@@ -2369,7 +2369,7 @@ EntityId Game::createExplosionEffect(Vec2 pos, float radius, float duration)
         Vec2 dir = utils::angle2dir(utils::randf(0, 2.f * std::numbers::pi_v<float>));
         p.pos = pos + dir * utils::randf(0.f, radius / 3.f);
         float max_vel = radius * particle_slow_factor;
-        p.vel = dir * utils::randf(max_vel /2.f, max_vel);
+        p.vel = dir * utils::randf(max_vel / 2.f, max_vel);
         p.scale = Vec2{TILE_DIM / 10.f};
         p.acc = Vec2{0.f};
         p.corner_radius = 0.5f;
@@ -2390,5 +2390,17 @@ EntityId Game::createExplosionEffect(Vec2 pos, float radius, float duration)
                                     m_particles.erase(particles_id);
                                 }};
     m_world.insertComponent(new_id, l_comp);
+    return new_id;
+}
+
+EntityId Game::createHook(GameObjectSpec spec)
+{
+    EntityId new_id = m_world.insertEntity();
+    Entity &effect = m_world.get(new_id);
+
+    effect.pos = spec.pos;
+    effect.vel = spec.vel;
+
+    // RectComponent r_comp;
     return new_id;
 }
