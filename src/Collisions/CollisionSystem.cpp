@@ -184,8 +184,13 @@ namespace collisions
         {
             assert(i1 != i2); //! no self collisions and evaluate each collision once
 
-            auto &obj1 = entities.at(i1);
-            auto &obj2 = entities.at(i2);
+            Entity &obj1 = entities.at(i1);
+            Entity &obj2 = entities.at(i2);
+            if (obj1.parent == i2 || obj2.parent == i1)
+            {
+                //! no parent/children collisions?
+                continue;
+            }
 
             CollisionComponent &comp1 = m_components.get(i1);
             CollisionComponent &comp2 = m_components.get(i2);
@@ -224,7 +229,8 @@ namespace collisions
         }
     }
 
-    std::vector<CollisionComponent *> CollisionSystem::findIntersections(std::vector<ResolverType> types, ConvexPolygon collision_body)
+    std::vector<CollisionComponent *> CollisionSystem::findIntersections(std::vector<ResolverType> types,
+                                                                         const ConvexPolygon &collision_body)
     {
         std::vector<CollisionComponent *> collision_ids;
 
@@ -253,7 +259,8 @@ namespace collisions
         }
         return collision_ids;
     }
-    std::vector<int> CollisionSystem::findIntersectionsEntities(std::vector<ResolverType> types, ConvexPolygon collision_body)
+    std::vector<int> CollisionSystem::findIntersectionsEntities(std::vector<ResolverType> types,
+                                                                const ConvexPolygon &collision_body)
     {
         std::vector<int> collision_ids;
 
@@ -261,7 +268,6 @@ namespace collisions
         for (ResolverType type : types)
         {
             auto nearest_inds = m_resolver_trees.at((int)type).findIntersectingLeaves(collision_body.getBoundingRect());
-            auto points = collision_body.getVertsInWorld();
 
             for (auto ind : nearest_inds)
             {

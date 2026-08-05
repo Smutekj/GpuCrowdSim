@@ -29,7 +29,7 @@ class ConvexPolygon : public CollisionShape
 {
 public:
     explicit ConvexPolygon(std::size_t vert_count = 4);
-    explicit ConvexPolygon(std::initializer_list<utils::Vector2f> verts);
+    ConvexPolygon(std::size_t vert_count, std::initializer_list<utils::Vector2f> verts);
 
     utils::Vector2f support(utils::Vector2f dir) const override;
     utils::Vector2f getCenter() const;

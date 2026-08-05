@@ -12,7 +12,7 @@ CollisionComponent::CollisionComponent(ResolverType type, std::size_t vert_count
 }
 
 CollisionComponent::CollisionComponent(ResolverType type, std::initializer_list<utils::Vector2f> verts)
-    : shape(verts),
+    : shape(verts.size(), verts),
       resolver(type)
 {
 }

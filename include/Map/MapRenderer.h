@@ -22,6 +22,7 @@ namespace render
    };
 
    void init(Assets &assets, int width, int height);
+   void initParticles(Assets &assets);
    void deinit();
 
    void clearLight(Color color);

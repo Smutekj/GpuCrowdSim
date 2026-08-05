@@ -32,6 +32,8 @@ static GLuint s_particle_out_ssbo;
 static bool s_grabbed_ability = false;
 static ItemLocationId s_grabbed_item_location = {NULL_INVENTORY, NULL_ITEM};
 
+void initBones(int count = 6);
+
 using namespace utils;
 Game::Game(Renderer &window,
            KeyBindings &bindings,
@@ -75,6 +77,7 @@ Game::Game(Renderer &window,
     utils::seed(seed);
 
     initializeLayers();
+    initBones();
     registerSystems();
 
     initializeGameListeners();
@@ -187,6 +190,7 @@ void Game::initializeLayers()
     unit_layer.m_canvas.registerDrawable<BlurredRect>();
     unit_layer.m_canvas.registerDrawable<AnimatedSpritex>();
     unit_layer.m_canvas.addShader("ElectroWall", "basicinstanced.vert", "ElectroWall.frag");
+    unit_layer.m_canvas.addShader("blob", "basicinstanced.vert", "entities/blob.frag");
     unit_layer.m_canvas.addShader("lightningBolt", "basicinstanced.vert", "lightningBolt.frag");
     unit_layer.m_canvas.addShader("borderPathInside", "basictex.vert", "borderInside.frag");
     unit_layer.m_canvas.addShader("blurredRect", "blurredRect.vert", "blurredRect2.frag");
@@ -512,6 +516,8 @@ void Game::handleEvent(const SDL_Event &event)
                 {
                     m_hook_target = cast.pos;
                 }
+                m_hook_max_travel_time = utils::dist(m_hook_target, m_hook_pos) / m_hook_speed;
+                m_hook_travel_time = 0.f;
             }
         }
         if (key_sym == SDLK_e)
@@ -635,7 +641,7 @@ void Game::handleEvent(const SDL_Event &event)
             GameObjectSpec spec;
             spec.pos = mouse_pos;
             spec.size = {0.04};
-            createEnemy(spec);
+            createBlob(spec);
         }
         if (key_sym == SDLK_h)
         {
@@ -668,10 +674,118 @@ static int s_frame_id = 0;
 static double s_collisions_time = 0.;
 static double s_max_frame_time = 0.;
 
+using BoneNodeId = int;
+constexpr BoneNodeId NULL_BONE_NODE = -1;
+struct BoneNode
+{
+    BoneNodeId parent = NULL_BONE_NODE;
+    BoneNodeId child = NULL_BONE_NODE;
+
+    Vec2 pos = {0.f};
+    Vec2 vel = {0.f};
+};
+std::array<BoneNode, 100> m_bone_nodes;
+BoneNodeId g_tail_bone_head = NULL_BONE_NODE;
+EntityId g_bone_head_id = NULL_BONE_NODE;
+float g_bone_dist = TILE_DIM / 8.f;
+void updateBones(float dt)
+{
+    BoneNodeId parent = g_tail_bone_head;
+    if (g_tail_bone_head == NULL_BONE_NODE)
+    {
+        return;
+    }
+    BoneNodeId curr = m_bone_nodes.at(parent).child;
+    while (curr != NULL_BONE_NODE)
+    {
+        BoneNode &node = m_bone_nodes.at(curr);
+        const BoneNode &parent_node = m_bone_nodes.at(node.parent);
+        curr = node.child;
+
+        Vec2 dr_to_parent = parent_node.pos - node.pos;
+        float dist = utils::norm(dr_to_parent);
+        Vec2 rel_vel = parent_node.vel - node.vel;
+        if (dist > g_bone_dist && utils::dot(rel_vel, dr_to_parent) > 0.f)
+        {
+            dr_to_parent /= dist;
+            node.vel += (dr_to_parent * (dist - g_bone_dist) * dt * 10.f + 0.8 * parent_node.vel * dt);
+        }
+    }
+    curr = m_bone_nodes.at(parent).child;
+    while (curr != NULL_BONE_NODE)
+    {
+        BoneNode &node = m_bone_nodes.at(curr);
+        const BoneNode &parent_node = m_bone_nodes.at(node.parent);
+        curr = node.child;
+
+        Vec2 dr_to_parent = parent_node.pos - node.pos;
+        float dist = utils::norm(dr_to_parent);
+        if (dist > g_bone_dist)
+        {
+            dr_to_parent /= dist;
+            node.pos += dr_to_parent * (dist - g_bone_dist) * dt * 10.5f;
+        }
+    }
+    curr = m_bone_nodes.at(g_tail_bone_head).child;
+    while (curr != NULL_BONE_NODE)
+    {
+        BoneNode &node = m_bone_nodes.at(curr);
+        curr = node.child;
+
+        node.vel -= 5.2 * node.vel * dt;
+        node.pos += node.vel * dt;
+    }
+}
+
+void drawBones(LayersHolder &layers, Assets &assets)
+{
+    if (g_tail_bone_head == NULL_BONE_NODE)
+    {
+        return;
+    }
+    BoneNodeId curr = m_bone_nodes.at(g_tail_bone_head).child;
+    int i = 0;
+    while (curr != NULL_BONE_NODE)
+    {
+        BoneNode &node = m_bone_nodes.at(curr);
+        curr = node.child;
+
+        BlurredRect r;
+        r.pos = node.pos;
+        r.scale = {TILE_DIM / 8.f};
+        r.corner_radius = 0.5;
+        r.fill_color = {0.4, 0.0, 0.4, 0.5};
+        r.outline_color = {1., 0., 0.7, 1.};
+        r.outline_width = TILE_DIM / 10.f;
+        r.depth = -i;
+        layers.getCanvas("Unit").drawBatched(r, "roundedRect");
+        i++;
+    }
+}
+
+void initBones(int count)
+{
+    Vec2 start = {0.f};
+    g_tail_bone_head = 0;
+    m_bone_nodes.at(g_tail_bone_head).pos = start;
+    m_bone_nodes.at(g_tail_bone_head).child = 1;
+    for (int i = 1; i <= count; ++i)
+    {
+        m_bone_nodes.at(i).parent = i - 1;
+        m_bone_nodes.at(i).child = i + 1;
+        m_bone_nodes.at(i).pos = start - i * Vec2{TILE_DIM / 4.f, 0.f};
+    }
+    m_bone_nodes.at(count).child = NULL_BONE_NODE;
+}
+
 void Game::update(float dt)
 {
     dt *= m_time_slow_factor * g_game_settings.speed;
     m_dt = dt;
+
+    m_bone_nodes.at(g_tail_bone_head).pos = m_world.get(g_bone_head_id).pos;
+    m_bone_nodes.at(g_tail_bone_head).vel = m_world.get(g_bone_head_id).vel;
+    updateBones(dt);
 
     if (m_simulate_water)
     {
@@ -712,8 +826,9 @@ void Game::update(float dt)
     if (m_shooting_hook && !m_pulling_hook)
     {
         m_hook_pos += m_hook_vel * dt;
+        m_hook_travel_time += dt;
         bool at_target = utils::dist(m_hook_target, m_hook_pos) < TILE_DIM / 2.f;
-        if (at_target)
+        if (at_target || m_hook_travel_time > m_hook_max_travel_time)
         {
             if (m_hook_hit)
             {
@@ -721,9 +836,9 @@ void Game::update(float dt)
             }
             else
             {
-                m_shooting_hook = false;
                 m_pulling_hook = false;
             }
+            m_shooting_hook = false;
         }
     }
     if (m_pulling_hook)
@@ -786,9 +901,7 @@ void Game::update(float dt)
     utils::truncate(m_player.vel, m_player.m_max_thrust_speed * 0.8);
     m_player.vel += (m_player.acc - m_player.vel * m_player.m_slow_factor) * dt;
     collideWithMap(g_map, m_player.pos, m_player.vel, m_player.scale * 2.f, [this](Tile &tile)
-                   {
-        m_pulling_hook = false;
-        m_shooting_hook = false; });
+                   { m_pulling_hook = false; });
     m_player.pos += m_player.vel * dt;
     m_world.get(m_player_id).pos = m_player.pos;
     m_world.get(m_player_id).vel = m_player.vel;
@@ -888,7 +1001,7 @@ void Game::update(float dt)
             dir /= utils::norm(dir);
             spec.vel = dir * TILE_DIM * 20.f;
             spec.orient = dir;
-            createBullet(spec);
+            createBullet(spec, ResolverType::Projectile, m_player_id);
         }
     }
 
@@ -964,21 +1077,20 @@ void Game::draw(Renderer &window)
     };
     m_particles.forEach(draw_particles);
 
-    m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
-
     m_mining_particles.draw(m_layers.getCanvas("UnitTop"));
 
     m_layers.setView(m_camera.getView());
     m_player.draw(m_layers, m_assets);
-    Vec2 mouse_pos = m_window.getMouseInWorld();
+    drawBones(m_layers, m_assets);
 
+    Vec2 mouse_pos = m_window.getMouseInWorld();
     RayCastResultTile cast = rayCastMap(g_map, m_player.pos, mouse_pos - m_player.pos, 1.f);
     if (cast.tile != TileType::None && m_mining)
     {
         // m_layers.getCanvas("UnitTop").drawLineBatched(m_player.pos, cast.pos, TILE_DIM / 20.f, Color{0, 1, 0, 1});
     }
 
-    if (m_shooting_hook)
+    if (m_shooting_hook || m_pulling_hook)
     {
         m_layers.getCanvas("UnitTop").drawLineBatched(m_player.pos, m_hook_pos, TILE_DIM / 10.f, Color{0.3, 0.3, 0.3, 1});
         m_layers.getCanvas("UnitTop").drawCricleBatched(m_hook_pos, TILE_DIM / 4.f, Color{1., 1.0, 1.0, 1});
@@ -1006,6 +1118,7 @@ void Game::draw(Renderer &window)
         }
     }
 
+    m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
     m_layers.drawInto(m_window);
 
     if (m_simulate_water)
@@ -1081,8 +1194,7 @@ void Game::draw(Renderer &window)
     devui::draw(m_window.getTargetSize(), *this);
 
     auto tic_ui = utils::timeNow();
-    // drawUI();
-    // window.drawAll();
+    drawUI();
     m_window.m_view = old_view;
 
     drawGameUI();
@@ -1117,6 +1229,7 @@ void Game::registerSystems()
     };
     m_collision_system.registerResolver(ResolverType::Player, ResolverType::Pickup, die_second);
     m_collision_system.registerResolver(ResolverType::Player, ResolverType::EnemyProjectile, die_second);
+    m_collision_system.registerResolver(ResolverType::Player, ResolverType::Projectile, die_second);
     m_collision_system.registerResolver(ResolverType::Projectile, ResolverType::StaticObstacle, die_first);
     m_collision_system.registerResolver(ResolverType::Enemy, ResolverType::Projectile, die_second);
 
@@ -1165,6 +1278,8 @@ void Game::drawUI()
     fps.setPosition(fps.getPosition().x, fps.getPosition().y - line_height);
     fps.setText("In water: " + std::to_string(m_player_in_water));
     m_window.drawText2(fps);
+
+    // window.drawAll();
 }
 
 void Game::positionUI()
@@ -1180,6 +1295,7 @@ void Game::activate()
     float resolution_scale = g_game_settings.resolution_scale;
     int width = m_window.getTargetSize().x * resolution_scale;
     int height = m_window.getTargetSize().y * resolution_scale;
+
     DrawLayer &bloom_layer = *m_layers.getLayer("Bloom");
     if (g_game_settings.bloom_on && bloom_layer.effectsCount() == 0)
     {
@@ -1241,6 +1357,57 @@ EntityId Game::createMagnetTower(GameObjectSpec spec)
 
     return new_id;
 }
+EntityId Game::createBlob(GameObjectSpec spec, EntityId parent)
+{
+    EntityId new_id = m_world.insertEntity();
+    Entity &enemy = m_world.get(new_id);
+
+    g_bone_head_id = new_id;
+
+    enemy.pos = spec.pos;
+    enemy.vel = spec.vel;
+    enemy.scale = spec.size / 2.f;
+
+    SpriteComponent s_comp;
+    s_comp.p_canvas = m_layers.getCanvasP("Unit");
+    s_comp.sprite = m_assets.atlases.getSprite("PlayerShip1");
+    s_comp.sprite.m_color = {50, 50, 50, 150};
+    s_comp.shader_id = "blob";
+    CollisionComponent c_comp;
+    c_comp.resolver = ResolverType::Enemy;
+
+    CombatComponent comb_comp;
+    comb_comp.target = m_player_id;
+
+    BoidComponent b_comp;
+    b_comp.target_pos = m_player.pos;
+    b_comp.align_radius = m_boid_align_radius;
+    b_comp.avoid_radius = m_boid_repulsion_radius;
+    b_comp.align_strength = m_boid_align_strength;
+    b_comp.avoid_strength = m_boid_repulsion_strength;
+
+    MotionComponent m_comp;
+    m_comp.max_vel = TILE_DIM * 10.f;
+
+    NavigationComponent nav_comp;
+    nav_comp.target_entity = &m_player;
+    nav_comp.target = m_player.pos;
+    nav_comp.obstacle_avoidance_distance = m_boid_avoid_obstacle_distance;
+    nav_comp.obstacle_avoidance_strength = m_boid_avoid_obstacle_strength;
+    nav_comp.on_target_disappear = [this, new_id, &enemy](auto &comp)
+    {
+        m_world.get<NavigationComponent>(new_id).active = true;
+    };
+    nav_comp.on_target_visible = [this, new_id, &enemy](auto &comp)
+    {
+        auto &nav_comp = m_world.get<NavigationComponent>(new_id);
+        comp.active = false;
+    };
+    nav_comp.active = true;
+    m_world.insertComponent(new_id, b_comp, s_comp, c_comp, m_comp, nav_comp, IntegrationComponent{});
+
+    return new_id;
+}
 
 EntityId Game::createEnemy(GameObjectSpec spec)
 {
@@ -1267,29 +1434,25 @@ EntityId Game::createEnemy(GameObjectSpec spec)
     b_comp.align_strength = m_boid_align_strength;
     b_comp.avoid_strength = m_boid_repulsion_strength;
 
-    // TargetComponent t_comp;
-    // t_comp.p_target = &m_player;
-
     MotionComponent m_comp;
-    m_comp.max_vel = 0.5;
+    m_comp.max_vel = TILE_DIM * 10.f;
 
     TimedEventComponent time_comp;
-    auto shoot_bullet = [this, &enemy](float t, int c)
+    auto shoot_bullet = [this, new_id](float t, int c)
     {
+        Entity &enemy = m_world.get(new_id);
+        Vec2 target = m_world.get<NavigationComponent>(new_id).target;
+        Vec2 dr = target - enemy.pos;
+        dr /= utils::norm(dr);
         GameObjectSpec spec;
         spec.pos = enemy.pos;
-        spec.vel = 50.f * enemy.vel;
-        spec.size = {enemy.scale.x, enemy.scale.y};
-        createRocket(spec);
+        spec.vel = TILE_DIM * 10.f * dr;
+        spec.orient = dr;
+        spec.size = {enemy.scale.x, enemy.scale.x / 8.f};
+        createBullet(spec, ResolverType::EnemyProjectile, new_id);
         return true;
     };
 
-    struct ProjectileComponent
-    {
-        EntityId owner;
-        Color color;
-        Vec2 size;
-    };
     NavigationComponent nav_comp;
     nav_comp.target_entity = &m_player;
     nav_comp.target = m_player.pos;
@@ -1347,13 +1510,13 @@ EntityId Game::createSuicideEnemy(GameObjectSpec spec)
     b_comp.avoid_strength = m_boid_repulsion_strength;
 
     MotionComponent m_comp;
-    m_comp.max_vel = 0.5;
+    m_comp.max_vel = TILE_DIM * 6.f;
 
     TimedEventComponent time_comp;
     auto start_suicide = [this, new_id, &enemy]()
     {
         enemy.acc *= 3.f;
-        enemy.vel *= 3.f;
+        enemy.vel *= 5.f;
 
         TargetComponent t_comp;
         t_comp.target_pos = m_world.get<NavigationComponent>(new_id).target;
@@ -1384,13 +1547,13 @@ EntityId Game::createSuicideEnemy(GameObjectSpec spec)
                     }
                 }
             }
-            ConvexPolygon collision_body{8};
+            ConvexPolygon collision_body{8u};
             collision_body.setPosition(pos);
             collision_body.setScale(Vec2{TILE_DIM * 5.f});
-            auto nearest_entities = m_collision_system.findIntersectionsEntities({ResolverType::Player}, collision_body);
+            auto nearest_entities = m_collision_system.findIntersectionsEntities({ResolverType::Enemy}, collision_body);
             for (int entity : nearest_entities)
             {
-                if (m_world.contains<MotionComponent>(entity))
+                if (m_world.contains<MotionComponent>(entity) && entity != new_id)
                 {
                     Vec2 dr = m_world.get(entity).pos - pos;
                     dr /= utils::norm2(dr);
@@ -1407,7 +1570,7 @@ EntityId Game::createSuicideEnemy(GameObjectSpec spec)
             createExplosionEffect(pos, TILE_DIM * 5.f, 0.5f);
         };
         m_world.insertComponent(new_id, t_comp);
-        m_world.get<MotionComponent>(new_id).max_vel = 0.5f;
+        m_world.get<MotionComponent>(new_id).max_vel = TILE_DIM * 12.f;
         return true;
     };
 
@@ -1441,10 +1604,9 @@ EntityId Game::createSuicideEnemy(GameObjectSpec spec)
     return new_id;
 }
 
-EntityId
-Game::createBullet(GameObjectSpec spec)
+EntityId Game::createBullet(GameObjectSpec spec, ResolverType type, EntityId parent)
 {
-    EntityId new_id = m_world.insertEntity();
+    EntityId new_id = m_world.insertEntity(parent);
     Entity &bullet = m_world.get(new_id);
 
     bullet.pos = spec.pos;
@@ -1462,7 +1624,7 @@ Game::createBullet(GameObjectSpec spec)
         .outline_width = spec.size.y,
     };
     CollisionComponent c_comp;
-    c_comp.resolver = ResolverType::Projectile;
+    c_comp.resolver = type;
     c_comp.on_wall_collision = [this, new_id](Tile &tile)
     {
         m_world.eraseEnqueue(new_id);
@@ -1486,9 +1648,9 @@ Game::createBullet(GameObjectSpec spec)
     return new_id;
 }
 
-EntityId Game::createRocket(GameObjectSpec spec)
+EntityId Game::createRocket(GameObjectSpec spec, ResolverType type, EntityId parent)
 {
-    EntityId new_id = m_world.insertEntity();
+    EntityId new_id = m_world.insertEntity(parent);
     Entity &bullet = m_world.get(new_id);
 
     bullet.pos = spec.pos;
@@ -1500,7 +1662,7 @@ EntityId Game::createRocket(GameObjectSpec spec)
     s_comp.p_canvas = m_layers.getCanvasP("Unit");
     s_comp.sprite = m_assets.atlases.getSprite("Rocket");
     CollisionComponent c_comp;
-    c_comp.resolver = ResolverType::EnemyProjectile;
+    c_comp.resolver = type;
     c_comp.on_wall_collision = [this, new_id](Tile &tile)
     {
         m_world.eraseEnqueue(new_id);
@@ -2427,4 +2589,187 @@ EntityId Game::createHook(GameObjectSpec spec)
 
     // RectComponent r_comp;
     return new_id;
+}
+
+struct AnimationBone
+{
+    struct Data
+    {
+        Vec2 center;
+        Vec2 scale = {1.f, 1.f};
+        Vec2 orient = {1.f, 0.f};
+        Color color;
+        float value1 = 0.f;
+        float value2 = 0.f;
+    } data;
+
+    Vec2 pivot = {0.f};
+
+    uint32_t skeleton_id;
+
+    BoneNodeId parent = NULL_BONE_NODE;
+    BoneNodeId first_child = NULL_BONE_NODE;
+    BoneNodeId next = NULL_BONE_NODE;
+};
+
+constexpr BoneNodeId MAX_BONE_NODES_COUNT = 10000;
+constexpr BoneNodeId FREELIST_BONE_ID = 0;
+using BoneList = std::array<AnimationBone, MAX_BONE_NODES_COUNT + 1>;
+
+BoneList g_animation_bones;
+BoneList g_animation_bones_global;
+BoneNodeId g_bones_head_id = NULL_BONE_NODE;
+BoneNodeId g_animation_bones_max_count = 0;
+
+void returnToFreelist(BoneNodeId id)
+{
+    g_animation_bones.at(id).parent = NULL_BONE_NODE;
+    g_animation_bones.at(id).first_child = NULL_BONE_NODE;
+
+    g_animation_bones.at(id).next = g_animation_bones.at(FREELIST_BONE_ID).next;
+    g_animation_bones.at(FREELIST_BONE_ID).next = id;
+}
+
+BoneNodeId takeFromFreelist()
+{
+    if (g_animation_bones.at(FREELIST_BONE_ID).next == NULL_BONE_NODE)
+    {
+        g_animation_bones_max_count++;
+        return g_animation_bones_max_count;
+    }
+    BoneNodeId new_id = g_animation_bones.at(FREELIST_BONE_ID).next;
+    g_animation_bones.at(FREELIST_BONE_ID).next = g_animation_bones.at(new_id).next;
+    return new_id;
+}
+
+BoneNodeId insertAnimationBone(BoneNodeId parent_id = NULL_BONE_NODE)
+{
+    BoneNodeId new_id = takeFromFreelist();
+
+    AnimationBone &parent = g_animation_bones.at(parent_id);
+    AnimationBone &new_node = g_animation_bones.at(new_id);
+
+    new_node.next = g_bone_head_id;
+    g_bone_head_id = new_id;
+
+    new_node.parent = parent_id;
+
+    return new_id;
+}
+BoneNodeId eraseAnimationBone(BoneNodeId id)
+{
+}
+
+AnimationBone::Data interpolate(const AnimationBone::Data &d1,
+                                const AnimationBone::Data &d2,
+                                float x)
+{
+    return AnimationBone::Data{
+        .center = std::lerp(d1.center, d2.center, x),
+        .scale = std::lerp(d1.scale, d2.scale, x),
+        .orient = std::lerp(d1.orient, d2.orient, x),
+        .color = std::lerp(d1.color, d2.color, x),
+        .value1 = std::lerp(d1.value1, d2.value2, x),
+        .value2 = std::lerp(d1.value2, d2.value2, x),
+    };
+}
+
+AnimationBone::Data applyTransform(const AnimationBone::Data &source,
+                                   const AnimationBone::Data &transform)
+{
+    return AnimationBone::Data{
+        .center = source.center + transform.center,
+        .scale = {source.scale.x* transform.scale.x ,source.scale.y * transform.scale.y},
+        .orient = 
+    };
+}
+
+using KeyFrameId = uint32_t;
+constexpr KeyFrameId MAX_KEYFRAME_COUNT = 1000;
+constexpr KeyFrameId NULL_KEYFRAME = MAX_KEYFRAME_COUNT + 1;
+struct KeyFrame
+{
+    AnimationBone::Data anim_data;
+
+    KeyFrameId prev_frame_id = NULL_KEYFRAME;
+    KeyFrameId next_frame_id = NULL_KEYFRAME;
+    float time;
+};
+
+struct BoneAnimation
+{
+    std::vector<KeyFrame> frames;
+    bool cyclic = true;
+    float duration;
+
+    const KeyFrame &findNextFrame(float t) const
+    {
+        if (!cyclic && t > duration)
+        {
+            return frames.back();
+        }
+
+        t = t - duration * std::floor(t / duration);
+        return *std::find_if(begin(frames), end(frames), [t](const KeyFrame &frame)
+                             { return frame.time > t; });
+    }
+};
+
+std::array<BoneAnimation, 10> g_animations;
+
+struct Skeleton
+{
+    BoneNodeId bone_root_id = NULL_BONE_NODE;
+    uint32_t bone_count = 0;
+
+    uint32_t animation_id;
+
+    float time = 0.f;
+};
+std::array<Skeleton, 10000> g_skeletons2;
+uint32_t g_skeleton_head_id = NULL_BONE_NODE;
+uint32_t g_skeleton_max_count = NULL_BONE_NODE;
+utils::ArrayList<Skeleton, uint32_t, 10000> g_skeletons;
+
+using KeyFrameList = std::array<KeyFrame, 1000>;
+KeyFrameList g_keyframes;
+
+void addKeyFrame()
+{
+}
+
+void animateBones(float dt)
+{
+    g_skeletons.forEach([dt](Skeleton &skeleton)
+                        { skeleton.time += dt; });
+    //! update local transforms using keyframes
+    BoneNodeId curr = g_bone_head_id;
+    while (curr != NULL_BONE_NODE)
+    {
+        AnimationBone &bone = g_animation_bones.at(curr);
+        const AnimationBone &parent_bone = g_animation_bones.at(bone.parent);
+        curr = bone.next;
+
+        const Skeleton &skeleton = g_skeletons.at(bone.skeleton_id);
+        const BoneAnimation &anim = g_animations.at(skeleton.animation_id);
+
+        const KeyFrame &target_frame = anim.findNextFrame(skeleton.time);
+        bone.data = interpolate(bone.data, target_frame.anim_data, dt / target_frame.time);
+    }
+
+    //! calculate new global transforms from parent global + new local
+    curr = g_bone_head_id;
+    while (curr != NULL_BONE_NODE)
+    {
+        AnimationBone &bone = g_animation_bones.at(curr);
+        AnimationBone &bone_global = g_animation_bones.at(curr);
+        const AnimationBone &parent_bone_global = g_animation_bones_global.at(bone.parent);
+        curr = bone.next;
+
+        bone_global.data = applyTransform(parent_bone_global, bone.data);
+    }
+}
+
+void drawAnimatedBones()
+{
 }

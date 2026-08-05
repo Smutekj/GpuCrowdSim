@@ -43,7 +43,7 @@ namespace collisions
         }
     };
 
-    using CollisionCallbackT = std::function<void(EntityId , EntityId , CollisionData)>;
+    using CollisionCallbackT = std::function<void(EntityId, EntityId, CollisionData)>;
     class CollisionSystem
     {
 
@@ -52,8 +52,8 @@ namespace collisions
                         CompsHolder<CollisionComponent> &comps,
                         CompsHolder<PhysicsComponent> &p_comps);
 
-        void insertObject(const CollisionComponent& comp, EntityId id);
-        void removeObject(const CollisionComponent& comp, EntityId entity_id);
+        void insertObject(const CollisionComponent &comp, EntityId id);
+        void removeObject(const CollisionComponent &comp, EntityId entity_id);
 
         void preUpdate(float dt, EntityArray &entities);
         void preUpdateMulti(float dt, EntityArray &entities);
@@ -67,8 +67,10 @@ namespace collisions
 
         void registerResolver(ResolverType type_a, ResolverType type_b, CollisionCallbackT callback = nullptr);
 
-        std::vector<CollisionComponent *> findIntersections(std::vector<ResolverType> types, ConvexPolygon collision_body);
-        std::vector<int> findIntersectionsEntities(std::vector<ResolverType> types, ConvexPolygon collision_body);
+        std::vector<CollisionComponent *> findIntersections(std::vector<ResolverType> types,
+                                                            const ConvexPolygon &collision_body);
+        std::vector<int> findIntersectionsEntities(std::vector<ResolverType> types,
+                                                   const ConvexPolygon &collision_body);
         RayCastResult findClosestIntesection(ResolverType type,
                                              utils::Vector2f at,
                                              utils::Vector2f dir,
@@ -105,7 +107,7 @@ namespace collisions
         std::array<BoundingVolumeTree, (int)ResolverType::Count> m_resolver_trees;
 
         BoundingVolumeTree m_collision_tree;
-        
+
         std::unique_ptr<PostBoxI> m_comp_inserted_listener;
         std::unique_ptr<PostBoxI> m_comp_erased_listener;
     };

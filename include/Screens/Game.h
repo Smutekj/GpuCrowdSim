@@ -87,8 +87,9 @@ public:
     EntityId createEnemy(GameObjectSpec spec);
     EntityId createHook(GameObjectSpec spec);
     EntityId createSuicideEnemy(GameObjectSpec spec);
-    EntityId createBullet(GameObjectSpec spec);
-    EntityId createRocket(GameObjectSpec spec);
+    EntityId createBullet(GameObjectSpec spec, ResolverType type, EntityId parent = ROOT_ENTITY);
+    EntityId createRocket(GameObjectSpec spec, ResolverType type, EntityId parent = ROOT_ENTITY);
+    EntityId createBlob(GameObjectSpec spec, EntityId parent = ROOT_ENTITY);
     EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
     EntityId createStorage(TileCoord tile_coord, int rows, int cols);
     EntityId createExplosionEffect(Vec2 pos, float radius, float duration);
@@ -141,6 +142,8 @@ public:
     bool m_shooting_hook = false;
     bool m_pulling_hook = false;
     bool m_hook_hit = false;
+    float m_hook_max_travel_time;
+    float m_hook_travel_time;
     float m_hook_speed = TILE_DIM * 24.f;
     float m_hook_range = TILE_DIM * 10.f;
     Vec2 m_hook_target;
@@ -1156,16 +1159,13 @@ public:
         State state = IDLE;
     };
     utils::ArrayList<SuicideEnemy, int, 100> m_suicide_enemies;
-    
-    
+
     struct ParticleEffectData
     {
         EntityId id = NULL_ENTITY;
         float duration;
         Particles particles;
-        Renderer* p_canvas = nullptr;
+        Renderer *p_canvas = nullptr;
     };
     utils::ArrayList<ParticleEffectData, int, 300> m_particles;
-    
-    
 };

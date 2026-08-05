@@ -7,10 +7,12 @@
 
 using Vec2 = utils::Vector2f;
 
-ConvexPolygon::ConvexPolygon(std::initializer_list<utils::Vector2f> verts)
-    : m_vert_count(std::min(m_verts.size(), verts.size()))
+ConvexPolygon::ConvexPolygon(std::size_t vert_count,
+                             std::initializer_list<utils::Vector2f> verts)
+    : m_vert_count(vert_count)
 {
-    std::copy(verts.begin(), verts.begin() + std::min(m_verts.size(), verts.size()), m_verts.begin());
+    assert(vert_count == verts.size());
+    std::copy(verts.begin(), verts.begin() + std::min(m_verts.size(), vert_count), m_verts.begin());
 }
 
 AABB CollisionShape::getBoundingRect() const
@@ -26,12 +28,12 @@ AABB CollisionShape::getBoundingRect() const
 ConvexPolygon::ConvexPolygon(std::size_t vert_count)
     : m_vert_count(std::min(vert_count, MAX_POLYGON_VERTS))
 {
-     for (int i = 0; i < vert_count; ++i)
+    for (int i = 0; i < vert_count; ++i)
     {
         utils::Vector2f new_pos;
         new_pos.x = std::cos(i * 2.f * M_PI / vert_count + M_PI / vert_count);
         new_pos.y = std::sin(i * 2.f * M_PI / vert_count + M_PI / vert_count);
-        m_verts[i] = new_pos / (std::cos(std::numbers::pi_v<float> / vert_count ));
+        m_verts[i] = new_pos / (std::cos(std::numbers::pi_v<float> / vert_count));
     }
 }
 
