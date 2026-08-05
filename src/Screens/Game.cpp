@@ -34,6 +34,179 @@ static ItemLocationId s_grabbed_item_location = {NULL_INVENTORY, NULL_ITEM};
 
 void initBones(int count = 6);
 
+void initAnimations();
+void addTestSkeleton();
+void drawAnimatedBones(Renderer &canvas, Assets &assets);
+void animateBones(float dt);
+
+#include <glm/mat3x3.hpp>
+#include <glm/gtx/matrix_transform_2d.hpp>
+
+using BoneNodeId = int;
+constexpr BoneNodeId NULL_BONE_NODE = -1;
+struct BoneNode
+{
+    BoneNodeId parent = NULL_BONE_NODE;
+    BoneNodeId child = NULL_BONE_NODE;
+
+    Vec2 pos = {0.f};
+    Vec2 vel = {0.f};
+};
+
+struct AnimationBone
+{
+    struct Data
+    {
+        Vec2 center = {0.f};
+        Vec2 scale = {1.f, 1.f};
+        float rotation = 0.f;
+        Color color = {1, 1, 1, 1};
+        float value1 = 0.f;
+        float value2 = 0.f;
+    } data;
+
+    glm::mat3 getMatrix() const
+    {
+        auto mat = glm::mat3(1);
+        mat = glm::translate(mat, glm::vec2(data.center.x, data.center.y));
+        mat = glm::rotate(mat, data.rotation);
+        mat = glm::scale(mat, glm::vec2(data.scale.x, data.scale.y));
+        return mat;
+    }
+
+    Vec2 pivot = {0.f};
+
+    uint32_t skeleton_id;
+    uint16_t local_bone_id; //! identifies bone within the skeleton (will be replaced by order in the list)
+
+    BoneNodeId parent = NULL_BONE_NODE;
+    BoneNodeId next = NULL_BONE_NODE;
+};
+
+template <class T>
+T lerp(const T &d1, const T &d2, float t)
+{
+    return (1.f - t) * d1 + t * d2;
+}
+
+AnimationBone::Data interpolate(const AnimationBone::Data &d1,
+                                const AnimationBone::Data &d2,
+                                float x)
+{
+    return AnimationBone::Data{
+        .center = lerp(d1.center, d2.center, x),
+        .scale = lerp(d1.scale, d2.scale, x),
+        .rotation = lerp(d1.rotation, d2.rotation, x),
+        .color = lerp(d1.color, d2.color, x),
+        .value1 = lerp(d1.value1, d2.value2, x),
+        .value2 = lerp(d1.value2, d2.value2, x),
+    };
+}
+
+struct AnimationBoneWorld
+{
+    glm::mat3 world;
+
+    uint32_t skeleton_id;
+
+    BoneNodeId parent = NULL_BONE_NODE;
+    BoneNodeId next = NULL_BONE_NODE;
+};
+
+constexpr BoneNodeId MAX_BONE_NODES_COUNT = 10000;
+constexpr BoneNodeId FREELIST_BONE_ID = 0;
+using BoneList = std::array<AnimationBone, MAX_BONE_NODES_COUNT + 1>;
+using BoneListWorld = std::array<AnimationBoneWorld, MAX_BONE_NODES_COUNT + 1>;
+BoneList g_animation_bones;
+BoneListWorld g_animation_bones_world;
+BoneNodeId g_animations_bones_listhead_id = NULL_BONE_NODE;
+BoneNodeId g_animation_bones_max_count = 0;
+
+using KeyFrameId = uint32_t;
+constexpr KeyFrameId MAX_KEYFRAME_COUNT = 1000;
+constexpr KeyFrameId NULL_KEYFRAME = MAX_KEYFRAME_COUNT + 1;
+struct KeyFrame
+{
+    AnimationBone::Data anim_data;
+
+    BoneNodeId bone_id;
+
+    float duration;
+    float time;
+};
+
+struct SkeletonAnimation
+{
+    std::vector<std::vector<KeyFrame>> bone_frames;
+    bool cyclic = true;
+    float duration;
+
+    const AnimationBone::Data &findNextFrame(const AnimationBone::Data &current_state, BoneNodeId local_id, float t) const
+    {
+        if (bone_frames.at(local_id).empty())
+        {
+            return current_state;
+        }
+
+        if (!cyclic && t > duration)
+        {
+            return current_state;
+        }
+
+        t = t - duration * std::floor(t / duration);
+
+        const std::vector<KeyFrame> &frames = bone_frames.at(local_id);
+        return std::find_if(begin(frames), end(frames), [t](const KeyFrame &frame)
+                            { return frame.time > t; })
+            ->anim_data;
+    }
+
+    AnimationBone::Data interpolate(const AnimationBone::Data &current_state, BoneNodeId local_id, float t, float dt) const
+    {
+        if (bone_frames.at(local_id).empty())
+        {
+            return current_state;
+        }
+
+        if (!cyclic && t > duration)
+        {
+            return current_state;
+        }
+
+        t = t - duration * std::floor(t / duration);
+
+        const std::vector<KeyFrame> &frames = bone_frames.at(local_id);
+        auto target_frame_it = std::find_if(begin(frames), end(frames), [t](const KeyFrame &frame)
+                                            { return frame.time > t; });
+        if (target_frame_it == end(frames))
+        {
+            target_frame_it = begin(frames);
+        }
+
+        return ::interpolate(current_state, target_frame_it->anim_data, dt / target_frame_it->duration);
+    }
+};
+
+std::array<SkeletonAnimation, 10> g_animations;
+
+struct Skeleton
+{
+    BoneNodeId bone_root_id = NULL_BONE_NODE;
+    uint32_t bone_count = 0;
+
+    uint32_t animation_id;
+
+    float time = 0.f;
+
+    glm::mat3 world;
+};
+using SkeletonId = uint32_t;
+constexpr SkeletonId MAX_SKELETON_COUNT = 10000;
+constexpr SkeletonId NULL_SKELETON = MAX_SKELETON_COUNT + 1;
+SkeletonId g_skeleton_head_id = NULL_SKELETON;
+SkeletonId g_skeleton_max_count = NULL_SKELETON;
+utils::ArrayList<Skeleton, uint32_t, MAX_SKELETON_COUNT> g_skeletons;
+
 using namespace utils;
 Game::Game(Renderer &window,
            KeyBindings &bindings,
@@ -77,8 +250,11 @@ Game::Game(Renderer &window,
     utils::seed(seed);
 
     initializeLayers();
-    initBones();
     registerSystems();
+
+    initBones();
+    initAnimations();
+    addTestSkeleton();
 
     initializeGameListeners();
     restartGame();
@@ -674,19 +850,9 @@ static int s_frame_id = 0;
 static double s_collisions_time = 0.;
 static double s_max_frame_time = 0.;
 
-using BoneNodeId = int;
-constexpr BoneNodeId NULL_BONE_NODE = -1;
-struct BoneNode
-{
-    BoneNodeId parent = NULL_BONE_NODE;
-    BoneNodeId child = NULL_BONE_NODE;
-
-    Vec2 pos = {0.f};
-    Vec2 vel = {0.f};
-};
 std::array<BoneNode, 100> m_bone_nodes;
 BoneNodeId g_tail_bone_head = NULL_BONE_NODE;
-EntityId g_bone_head_id = NULL_BONE_NODE;
+EntityId g_bone_head_id = 0;
 float g_bone_dist = TILE_DIM / 8.f;
 void updateBones(float dt)
 {
@@ -786,6 +952,17 @@ void Game::update(float dt)
     m_bone_nodes.at(g_tail_bone_head).pos = m_world.get(g_bone_head_id).pos;
     m_bone_nodes.at(g_tail_bone_head).vel = m_world.get(g_bone_head_id).vel;
     updateBones(dt);
+
+    m_window.m_view = m_camera.getView();
+    Vec2 mouse_pos = m_window.getMouseInWorld();
+    m_window.m_view = m_window.getDefaultView();
+    glm::mat3 world = glm::mat3(1);
+    world = glm::translate(world, glm::vec2{mouse_pos.x, mouse_pos.y});
+    world = glm::rotate(world, 0.f);
+    world = glm::scale(world, glm::vec2(TILE_DIM, TILE_DIM));
+
+    g_skeletons.at(0).world = world;
+    animateBones(dt);
 
     if (m_simulate_water)
     {
@@ -1082,6 +1259,7 @@ void Game::draw(Renderer &window)
     m_layers.setView(m_camera.getView());
     m_player.draw(m_layers, m_assets);
     drawBones(m_layers, m_assets);
+    drawAnimatedBones(m_layers.getCanvas("UnitTop"), m_assets);
 
     Vec2 mouse_pos = m_window.getMouseInWorld();
     RayCastResultTile cast = rayCastMap(g_map, m_player.pos, mouse_pos - m_player.pos, 1.f);
@@ -2591,40 +2769,9 @@ EntityId Game::createHook(GameObjectSpec spec)
     return new_id;
 }
 
-struct AnimationBone
-{
-    struct Data
-    {
-        Vec2 center;
-        Vec2 scale = {1.f, 1.f};
-        Vec2 orient = {1.f, 0.f};
-        Color color;
-        float value1 = 0.f;
-        float value2 = 0.f;
-    } data;
-
-    Vec2 pivot = {0.f};
-
-    uint32_t skeleton_id;
-
-    BoneNodeId parent = NULL_BONE_NODE;
-    BoneNodeId first_child = NULL_BONE_NODE;
-    BoneNodeId next = NULL_BONE_NODE;
-};
-
-constexpr BoneNodeId MAX_BONE_NODES_COUNT = 10000;
-constexpr BoneNodeId FREELIST_BONE_ID = 0;
-using BoneList = std::array<AnimationBone, MAX_BONE_NODES_COUNT + 1>;
-
-BoneList g_animation_bones;
-BoneList g_animation_bones_global;
-BoneNodeId g_bones_head_id = NULL_BONE_NODE;
-BoneNodeId g_animation_bones_max_count = 0;
-
 void returnToFreelist(BoneNodeId id)
 {
     g_animation_bones.at(id).parent = NULL_BONE_NODE;
-    g_animation_bones.at(id).first_child = NULL_BONE_NODE;
 
     g_animation_bones.at(id).next = g_animation_bones.at(FREELIST_BONE_ID).next;
     g_animation_bones.at(FREELIST_BONE_ID).next = id;
@@ -2642,100 +2789,108 @@ BoneNodeId takeFromFreelist()
     return new_id;
 }
 
-BoneNodeId insertAnimationBone(BoneNodeId parent_id = NULL_BONE_NODE)
+BoneNodeId insertAnimationBone(AnimationBone data, BoneNodeId parent_id = NULL_BONE_NODE)
 {
     BoneNodeId new_id = takeFromFreelist();
 
-    AnimationBone &parent = g_animation_bones.at(parent_id);
     AnimationBone &new_node = g_animation_bones.at(new_id);
+    new_node = data;
 
-    new_node.next = g_bone_head_id;
-    g_bone_head_id = new_id;
+    new_node.next = g_animations_bones_listhead_id;
+    g_animations_bones_listhead_id = new_id;
 
     new_node.parent = parent_id;
 
     return new_id;
 }
-BoneNodeId eraseAnimationBone(BoneNodeId id)
+bool eraseAnimationBone(BoneNodeId id)
 {
+    return false;
 }
 
-AnimationBone::Data interpolate(const AnimationBone::Data &d1,
-                                const AnimationBone::Data &d2,
-                                float x)
+AnimationBone applyTransform(const AnimationBone &parent,
+                             const AnimationBone &source)
 {
-    return AnimationBone::Data{
-        .center = std::lerp(d1.center, d2.center, x),
-        .scale = std::lerp(d1.scale, d2.scale, x),
-        .orient = std::lerp(d1.orient, d2.orient, x),
-        .color = std::lerp(d1.color, d2.color, x),
-        .value1 = std::lerp(d1.value1, d2.value2, x),
-        .value2 = std::lerp(d1.value2, d2.value2, x),
-    };
+    glm::mat3 mat_source = source.getMatrix();
+    glm::mat3 mat_parent = parent.getMatrix();
+
+    glm::mat3 mat_global = mat_parent * mat_source;
+    AnimationBone result = source;
+
+    result.data.center = {mat_global[0][2], mat_global[1][2]};
+    result.data.rotation = atan2(mat_global[0][1], mat_global[0][0]);
+    result.data.scale = atan2(mat_global[0][1], mat_global[0][0]);
+    return result;
 }
 
-AnimationBone::Data applyTransform(const AnimationBone::Data &source,
-                                   const AnimationBone::Data &transform)
+void addTestSkeleton()
 {
-    return AnimationBone::Data{
-        .center = source.center + transform.center,
-        .scale = {source.scale.x* transform.scale.x ,source.scale.y * transform.scale.y},
-        .orient = 
-    };
+    Skeleton s;
+    s.animation_id = 0;
+    s.bone_count = 2;
+    SkeletonId id = g_skeletons.insert(s);
+
+    AnimationBone root;
+    root.data.center = {0, 0};
+    root.data.scale = 2.f * Vec2{1.f, 1.f};
+    root.data.rotation = 0.f;
+    root.local_bone_id = 0;
+    root.skeleton_id = id;
+    root.data.color = {0.2, 0.2, 0.2, 0.5};
+
+    AnimationBone leg;
+    leg.data.center = {0.5, 0.5};
+    leg.data.scale = Vec2{0.5, 0.1};
+    leg.data.rotation = 1.41f;
+    leg.local_bone_id = 1;
+    leg.skeleton_id = id;
+    leg.data.color = {1.0, 0.0, 1.0, 1.0};
+
+    BoneNodeId root_id = insertAnimationBone(root);
+    BoneNodeId leg_id = insertAnimationBone(leg, root_id);
+
+    g_skeletons.at(id).bone_root_id = root_id;
+
+    glm::mat3 world = glm::mat3(1);
+    world = glm::translate(world, glm::vec2(0, 0));
+    world = glm::rotate(world, 0.f);
+    world = glm::scale(world, glm::vec2(TILE_DIM, TILE_DIM));
+
+    g_skeletons.at(id).world = world;
+    g_animation_bones_world[root_id].world = world * root.getMatrix();
+    g_animation_bones_world[leg_id].world = world * leg.getMatrix();
 }
 
-using KeyFrameId = uint32_t;
-constexpr KeyFrameId MAX_KEYFRAME_COUNT = 1000;
-constexpr KeyFrameId NULL_KEYFRAME = MAX_KEYFRAME_COUNT + 1;
-struct KeyFrame
+void initAnimations()
 {
-    AnimationBone::Data anim_data;
-
-    KeyFrameId prev_frame_id = NULL_KEYFRAME;
-    KeyFrameId next_frame_id = NULL_KEYFRAME;
-    float time;
-};
-
-struct BoneAnimation
-{
-    std::vector<KeyFrame> frames;
-    bool cyclic = true;
-    float duration;
-
-    const KeyFrame &findNextFrame(float t) const
+    KeyFrame f1 = {
+        .anim_data = {
+            .center = {0, 0}},
+        .time = 0.f};
+    KeyFrame f2 = {
+        .anim_data = {
+            .center = {1, 0}, 
+            .scale = {0.5, 0.1},
+            .rotation = 1.41,
+        },
+        .time = 2.f};
+    KeyFrame f3 = {
+        .anim_data = {
+            .center = {-1, 0}},
+        .time = 4.f};
+    std::vector<KeyFrame> frames_leg = {f1, f2, f3};
+    frames_leg.at(0).duration = 2.f;
+    for (std::size_t i = 1; i < frames_leg.size(); ++i)
     {
-        if (!cyclic && t > duration)
-        {
-            return frames.back();
-        }
-
-        t = t - duration * std::floor(t / duration);
-        return *std::find_if(begin(frames), end(frames), [t](const KeyFrame &frame)
-                             { return frame.time > t; });
+        frames_leg.at(i).duration = frames_leg.at(i).time - frames_leg.at(i - 1).time;
     }
-};
 
-std::array<BoneAnimation, 10> g_animations;
-
-struct Skeleton
-{
-    BoneNodeId bone_root_id = NULL_BONE_NODE;
-    uint32_t bone_count = 0;
-
-    uint32_t animation_id;
-
-    float time = 0.f;
-};
-std::array<Skeleton, 10000> g_skeletons2;
-uint32_t g_skeleton_head_id = NULL_BONE_NODE;
-uint32_t g_skeleton_max_count = NULL_BONE_NODE;
-utils::ArrayList<Skeleton, uint32_t, 10000> g_skeletons;
-
-using KeyFrameList = std::array<KeyFrame, 1000>;
-KeyFrameList g_keyframes;
-
-void addKeyFrame()
-{
+    SkeletonAnimation anim;
+    anim.bone_frames.resize(2);
+    anim.bone_frames[1] = frames_leg;
+    anim.cyclic = true;
+    anim.duration = 6.f;
+    g_animations[0] = anim;
 }
 
 void animateBones(float dt)
@@ -2743,33 +2898,54 @@ void animateBones(float dt)
     g_skeletons.forEach([dt](Skeleton &skeleton)
                         { skeleton.time += dt; });
     //! update local transforms using keyframes
-    BoneNodeId curr = g_bone_head_id;
+    BoneNodeId curr = g_animations_bones_listhead_id;
     while (curr != NULL_BONE_NODE)
     {
         AnimationBone &bone = g_animation_bones.at(curr);
-        const AnimationBone &parent_bone = g_animation_bones.at(bone.parent);
         curr = bone.next;
 
         const Skeleton &skeleton = g_skeletons.at(bone.skeleton_id);
-        const BoneAnimation &anim = g_animations.at(skeleton.animation_id);
+        const SkeletonAnimation &anim = g_animations.at(skeleton.animation_id);
 
-        const KeyFrame &target_frame = anim.findNextFrame(skeleton.time);
-        bone.data = interpolate(bone.data, target_frame.anim_data, dt / target_frame.time);
+        bone.data = anim.interpolate(bone.data, bone.local_bone_id, skeleton.time, dt);
     }
 
     //! calculate new global transforms from parent global + new local
-    curr = g_bone_head_id;
+    curr = g_animations_bones_listhead_id;
     while (curr != NULL_BONE_NODE)
     {
         AnimationBone &bone = g_animation_bones.at(curr);
-        AnimationBone &bone_global = g_animation_bones.at(curr);
-        const AnimationBone &parent_bone_global = g_animation_bones_global.at(bone.parent);
+        glm::mat3 &bone_world = g_animation_bones_world.at(curr).world;
         curr = bone.next;
-
-        bone_global.data = applyTransform(parent_bone_global, bone.data);
+        if (bone.parent != NULL_BONE_NODE)
+        {
+            const glm::mat3 &parent_bone_world = g_animation_bones_world.at(bone.parent).world;
+            bone_world = parent_bone_world * bone.getMatrix();
+        }
+        else
+        {
+            bone_world = g_skeletons.at(bone.skeleton_id).world * bone.getMatrix();
+        }
     }
 }
 
-void drawAnimatedBones()
+void drawAnimatedBones(Renderer &canvas, Assets &assets)
 {
+    BoneNodeId curr = g_animations_bones_listhead_id;
+    while (curr != NULL_BONE_NODE)
+    {
+        const AnimationBone &bone = g_animation_bones.at(curr);
+        const AnimationBoneWorld &bone_world = g_animation_bones_world.at(curr);
+        curr = bone.next;
+
+        glm::mat3 m = bone_world.world;
+        BlurredRect rect;
+        rect.angle = std::atan2(m[1][0], m[0][0]);
+        rect.pos = {m[2][0], m[2][1]};
+        rect.scale = {glm::length(glm::vec2(m[0][0], m[0][1])),
+                      glm::length(glm::vec2(m[1][0], m[1][1]))};
+        rect.corner_radius = 0.2;
+        rect.fill_color = bone.data.color;
+        canvas.drawBatched(rect, "roundedRect");
+    }
 }
