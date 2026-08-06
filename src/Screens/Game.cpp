@@ -2606,11 +2606,10 @@ EntityId Game::createHook(GameObjectSpec spec)
     return new_id;
 }
 
-
 void addTestSkeleton()
 {
-    using namespace bones; 
-    
+    using namespace bones;
+
     Skeleton s;
     s.animation_id = 0;
     s.bone_count = 2;
@@ -2649,7 +2648,7 @@ void addTestSkeleton()
 
 void initAnimations()
 {
-    using namespace bones; 
+    using namespace bones;
 
     KeyFrame f1 = {
         .anim_data = {
@@ -2657,7 +2656,7 @@ void initAnimations()
         .time = 0.f};
     KeyFrame f2 = {
         .anim_data = {
-            .center = {1, 0}, 
+            .center = {1, 0},
             .scale = {0.5, 0.1},
             .rotation = 1.41,
         },
@@ -2679,16 +2678,15 @@ void initAnimations()
     anim.cyclic = true;
     anim.duration = 6.f;
     g_animations[0] = anim;
-    
+
     f1 = {
         .anim_data = {
-            .rotation= 0.f
-        },
+            .rotation = 0.f},
         .time = 0.f};
     f2 = {
         .anim_data = {
             .rotation = 6.28,
-            },
+        },
         .time = 1.f};
     frames_leg = {f1, f2};
     frames_leg.at(0).duration = 1.f;
@@ -2705,10 +2703,9 @@ void initAnimations()
     g_animations[1] = anim2;
 }
 
-
 void drawAnimatedBones(Renderer &canvas, Assets &assets)
 {
-    using namespace bones; 
+    using namespace bones;
 
     bones::BoneNodeId curr = g_animations_bones_listhead_id;
     while (curr != bones::NULL_BONE)

@@ -16,6 +16,8 @@ namespace bones
     SkeletonId g_skeleton_max_count = NULL_SKELETON;
     utils::ArrayList<Skeleton, uint32_t, MAX_SKELETON_COUNT> g_skeletons;
 
+    utils::ArrayList<SkeletonDefinition, SkeletonId, 50> g_skeleton_definitions;
+
     glm::mat3 AnimationBone::getMatrix() const
     {
         auto mat = glm::mat3(1);
@@ -58,6 +60,30 @@ namespace bones
         new_node.parent = parent_id;
 
         return new_id;
+    }
+
+    SkeletonId eraseSkeleton(SkeletonId skeleton_id)
+    {
+        //! remove
+        Skeleton &removed_skeleton = g_skeletons.at(skeleton_id);
+        BoneNodeId curr = removed_skeleton.bone_root_id;
+        BoneNodeId last = curr;
+        //! set parents to NULL
+        for (int i = 0; i < removed_skeleton.bone_count; ++i)
+        {
+            BoneNodeId next = g_animation_bones.at(curr).next;
+            assert(curr != NULL_BONE);
+
+            g_animation_bones.at(curr).parent = NULL_BONE;
+            last = curr;
+            curr = next;
+        }
+        
+        //! insert whole bone-list into freelist
+        g_animation_bones.at(last).next = g_animation_bones.at(FREELIST_BONE_ID).next;
+        g_animation_bones.at(FREELIST_BONE_ID).next = removed_skeleton.bone_root_id;
+        
+        g_skeletons.erase(skeleton_id);
     }
 
     bool eraseAnimationBone(BoneNodeId id)
@@ -110,22 +136,33 @@ namespace bones
             target_frame_it = begin(frames);
         }
 
-        return bones::interpolate(current_state, target_frame_it->anim_data, dt / (target_frame_it->time - t));
+        return bones::interpolate(current_state,
+                                  target_frame_it->anim_data,
+                                  dt / (target_frame_it->time - t));
     }
 
     void animateBones(float dt)
     {
-        g_skeletons.forEach([dt](Skeleton &skeleton)
-                            { skeleton.time += dt; });
+        animateBones(g_skeletons, g_animation_bones, g_animation_bones_world, g_animations, dt);
+    }
+
+    void animateBones(SkeletonList &skeletons,
+                      BoneList &bones,
+                      BoneListWorld &bones_world,
+                      const std::array<SkeletonAnimation, 10> &animations,
+                      float dt)
+    {
+        skeletons.forEach([dt](Skeleton &skeleton)
+                          { skeleton.time += dt; });
         //! update local transforms using keyframes
         BoneNodeId curr = g_animations_bones_listhead_id;
         while (curr != NULL_BONE)
         {
-            AnimationBone &bone = g_animation_bones.at(curr);
+            AnimationBone &bone = bones.at(curr);
             curr = bone.next;
 
-            const Skeleton &skeleton = g_skeletons.at(bone.skeleton_id);
-            const SkeletonAnimation &anim = g_animations.at(skeleton.animation_id);
+            const Skeleton &skeleton = skeletons.at(bone.skeleton_id);
+            const SkeletonAnimation &anim = animations.at(skeleton.animation_id);
 
             bone.data = anim.interpolate(bone.data, bone.local_bone_id, skeleton.time, dt);
         }
@@ -134,17 +171,17 @@ namespace bones
         curr = g_animations_bones_listhead_id;
         while (curr != NULL_BONE)
         {
-            AnimationBone &bone = g_animation_bones.at(curr);
-            glm::mat3 &bone_world = g_animation_bones_world.at(curr).world;
+            AnimationBone &bone = bones.at(curr);
+            glm::mat3 &bone_world = bones_world.at(curr).world;
             curr = bone.next;
             if (bone.parent != NULL_BONE)
             {
-                const glm::mat3 &parent_bone_world = g_animation_bones_world.at(bone.parent).world;
+                const glm::mat3 &parent_bone_world = bones_world.at(bone.parent).world;
                 bone_world = parent_bone_world * bone.getMatrix();
             }
             else
             {
-                bone_world = g_skeletons.at(bone.skeleton_id).world * bone.getMatrix();
+                bone_world = skeletons.at(bone.skeleton_id).world * bone.getMatrix();
             }
         }
     }

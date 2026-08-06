@@ -134,8 +134,12 @@ namespace utils
             m_data.at(HEAD_ELEMENT).next = HEAD_ELEMENT;
             m_data.at(HEAD_ELEMENT).prev = HEAD_ELEMENT;
         }
-        
+
         DataType &at(IdType id)
+        {
+            return m_data.at(id).datum;
+        }
+        const DataType &at(IdType id)const
         {
             return m_data.at(id).datum;
         }
@@ -166,7 +170,7 @@ namespace utils
                 .prev = tail_id,
             };
             m_data.at(tail_id).next = new_id;
-            m_data.at(HEAD_ELEMENT).prev= new_id;
+            m_data.at(HEAD_ELEMENT).prev = new_id;
             return new_id;
         }
 
@@ -211,6 +215,17 @@ namespace utils
         }
 
         template <class Callback>
+        void forEachIndexed(Callback &&action)
+        {
+            IdType current_id = m_data.at(HEAD_ELEMENT).next;
+            while (current_id != HEAD_ELEMENT)
+            {
+                action(m_data.at(current_id).datum, current_id);
+                current_id = m_data.at(current_id).next;
+            }
+        }
+
+        template <class Callback>
         int find(Callback &&action)
         {
             IdType current_id = m_data.at(HEAD_ELEMENT).next;
@@ -223,6 +238,11 @@ namespace utils
                 current_id = m_data.at(current_id).next;
             }
             return -1;
+        }
+
+        IdType size() const
+        {
+            return m_count;
         }
 
     private:
