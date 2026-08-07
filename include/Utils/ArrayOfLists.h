@@ -224,6 +224,16 @@ namespace utils
                 current_id = m_data.at(current_id).next;
             }
         }
+        template <class Callback>
+        void forEachIndexed(Callback &&action)const
+        {
+            IdType current_id = m_data.at(HEAD_ELEMENT).next;
+            while (current_id != HEAD_ELEMENT)
+            {
+                action(m_data.at(current_id).datum, current_id);
+                current_id = m_data.at(current_id).next;
+            }
+        }
 
         template <class Callback>
         int find(Callback &&action)

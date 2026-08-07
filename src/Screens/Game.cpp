@@ -2666,35 +2666,34 @@ void initAnimations()
         frames_leg.at(i).duration = frames_leg.at(i).time - frames_leg.at(i - 1).time;
     }
 
-    SkeletonAnimation anim;
-    anim.bone_frames.resize(2);
-    anim.bone_frames[1] = frames_leg;
-    anim.cyclic = true;
-    anim.duration = 6.f;
-    g_animations[0] = anim;
+    // SkeletonAnimation anim;
+    // anim.bone_frames.resize(2);
+    // anim.bone_frames[1] = frames_leg;
+    // anim.cyclic = true;
+    // anim.duration = 6.f;
 
-    f1 = {
-        .anim_data = {
-            .rotation = 0.f},
-        .time = 0.f};
-    f2 = {
-        .anim_data = {
-            .rotation = 6.28,
-        },
-        .time = 1.f};
-    frames_leg = {f1, f2};
-    frames_leg.at(0).duration = 1.f;
-    for (std::size_t i = 1; i < frames_leg.size(); ++i)
-    {
-        frames_leg.at(i).duration = frames_leg.at(i).time - frames_leg.at(i - 1).time;
-    }
+    // f1 = {
+    //     .anim_data = {
+    //         .rotation = 0.f},
+    //     .time = 0.f};
+    // f2 = {
+    //     .anim_data = {
+    //         .rotation = 6.28,
+    //     },
+    //     .time = 1.f};
+    // frames_leg = {f1, f2};
+    // frames_leg.at(0).duration = 1.f;
+    // for (std::size_t i = 1; i < frames_leg.size(); ++i)
+    // {
+    //     frames_leg.at(i).duration = frames_leg.at(i).time - frames_leg.at(i - 1).time;
+    // }
 
-    SkeletonAnimation anim2;
-    anim2.bone_frames.resize(2);
-    anim2.bone_frames[1] = frames_leg;
-    anim2.cyclic = true;
-    anim2.duration = 2.f;
-    g_animations[1] = anim2;
+    // SkeletonAnimation anim2;
+    // anim2.bone_frames.resize(2);
+    // anim2.bone_frames[1] = frames_leg;
+    // anim2.cyclic = true;
+    // anim2.duration = 2.f;
+    // g_animations[1] = anim2;
 }
 
 void drawAnimatedBones(Renderer &canvas, Assets &assets)

@@ -34,17 +34,14 @@ private:
     Scheduler m_scheduler;
 
     float m_animation_speed = 1.f;
-    bool m_animation_running = true;
+    bool m_animation_running = false;
     std::filesystem::path m_animation_filename;
-    
 
     std::string m_new_skeleton_name = "New Skeleton";
-    bones::SkeletonId m_selected_skeleton_id = bones::NULL_SKELETON;
+    bones::SkeletonId m_selected_skeleton_def_id = bones::NULL_SKELETON;
     bones::BoneNodeId m_selected_local_bone_id = bones::NULL_BONE;
     bones::BoneNodeId m_selected_local_bone_parent_id = bones::NULL_BONE;
 
-    bones::SkeletonList m_skeletons;
-    std::array<bones::SkeletonAnimation, 10> m_animations;
-    bones::BoneList m_bones;
-    bones::BoneListWorld m_bones_world;
+    bones::SkeletonId m_drawn_skeleton_id = bones::NULL_SKELETON;
+    
 };
