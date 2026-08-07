@@ -417,7 +417,7 @@ void Game::handleEvent(const SDL_Event &event)
             m_camera.zoom(1. / 0.9f);
         }
     }
-    auto mouse_in_building = [=, this](StorageBuilding &building)
+    auto mouse_in_building = [=, this](const StorageBuilding &building)
     {
         Vec2 tile_pos = Vec2{building.tile_coord} * TILE_DIM - WORLD_CENTER;
         Vec2 size = Vec2{building.size} * TILE_DIM;
@@ -2034,7 +2034,7 @@ ui::UIElementId Game::makeInventoryUIRect(ui::UI &ui, ui::UIElementId parent_id,
         [=](const SDL_MouseButtonEvent &, ui::UIElement &, utils::Vector2f, void *)
         {
             auto &target_inv_items = g_inventories.at(inventory_id).items;
-            auto overlaps = [item_ui_id](InventoryItem &item)
+            auto overlaps = [item_ui_id](const InventoryItem &item)
             {
                 return item.ui_id == item_ui_id;
             };
@@ -2054,7 +2054,7 @@ ui::UIElementId Game::makeInventoryUIRect(ui::UI &ui, ui::UIElementId parent_id,
             Inventory &target_inv = g_inventories.at(inventory_id);
             auto &target_inv_items = target_inv.items;
 
-            auto overlaps = [item_ui_id](InventoryItem &item)
+            auto overlaps = [item_ui_id](const InventoryItem &item)
             {
                 return item.contains(item_ui_id);
             };
@@ -2361,7 +2361,7 @@ EntityId Game::createPickableItem(GameObjectSpec spec, ItemId item_id)
         InventoryEntry &entry = g_inventory_entries.at((int)item_id);
         InventoryItem new_item;
         new_item.id = (int)item_id;
-        auto find_item = [&](InventoryItem &item)
+        auto find_item = [&](const InventoryItem &item)
         {
             return (item.id == (int)item_id);
         };

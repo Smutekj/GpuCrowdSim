@@ -14,9 +14,11 @@
 #include "AnimatedBones.h"
 #include "RenderBones.h"
 #include "serializers.h"
+#include "Collisions/Shape.h"
 
 std::vector<AnimatedBoneRect> draw_bones;
 
+std::array<bool, 256> s_button_pressed;
 namespace bones
 {
     BOOST_DESCRIBE_STRUCT(bones::AnimationBone::Data, (), (center, scale, rotation, color, value1, value2));
@@ -138,11 +140,173 @@ void AnimationEditorScreen::handleEvent(const SDL_Event &event)
         return;
     }
 
-    auto mouse_pos = m_window.getMouseInWorld();
+    switch (event.type)
+    {
+    case SDL_MOUSEBUTTONDOWN:
+    {
+        handleMouseDownEvent(event.button);
+        break;
+    }
+    case SDL_MOUSEBUTTONUP:
+    {
+        handleMouseUpEvent(event.button);
+        break;
+    }
+    case SDL_MOUSEMOTION:
+    {
+
+        handleMouseMotion(event.motion);
+        break;
+    }
+    case SDL_KEYDOWN:
+    {
+        handleKeyDownEvent(event.key);
+        break;
+    }
+    case SDL_KEYUP:
+    {
+        handleKeyUpEvent(event.key);
+        break;
+    }
+    }
 }
+
+void AnimationEditorScreen::handleMouseMotion(const SDL_MouseMotionEvent &motion)
+{
+}
+
+void AnimationEditorScreen::handleMouseUpEvent(const SDL_MouseButtonEvent &mouse)
+{
+    if (mouse.button == SDL_BUTTON_LEFT)
+    {
+        m_left_button_held = false;
+    }
+}
+
+static BoneNodeId findBoneId(const Skeleton &skel, BoneNodeId local_bone_id)
+{
+    BoneNodeId curr = skel.bone_root_id;
+    while (curr != NULL_BONE)
+    {
+        const AnimationBone &bone = g_animation_bones.at(curr);
+        if (bone.local_bone_id == local_bone_id)
+        {
+            return curr;
+        }
+        curr = bone.next;
+    }
+
+    return curr;
+}
+
+void AnimationEditorScreen::handleMouseDownEvent(const SDL_MouseButtonEvent &mouse)
+{
+    auto mouse_pos = m_window.getMouseInWorld();
+    if (mouse.button == SDL_BUTTON_LEFT)
+    {
+
+        if (!m_left_button_held)
+        {
+            m_left_button_held = true;
+
+            //! check if we clicked a bone
+            const Skeleton &selected_skeleton = g_skeletons.at(m_drawn_skeleton_id);
+            bones::BoneNodeId curr = selected_skeleton.bone_root_id;
+            bones::BoneNodeId count = selected_skeleton.bone_count;
+            for (int i = 0; i < count; ++i)
+            {
+                const AnimationBone &bone = g_animation_bones.at(curr);
+                const AnimationBoneWorld &bone_world = g_animation_bones_world.at(curr);
+                curr = bone.next;
+
+                glm::mat3 m = bone_world.world;
+                ConvexPolygon rect;
+                rect.setRotation(std::atan2(m[1][0], m[0][0]));
+                rect.setPosition(Vec2{m[2][0], m[2][1]});
+                rect.setScale(Vec2{glm::length(glm::vec2(m[0][0], m[0][1])),
+                                   glm::length(glm::vec2(m[1][0], m[1][1]))});
+                if (rect.isIn(mouse_pos))
+                {
+                    m_selected_local_bone_id = bone.local_bone_id;
+                    m_click_world_offset = mouse_pos - rect.getPosition();
+                }
+            }
+
+            if (m_action == Action::Translation)
+            {
+                m_start_click_world_pos = mouse_pos;
+            }
+        }
+    }
+}
+void AnimationEditorScreen::handleKeyDownEvent(const SDL_KeyboardEvent &key)
+{
+    s_button_pressed.at(key.keysym.scancode) = true;
+    if (key.keysym.sym == SDLK_ESCAPE)
+    {
+        m_action = Action::Selection;
+    }
+}
+void AnimationEditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
+{
+    s_button_pressed.at(key.keysym.scancode) = false;
+}
+
 void AnimationEditorScreen::update(float dt)
 {
     m_scheduler.update(dt);
+
+    if (s_button_pressed[SDL_SCANCODE_G])
+    {
+        m_action = Action::Translation;
+    }
+    else if (s_button_pressed[SDL_SCANCODE_S])
+    {
+        m_action = Action::Scale;
+    }
+    else if (s_button_pressed[SDL_SCANCODE_R])
+    {
+        m_action = Action::Scale;
+    }
+    else if (s_button_pressed[SDL_SCANCODE_ESCAPE])
+    {
+        m_action = Action::Selection;
+    }
+
+    Vec2 mouse_pos = m_window.getMouseInWorld();
+    if (m_action == Action::Translation &&
+        m_selected_local_bone_id != NULL_BONE &&
+        m_left_button_held)
+    {
+        const Skeleton &selected_skeleton = g_skeletons.at(m_drawn_skeleton_id);
+        BoneNodeId global_bone_id = findBoneId(selected_skeleton,
+                                               m_selected_local_bone_id);
+        assert(global_bone_id != NULL_BONE);
+
+        glm::mat3 parent_world = selected_skeleton.world;
+        if (global_bone_id != selected_skeleton.bone_root_id)
+        {
+            parent_world = g_animation_bones_world.at(g_animation_bones.at(global_bone_id).parent).world;            
+        }
+
+        glm::mat3 old_world = g_animation_bones_world.at(global_bone_id).world;
+        auto old_local = g_animation_bones.at(global_bone_id).data;
+        Vec2 world_translation = mouse_pos - m_click_world_offset;
+
+        //! calculate new local transform of the selected bone
+        glm::mat3 new_world = glm::mat3(1);
+        new_world = glm::translate(new_world, glm::vec2(world_translation.x, world_translation.y));
+        new_world = glm::rotate(new_world, old_local.rotation);
+        new_world = glm::scale(new_world, glm::vec2(old_local.scale.x, old_local.scale.y));
+        // new_world = glm::translate(old_world, glm::vec2(mouse_pos.x, mouse_pos.y));
+        glm::mat3 new_local = glm::inverse(parent_world) * new_world;
+
+        //! set the data of the bone as well as change the definition
+        AnimationBone::Data local_data = g_animation_bones.at(global_bone_id).data;
+        local_data.center = Vec2{new_local[2][0], new_local[2][1]};
+        g_animation_bones.at(global_bone_id).data = local_data;
+        g_skeleton_definitions.at(m_selected_skeleton_def_id).bones.at(m_selected_local_bone_id).data = local_data;
+    }
 
     if (m_animation_running)
     {
@@ -202,7 +366,7 @@ void AnimationEditorScreen::makeUI()
         {
         }
         bool name_is_unique =
-            g_skeleton_definitions.find([this](SkeletonDefinition &def)
+            g_skeleton_definitions.find([this](const SkeletonDefinition &def)
                                         { return def.name == m_new_skeleton_name; });
         ImGui::InputText("Skeleton Name: ", &m_new_skeleton_name);
         ImGui::SameLine();
@@ -255,7 +419,7 @@ void AnimationEditorScreen::makeUI()
             SkeletonDefinition &definition = g_skeleton_definitions.at(m_selected_skeleton_def_id);
             static AnimationBone new_bone;
             static std::string new_bone_name = "New Bone";
-            
+
             bool definition_changed = false;
             //! bone editing buttons
             if (ImGui::Button("Add Bone"))
@@ -263,7 +427,7 @@ void AnimationEditorScreen::makeUI()
                 m_selected_local_bone_id = definition.addBone(m_selected_local_bone_id, new_bone);
                 definition.names.at(m_selected_local_bone_id) = new_bone_name;
 
-                definition_changed = true; 
+                definition_changed = true;
             }
             ImGui::InputText("Name: ", &new_bone_name);
 
@@ -406,6 +570,8 @@ void AnimationEditorScreen::drawAnimatedBones(Renderer &canvas, Assets &assets)
                       glm::length(glm::vec2(m[1][0], m[1][1]))};
         rect.corner_radius = 0.2;
         rect.fill_color = bone.data.color;
+        rect.outline_width = rect.scale.x * 0.05;
+        rect.outline_color = m_selected_local_bone_id == bone.local_bone_id ? Color{0, 1, 0, 1} : rect.fill_color;
         canvas.drawBatched(rect, "roundedRect");
     }
 }

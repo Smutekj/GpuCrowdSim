@@ -236,7 +236,7 @@ namespace utils
         }
 
         template <class Callback>
-        int find(Callback &&action)
+        int find(Callback &&action) const
         {
             IdType current_id = m_data.at(HEAD_ELEMENT).next;
             while (current_id != HEAD_ELEMENT)
