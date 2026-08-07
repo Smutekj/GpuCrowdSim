@@ -200,7 +200,6 @@ void AnimationEditorScreen::makeUI()
     {
         if (ImGui::Checkbox("Animation Running", &m_animation_running))
         {
-            
         }
         bool name_is_unique =
             g_skeleton_definitions.find([this](SkeletonDefinition &def)
@@ -256,26 +255,32 @@ void AnimationEditorScreen::makeUI()
             SkeletonDefinition &definition = g_skeleton_definitions.at(m_selected_skeleton_def_id);
             static AnimationBone new_bone;
             static std::string new_bone_name = "New Bone";
+            
+            bool definition_changed = false;
             //! bone editing buttons
             if (ImGui::Button("Add Bone"))
             {
                 m_selected_local_bone_id = definition.addBone(m_selected_local_bone_id, new_bone);
                 definition.names.at(m_selected_local_bone_id) = new_bone_name;
 
-                if (m_drawn_skeleton_id != NULL_SKELETON)
-                {
-                    glm::mat3 old_skeleton_world = g_skeletons.at(m_drawn_skeleton_id).world;
-                    eraseSkeleton(m_drawn_skeleton_id);
-                    m_drawn_skeleton_id = insertSkeleton(m_selected_skeleton_def_id, 0, old_skeleton_world);
-                }
+                definition_changed = true; 
             }
             ImGui::InputText("Name: ", &new_bone_name);
 
-            ImGui::InputFloat2("Translation", &new_bone.data.center.x);
-            ImGui::InputFloat2("Scale", &new_bone.data.scale.x);
-            ImGui::InputFloat("Rotation", &new_bone.data.rotation);
-            ImGui::InputFloat2("Pivot", &new_bone.pivot.x);
-            ImGui::InputInt("Parent", (int *)&m_selected_local_bone_parent_id);
+            if (definition.bones.contains(m_selected_local_bone_id))
+            {
+                AnimationBone &bone = definition.bones.at(m_selected_local_bone_id);
+                definition_changed |= ImGui::InputFloat2("Translation", &bone.data.center.x);
+                definition_changed |= ImGui::InputFloat2("Scale", &bone.data.scale.x);
+                definition_changed |= ImGui::InputFloat("Rotation", &bone.data.rotation);
+                definition_changed |= ImGui::InputFloat2("Pivot", &bone.pivot.x);
+            }
+            if (definition_changed)
+            {
+                glm::mat3 old_skeleton_world = g_skeletons.at(m_drawn_skeleton_id).world;
+                eraseSkeleton(m_drawn_skeleton_id);
+                m_drawn_skeleton_id = insertSkeleton(m_selected_skeleton_def_id, 0, old_skeleton_world);
+            }
 
             //! draw bone tree
             struct BoneTreeWalker
