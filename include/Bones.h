@@ -1,6 +1,7 @@
 #pragma once
 
 #include <queue>
+#include <string>
 
 #define GLM_ENABLE_EXPERIMENTAL
 #include <glm/mat3x3.hpp>
@@ -104,8 +105,10 @@ namespace bones
 
     struct SkeletonDefinition
     {
+        std::string name = "Test Name";
         BoneNodeId root_id = NULL_BONE;
         utils::ArrayList<AnimationBone, BoneNodeId, 20> bones;
+        utils::ArrayList<std::string, BoneNodeId, 20> names;
         utils::ArrayList<std::vector<BoneNodeId>, BoneNodeId, 20> children;
 
         SkeletonDefinition()
@@ -119,11 +122,17 @@ namespace bones
 
             BoneNodeId new_id = bones.insert(new_bone);
             BoneNodeId test_id = children.insert({});
+            BoneNodeId test_id2 = names.insert(std::string{"Bone##"} + std::to_string(new_id));
             assert(new_id == test_id);
+            assert(new_id == test_id2);
             new_bone.local_bone_id = new_id;
 
             //! add myself to parents children list
-            children.at(parent_local_bone_id).push_back(new_id);
+            if (parent_local_bone_id != NULL_BONE)
+            {
+                children.at(parent_local_bone_id).push_back(new_id);
+            }
+            return new_id;
         }
         bool removeBone(BoneNodeId local_bone_id)
         {
@@ -156,74 +165,8 @@ namespace bones
     //! \brief do not forget to initialize world transform of the skeleton!!!
     SkeletonId insertSkeleton(SkeletonId definition_id,
                               AnimationId animation_id,
-                              glm::mat3 world)
-    {
-        const SkeletonDefinition &definition = g_skeleton_definitions.at(definition_id);
-
-        Skeleton s;
-        s.animation_id = animation_id;
-        s.bone_count = definition.bones.size();
-        s.world = world;
-        assert(g_animations.at(animation_id).bone_frames.size() == s.bone_count);
-        SkeletonId new_id = g_skeletons.insert(s);
-
-        //! insert actual bones by going from root down
-        struct BoneTreeWalker
-        {
-            BoneNodeId local_curr_id;
-            BoneNodeId global_parent_id = NULL_BONE
-        };
-        std::deque<BoneTreeWalker> to_visit = {{definition.root_id, NULL_BONE}};
-        while (!to_visit.empty())
-        {
-            auto [local_curr_id, global_parent_id] = to_visit.front();
-            to_visit.pop_front();
-
-            //! insert new bone
-            AnimationBone new_bone = definition.bones.at(local_curr_id);
-            new_bone.skeleton_id = new_id;
-            new_bone.local_bone_id = local_curr_id;
-            BoneNodeId new_global_bone_id = insertAnimationBone(new_bone, global_parent_id);
-
-            //! initialize world transform
-            if (global_parent_id != NULL_BONE)
-            {
-                g_animation_bones_world.at(new_global_bone_id).world = g_animation_bones_world.at(global_parent_id).world * new_bone.getMatrix();
-            }
-            else
-            {
-                g_animation_bones_world.at(new_global_bone_id).world = world * new_bone.getMatrix();
-            }
-
-            std::vector<BoneNodeId> children_local_ids = definition.children.at(local_curr_id);
-            for (BoneNodeId child_local_id : children_local_ids)
-            {
-                to_visit.push_back({child_local_id, new_global_bone_id});
-            }
-        }
-
-        return new_id;
-    }
-
-    SkeletonId eraseSkeleton(SkeletonId skeleton_id)
-    {
-        //! remove
-        Skeleton &removed_skeleton = g_skeletons.at(skeleton_id);
-        BoneNodeId curr = removed_skeleton.bone_root_id;
-        BoneNodeId last = curr;
-        //! set parents to NULL
-        for (int i = 0; i < removed_skeleton.bone_count; ++i)
-        {
-            BoneNodeId next = g_animation_bones.at(curr).next;
-            assert(curr != NULL_BONE);
-
-            g_animation_bones.at(curr).parent = NULL_BONE;
-            last = curr;
-            curr = next;
-        }
-        //! insert whole bone-list into freelist
-        
-    }
+                              glm::mat3 world);
+    bool eraseSkeleton(SkeletonId skeleton_id);
 
     void animateBones(float dt);
     void animateBones(SkeletonList &skeletons,

@@ -15,6 +15,7 @@
 #include "Screens/Game.h"
 #include "Screens/PauseScreen.h"
 #include "Screens/LoadingScreen.h"
+#include "Screens/AnimationEditorScreen.h"
 #include "Screens/SettingsScreen.h"
 #include "serializers.h"
 #include "Network.h"
@@ -29,6 +30,7 @@ Application::Application(int width, int height)
       m_window_canvas(m_window)
 {
     network::init();
+    devui::init(m_window);
 
 #if defined(DEBUG)
     SDL_LogSetPriority(SDL_LogCategory::SDL_LOG_CATEGORY_APPLICATION, SDL_LogPriority::SDL_LOG_PRIORITY_DEBUG);
@@ -58,6 +60,7 @@ Application::Application(int width, int height)
 Application::~Application()
 {
     network::deinit();
+    devui::deinit();
 }
 
 void Application::run()
@@ -67,11 +70,15 @@ void Application::run()
                                                              m_messenger));
     loadAssets();
     m_screen_stack.pop_back();
+    // m_screen_stack.push_back(
+    //     std::make_unique<Game>(m_window_canvas,
+    //                            m_bindings,
+    //                            m_assets,
+    //                            m_messenger));
     m_screen_stack.push_back(
-        std::make_unique<Game>(m_window_canvas,
-                               m_bindings,
-                               m_assets,
-                               m_messenger));
+        std::make_unique<AnimationEditorScreen>(m_window_canvas,
+                                                m_assets,
+                                                m_messenger));
 #if defined(EMSCRIPTEN)
     int fps = 0; // Use browser's requestAnimationFrame
     emscripten_set_main_loop_arg(gameLoop, (void *)this, fps, true);
@@ -133,7 +140,6 @@ void Application::iterate()
         m_stack_actions.front()(m_screen_stack);
         m_stack_actions.pop_front();
     }
-
 
     //! measure time
     m_dt = std::min((float)dt_frame / 1000.f, 0.06f);

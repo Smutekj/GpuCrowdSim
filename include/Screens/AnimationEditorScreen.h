@@ -37,7 +37,11 @@ private:
     bool m_animation_running = true;
     std::filesystem::path m_animation_filename;
     
-    SkeletonId m_selected_skeleton_id = NULL_SKELETON;
+
+    std::string m_new_skeleton_name = "New Skeleton";
+    bones::SkeletonId m_selected_skeleton_id = bones::NULL_SKELETON;
+    bones::BoneNodeId m_selected_local_bone_id = bones::NULL_BONE;
+    bones::BoneNodeId m_selected_local_bone_parent_id = bones::NULL_BONE;
 
     bones::SkeletonList m_skeletons;
     std::array<bones::SkeletonAnimation, 10> m_animations;

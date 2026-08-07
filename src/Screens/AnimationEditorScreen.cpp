@@ -63,7 +63,6 @@ SkeletonAnimation importAnimation(const nlohmann::json &animation_data)
     return anim;
 }
 
-
 AnimationEditorScreen::AnimationEditorScreen(Renderer &window,
                                              Assets &assets,
                                              PostOffice &messenger)
@@ -84,6 +83,21 @@ AnimationEditorScreen::AnimationEditorScreen(Renderer &window,
 
 void AnimationEditorScreen::handleEvent(const SDL_Event &event)
 {
+
+    ImGui_ImplSDL2_ProcessEvent(&event);
+
+    ImGuiIO &io = ImGui::GetIO();
+    if (io.WantCaptureKeyboard && (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP))
+    {
+        return;
+    }
+    if (io.WantCaptureMouse &&
+        (event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP ||
+         event.type == SDL_MOUSEMOTION || event.type == SDL_MOUSEWHEEL))
+    {
+        return;
+    }
+
     auto mouse_pos = m_window.getMouseInWorld();
 }
 void AnimationEditorScreen::update(float dt)
@@ -101,6 +115,7 @@ void AnimationEditorScreen::draw(Renderer &window)
     window.m_view = window.getDefaultView();
     auto win_size = window.getTargetSize();
 
+    makeUI();
     //! draw transparent background;
     // RectangleSimple background({0.0, 0.0, 0.0, 0.9});
     // Sprite background = m_assets.atlases.getSprite("Space2");
@@ -140,6 +155,120 @@ void AnimationEditorScreen::makeUI()
         },
     };
 
+    if (ImGui::Begin("Skeletons"))
+    {
+        bool name_is_unique =
+            g_skeleton_definitions.find([this](SkeletonDefinition &def)
+                                        { return def.name == m_new_skeleton_name; });
+        ImGui::InputText("Skeleton Name: ", &m_new_skeleton_name);
+        ImGui::SameLine();
+        if (name_is_unique)
+        {
+            if (ImGui::Button("Add Skeleton"))
+            {
+                SkeletonDefinition new_skeleton;
+                new_skeleton.name = m_new_skeleton_name;
+                m_selected_skeleton_id = g_skeleton_definitions.insert(new_skeleton);
+                m_selected_local_bone_parent_id = new_skeleton.root_id;
+            }
+        }
+        else
+        {
+            ImGui::Text("Skeleton Name Exists!");
+        }
+
+        if (ImGui::BeginListBox("Skeletons Selection"))
+        {
+            auto draw_skeleton_selection = [this](SkeletonDefinition &def, SkeletonId id)
+            {
+                const bool is_selected = (id == m_selected_skeleton_id);
+                const auto option_name = def.name;
+
+                if (ImGui::Selectable(option_name.c_str(), is_selected))
+                {
+                    m_selected_skeleton_id = id;
+                }
+                if (is_selected)
+                {
+                    ImGui::SetItemDefaultFocus();
+                }
+            };
+            g_skeleton_definitions.forEachIndexed(draw_skeleton_selection);
+            ImGui::EndListBox();
+        }
+
+        if (m_selected_skeleton_id != NULL_SKELETON)
+        {
+            assert(g_skeleton_definitions.contains(m_selected_skeleton_id));
+            SkeletonDefinition &definition = g_skeleton_definitions.at(m_selected_skeleton_id);
+            static AnimationBone new_bone;
+            static std::string new_bone_name = "New Bone";
+            //! bone editing buttons
+            if (ImGui::Button("Add Bone"))
+            {
+                m_selected_local_bone_id = definition.addBone(m_selected_local_bone_id, new_bone);
+                definition.names.at(m_selected_local_bone_id) = new_bone_name;
+            }
+            ImGui::InputText("Name: ", &new_bone_name);
+
+            ImGui::InputFloat2("Translation", &new_bone.data.center.x);
+            ImGui::InputFloat2("Scale", &new_bone.data.scale.x);
+            ImGui::InputFloat("Rotation", &new_bone.data.rotation);
+            ImGui::InputFloat2("Pivot", &new_bone.pivot.x);
+            ImGui::InputInt("Parent", (int *)&m_selected_local_bone_parent_id);
+
+            //! draw bone tree
+            struct BoneTreeWalker
+            {
+                BoneNodeId curr_id;
+                BoneNodeId parent_id = NULL_BONE;
+            };
+            std::deque<BoneTreeWalker> to_visit = {{definition.root_id, NULL_BONE}};
+            while (!to_visit.empty())
+            {
+                auto [curr_id, parent_id] = to_visit.back();
+                to_visit.pop_back();
+
+                const auto &bone = definition.bones.at(curr_id);
+                const auto &name = definition.names.at(curr_id);
+
+                ImGuiTreeNodeFlags flags =
+                    ImGuiTreeNodeFlags_OpenOnArrow |
+                    ImGuiTreeNodeFlags_OpenOnDoubleClick;
+
+                if (definition.children.at(curr_id).empty())
+                {
+                    flags |= ImGuiTreeNodeFlags_Leaf;
+                }
+                if(curr_id == m_selected_local_bone_id)
+                {
+                    flags |= ImGuiTreeNodeFlags_Selected;
+                }
+
+                bool open = ImGui::TreeNodeEx(
+                    (void *)(intptr_t)curr_id,
+                    flags,
+                    "%s",
+                    name.c_str());
+                if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen())
+                {
+                    m_selected_local_bone_id = curr_id;
+                }
+
+                if (open)
+                {
+                    std::vector<BoneNodeId> children_local_ids = definition.children.at(curr_id);
+                    for (BoneNodeId child_local_id : children_local_ids)
+                    {
+                        to_visit.push_back({child_local_id, curr_id});
+                    }
+                    ImGui::TreePop();
+                }
+            }
+        }
+    }
+    ImGui::End();
+
     Vec2 window_size = m_window.getTargetSize();
     constexpr int NAV_BAR_HEIGHT = 20;
     ImVec2 window_pos = {0, 0};
@@ -166,11 +295,11 @@ void AnimationEditorScreen::makeUI()
 
     for (UIWindowState &window_state : s_windows)
     {
-
         if (window_state.is_open && window_state.draw)
         {
             ImGui::SetNextWindowPos(window_pos);
-            if (ImGui::Begin((std::string{window_state.name} + "##0").c_str(), &window_state.is_open))
+            if (ImGui::Begin((std::string{window_state.name} + "##0").c_str(),
+                             &window_state.is_open))
             {
                 window_state.draw(*this);
             }
@@ -215,4 +344,23 @@ void AnimationEditorScreen::drawAnimatedBones(Renderer &canvas, Assets &assets)
 
 void AnimationEditorScreen::activate()
 {
+}
+
+void drawShaderUniforms(ShaderProgram &shader)
+{
+    auto &uniforms = shader.getUniforms().uniforms;
+
+    for (auto &[key, uniform] : uniforms)
+    {
+        auto draw_ui_element = [&key, &shader, &uniform](auto &&v)
+        {
+            using T = std::decay_t<decltype(v)>;
+            // if (drawSpecLine<T>(v, key))
+            {
+                shader.setUniform(key, v);
+                uniform.needs_update = true;
+            }
+        };
+        std::visit(draw_ui_element, uniform.value);
+    }
 }

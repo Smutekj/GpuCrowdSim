@@ -52,7 +52,6 @@ public:
          KeyBindings &bindings,
          Assets &assets,
          PostOffice &messenger);
-    ~Game();
 
     void update(float dt) override;
     void activate() override;

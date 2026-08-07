@@ -183,7 +183,7 @@ namespace devui
         {
             for (UIWindowState &window_state : s_windows)
             {
-                if (ImGui::Button(window_state.name, ImVec2{window_size.x / s_windows.size(), NAV_BAR_HEIGHT}))
+                if (ImGui::Button(window_state.name, ImVec2{window_size.x / (float)s_windows.size(), (float)NAV_BAR_HEIGHT}))
                 {
                     window_state.is_open = !window_state.is_open;
                 }

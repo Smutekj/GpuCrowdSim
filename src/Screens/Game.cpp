@@ -82,7 +82,6 @@ Game::Game(Renderer &window,
       m_mining_particles(100),
       m_ui(m_window.getTarget())
 {
-    devui::init(static_cast<Window &>(m_window.getTarget()));
 
     SoundSystem::setMasterVolume(0.f);
     LOGD("WINDOW SIZE %d : %d", window.getTargetSize().x, window.getTargetSize().y);
@@ -162,11 +161,6 @@ Game::Game(Renderer &window,
 
     m_player_id = m_world.insertEntity();
     m_world.insertComponent(m_player_id, c_comp, h_comp, p_comp);
-}
-
-Game::~Game()
-{
-    devui::deinit();
 }
 
 void Game::initializeLayers()
