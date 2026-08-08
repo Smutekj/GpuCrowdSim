@@ -14,7 +14,6 @@
 #include "AnimatedBones.h"
 #include "RenderBones.h"
 #include "serializers.h"
-#include "Collisions/Shape.h"
 
 std::vector<AnimatedBoneRect> draw_bones;
 
@@ -28,6 +27,35 @@ namespace bones
 using namespace bones;
 
 static nlohmann::json s_skeleton_data; //! contains all skeletons
+
+Vec2 getCenter(glm::mat3 m)
+{
+    return {m[2][0], m[2][1]};
+}
+Vec2 getBoneCenter(BoneNodeId id)
+{
+    glm::mat3 world = g_animation_bones_world.at(id).world;
+    return getCenter(world);
+}
+float getAngle(glm::mat3 m)
+{
+    return std::atan2(m[0][1], m[0][0]);
+}
+float getBoneAngle(BoneNodeId id)
+{
+    glm::mat3 world = g_animation_bones_world.at(id).world;
+    return getAngle(world);
+}
+Vec2 getScale(glm::mat3 m)
+{
+    return {glm::length(glm::vec2(m[0][0], m[0][1])),
+            glm::length(glm::vec2(m[1][0], m[1][1]))};
+}
+Vec2 getBoneScale(BoneNodeId id)
+{
+    glm::mat3 world = g_animation_bones_world.at(id).world;
+    return getScale(world);
+}
 
 nlohmann::json exportSkeleton(const SkeletonDefinition &skeleton_def)
 {
@@ -180,6 +208,7 @@ void AnimationEditorScreen::handleMouseUpEvent(const SDL_MouseButtonEvent &mouse
     if (mouse.button == SDL_BUTTON_LEFT)
     {
         m_left_button_held = false;
+        m_selected_arrow_id = m_adjust_arrows.size();
     }
 }
 
@@ -221,10 +250,9 @@ void AnimationEditorScreen::handleMouseDownEvent(const SDL_MouseButtonEvent &mou
 
                 glm::mat3 m = bone_world.world;
                 ConvexPolygon rect;
-                rect.setRotation(std::atan2(m[1][0], m[0][0]));
-                rect.setPosition(Vec2{m[2][0], m[2][1]});
-                rect.setScale(Vec2{glm::length(glm::vec2(m[0][0], m[0][1])),
-                                   glm::length(glm::vec2(m[1][0], m[1][1]))});
+                rect.setRotation(getAngle(m));
+                rect.setPosition(getCenter(m));
+                rect.setScale(getScale(m));
                 if (rect.isIn(mouse_pos))
                 {
                     m_selected_local_bone_id = bone.local_bone_id;
@@ -235,6 +263,18 @@ void AnimationEditorScreen::handleMouseDownEvent(const SDL_MouseButtonEvent &mou
             if (m_action == Action::Translation)
             {
                 m_start_click_world_pos = mouse_pos;
+            }
+
+            if (m_action == Action::Scale && m_selected_local_bone_id != NULL_BONE)
+            {
+                auto selected_arrow_it = std::find_if(begin(m_adjust_arrows), end(m_adjust_arrows), [=](AdjustArrow &arrow)
+                                                      { return arrow.shape.isIn(mouse_pos); });
+                if (selected_arrow_it != end(m_adjust_arrows))
+                {
+                    m_scale_when_clicked = getBoneScale(findBoneId(g_skeletons.at(m_drawn_skeleton_id), m_selected_local_bone_id));
+                    m_arrow_pos_when_clicked = selected_arrow_it->shape.getPosition();
+                    m_selected_arrow_id = selected_arrow_it - begin(m_adjust_arrows);
+                }
             }
         }
     }
@@ -266,52 +306,247 @@ void AnimationEditorScreen::update(float dt)
     }
     else if (s_button_pressed[SDL_SCANCODE_R])
     {
-        m_action = Action::Scale;
+        m_action = Action::Rotation;
     }
     else if (s_button_pressed[SDL_SCANCODE_ESCAPE])
     {
         m_action = Action::Selection;
     }
 
-    Vec2 mouse_pos = m_window.getMouseInWorld();
-    if (m_action == Action::Translation &&
-        m_selected_local_bone_id != NULL_BONE &&
-        m_left_button_held)
+    if (m_selected_local_bone_id != NULL_BONE)
     {
-        const Skeleton &selected_skeleton = g_skeletons.at(m_drawn_skeleton_id);
-        BoneNodeId global_bone_id = findBoneId(selected_skeleton,
-                                               m_selected_local_bone_id);
-        assert(global_bone_id != NULL_BONE);
-
-        glm::mat3 parent_world = selected_skeleton.world;
-        if (global_bone_id != selected_skeleton.bone_root_id)
+        if (m_left_button_held)
         {
-            parent_world = g_animation_bones_world.at(g_animation_bones.at(global_bone_id).parent).world;            
+            switch (m_action)
+            {
+            case Action::Translation:
+            {
+                performTranslation(dt);
+                break;
+            }
+            case Action::Rotation:
+            {
+                performRotation(dt);
+                break;
+            }
+            case Action::Scale:
+            {
+                performScale(dt);
+                break;
+            }
+            }
         }
 
-        glm::mat3 old_world = g_animation_bones_world.at(global_bone_id).world;
-        auto old_local = g_animation_bones.at(global_bone_id).data;
-        Vec2 world_translation = mouse_pos - m_click_world_offset;
+        BoneNodeId global_bone_id = findBoneId(g_skeletons.at(m_drawn_skeleton_id),
+                                               m_selected_local_bone_id);
+        //! calculate adjust arrows positions
+        float pi = std::numbers::pi_v<float>;
+        Vec2 center = getBoneCenter(global_bone_id);
+        Vec2 scale = getBoneScale(global_bone_id) + Vec2{10, 10}; //! offset by arrow size
+        Vec2 dir = utils::angle2dir(getBoneAngle(global_bone_id));
+        float arrow_scale = std::min(scale.x, scale.y) / 8.f;
 
-        //! calculate new local transform of the selected bone
-        glm::mat3 new_world = glm::mat3(1);
-        new_world = glm::translate(new_world, glm::vec2(world_translation.x, world_translation.y));
-        new_world = glm::rotate(new_world, old_local.rotation);
-        new_world = glm::scale(new_world, glm::vec2(old_local.scale.x, old_local.scale.y));
-        // new_world = glm::translate(old_world, glm::vec2(mouse_pos.x, mouse_pos.y));
-        glm::mat3 new_local = glm::inverse(parent_world) * new_world;
+        //! corners
+        m_adjust_arrows[0].scale_dir = {+1, +1};
+        m_adjust_arrows[1].scale_dir = {-1, +1};
+        m_adjust_arrows[2].scale_dir = {-1, -1};
+        m_adjust_arrows[3].scale_dir = {+1, -1};
+        //! corners
+        m_adjust_arrows[0].shape.setPosition(center + utils::rotate(Vec2{scale.x, scale.y}, dir));
+        m_adjust_arrows[1].shape.setPosition(center + utils::rotate(Vec2{-scale.x, scale.y}, dir));
+        m_adjust_arrows[2].shape.setPosition(center + utils::rotate(Vec2{-scale.x, -scale.y}, dir));
+        m_adjust_arrows[3].shape.setPosition(center + utils::rotate(Vec2{scale.x, -scale.y}, dir));
 
-        //! set the data of the bone as well as change the definition
-        AnimationBone::Data local_data = g_animation_bones.at(global_bone_id).data;
-        local_data.center = Vec2{new_local[2][0], new_local[2][1]};
-        g_animation_bones.at(global_bone_id).data = local_data;
-        g_skeleton_definitions.at(m_selected_skeleton_def_id).bones.at(m_selected_local_bone_id).data = local_data;
+        m_adjust_arrows[0].shape.setRotation(+1. * pi / 4.f);
+        m_adjust_arrows[1].shape.setRotation(+3. * pi / 4.f);
+        m_adjust_arrows[2].shape.setRotation(-3. * pi / 4.f);
+        m_adjust_arrows[3].shape.setRotation(-1. * pi / 4.f);
+
+        m_adjust_arrows[0].shape.setScale(arrow_scale, arrow_scale);
+        m_adjust_arrows[1].shape.setScale(arrow_scale, arrow_scale);
+        m_adjust_arrows[2].shape.setScale(arrow_scale, arrow_scale);
+        m_adjust_arrows[3].shape.setScale(arrow_scale, arrow_scale);
+        //! sides
+        m_adjust_arrows[4].scale_dir = {+1, 0};
+        m_adjust_arrows[5].scale_dir = {0, +1};
+        m_adjust_arrows[6].scale_dir = {-1, 0};
+        m_adjust_arrows[7].scale_dir = {0, -1};
+
+        m_adjust_arrows[4].shape.setPosition(center + utils::rotate(Vec2{scale.x, 0.f}, dir));
+        m_adjust_arrows[5].shape.setPosition(center + utils::rotate(Vec2{0.f, scale.y}, dir));
+        m_adjust_arrows[6].shape.setPosition(center + utils::rotate(Vec2{-scale.x, 0.f}, dir));
+        m_adjust_arrows[7].shape.setPosition(center + utils::rotate(Vec2{0.f, -scale.y}, dir));
+
+        m_adjust_arrows[4].shape.setRotation(0. * pi / 2.f);
+        m_adjust_arrows[5].shape.setRotation(1. * pi / 2.f);
+        m_adjust_arrows[6].shape.setRotation(2. * pi / 2.f);
+        m_adjust_arrows[7].shape.setRotation(3. * pi / 2.f);
+
+        m_adjust_arrows[4].shape.setScale(arrow_scale, arrow_scale);
+        m_adjust_arrows[5].shape.setScale(arrow_scale, arrow_scale);
+        m_adjust_arrows[6].shape.setScale(arrow_scale, arrow_scale);
+        m_adjust_arrows[7].shape.setScale(arrow_scale, arrow_scale);
     }
 
     if (m_animation_running)
     {
         bones::animateBones(dt);
     }
+}
+
+void AnimationEditorScreen::performTranslation(float dt)
+{
+    Vec2 mouse_pos = m_window.getMouseInWorld();
+    const Skeleton &selected_skeleton = g_skeletons.at(m_drawn_skeleton_id);
+    BoneNodeId global_bone_id = findBoneId(selected_skeleton,
+                                           m_selected_local_bone_id);
+    assert(global_bone_id != NULL_BONE);
+
+    glm::mat3 parent_world = selected_skeleton.world;
+    if (global_bone_id != selected_skeleton.bone_root_id)
+    {
+        parent_world = g_animation_bones_world.at(g_animation_bones.at(global_bone_id).parent).world;
+    }
+
+    glm::mat3 old_world = g_animation_bones_world.at(global_bone_id).world;
+    Vec2 old_scale = getBoneScale(global_bone_id);
+    float old_rotation = getBoneAngle(global_bone_id);
+    Vec2 world_translation = mouse_pos - m_click_world_offset;
+
+    //! calculate new local transform of the selected bone
+    glm::mat3 new_world = glm::mat3(1);
+    new_world = glm::translate(new_world, glm::vec2(world_translation.x, world_translation.y));
+    new_world = glm::rotate(new_world, old_rotation);
+    new_world = glm::scale(new_world, glm::vec2(old_scale.x, old_scale.y));
+    // new_world = glm::translate(old_world, glm::vec2(mouse_pos.x, mouse_pos.y));
+    glm::mat3 new_local = glm::inverse(parent_world) * new_world;
+
+    //! set the data of the bone as well as change the definition
+    AnimationBone::Data local_data = g_animation_bones.at(global_bone_id).data;
+    local_data.center = Vec2{new_local[2][0], new_local[2][1]};
+    g_animation_bones.at(global_bone_id).data = local_data;
+    g_skeleton_definitions.at(m_selected_skeleton_def_id).bones.at(m_selected_local_bone_id).data = local_data;
+}
+
+void AnimationEditorScreen::performRotation(float dt)
+{
+    Vec2 mouse_pos = m_window.getMouseInWorld();
+    const Skeleton &selected_skeleton = g_skeletons.at(m_drawn_skeleton_id);
+    BoneNodeId global_bone_id = findBoneId(selected_skeleton,
+                                           m_selected_local_bone_id);
+    assert(global_bone_id != NULL_BONE);
+
+    glm::mat3 parent_world = selected_skeleton.world;
+    if (global_bone_id != selected_skeleton.bone_root_id)
+    {
+        parent_world = g_animation_bones_world.at(g_animation_bones.at(global_bone_id).parent).world;
+    }
+
+    glm::mat3 old_world = g_animation_bones_world.at(global_bone_id).world;
+    Vec2 old_pos = getCenter(old_world);
+    Vec2 old_scale = getScale(old_world);
+    Vec2 dir_when_clicked = m_start_click_world_pos - old_pos;
+    Vec2 dir = mouse_pos - old_pos;
+    float new_angle = +(utils::dir2angle(dir) - utils::dir2angle(dir_when_clicked)) + m_click_rotation;
+
+    //! calculate new local transform of the selected bone
+    glm::mat3 new_world = glm::mat3(1);
+    new_world = glm::translate(new_world, glm::vec2(old_pos.x, old_pos.y));
+    new_world = glm::rotate(new_world, new_angle);
+    new_world = glm::scale(new_world, glm::vec2(old_scale.x, old_scale.y));
+    // new_world = glm::translate(old_world, glm::vec2(mouse_pos.x, mouse_pos.y));
+    glm::mat3 new_local = glm::inverse(parent_world) * new_world;
+
+    //! set the data of the bone as well as change the definition
+    AnimationBone::Data local_data = g_animation_bones.at(global_bone_id).data;
+    local_data.rotation = getAngle(new_local);
+    g_animation_bones.at(global_bone_id).data = local_data;
+    g_skeleton_definitions.at(m_selected_skeleton_def_id).bones.at(m_selected_local_bone_id).data = local_data;
+}
+void AnimationEditorScreen::performScale(float dt)
+{
+    if (m_selected_arrow_id == m_adjust_arrows.size())
+    {
+        return;
+    }
+    Vec2 mouse_pos = m_window.getMouseInWorld();
+    const AdjustArrow &clicked_arrow = m_adjust_arrows.at(m_selected_arrow_id);
+
+    const Skeleton &selected_skeleton = g_skeletons.at(m_drawn_skeleton_id);
+    BoneNodeId global_bone_id = findBoneId(selected_skeleton,
+                                           m_selected_local_bone_id);
+    assert(global_bone_id != NULL_BONE);
+
+    glm::mat3 parent_world = selected_skeleton.world;
+    if (global_bone_id != selected_skeleton.bone_root_id)
+    {
+        parent_world = g_animation_bones_world.at(g_animation_bones.at(global_bone_id).parent).world;
+    }
+
+    glm::mat3 old_world = g_animation_bones_world.at(global_bone_id).world;
+    auto old_local = g_animation_bones.at(global_bone_id).data;
+    Vec2 old_pos = getBoneCenter(global_bone_id);
+    float old_rotation = getBoneAngle(global_bone_id);
+    Vec2 mouse_offset_world = mouse_pos - m_arrow_pos_when_clicked;
+    Vec2 mouse_offset_local = utils::rotate(mouse_offset_world, -old_rotation);
+    Vec2 new_scale = m_scale_when_clicked + Vec2{clicked_arrow.scale_dir.x * mouse_offset_local.x,
+                                                 clicked_arrow.scale_dir.y * mouse_offset_local.y};
+
+    //! calculate new local transform of the selected bone
+    glm::mat3 new_world = glm::mat3(1);
+    new_world = glm::translate(new_world, glm::vec2(old_pos.x, old_pos.y));
+    new_world = glm::rotate(new_world, old_rotation);
+    new_world = glm::scale(new_world, glm::vec2(new_scale.x, new_scale.y));
+    // new_world = glm::translate(old_world, glm::vec2(mouse_pos.x, mouse_pos.y));
+    glm::mat3 new_local = glm::inverse(parent_world) * new_world;
+
+    //! set the data of the bone as well as change the definition
+    AnimationBone::Data local_data = g_animation_bones.at(global_bone_id).data;
+    local_data.scale = getScale(new_local);
+    g_animation_bones.at(global_bone_id).data = local_data;
+    g_skeleton_definitions.at(m_selected_skeleton_def_id).bones.at(m_selected_local_bone_id).data = local_data;
+}
+
+void drawArrow(Renderer &canvas, Vec2 pos, Vec2 dir, Vec2 size, float shaft_length, Color color)
+{
+    // Perpendicular to direction
+    Vec2 norm = {-dir.y, dir.x};
+
+    const float shaft_half_width = size.x * 0.5f;
+    const float head_half_width = size.y * 0.7f;
+
+    // Shaft
+    Vec2 shaft_start = pos;
+    Vec2 shaft_end = pos + dir * shaft_length;
+
+    Vec2 shaft_bl = shaft_start - norm * shaft_half_width;
+    Vec2 shaft_br = shaft_start + norm * shaft_half_width;
+    Vec2 shaft_el = shaft_end - norm * shaft_half_width;
+    Vec2 shaft_er = shaft_end + norm * shaft_half_width;
+
+    // Arrow head
+    Vec2 tip = shaft_end + dir * size.y;
+    Vec2 head_l = shaft_end - norm * head_half_width;
+    Vec2 head_r = shaft_end + norm * head_half_width;
+
+    std::vector<Vertex> tri;
+    tri.reserve(9);
+
+    // Shaft rectangle: 2 triangles
+    tri.push_back(Vertex{.pos = shaft_bl, .color = color});
+    tri.push_back(Vertex{.pos = shaft_br, .color = color});
+    tri.push_back(Vertex{.pos = shaft_er, .color = color});
+
+    tri.push_back(Vertex{.pos = shaft_bl, .color = color});
+    tri.push_back(Vertex{.pos = shaft_er, .color = color});
+    tri.push_back(Vertex{.pos = shaft_el, .color = color});
+
+    // Arrow head: triangle
+    tri.push_back(Vertex{.pos = head_l, .color = color});
+    tri.push_back(Vertex{.pos = tip, .color = color});
+    tri.push_back(Vertex{.pos = head_r, .color = color});
+
+    canvas.drawVertices(tri);
 }
 
 void AnimationEditorScreen::draw(Renderer &window)
@@ -332,6 +567,42 @@ void AnimationEditorScreen::draw(Renderer &window)
     m_layers.clearAllLayers();
     m_layers.setView(window.m_view);
     drawAnimatedBones(m_layers.getCanvas("Window"), m_assets);
+
+    if (m_selected_local_bone_id != NULL_BONE)
+    {
+        BoneNodeId global_bone_id = findBoneId(g_skeletons.at(m_drawn_skeleton_id),
+                                               m_selected_local_bone_id);
+        switch (m_action)
+        {
+        case Action::Rotation:
+        {
+            Sprite arrow = m_assets.atlases.getSprite("ArrowClockwise");
+            arrow.setPosition(getBoneCenter(global_bone_id));
+            arrow.setScale(getBoneScale(global_bone_id) / 8.f);
+            arrow.setRotation(getBoneAngle(global_bone_id));
+            arrow.depth = 100;
+            m_layers.getCanvas("Window").drawSprite(arrow);
+            break;
+        }
+        case Action::Scale:
+        {
+            Renderer &canvas = m_layers.getCanvas("Window");
+
+            for (auto &[arrow, scale_dir] : m_adjust_arrows)
+            {
+                bool arrow_hovered = arrow.isIn(m_window.getMouseInWorld());
+                drawArrow(canvas,
+                          arrow.getPosition(),
+                          utils::angle2dir(getBoneAngle(global_bone_id) + arrow.getRotation()),
+                          arrow.getScale(),
+                          arrow.getScale().y * 1.3,
+                          arrow_hovered ? Color{0, 1, 1, 1} : Color{0, 0, 1, 1});
+            }
+
+            break;
+        }
+        }
+    }
     m_layers.drawInto(window);
 
     window.drawAll();
@@ -562,12 +833,12 @@ void AnimationEditorScreen::drawAnimatedBones(Renderer &canvas, Assets &assets)
         const AnimationBoneWorld &bone_world = g_animation_bones_world.at(curr);
         curr = bone.next;
 
-        glm::mat3 m = bone_world.world;
+        glm::mat3 world = bone_world.world;
         BlurredRect rect;
-        rect.angle = std::atan2(m[1][0], m[0][0]);
-        rect.pos = {m[2][0], m[2][1]};
-        rect.scale = {glm::length(glm::vec2(m[0][0], m[0][1])),
-                      glm::length(glm::vec2(m[1][0], m[1][1]))};
+        rect.angle = getAngle(world);
+        rect.pos = getCenter(world);
+        rect.scale = getScale(world);
+        std::cout << "angle: " << rect.angle << std::endl;
         rect.corner_radius = 0.2;
         rect.fill_color = bone.data.color;
         rect.outline_width = rect.scale.x * 0.05;

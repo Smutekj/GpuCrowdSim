@@ -8,6 +8,7 @@
 #include "Layout.h"
 #include "UIElements.h"
 #include "Bones.h"
+#include "Collisions/Shape.h"
 
 class AnimationEditorScreen : public Screen
 {
@@ -15,11 +16,12 @@ class AnimationEditorScreen : public Screen
     enum class Action
     {
         Translation,
-        Rotation,        
-        Scale,        
-        PivotChange,        
+        Rotation,
+        Scale,
+        PivotChange,
         Selection,
     };
+
 public:
     AnimationEditorScreen(Renderer &window,
                           Assets &assets,
@@ -33,12 +35,16 @@ public:
 private:
     void drawAnimatedBones(Renderer &canvas, Assets &assets);
     void makeUI();
-    
-    void handleMouseUpEvent(const SDL_MouseButtonEvent& mouse);
-    void handleMouseDownEvent(const SDL_MouseButtonEvent& mouse);
-    void handleMouseMotion(const SDL_MouseMotionEvent& motion);
-    void handleKeyDownEvent(const SDL_KeyboardEvent& key);
-    void handleKeyUpEvent(const SDL_KeyboardEvent& key);
+
+    void handleMouseUpEvent(const SDL_MouseButtonEvent &mouse);
+    void handleMouseDownEvent(const SDL_MouseButtonEvent &mouse);
+    void handleMouseMotion(const SDL_MouseMotionEvent &motion);
+    void handleKeyDownEvent(const SDL_KeyboardEvent &key);
+    void handleKeyUpEvent(const SDL_KeyboardEvent &key);
+
+    void performTranslation(float dt);
+    void performRotation(float dt);
+    void performScale(float dt);
 
 private:
     PostOffice &m_messenger;
@@ -51,7 +57,7 @@ private:
     Action m_action = Action::Selection;
 
     float m_animation_speed = 1.f;
-    bool m_animation_running = false;
+    bool m_animation_running = true;
     std::filesystem::path m_animation_filename;
 
     bool m_left_button_held = false;
@@ -62,8 +68,18 @@ private:
     bones::BoneNodeId m_selected_local_bone_parent_id = bones::NULL_BONE;
 
     bones::SkeletonId m_drawn_skeleton_id = bones::NULL_SKELETON;
-    
+
     Vec2 m_start_click_world_pos;
     Vec2 m_click_world_offset;
-    
+    Vec2 m_scale_when_clicked;
+    Vec2 m_arrow_pos_when_clicked;
+    float m_click_rotation;
+
+    struct AdjustArrow
+    {
+        ConvexPolygon shape;
+        Vec2 scale_dir;
+    };
+    std::array<AdjustArrow, 8> m_adjust_arrows;
+    std::size_t m_selected_arrow_id = m_adjust_arrows.size();
 };
