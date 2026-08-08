@@ -71,38 +71,45 @@ namespace bones
                        KeyFrameId query_frame_id);
     KeyFrameId insertFrame(SkeletonAnimation &anim,
                            BoneNodeId local_bone_id,
-                           KeyFrame frame,
-                           KeyFrameId prev_frame_id);
+                           KeyFrame frame);
     bool eraseFrame(SkeletonAnimation &anim,
                     BoneNodeId local_bone_id,
                     KeyFrameId frame_id);
 
+    struct KeyFrameList
+    {
+        KeyFrameId head = NULL_KEYFRAME;
+        KeyFrameId last = NULL_KEYFRAME;
+        KeyFrameId count = 0;
+    };
     struct SkeletonAnimation
     {
-        SkeletonAnimation()
+        SkeletonAnimation(const char *name = "Default Animation")
+            : name(name)
         {
-            bone_framelist_heads.fill(NULL_KEYFRAME);
         }
 
         AnimationBone::Data interpolate(const AnimationBone::Data &current_state,
                                         BoneNodeId local_id,
                                         float t,
                                         float dt) const;
+        KeyFrameId findPreviousFrame(BoneNodeId local_bone_id, float t) const;
+        KeyFrameId findNextFrame(BoneNodeId local_bone_id, float t) const;
 
-        std::array<KeyFrameId, 20> bone_framelist_heads;
+        std::array<KeyFrameList, 20> bone_framelist;
 
         bool cyclic = true;
         float duration;
-        
-        const char* name;
+
+        const char *name;
     };
 
     struct SkeletonDefinition
     {
         SkeletonDefinition();
 
-        BoneNodeId addBone(BoneNodeId parent_local_bone_id, AnimationBone new_bone);
-        bool removeBone(BoneNodeId local_bone_id);
+        BoneNodeId insertBone(BoneNodeId parent_local_bone_id, AnimationBone new_bone);
+        bool eraseBone(BoneNodeId local_bone_id);
         bool eraseAnimation(AnimationId anim_id);
 
         std::string name = "Test Name";
@@ -121,12 +128,12 @@ namespace bones
         BoneNodeId bone_root_id = NULL_BONE;
         uint32_t bone_count = 0;
         uint32_t animation_id;
-        SkeletonId definition_id;
+        SkeletonId definition_id = NULL_SKELETON;
         float time = 0.f;
 
         glm::mat3 world;
     };
-    
+
     using BoneList = std::array<AnimationBone, MAX_BONE_NODES_COUNT + 1>;
     using BoneListWorld = std::array<AnimationBoneWorld, MAX_BONE_NODES_COUNT + 1>;
 
@@ -149,6 +156,7 @@ namespace bones
                       BoneList &bones,
                       BoneListWorld &bones_world,
                       float dt);
+    void updateWorld();
 
     //!======DATA BLOCK======//
     extern BoneList g_animation_bones;
@@ -158,7 +166,7 @@ namespace bones
     extern SkeletonList g_skeletons;
 
     extern utils::ArrayList<SkeletonDefinition, SkeletonId, 50> g_skeleton_definitions;
-    
+
     extern std::array<KeyFrame, MAX_KEYFRAME_COUNT + 2> g_keyframes;
 
 } //! namespace bones

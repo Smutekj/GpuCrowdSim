@@ -66,10 +66,10 @@ namespace bones
     }
     SkeletonDefinition::SkeletonDefinition()
     {
-        root_id = addBone(NULL_BONE, {});
+        root_id = insertBone(NULL_BONE, {});
     }
 
-    BoneNodeId SkeletonDefinition::addBone(BoneNodeId parent_local_bone_id, AnimationBone new_bone)
+    BoneNodeId SkeletonDefinition::insertBone(BoneNodeId parent_local_bone_id, AnimationBone new_bone)
     {
         new_bone.parent = parent_local_bone_id;
 
@@ -87,7 +87,7 @@ namespace bones
         }
         return new_id;
     }
-    bool SkeletonDefinition::removeBone(BoneNodeId local_bone_id)
+    bool SkeletonDefinition::eraseBone(BoneNodeId local_bone_id)
     {
         if (!bones.contains(local_bone_id))
         {
@@ -107,9 +107,20 @@ namespace bones
         std::vector<BoneNodeId> &parents_children = children.at(parent_id);
         parents_children.erase(std::remove(begin(parents_children), end(parents_children), 8), end(parents_children));
 
+        //! erase all it's keyframes?
+        for (auto &anim : animations)
+        {
+            KeyFrameId frame_id = anim.bone_framelist.at(local_bone_id).head;
+            while (frame_id == NULL_KEYFRAME)
+            {
+                eraseFrame(anim, local_bone_id, frame_id);
+                frame_id = g_keyframes.at(frame_id).next;
+            }
+            anim.bone_framelist.at(local_bone_id) = {};
+        }
+
         bones.erase(local_bone_id);
         children.erase(local_bone_id);
-
         return true;
     }
 
@@ -204,6 +215,8 @@ namespace bones
         //! insert whole bone-list into freelist
         g_animation_bones.at(last).next = g_animation_bones.at(FREELIST_BONE_ID).next;
         g_animation_bones.at(FREELIST_BONE_ID).next = removed_skeleton.bone_root_id;
+
+        removed_skeleton.definition_id = NULL_SKELETON;
         g_skeletons.erase(skeleton_id);
 
         return true;
@@ -262,7 +275,7 @@ namespace bones
                                                        float t,
                                                        float dt) const
     {
-        KeyFrameId framelist_head = bone_framelist_heads.at(local_id);
+        KeyFrameId framelist_head = bone_framelist.at(local_id).head;
         if (framelist_head == NULL_KEYFRAME)
         {
             //! this bone is not animated
@@ -276,30 +289,52 @@ namespace bones
 
         t = t - duration * std::floor(t / duration);
 
-        //! find target frame (or we could just remember it inside bone?)
-        KeyFrameId target_frame_id = framelist_head;
-        while (target_frame_id != NULL_KEYFRAME)
-        {
-            const KeyFrame &frame = g_keyframes.at(target_frame_id);
-            if (frame.time > t)
-            {
-                break;
-            }
-            target_frame_id = frame.next;
-        }
-
+        KeyFrameId target_frame_id = findNextFrame(local_id, t);
+        float target_time = g_keyframes.at(target_frame_id).time;
         if (target_frame_id == NULL_KEYFRAME)
         {
             //! we are after the last frame -> come back to the first one
             target_frame_id = framelist_head;
+            target_time = duration;
         }
 
         const KeyFrame &target_frame = g_keyframes.at(target_frame_id);
         return bones::interpolate(current_state,
                                   target_frame.anim_data,
-                                  dt / (target_frame.time - t));
+                                  dt / (target_time - t));
     }
 
+    KeyFrameId SkeletonAnimation::findPreviousFrame(BoneNodeId local_bone_id, float t) const
+    {
+        assert(local_bone_id < bone_framelist.size());
+        KeyFrameId target_frame_id = bone_framelist.at(local_bone_id).head;
+        KeyFrameId prev_frame_id = NULL_KEYFRAME;
+        while (target_frame_id != NULL_KEYFRAME)
+        {
+            const KeyFrame &frame = g_keyframes.at(target_frame_id);
+            if (frame.time > t)
+            {
+                return prev_frame_id;
+            }
+            prev_frame_id=  target_frame_id;
+            target_frame_id = frame.next;
+        }
+        return prev_frame_id;
+    }
+    KeyFrameId SkeletonAnimation::findNextFrame(BoneNodeId local_bone_id, float t) const
+    {
+        KeyFrameId target_frame_id = bone_framelist.at(local_bone_id).head;
+        while (target_frame_id != NULL_KEYFRAME)
+        {
+            const KeyFrame &frame = g_keyframes.at(target_frame_id);
+            if (frame.time > t)
+            {
+                return target_frame_id;
+            }
+            target_frame_id = frame.next;
+        }
+        return target_frame_id;
+    }
     bool containsFrame(KeyFrameId framelist_head_id, KeyFrameId query_frame_id)
     {
         KeyFrameId curr = framelist_head_id;
@@ -315,7 +350,7 @@ namespace bones
         return false;
     }
 
-    KeyFrameId insertFrame(SkeletonAnimation &anim, BoneNodeId local_bone_id, KeyFrame frame, KeyFrameId prev_frame_id)
+    KeyFrameId insertFrame(SkeletonAnimation &anim, BoneNodeId local_bone_id, KeyFrame frame)
     {
         //! take from freelist
         KeyFrameId new_id = g_keyframes.at(KEYFRAME_FREELIST_HEAD).next;
@@ -326,13 +361,14 @@ namespace bones
             g_keyframe_max_count++;
         }
 
-        assert(anim.bone_framelist_heads.at(local_bone_id) != NULL_KEYFRAME);
         g_keyframes.at(new_id) = frame;
+
+        KeyFrameId prev_frame_id = anim.findPreviousFrame(local_bone_id, frame.time);
 
         if (prev_frame_id == NULL_KEYFRAME)
         {
             //! nobody is prev -> inserting at a head position
-            KeyFrameId &framelist_head_id = anim.bone_framelist_heads.at(local_bone_id);
+            KeyFrameId &framelist_head_id = anim.bone_framelist.at(local_bone_id).head;
             g_keyframes.at(new_id).next = g_keyframes.at(framelist_head_id).next;
             framelist_head_id = new_id;
         }
@@ -342,16 +378,27 @@ namespace bones
             g_keyframes.at(prev_frame_id).next = new_id;
         }
 
+        KeyFrameId &framelist_last_id = anim.bone_framelist.at(local_bone_id).last;
+        if (prev_frame_id == framelist_last_id)
+        {
+            framelist_last_id = new_id;  
+        }
+
+        anim.bone_framelist.at(local_bone_id).count++;
+
         return new_id;
     }
     bool eraseFrame(SkeletonAnimation &anim, BoneNodeId local_bone_id, KeyFrameId frame_id)
     {
-        KeyFrameId &framelist_head = anim.bone_framelist_heads.at(local_bone_id);
+        KeyFrameId &framelist_head = anim.bone_framelist.at(local_bone_id).head;
+        KeyFrameId &framelist_last = anim.bone_framelist.at(local_bone_id).last;
         assert(framelist_head = NULL_KEYFRAME);
         if (!containsFrame(framelist_head, frame_id))
         {
             return false;
         }
+        assert(anim.bone_framelist.at(local_bone_id).count >= 1);
+        anim.bone_framelist.at(local_bone_id).count--;
 
         if (frame_id == framelist_head)
         {
@@ -359,6 +406,10 @@ namespace bones
             //! return to freelist
             g_keyframes.at(frame_id).next = g_keyframes.at(KEYFRAME_FREELIST_HEAD).next;
             g_keyframes.at(KEYFRAME_FREELIST_HEAD).next = frame_id;
+            if (frame_id == framelist_last)
+            {
+                framelist_last = NULL_KEYFRAME;
+            }
             return true;
         }
 
@@ -374,16 +425,15 @@ namespace bones
             curr = next;
         }
         g_keyframes.at(curr).next = g_keyframes.at(frame_id).next;
+        if (frame_id == framelist_last)
+        {
+            framelist_last = curr;
+        }
 
         //! return to freelist
         g_keyframes.at(frame_id).next = g_keyframes.at(KEYFRAME_FREELIST_HEAD).next;
         g_keyframes.at(KEYFRAME_FREELIST_HEAD).next = frame_id;
         return true;
-    }
-
-    void animateBones(float dt)
-    {
-        animateBones(g_skeletons, g_animation_bones, g_animation_bones_world, dt);
     }
 
     void animateSkeleton(Skeleton &skeleton, float dt)
@@ -403,9 +453,11 @@ namespace bones
             i++;
         }
         assert(i == skeleton.bone_count);
-
+    }
+    void updateSkeletonBonesWorld(Skeleton &skeleton)
+    {
         //! first update parent because his world lives inside skeleton
-        curr = skeleton.bone_root_id;
+        BoneNodeId curr = skeleton.bone_root_id;
         g_animation_bones_world.at(curr).world = skeleton.world * g_animation_bones.at(curr).getMatrix();
         curr = g_animation_bones.at(curr).next;
         while (curr != NULL_BONE)
@@ -419,6 +471,11 @@ namespace bones
         }
     }
 
+    void animateBones(float dt)
+    {
+        animateBones(g_skeletons, g_animation_bones, g_animation_bones_world, dt);
+    }
+
     void animateBones(SkeletonList &skeletons,
                       BoneList &bones,
                       BoneListWorld &bones_world,
@@ -427,7 +484,14 @@ namespace bones
         skeletons.forEach([dt](Skeleton &skeleton)
                           {
                              skeleton.time += dt;
-                             animateSkeleton(skeleton, dt); });
+                            animateSkeleton(skeleton, dt); });
+    }
+
+    void updateWorld()
+    {
+
+        g_skeletons.forEach([](Skeleton &skeleton)
+                            { updateSkeletonBonesWorld(skeleton); });
     }
 
 } //! namespace bones

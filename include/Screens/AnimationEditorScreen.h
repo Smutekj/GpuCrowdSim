@@ -64,10 +64,13 @@ private:
 
     std::string m_new_skeleton_name = "New Skeleton";
     bones::SkeletonId m_selected_skeleton_def_id = bones::NULL_SKELETON;
+
     bones::BoneNodeId m_selected_local_bone_id = bones::NULL_BONE;
     bones::BoneNodeId m_selected_local_bone_parent_id = bones::NULL_BONE;
-
-    bones::SkeletonId m_drawn_skeleton_id = bones::NULL_SKELETON;
+    
+    float m_selected_time = 0.f;
+    bones::AnimationId m_selected_anim_id = 0;
+    bones::KeyFrameId m_selected_keyframe_id = bones::NULL_KEYFRAME;
 
     Vec2 m_start_click_world_pos;
     Vec2 m_click_world_offset;
@@ -82,4 +85,5 @@ private:
     };
     std::array<AdjustArrow, 8> m_adjust_arrows;
     std::size_t m_selected_arrow_id = m_adjust_arrows.size();
+    
 };
