@@ -209,6 +209,7 @@ void AnimationEditorScreen::handleMouseUpEvent(const SDL_MouseButtonEvent &mouse
     {
         m_left_button_held = false;
         m_selected_arrow_id = m_adjust_arrows.size();
+        m_dragging_bone = false;
     }
 }
 
@@ -249,6 +250,7 @@ void AnimationEditorScreen::handleMouseDownEvent(const SDL_MouseButtonEvent &mou
         {
             m_left_button_held = true;
 
+            bool clicked_bone = false;
             //! check if we clicked a bone
             const Skeleton &selected_skeleton = g_skeletons.at(drawn_skeleton_id);
             bones::BoneNodeId curr = selected_skeleton.bone_root_id;
@@ -268,12 +270,20 @@ void AnimationEditorScreen::handleMouseDownEvent(const SDL_MouseButtonEvent &mou
                 {
                     m_selected_local_bone_id = bone.local_bone_id;
                     m_click_world_offset = mouse_pos - rect.getPosition();
+                    clicked_bone = true;
                 }
             }
 
-            if (m_action == Action::Translation)
+            if (m_action == Action::Translation && clicked_bone)
+            {
+                m_dragging_bone = true;
+                m_start_click_world_pos = mouse_pos;
+            }
+            if (m_action == Action::Rotation && m_selected_local_bone_id != NULL_BONE)
             {
                 m_start_click_world_pos = mouse_pos;
+                BoneNodeId global_bone_id = findBoneId(selected_skeleton, m_selected_local_bone_id);
+                m_rotation_when_clicked = getBoneAngle(global_bone_id);
             }
 
             if (m_action == Action::Scale && m_selected_local_bone_id != NULL_BONE)
@@ -409,6 +419,10 @@ void AnimationEditorScreen::update(float dt)
 
 void AnimationEditorScreen::performTranslation(float dt)
 {
+    if (!m_dragging_bone)
+    {
+        return;
+    }
 
     SkeletonId drawn_skeleton_id = findSkeletonId(m_selected_skeleton_def_id);
     Vec2 mouse_pos = m_window.getMouseInWorld();
@@ -463,7 +477,7 @@ void AnimationEditorScreen::performRotation(float dt)
     Vec2 old_scale = getScale(old_world);
     Vec2 dir_when_clicked = m_start_click_world_pos - old_pos;
     Vec2 dir = mouse_pos - old_pos;
-    float new_angle = +(utils::dir2angle(dir) - utils::dir2angle(dir_when_clicked)) + m_click_rotation;
+    float new_angle = +(utils::dir2angle(dir) - utils::dir2angle(dir_when_clicked)) + m_rotation_when_clicked;
 
     //! calculate new local transform of the selected bone
     glm::mat3 new_world = glm::mat3(1);
@@ -715,7 +729,7 @@ void AnimationEditorScreen::makeUI()
             bool definition_changed = false;
             //! bone editing buttons
             ImGui::InputText("Name: ", &new_bone_name);
-            if (ImGui::Button("Insert Bone"))
+            if (m_selected_local_bone_id != NULL_BONE && ImGui::Button("Insert Bone"))
             {
                 m_selected_local_bone_id = definition.insertBone(m_selected_local_bone_id, new_bone);
                 definition.names.at(m_selected_local_bone_id) = new_bone_name;
@@ -727,7 +741,14 @@ void AnimationEditorScreen::makeUI()
                 ImGui::SameLine();
                 if (ImGui::Button("Erase Bone"))
                 {
-                    definition.eraseBone(m_selected_arrow_id);
+                    // BoneNodeId global_bone_id = findBoneId(g_skeletons.at(findSkeletonId(m_selected_skeleton_def_id)),
+                    //                                        m_selected_local_bone_id);
+                    bool success = definition.eraseBone(m_selected_local_bone_id);
+                    if (success)
+                    {
+                        definition_changed = true;
+                        m_selected_local_bone_id = NULL_BONE;
+                    }
                 }
             }
 

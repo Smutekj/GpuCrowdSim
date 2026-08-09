@@ -61,6 +61,7 @@ private:
     std::filesystem::path m_animation_filename;
 
     bool m_left_button_held = false;
+    bool m_dragging_bone = false;
 
     std::string m_new_skeleton_name = "New Skeleton";
     bones::SkeletonId m_selected_skeleton_def_id = bones::NULL_SKELETON;
@@ -76,7 +77,7 @@ private:
     Vec2 m_click_world_offset;
     Vec2 m_scale_when_clicked;
     Vec2 m_arrow_pos_when_clicked;
-    float m_click_rotation;
+    float m_rotation_when_clicked;
 
     struct AdjustArrow
     {

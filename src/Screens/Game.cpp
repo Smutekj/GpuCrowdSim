@@ -34,8 +34,6 @@ static bool s_grabbed_ability = false;
 static ItemLocationId s_grabbed_item_location = {NULL_INVENTORY, NULL_ITEM};
 
 void drawAnimatedBones(Renderer &canvas, Assets &assets);
-void initAnimations();
-void addTestSkeleton();
 
 void initBones(int count = 6);
 using TailNodeId = int;
@@ -94,8 +92,6 @@ Game::Game(Renderer &window,
     registerSystems();
 
     initBones();
-    initAnimations();
-    addTestSkeleton();
 
     initializeGameListeners();
     restartGame();
@@ -683,6 +679,7 @@ static double s_collisions_time = 0.;
 static double s_max_frame_time = 0.;
 
 std::array<BoneNode, 100> m_bone_nodes;
+TailNodeId g_tail_nodes_count = 0;
 TailNodeId g_tail_bone_head = NULL_BONE_NODE;
 EntityId g_bone_head_id = 0;
 float g_bone_dist = TILE_DIM / 8.f;
@@ -1288,7 +1285,7 @@ void Game::drawUI()
     fps.setText("In water: " + std::to_string(m_player_in_water));
     m_window.drawText2(fps);
 
-    // window.drawAll();
+    m_window.drawAll();
 }
 
 void Game::positionUI()
@@ -1414,6 +1411,19 @@ EntityId Game::createBlob(GameObjectSpec spec, EntityId parent)
     };
     nav_comp.active = true;
     m_world.insertComponent(new_id, b_comp, s_comp, c_comp, m_comp, nav_comp, IntegrationComponent{});
+    
+    // Vec2 start = spec.pos;
+    // g_tail_bone_head = 0;
+    // m_bone_nodes.at(g_tail_nodes_count).pos = start;
+    // m_bone_nodes.at(g_tail_nodes_count).child = 1;
+    // for (int i = g_tail_nodes_count+1; i <= g_tail_nodes_count+6; ++i)
+    // {
+    //     m_bone_nodes.at(i).parent = i - 1;
+    //     m_bone_nodes.at(i).child = i + 1;
+    //     m_bone_nodes.at(i).pos = start - i * Vec2{spec.size.x/3.f, 0.f};
+    // }
+    // g_tail_nodes_count += 6;
+    // m_bone_nodes.at(g_tail_nodes_count-1).child = NULL_BONE_NODE;
 
     return new_id;
 }
@@ -2600,100 +2610,8 @@ EntityId Game::createHook(GameObjectSpec spec)
     return new_id;
 }
 
-void addTestSkeleton()
-{
-    using namespace bones;
-
-    Skeleton s;
-    s.animation_id = 0;
-    s.bone_count = 2;
-    SkeletonId id = g_skeletons.insert(s);
-
-    AnimationBone root;
-    root.data.center = {0, 0};
-    root.data.scale = 2.f * Vec2{1.f, 1.f};
-    root.data.rotation = 0.f;
-    root.local_bone_id = 0;
-    root.skeleton_id = id;
-    root.data.color = {0.2, 0.2, 0.2, 0.5};
-
-    AnimationBone leg;
-    leg.data.center = {0.5, 0.5};
-    leg.data.scale = Vec2{0.5, 0.1};
-    leg.data.rotation = 1.41f;
-    leg.local_bone_id = 1;
-    leg.skeleton_id = id;
-    leg.data.color = {1.0, 0.0, 1.0, 1.0};
-
-    BoneNodeId root_id = insertAnimationBone(root);
-    BoneNodeId leg_id = insertAnimationBone(leg, root_id);
-
-    g_skeletons.at(id).bone_root_id = root_id;
-
-    glm::mat3 world = glm::mat3(1);
-    world = glm::translate(world, glm::vec2(0, 0));
-    world = glm::rotate(world, 0.f);
-    world = glm::scale(world, glm::vec2(TILE_DIM, TILE_DIM));
-
-    g_skeletons.at(id).world = world;
-    g_animation_bones_world[root_id].world = world * root.getMatrix();
-    g_animation_bones_world[leg_id].world = world * leg.getMatrix();
-}
-
 void initAnimations()
 {
-    using namespace bones;
-
-    KeyFrame f1 = {
-        .anim_data = {
-            .center = {0, 0}},
-        .time = 0.f};
-    KeyFrame f2 = {
-        .anim_data = {
-            .center = {1, 0},
-            .scale = {0.5, 0.1},
-            .rotation = 1.41,
-        },
-        .time = 2.f};
-    KeyFrame f3 = {
-        .anim_data = {
-            .center = {-1, 0}},
-        .time = 4.f};
-    std::vector<KeyFrame> frames_leg = {f1, f2, f3};
-    frames_leg.at(0).duration = 2.f;
-    for (std::size_t i = 1; i < frames_leg.size(); ++i)
-    {
-        frames_leg.at(i).duration = frames_leg.at(i).time - frames_leg.at(i - 1).time;
-    }
-
-    // SkeletonAnimation anim;
-    // anim.bone_frames.resize(2);
-    // anim.bone_frames[1] = frames_leg;
-    // anim.cyclic = true;
-    // anim.duration = 6.f;
-
-    // f1 = {
-    //     .anim_data = {
-    //         .rotation = 0.f},
-    //     .time = 0.f};
-    // f2 = {
-    //     .anim_data = {
-    //         .rotation = 6.28,
-    //     },
-    //     .time = 1.f};
-    // frames_leg = {f1, f2};
-    // frames_leg.at(0).duration = 1.f;
-    // for (std::size_t i = 1; i < frames_leg.size(); ++i)
-    // {
-    //     frames_leg.at(i).duration = frames_leg.at(i).time - frames_leg.at(i - 1).time;
-    // }
-
-    // SkeletonAnimation anim2;
-    // anim2.bone_frames.resize(2);
-    // anim2.bone_frames[1] = frames_leg;
-    // anim2.cyclic = true;
-    // anim2.duration = 2.f;
-    // g_animations[1] = anim2;
 }
 
 void drawAnimatedBones(Renderer &canvas, Assets &assets)

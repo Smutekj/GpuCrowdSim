@@ -98,20 +98,21 @@ namespace bones
 
         //! children inherit new parent
         BoneNodeId parent_id = bones.at(local_bone_id).parent;
+        std::vector<BoneNodeId> &parents_children = children.at(parent_id);
         std::vector<BoneNodeId> &removed_children = children.at(local_bone_id);
         for (BoneNodeId child_id : removed_children)
         {
             bones.at(child_id).parent = parent_id;
+            parents_children.push_back(child_id);
         }
         //! remove parents child
-        std::vector<BoneNodeId> &parents_children = children.at(parent_id);
-        parents_children.erase(std::remove(begin(parents_children), end(parents_children), 8), end(parents_children));
+        parents_children.erase(std::remove(begin(parents_children), end(parents_children), local_bone_id), end(parents_children));
 
         //! erase all it's keyframes?
         for (auto &anim : animations)
         {
             KeyFrameId frame_id = anim.bone_framelist.at(local_bone_id).head;
-            while (frame_id == NULL_KEYFRAME)
+            while (frame_id != NULL_KEYFRAME)
             {
                 eraseFrame(anim, local_bone_id, frame_id);
                 frame_id = g_keyframes.at(frame_id).next;
@@ -121,6 +122,8 @@ namespace bones
 
         bones.erase(local_bone_id);
         children.erase(local_bone_id);
+        names.erase(local_bone_id);
+        
         return true;
     }
 
@@ -202,7 +205,7 @@ namespace bones
         BoneNodeId curr = removed_skeleton.bone_root_id;
         BoneNodeId last = curr;
         //! set parents to NULL
-        for (int i = 1; i < removed_skeleton.bone_count; ++i)
+        for (int i = 0; i < removed_skeleton.bone_count; ++i)
         {
             BoneNodeId next = g_animation_bones.at(curr).next;
             assert(curr != NULL_BONE);
