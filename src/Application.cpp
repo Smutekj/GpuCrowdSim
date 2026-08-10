@@ -70,15 +70,15 @@ void Application::run()
                                                              m_messenger));
     loadAssets();
     m_screen_stack.pop_back();
-    // m_screen_stack.push_back(
-    //     std::make_unique<Game>(m_window_canvas,
-    //                            m_bindings,
-    //                            m_assets,
-    //                            m_messenger));
     m_screen_stack.push_back(
-        std::make_unique<AnimationEditorScreen>(m_window_canvas,
-                                                m_assets,
-                                                m_messenger));
+        std::make_unique<Game>(m_window_canvas,
+                               m_bindings,
+                               m_assets,
+                               m_messenger));
+    // m_screen_stack.push_back(
+    //     std::make_unique<AnimationEditorScreen>(m_window_canvas,
+    //                                             m_assets,
+    //                                             m_messenger));
 #if defined(EMSCRIPTEN)
     int fps = 0; // Use browser's requestAnimationFrame
     emscripten_set_main_loop_arg(gameLoop, (void *)this, fps, true);

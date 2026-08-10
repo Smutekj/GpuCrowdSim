@@ -5,6 +5,7 @@
 
 #include "TextureAtlas.h"
 #include "TextureHolder.h"
+#include "Shader.h"
 
 // #include "nlohmann/json.hpp"
 
@@ -15,6 +16,7 @@ struct Assets
     TextureHolder2 atlases;
     // std::unordered_map<std::string, nlohmann::json> jsons;
     //! sounds...
+    ShaderProgramHolder shaders;
 };
 
 enum class LayerName

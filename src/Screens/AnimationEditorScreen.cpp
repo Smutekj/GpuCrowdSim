@@ -57,6 +57,32 @@ Vec2 getBoneScale(BoneNodeId id)
     return getScale(world);
 }
 
+static EditorBone world2BonePoints(const glm::mat3 &world)
+{
+    Vec2 center = getCenter(world);
+    Vec2 dir = utils::angle2dir(getAngle(world));
+    Vec2 scale = getScale(world).x;
+    return {
+        center - dir * scale.x,
+        center + dir * scale.x,
+        scale.y};
+}
+
+static glm::mat3 bonePoints2World(EditorBone bone_points)
+{
+    Vec2 center = (bone_points.world_pos_start + bone_points.world_pos_end) / 2.f;
+    Vec2 dir = bone_points.world_pos_start - bone_points.world_pos_end;
+    Vec2 scale = {utils::norm(dir),
+                  bone_points.scale_y};
+    float angle = utils::dir2angle(dir);
+
+    glm::mat3 world = glm::mat3(1);
+    world = glm::translate(world, glm::vec2{center.x, center.y});
+    world = glm::rotate(world, angle);
+    world = glm::scale(world, glm::vec2{scale.x, scale.y});
+    return world;
+}
+
 nlohmann::json exportSkeleton(const SkeletonDefinition &skeleton_def)
 {
     nlohmann::json data;
@@ -665,9 +691,12 @@ void AnimationEditorScreen::makeUI()
 
     if (ImGui::Begin("Skeletons"))
     {
-        if (ImGui::Checkbox("Animation Running", &m_animation_running))
-        {
-        }
+        ImGui::Checkbox("Animation Running", &m_animation_running);
+        ImGui::SameLine();
+        ImGui::Checkbox("Show Bones", &m_show_bones);
+        ImGui::SameLine();
+        ImGui::Checkbox("Show Bodies", &m_show_bodies);
+
         bool name_is_unique =
             g_skeleton_definitions.find([this](const SkeletonDefinition &def)
                                         { return def.name == m_new_skeleton_name; });
@@ -933,26 +962,58 @@ void AnimationEditorScreen::drawAnimatedBones(Renderer &canvas, Assets &assets)
 
     //! in the editor, there is at most one skeleton!
     assert(g_skeletons.size() <= 1);
+    Vec2 mouse_pos = canvas.getMouseInWorld();
 
     const Skeleton &selected_skeleton = g_skeletons.at(drawn_skeleton_id);
     bones::BoneNodeId curr = selected_skeleton.bone_root_id;
     bones::BoneNodeId count = selected_skeleton.bone_count;
-    for (int i = 0; i < count; ++i)
+    if (m_show_bodies)
     {
-        const AnimationBone &bone = g_animation_bones.at(curr);
-        const AnimationBoneWorld &bone_world = g_animation_bones_world.at(curr);
-        curr = bone.next;
+        for (int i = 0; i < count; ++i)
+        {
+            const AnimationBone &bone = g_animation_bones.at(curr);
+            const AnimationBoneWorld &bone_world = g_animation_bones_world.at(curr);
+            curr = bone.next;
 
-        glm::mat3 world = bone_world.world;
-        BlurredRect rect;
-        rect.angle = getAngle(world);
-        rect.pos = getCenter(world);
-        rect.scale = getScale(world);
-        rect.corner_radius = 0.2;
-        rect.fill_color = bone.data.color;
-        rect.outline_width = rect.scale.x * 0.05;
-        rect.outline_color = m_selected_local_bone_id == bone.local_bone_id ? Color{0, 1, 0, 1} : rect.fill_color;
-        canvas.drawBatched(rect, "roundedRect");
+            glm::mat3 world = bone_world.world;
+            BlurredRect rect;
+            rect.angle = getAngle(world);
+            rect.pos = getCenter(world);
+            rect.scale = getScale(world);
+            rect.corner_radius = 0.2;
+            rect.fill_color = bone.data.color;
+            rect.outline_width = rect.scale.x * 0.05;
+            rect.outline_color = m_selected_local_bone_id == bone.local_bone_id ? Color{0, 1, 0, 1} : rect.fill_color;
+            canvas.drawBatched(rect, "roundedRect");
+        }
+    }
+    if (m_show_bones)
+    {
+        curr = selected_skeleton.bone_root_id;
+        for (int i = 0; i < count; ++i)
+        {
+            const AnimationBone &bone = g_animation_bones.at(curr);
+            const AnimationBoneWorld &bone_world = g_animation_bones_world.at(curr);
+            curr = bone.next;
+
+            glm::mat3 world = bone_world.world;
+            BlurredRect rect;
+            rect.angle = getAngle(world);
+            rect.pos = getCenter(world);
+            rect.scale = {getScale(world).x, 5};
+            rect.corner_radius = 0.1;
+            rect.fill_color = bone.data.color;
+            rect.outline_width = rect.scale.x * 0.05;
+            rect.outline_color = m_selected_local_bone_id == bone.local_bone_id ? Color{0, 1, 0, 1} : rect.fill_color;
+            //! shaft
+            canvas.drawBatched(rect, "roundedRect");
+
+            EditorBone points = world2BonePoints(bone_world.world);
+            bool start_hovered = utils::dist(mouse_pos, points.world_pos_start) < 10;
+            bool end_hovered = utils::dist(mouse_pos, points.world_pos_start) < 10;
+            canvas.drawCricleBatched(points.world_pos_start, 10, start_hovered ? Color{0, 1, 1, 1} : Color{0, 0, 1, 0.6});
+            canvas.drawCricleBatched(points.world_pos_end, 10, end_hovered ? Color{0, 1, 1, 1} : Color{0, 0, 1, 0.6});
+        }
     }
 }
 

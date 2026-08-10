@@ -31,12 +31,12 @@ LoadingScreen::LoadingScreen(Renderer &window, Assets &assets, PostOffice &messe
     bloom_layer.setBackground({0, 0, 0, 0});
     std::filesystem::path shaders_directory = std::string{RESOURCES_DIR} + "Shaders/";
     bloom_layer.m_canvas.setShadersPath(shaders_directory);
-    bloom_layer.m_canvas.addShader("loadBar", "blurredRect.vert", "loadBar.frag");
+    bloom_layer.m_canvas.addShader("loadBar", "blurredRect.vert", "ui/loadBar.frag");
     bloom_layer.m_canvas.registerDrawable<BlurredRect>();
     bloom_layer.addEffect(std::make_unique<BloomPhysical>(win_size.x, win_size.y, 3, options));
     
     window.setShadersPath(shaders_directory);
-    window.addShader("loadBar", "blurredRect.vert", "loadBar.frag");
+    window.addShader("loadBar", "blurredRect.vert", "ui/loadBar.frag");
     window.registerDrawable<BlurredRect>();
 }
 

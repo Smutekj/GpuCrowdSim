@@ -10,6 +10,13 @@
 #include "Bones.h"
 #include "Collisions/Shape.h"
 
+struct EditorBone
+{
+    utils::Vector2f world_pos_start;
+    utils::Vector2f world_pos_end;
+    float scale_y;
+};
+
 class AnimationEditorScreen : public Screen
 {
 
@@ -58,6 +65,8 @@ private:
 
     float m_animation_speed = 1.f;
     bool m_animation_running = true;
+    bool m_show_bones = false;
+    bool m_show_bodies  = true;
     std::filesystem::path m_animation_filename;
 
     bool m_left_button_held = false;
@@ -68,7 +77,7 @@ private:
 
     bones::BoneNodeId m_selected_local_bone_id = bones::NULL_BONE;
     bones::BoneNodeId m_selected_local_bone_parent_id = bones::NULL_BONE;
-    
+
     float m_selected_time = 0.f;
     bones::AnimationId m_selected_anim_id = 0;
     bones::KeyFrameId m_selected_keyframe_id = bones::NULL_KEYFRAME;
@@ -86,5 +95,4 @@ private:
     };
     std::array<AdjustArrow, 8> m_adjust_arrows;
     std::size_t m_selected_arrow_id = m_adjust_arrows.size();
-    
 };

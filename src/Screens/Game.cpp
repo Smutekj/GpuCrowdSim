@@ -8,6 +8,7 @@
 #include <Shader.h>
 #include <PostEffects.h>
 #include <BlurredRect.h>
+#include <Sprites.h>
 
 #include "SoundSystem.h"
 #include "Settings.h"
@@ -200,14 +201,13 @@ void Game::initializeLayers()
     unit_layer.m_canvas.addShader("ElectroWall", "basicinstanced.vert", "ElectroWall.frag");
     unit_layer.m_canvas.addShader("blob", "basicinstanced.vert", "entities/blob.frag");
     unit_layer.m_canvas.addShader("lightningBolt", "basicinstanced.vert", "lightningBolt.frag");
-    unit_layer.m_canvas.addShader("borderPathInside", "basictex.vert", "borderInside.frag");
-    unit_layer.m_canvas.addShader("blurredRect", "blurredRect.vert", "blurredRect2.frag");
+    unit_layer.m_canvas.addShader("lightCircle", "basicinstanced.vert", "circleSprite.frag");
     unit_layer.m_canvas.addShader("laserAim", "basicinstanced.vert", "laserAim.frag");
     unit_layer.m_canvas.addShader("blackHole", "basicinstanced.vert", "blackHole.frag");
-    unit_layer.m_canvas.addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
-    unit_layer.m_canvas.addShader("lightCircle", "basicinstanced.vert", "circleSprite.frag");
-    unit_layer.m_canvas.addShader("startPortal", "timedSprite.vert", "startPortal.frag");
     unit_layer.m_canvas.addShader("smoothLine", "basictex.vert", "smoothLine.frag");
+    unit_layer.m_canvas.addShader("fieryBlob", "blurredRect.vert", "entities/fieryBlob.frag");
+    unit_layer.m_canvas.addShader("blurredRect", "blurredRect.vert", "blurredRect2.frag");
+    unit_layer.m_canvas.addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
 
     LOGD("width: %d : height: %d", width, height);
 
@@ -218,19 +218,14 @@ void Game::initializeLayers()
     bloom_layer.m_canvas.registerDrawable<BlurredRect>();
     bloom_layer.m_canvas.registerDrawable<AnimatedSpritex>();
     bloom_layer.m_canvas.addShader("ElectroWall", "basicinstanced.vert", "ElectroWall.frag");
-    bloom_layer.m_canvas.addShader("gradientX", "basictex.vert", "gradientX.frag");
-    bloom_layer.m_canvas.addShader("gradientY", "basictex.vert", "gradientY.frag");
-    bloom_layer.m_canvas.addShader("borderPathInside", "basictex.vert", "borderInside.frag");
     bloom_layer.m_canvas.addShader("portal", "timedSprite.vert", "portal.frag");
     bloom_layer.m_canvas.addShader("electroWallAnim", "timedSprite.vert", "electroWallAnim.frag");
-    bloom_layer.m_canvas.addShader("borderPathOutside", "basictex.vert", "border.frag");
-    bloom_layer.m_canvas.addShader("borderPathSimple", "basictex.vert", "borderSimple.frag");
-    bloom_layer.m_canvas.addShader("blurredRect", "blurredRect.vert", "blurredRect2.frag");
     bloom_layer.m_canvas.addShader("laser", "basicinstanced.vert", "laser.frag");
     bloom_layer.m_canvas.addShader("lightningStrike", "basictex.vert", "lightningStrike.frag");
-    bloom_layer.m_canvas.addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
     bloom_layer.m_canvas.addShader("lightCircle", "basicinstanced.vert", "circleSprite.frag");
     bloom_layer.m_canvas.addShader("smoothLine", "basictex.vert", "smoothLineMeteor.frag");
+    bloom_layer.m_canvas.addShader("blurredRect", "blurredRect.vert", "blurredRect2.frag");
+    bloom_layer.m_canvas.addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
     if (g_game_settings.bloom_on)
     {
         bloom_layer.addEffect(std::make_unique<BloomPhysical>(width, height, 3, bloom_options));
@@ -246,12 +241,9 @@ void Game::initializeLayers()
     m_window.setShadersPath(shaders_directory);
     //    m_window.addShader("Shiny", "basicinstanced.vert", "shiny.frag");
     m_window.registerDrawable<BlurredRect>();
-    m_window.addShader("borderPath", "basictex.vert", "border.frag");
-    m_window.addShader("hexaGrid", "basictex.vert", "hexaGrid.frag");
     m_window.addShader("healthBar", "basicinstanced.vert", "healthBar.frag");
     m_window.addShader("uiBackground", "basicinstanced.vert", "uiBackground.frag");
     m_window.addShader("fuelBar", "basicinstanced.vert", "fuelBar.frag");
-    m_window.addShader("topBar", "basicinstanced.vert", "topBar.frag");
     m_window.addShader("uiCooldownButton", "basicinstanced.vert", "uiCooldownButton.frag");
     m_window.addShader("smoothLine", "basictex.vert", "smoothLine.frag");
     m_window.addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
@@ -678,7 +670,7 @@ static int s_frame_id = 0;
 static double s_collisions_time = 0.;
 static double s_max_frame_time = 0.;
 
-std::array<BoneNode, 100> m_bone_nodes;
+std::array<BoneNode, 1000> m_bone_nodes;
 TailNodeId g_tail_nodes_count = 0;
 TailNodeId g_tail_bone_head = NULL_BONE_NODE;
 EntityId g_bone_head_id = 0;
