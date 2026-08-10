@@ -272,7 +272,7 @@ constexpr bool FETCH_LOCALLY = true;
 
 void Application::loadAssets()
 {
-    std::string resource_dir = {RESOURCES_DIR};
+    std::string resources_dir = {RESOURCES_DIR};
 
     m_window_canvas.m_view.setSize(m_window_canvas.getTargetSize());
     m_window_canvas.m_view.setCenter(m_window_canvas.getTargetSize() / 2);
@@ -283,7 +283,7 @@ void Application::loadAssets()
     nlohmann::json resources_data = {};
     try
     {
-        resources_data = utils::loadJson((resource_dir + "Resources.json").c_str());
+        resources_data = utils::loadJson((resources_dir + "Resources.json").c_str());
     }
     catch (std::exception &e)
     {
@@ -330,5 +330,43 @@ void Application::loadAssets()
 #endif
     }
 
-    m_assets.textures.setBaseDirectory(resource_dir + "Textures/");
+    m_assets.textures.setBaseDirectory(resources_dir + "Textures/");
+
+    //! load shaders
+    nlohmann::json shader_registry = utils::loadJson(
+        (resources_dir + "Shaders.json").c_str());
+
+    std::unordered_map<std::string, ShaderType> suffix_shader_types = {
+        {".vert", ShaderType::Vertex},
+        {".frag", ShaderType::Fragment},
+        {".comp", ShaderType::Compute},
+    };
+
+    int i = 0;
+    for (const nlohmann::json &shader_item : shader_registry)
+    {
+        std::vector<ShaderRepresentation> pipeline;
+        std::string id_string = shader_item.at("id");
+
+        for (const nlohmann::json pipeline_item : shader_item.at("pipeline"))
+        {
+            assert(pipeline_item.is_string());
+            std::filesystem::path shader_path = std::string{pipeline_item};
+            std::string extension = shader_path.extension().string();
+            if (!suffix_shader_types.contains(extension))
+            {
+                LOGE("Unkown extension in pipeline: %s", shader_path.c_str());
+                continue;
+            }
+            std::filesystem::path absolute_path = {resources_dir + "Shaders/" + shader_path.string()};
+            pipeline.emplace_back(suffix_shader_types.at(extension), absolute_path);
+        }
+
+        auto id = stringToEnum<ShaderId>(id_string, ShaderId::Count);
+        m_assets.shaders.insertShader(id_string, pipeline);
+
+        //! check that the order was maintained (otherwise it won't work)
+        assert(i == (int)id);
+        i++;
+    }
 }

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "boost/describe.hpp"
+
 #include <Texture.h>
 #include <Font.h>
 
@@ -7,7 +9,12 @@
 #include "TextureHolder.h"
 #include "Shader.h"
 
+#include "Settings.h"
 // #include "nlohmann/json.hpp"
+
+DESCRIBED_ENUM(ShaderId, int, CONFIG_SHADER_IDS, Count);
+
+BOOST_DESCRIBE_ENUM(ShaderType, Vertex, Fragment, Compute);
 
 struct Assets
 {
@@ -18,15 +25,3 @@ struct Assets
     //! sounds...
     ShaderProgramHolder shaders;
 };
-
-enum class LayerName
-{
-    Base = 0,
-    Bloom = 1,
-    Top = 2,
-};
-
-inline float asFloat(LayerName name)
-{
-    return (float)name;
-}

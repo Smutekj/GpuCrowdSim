@@ -1,3 +1,26 @@
-{
-    "": []
-}
+[
+    {
+        "id": "RoundedRect",
+        "pipeline": [
+            "blurredRect.vert",
+            "roundedRect.frag"
+        ],
+        "drawable": "BlurredRect"
+    },
+    {
+        "id": "SmoothLine",
+        "pipeline": [
+            "basictex.vert",
+            "smoothLine.frag"
+        ],
+        "drawable": "VertexArray"
+    },
+    {
+        "id": "Field",
+        "pipeline": [
+            "basicinstanced.vert",
+            "effects/field.frag"
+        ],
+        "drawable": "Sprite"
+    }
+]

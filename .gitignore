@@ -1,4 +1,4 @@
 /build*
-/Renderer
 /cdt-src
+/Renderer
 /WorldState/chunk*

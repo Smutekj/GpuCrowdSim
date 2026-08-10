@@ -265,12 +265,12 @@ void Game::initializeLayers()
     m_water_shader = std::make_unique<Shader>(vert_water_path, frag_water_path);
 
     m_distribute_on_grid_shader;
-    std::filesystem::path distribute_on_grid_path = std::string{RESOURCES_DIR} + "Shaders/water/distributeOnGrid.vert";
+    std::filesystem::path distribute_on_grid_path = std::string{RESOURCES_DIR} + "Shaders/water/distributeOnGrid.comp";
     m_distribute_on_grid_shader.pushShader(distribute_on_grid_path, ShaderType::Compute);
     m_distribute_on_grid_shader.linkShaders();
 
     m_simulate_particles_shader;
-    std::filesystem::path simulate_particles_path = std::string{RESOURCES_DIR} + "Shaders/water/simulateParticles.vert";
+    std::filesystem::path simulate_particles_path = std::string{RESOURCES_DIR} + "Shaders/water/simulateParticles.comp";
     m_simulate_particles_shader.pushShader(simulate_particles_path, ShaderType::Compute);
     m_simulate_particles_shader.linkShaders();
     // std::filesystem::path draw_particles_vert_path = std::string{RESOURCES_DIR} + "Shaders/water/drawParticles.vert";

@@ -2,13 +2,12 @@
 
 #include "boost/describe.hpp"
 
-#define DESCRIBED_ENUM(EnumName, DerivedType, FirstElement, ...) \
+#define DESCRIBED_ENUM(EnumName, DerivedType, ...) \
     enum class EnumName : DerivedType               \
     {                                               \
-        FirstElement = 0,                           \
         __VA_ARGS__                                 \
     };                                              \
-    BOOST_DESCRIBE_ENUM(EnumName, FirstElement, __VA_ARGS__);
+    BOOST_DESCRIBE_ENUM(EnumName, __VA_ARGS__);
 
 enum class DifficultyMode
 {

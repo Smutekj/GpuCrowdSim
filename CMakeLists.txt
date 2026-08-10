@@ -3,11 +3,19 @@ cmake_minimum_required(VERSION 3.19)
 project(projectx)
 
 message(STATUS "Python: ${Python3_EXECUTABLE}")
+
+if (${CMAKE_SYSTEM_NAME} MATCHES "Emscripten")
+    set(RESOURCES_DIR "/Resources/")
+else ()
+    set(RESOURCES_DIR "${CMAKE_SOURCE_DIR}/Resources/")
+endif()
+
 execute_process(
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/parseResources.py ${CMAKE_SOURCE_DIR}/Resources/Textures/Atlases/UI.json
-    OUTPUT_VARIABLE FILENAMES
+    COMMAND python3 ${CMAKE_SOURCE_DIR}/Resources/getShaderIds.py ${CMAKE_SOURCE_DIR}/Resources/Shaders.json
+    OUTPUT_VARIABLE SHADER_IDS
     OUTPUT_STRIP_TRAILING_WHITESPACE
 )
+message("Shader Ids: \n${SHADER_IDS}\n")
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_ANDROID_STL_TYPE c++_shared)
@@ -63,10 +71,8 @@ file(GLOB SRC_WEB
 set(PROJECT_NAME main)
 if (${CMAKE_SYSTEM_NAME} MATCHES "Emscripten")
     add_executable(main ${SRC} ${SRC_WEB})
-    target_compile_definitions(${PROJECT_NAME} PRIVATE RESOURCES_DIR="/Resources/")
 else ()
     add_executable(main ${SRC} ${SRC_DESKTOP})
-    target_compile_definitions(${PROJECT_NAME} PRIVATE RESOURCES_DIR="${CMAKE_SOURCE_DIR}/Resources/")
     if (CMAKE_BUILD_TYPE STREQUAL "Debug")
         # target_compile_options(main PRIVATE
         #         -fsanitize=address,undefined
@@ -78,6 +84,8 @@ else ()
         # )
     endif ()
 endif ()
+target_compile_definitions(${PROJECT_NAME} PRIVATE RESOURCES_DIR="${RESOURCES_DIR}")
+target_compile_definitions(${PROJECT_NAME} PRIVATE CONFIG_SHADER_IDS=${SHADER_IDS})
 
 function(comma_list_length INPUT OUTPUT_VAR)
     string(REPLACE "," ";" _list "${INPUT}")
