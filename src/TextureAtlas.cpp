@@ -127,7 +127,7 @@ Texture &TextureHolder2::getTexture(const std::string &id)
 }
 std::shared_ptr<Texture> TextureHolder2::getTextureP(const std::string &id)
 {
-    if(!m_tex_id2atlas_id.contains(id))
+    if (!m_tex_id2atlas_id.contains(id))
     {
         return nullptr;
     }
@@ -153,5 +153,25 @@ Sprite TextureHolder2::getSprite(const std::string &id)
 {
     Sprite new_sprite(getTexture(id));
     new_sprite.m_tex_rect = getRect(id);
+    return new_sprite;
+}
+
+TextureArray TextureHolder2::getTextures(const std::string &id)
+{
+    Sprite new_sprite(getTexture(id));
+    new_sprite.m_tex_rect = getRect(id);
+    return new_sprite.m_texture_handles;
+}
+
+SpriteDrawable TextureHolder2::getSpriteDrawable(const std::string &id)
+{
+    SpriteDrawable new_sprite;
+    Texture &tex = getTexture(id);
+    Rectf tex_rect = getRect(id);
+    Vec2 tex_size = tex.getSize();
+    Vec2 tex_rect_size = {tex_rect.width, tex_rect.height};
+    //! THE 1- thing is there because all texture atlases have 0,0 in the upper left corner. OpenGL does it in lower left.
+    new_sprite.tex_coords = {tex_rect.pos_x / tex_size.x, 1. - tex_rect.pos_y / tex_size.y};
+    new_sprite.tex_size = {tex_rect.height / tex_size.x, tex_rect.pos_y / tex_size.y};
     return new_sprite;
 }

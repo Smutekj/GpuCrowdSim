@@ -203,7 +203,7 @@ void Game::initializeLayers()
     unit_layer.m_canvas.addShader("lightningBolt", "basicinstanced.vert", "lightningBolt.frag");
     unit_layer.m_canvas.addShader("lightCircle", "basicinstanced.vert", "circleSprite.frag");
     unit_layer.m_canvas.addShader("laserAim", "basicinstanced.vert", "laserAim.frag");
-    unit_layer.m_canvas.addShader("blackHole", "basicinstanced.vert", "blackHole.frag");
+    unit_layer.m_canvas.addShader("blackHole", "basicinstanced.vert", "entities/blackHole.frag");
     unit_layer.m_canvas.addShader("smoothLine", "basictex.vert", "smoothLine.frag");
     unit_layer.m_canvas.addShader("fieryBlob", "blurredRect.vert", "entities/fieryBlob.frag");
     unit_layer.m_canvas.addShader("blurredRect", "blurredRect.vert", "blurredRect2.frag");
@@ -1326,7 +1326,8 @@ EntityId Game::createMagnetTower(GameObjectSpec spec)
 
     SpriteComponent s_comp;
     s_comp.p_canvas = m_layers.getCanvasP("Unit");
-    s_comp.sprite = m_assets.atlases.getSprite("MagnetTower");
+    s_comp.sprite = m_assets.atlases.getSpriteDrawable("MagnetTower");
+    s_comp.textures = m_assets.atlases.getTextures("MagnetTower");
     CollisionComponent c_comp;
     c_comp.resolver = ResolverType::Player;
 
@@ -1342,8 +1343,8 @@ EntityId Game::createMagnetTower(GameObjectSpec spec)
 
     SpriteComponent s_comp2;
     s_comp2.p_canvas = m_layers.getCanvasP("UnitTop");
-    s_comp2.sprite = m_assets.atlases.getSprite("MagnetTower");
-    s_comp2.shader_id = "field";
+    s_comp2.sprite = m_assets.atlases.getSpriteDrawable("MagnetTower");
+    s_comp2.p_shader = &m_assets.shaders.getShader(ShaderId::Field);
 
     m_world.insertComponent(effect_id, s_comp2);
 
@@ -1368,9 +1369,9 @@ EntityId Game::createBlob(GameObjectSpec spec, EntityId parent)
 
     SpriteComponent s_comp;
     s_comp.p_canvas = m_layers.getCanvasP("Unit");
-    s_comp.sprite = m_assets.atlases.getSprite("PlayerShip1");
-    s_comp.sprite.m_color = {50, 50, 50, 150};
-    s_comp.shader_id = "blob";
+    // s_comp.sprite = m_assets.atlases.getSpriteDrawable("PlayerShip1");
+    s_comp.sprite.color = {0.25, 0.25, 0.25, 0.67};
+    s_comp.p_shader = &m_assets.shaders.getShader(ShaderId::Blob);
     CollisionComponent c_comp;
     c_comp.resolver = ResolverType::Enemy;
 
@@ -1431,7 +1432,8 @@ EntityId Game::createEnemy(GameObjectSpec spec)
 
     SpriteComponent s_comp;
     s_comp.p_canvas = m_layers.getCanvasP("Unit");
-    s_comp.sprite = m_assets.atlases.getSprite("PlayerShip1");
+    s_comp.sprite = m_assets.atlases.getSpriteDrawable("PlayerShip1");
+    s_comp.textures = m_assets.atlases.getTextures("PlayerShip1");
     CollisionComponent c_comp;
     c_comp.resolver = ResolverType::Enemy;
 
@@ -1506,7 +1508,8 @@ EntityId Game::createSuicideEnemy(GameObjectSpec spec)
 
     SpriteComponent s_comp;
     s_comp.p_canvas = m_layers.getCanvasP("Unit");
-    s_comp.sprite = m_assets.atlases.getSprite("PlayerShip4");
+    s_comp.sprite = m_assets.atlases.getSpriteDrawable("PlayerShip4");
+    s_comp.textures = m_assets.atlases.getTextures("PlayerShip4");
     CollisionComponent c_comp;
     c_comp.resolver = ResolverType::Enemy;
 
@@ -1671,7 +1674,8 @@ EntityId Game::createRocket(GameObjectSpec spec, ResolverType type, EntityId par
 
     SpriteComponent s_comp;
     s_comp.p_canvas = m_layers.getCanvasP("Unit");
-    s_comp.sprite = m_assets.atlases.getSprite("Rocket");
+    s_comp.sprite = m_assets.atlases.getSpriteDrawable("Rocket");
+    s_comp.textures = m_assets.atlases.getTextures("Rocket");
     CollisionComponent c_comp;
     c_comp.resolver = type;
     c_comp.on_wall_collision = [this, new_id](Tile &tile)
@@ -2351,7 +2355,8 @@ EntityId Game::createPickableItem(GameObjectSpec spec, ItemId item_id)
 
     SpriteComponent s_comp;
     s_comp.p_canvas = m_layers.getCanvasP("Unit");
-    s_comp.sprite = g_inventory_entries.at(int(item_id)).icon;
+    // s_comp.sprite = g_inventory_entries.at(int(item_id)).icon2;
+    s_comp.textures = g_inventory_entries.at(int(item_id)).icon.m_texture_handles;
     CollisionComponent c_comp;
     c_comp.resolver = ResolverType::Pickup;
     c_comp.on_collision = [this, item_id, new_id](int player_id)

@@ -4,6 +4,7 @@
 #include <set>
 
 #include "Sprite.h"
+#include "Sprites.h"
 
 #include "Menu/Layout.h"
 #include "Utils/ArrayOfLists.h"
@@ -59,6 +60,7 @@ struct InventoryEntry
     ItemTrait traits;
 
     Sprite icon;
+    SpriteDrawable icon2;
 
     utils::Vector2i size = {1, 1};
 

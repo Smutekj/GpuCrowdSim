@@ -342,31 +342,124 @@ void Application::loadAssets()
         {".comp", ShaderType::Compute},
     };
 
-    int i = 0;
-    for (const nlohmann::json &shader_item : shader_registry)
-    {
-        std::vector<ShaderRepresentation> pipeline;
-        std::string id_string = shader_item.at("id");
+    std::array<std::vector<ShaderRepresentation>, (int)ShaderId::Count> pipelines;
 
-        for (const nlohmann::json pipeline_item : shader_item.at("pipeline"))
+    pipelines[(int)ShaderId::SmoothLine] = {
+        {ShaderType::Vertex, std::filesystem::path{"basictex.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"roundedRect.frag"}},
+    };
+    pipelines[(int)ShaderId::RoundedRect] = {
+        {ShaderType::Vertex, std::filesystem::path{"blurredRect.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"roundedRect.frag"}},
+    };
+    pipelines[(int)ShaderId::Field] = {
+        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"effects/field.frag"}},
+    };
+    pipelines[(int)ShaderId::HealthBar] = {
+        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"ui/healthBar.frag"}},
+    };
+    pipelines[(int)ShaderId::UiBackground] = {
+        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"ui/uiBackground.frag"}},
+    };
+    pipelines[(int)ShaderId::FuelBar] = {
+        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"ui/fuelBar.frag"}},
+    };
+    pipelines[(int)ShaderId::UiCooldownButton] = {
+        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"ui/uiCooldownButton.frag"}},
+    };
+    pipelines[(int)ShaderId::WaterEffect] = {
+        {ShaderType::Vertex, std::filesystem::path{"blurredRect.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"water/waterEffect.frag"}},
+    };
+    pipelines[(int)ShaderId::WaterEffectGPU] = {
+        {ShaderType::Vertex, std::filesystem::path{"water/particleRect.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"water/waterEffect.frag"}},
+    };
+    pipelines[(int)ShaderId::ElectroWall] = {
+        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"entities/ElectroWall.frag"}},
+    };
+    pipelines[(int)ShaderId::Blob] = {
+        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"entities/blob.frag"}},
+    };
+    pipelines[(int)ShaderId::BlackHole] = {
+        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"entities/blackHole.frag"}},
+    };
+    pipelines[(int)ShaderId::FieryBlob] = {
+        {ShaderType::Vertex, std::filesystem::path{"blurredRect.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"entities/fieryBlob.frag"}},
+    };
+    pipelines[(int)ShaderId::LightningBolt] = {
+        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"projectiles/lightningBolt.frag"}},
+    };
+    pipelines[(int)ShaderId::LightCircle] = {
+        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"circleSprite.frag"}},
+    };
+    pipelines[(int)ShaderId::LaserAim] = {
+        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"laserAim.frag"}},
+    };
+    pipelines[(int)ShaderId::BlurredRect] = {
+        {ShaderType::Vertex, std::filesystem::path{"blurredRect.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"blurredRect.frag"}},
+    };
+
+    int i = 0;
+    for (auto &pipeline : pipelines)
+    {
+
+        std::filesystem::path absolute_path = {resources_dir + "Shaders/"};
+        for (ShaderRepresentation &item : pipeline)
         {
-            assert(pipeline_item.is_string());
-            std::filesystem::path shader_path = std::string{pipeline_item};
-            std::string extension = shader_path.extension().string();
-            if (!suffix_shader_types.contains(extension))
+            //! prepend absolute path
+            if (std::holds_alternative<std::filesystem::path>(item.code))
             {
-                LOGE("Unkown extension in pipeline: %s", shader_path.c_str());
-                continue;
+                auto rel_path = std::get<std::filesystem::path>(item.code);
+                if (!std::filesystem::exists(absolute_path / rel_path))
+                {
+                    throw std::runtime_error{"Path: " + (absolute_path / rel_path).string() + " does not exist!"};
+                }
+                item.code = absolute_path / rel_path;
             }
-            std::filesystem::path absolute_path = {resources_dir + "Shaders/" + shader_path.string()};
-            pipeline.emplace_back(suffix_shader_types.at(extension), absolute_path);
         }
 
-        auto id = stringToEnum<ShaderId>(id_string, ShaderId::Count);
-        m_assets.shaders.insertShader(id_string, pipeline);
-
-        //! check that the order was maintained (otherwise it won't work)
-        assert(i == (int)id);
+        m_assets.shaders.insertShader(enumToString((ShaderId)(i)), pipeline);
         i++;
     }
+
+    // for (const nlohmann::json &shader_item : shader_registry)
+    // {
+    //     std::vector<ShaderRepresentation> pipeline;
+    //     std::string id_string = shader_item.at("id");
+
+    //     for (const nlohmann::json pipeline_item : shader_item.at("pipeline"))
+    //     {
+    //         assert(pipeline_item.is_string());
+    //         std::filesystem::path shader_path = std::string{pipeline_item};
+    //         std::string extension = shader_path.extension().string();
+    //         if (!suffix_shader_types.contains(extension))
+    //         {
+    //             LOGE("Unkown extension in pipeline: %s", shader_path.c_str());
+    //             continue;
+    //         }
+    //         std::filesystem::path absolute_path = {resources_dir + "Shaders/" + shader_path.string()};
+    //         pipeline.emplace_back(suffix_shader_types.at(extension), absolute_path);
+    //     }
+
+    //     auto id = stringToEnum<ShaderId>(id_string, ShaderId::Count);
+    //     m_assets.shaders.insertShader(id_string, pipeline);
+
+    //     //! check that the order was maintained (otherwise it won't work)
+    //     assert(i == (int)id);
+    //     i++;
+    // }
 }

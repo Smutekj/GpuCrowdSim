@@ -20,15 +20,15 @@ void SpriteSystem::postUpdate(float dt, EntityArray &entities)
     {
         auto &[comp, entity_id] = comps[comp_id];
 
-        comp.sprite.setPosition(entities.at(entity_id).pos);
-        comp.sprite.setRotation(utils::dir2angle(entities.at(entity_id).orient));
-        comp.sprite.setScale(entities.at(entity_id).scale);
+        comp.sprite.trans = entities.at(entity_id).pos;
+        comp.sprite.angle = utils::dir2angle(entities.at(entity_id).orient);
+        comp.sprite.scale = entities.at(entity_id).scale;
     }
 
     for (std::size_t comp_id = 0; comp_id < comps.size(); ++comp_id)
     {
         auto &[comp, entity_id] = comps[comp_id];
-        comp.p_canvas->drawSprite(comp.sprite, comp.shader_id);
+        comp.p_canvas->drawBatched(comp.sprite, comp.textures, comp.p_shader);
     }
 }
 

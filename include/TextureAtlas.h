@@ -2,6 +2,7 @@
 
 #include <Texture.h>
 #include <Sprite.h>
+#include <Sprites.h>
 
 #include <nlohmann/json_fwd.hpp>
 #include <unordered_map>
@@ -49,6 +50,8 @@ public:
     bool contains(const std::string &id) const;
     Rectf getRect(const std::string &id) const;
     Sprite getSprite(const std::string &id);
+    SpriteDrawable getSpriteDrawable(const std::string &id);
+    TextureArray getTextures(const std::string &id);
 
 private:
     std::vector<std::shared_ptr<TextureAtlas>> m_atlases;

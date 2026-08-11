@@ -8,6 +8,7 @@
 #include "Rect.h"
 #include "Color.h"
 #include "Sprite.h"
+#include "Sprites.h"
 #include "BlurredRect.h"
 #include "Utils/Vector2.h"
 
@@ -78,8 +79,9 @@ struct SpriteComponent
     inline static constexpr std::size_t COUNT = 10000;
 
     Renderer *p_canvas = nullptr;
-    std::string shader_id = "SpriteDefault";
-    Sprite sprite;
+    ShaderProgram* p_shader = nullptr;
+    SpriteDrawable sprite;
+    TextureArray textures;
 };
 struct RectComponent
 {

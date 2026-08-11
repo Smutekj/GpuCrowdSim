@@ -1,26 +1,31 @@
 [
-    {
-        "id": "RoundedRect",
-        "pipeline": [
-            "blurredRect.vert",
-            "roundedRect.frag"
-        ],
-        "drawable": "BlurredRect"
-    },
-    {
-        "id": "SmoothLine",
-        "pipeline": [
-            "basictex.vert",
-            "smoothLine.frag"
-        ],
-        "drawable": "VertexArray"
-    },
-    {
-        "id": "Field",
-        "pipeline": [
-            "basicinstanced.vert",
-            "effects/field.frag"
-        ],
-        "drawable": "Sprite"
-    }
+  {
+    "id": "RoundedRect",
+    "pipeline": ["blurredRect.vert", "roundedRect.frag"],
+    "drawable": "BlurredRect"
+  },
+  {
+    "id": "SmoothLine",
+    "pipeline": ["basictex.vert", "smoothLine.frag"],
+    "drawable": "VertexArray"
+  },
+  {
+    "id": "Field",
+    "pipeline": ["basicinstanced.vert", "effects/field.frag"],
+    "drawable": "Sprite"
+  },
+  {"id": "HealthBar", "pipeline": ["basicinstanced.vert", "ui/healthBar.frag"]},
+  { "id": "UiBackground", "pipeline": ["basicinstanced.vert", "ui/uiBackground.frag"] },
+  {"id": "FuelBar", "pipeline": ["basicinstanced.vert", "ui/fuelBar.frag"]},
+  { "id": "UiCooldownButton", "pipeline": ["basicinstanced.vert", "ui/uiCooldownButton.frag"] },
+  { "id": "WaterEffect", "pipeline": ["blurredRect.vert", "water/waterEffect.frag"] },
+  { "id": "WaterEffectGPU", "pipeline": ["water/particleRect.vert", "water/waterEffect.frag"] },
+  { "id": "ElectroWall", "pipeline": ["basicinstanced.vert", "entities/ElectroWall.frag"] },
+  {"id": "Blob", "pipeline": ["basicinstanced.vert", "entities/blob.frag"]},
+  {"id": "BlackHole", "pipeline": ["basicinstanced.vert", "entities/blackHole.frag"]},
+  { "id": "FieryBlob", "pipeline": ["blurredRect.vert", "entities/fieryBlob.frag"] },
+  { "id": "LightningBolt", "pipeline": ["basicinstanced.vert", "projectiles/lightningBolt.frag"] },
+  { "id": "LightCircle", "pipeline": ["basicinstanced.vert", "circleSprite.frag"] },
+  {"id": "LaserAim", "pipeline": ["basicinstanced.vert", "laserAim.frag"]},
+  {"id": "BlurredRect", "pipeline": ["blurredRect.vert", "blurredRect2.frag"]}
 ]

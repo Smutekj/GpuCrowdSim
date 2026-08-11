@@ -12,7 +12,27 @@
 #include "Settings.h"
 // #include "nlohmann/json.hpp"
 
-DESCRIBED_ENUM(ShaderId, int, CONFIG_SHADER_IDS, Count);
+DESCRIBED_ENUM(ShaderId,
+        int,
+        RoundedRect,
+        SmoothLine,
+        Field,
+        HealthBar,
+        UiBackground,
+        FuelBar,
+        UiCooldownButton,
+        WaterEffect,
+        WaterEffectGPU,
+        ElectroWall,
+        Blob,
+        BlackHole,
+        FieryBlob,
+        LightningBolt,
+        LightCircle,
+        LaserAim,
+        BlurredRect,
+        Count 
+        );
 
 BOOST_DESCRIBE_ENUM(ShaderType, Vertex, Fragment, Compute);
 
