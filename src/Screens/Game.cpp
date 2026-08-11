@@ -1233,11 +1233,11 @@ void Game::registerSystems()
 
     auto &animation_system = std::get<AnimationSystem>(m_systems);
     auto &atlases = m_assets.atlases;
-    animation_system.registerAnimation(atlases.getAtlas("PurpleExplosion"), "PurpleExplosion");
-    animation_system.registerAnimation(atlases.getAtlas("BlueExplosion"), "BlueExplosion");
-    animation_system.registerAnimation(atlases.getAtlas("Explosion1"), "Explosion1");
-    animation_system.registerAnimation(atlases.getAtlas("Explosion2"), "Explosion2");
-    animation_system.registerAnimation(atlases.getAtlas("Explosion3"), "Explosion3");
+    // animation_system.registerAnimation(atlases.getAtlas("PurpleExplosion"), "PurpleExplosion");
+    // animation_system.registerAnimation(atlases.getAtlas("BlueExplosion"), "BlueExplosion");
+    // animation_system.registerAnimation(atlases.getAtlas("Explosion1"), "Explosion1");
+    // animation_system.registerAnimation(atlases.getAtlas("Explosion2"), "Explosion2");
+    // animation_system.registerAnimation(atlases.getAtlas("Explosion3"), "Explosion3");
     animation_system.registerAnimation(atlases.getAtlas("LongShield"), "LongShield");
     animation_system.registerAnimation(atlases.getAtlas("FrontShield1"), "FrontShield1");
 }

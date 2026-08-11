@@ -462,4 +462,19 @@ void Application::loadAssets()
     //     assert(i == (int)id);
     //     i++;
     // }
+    //
+
+    //! UBO containing sprite atlases
+
+    struct TexRect
+    {
+        Vec2 tex_coord;
+        Vec2 tex_size;
+    };
+    auto &tex_rects = m_assets.atlases.getAtlas().getIds();
+    std::vector<Rectf> rects;
+    for (auto [sprite_id, tex_rect] : tex_rects)
+    {
+        rects.push_back(tex_rect);
+    }
 }

@@ -48,13 +48,6 @@
         "wrap_y": 0
       },
       "path": "Textures/Backgrounds/Space2.png"
-    },
-    "BoostButtonTemplate": {
-      "options": {
-        "wrap_x": 0,
-        "wrap_y": 0
-      },
-      "path": "Textures/BoostButtonTemplate.png"
     }
   },
   "Font": {
@@ -206,37 +199,9 @@
       "path": "Textures/Atlases/Parts.png",
       "json_path": "Textures/Atlases/Parts.json"
     },
-    "BlueExplosion": {
-      "path": "Textures/Animations/BlueExplosion.png",
-      "json_path": "Textures/Animations/BlueExplosion.json"
-    },
-    "PurpleExplosion": {
-      "path": "Textures/Animations/PurpleExplosion.png",
-      "json_path": "Textures/Animations/PurpleExplosion.json"
-    },
-    "Explosion1": {
-      "path": "Textures/Animations/Explosion1.png",
-      "json_path": "Textures/Animations/Explosion1.json"
-    },
-    "Explosion2": {
-      "path": "Textures/Animations/Explosion2.png",
-      "json_path": "Textures/Animations/Explosion2.json"
-    },
-    "Explosion3": {
-      "path": "Textures/Animations/Explosion3.png",
-      "json_path": "Textures/Animations/Explosion3.json"
-    },
     "LongShield": {
       "path": "Textures/Animations/LongShield.png",
       "json_path": "Textures/Animations/LongShield.json"
-    },
-    "BlueShield": {
-      "path": "Textures/Animations/BlueShield.png",
-      "json_path": "Textures/Animations/BlueShield.json"
-    },
-    "FrontShield1": {
-      "path": "Textures/Animations/FrontShield1.png",
-      "json_path": "Textures/Animations/FrontShield1.json"
     },
     "Ships": {
       "path": "Textures/Atlases/Ships.png",

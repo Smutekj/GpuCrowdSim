@@ -1,7 +1,7 @@
 {
   "frames": [
     {
-      "filename": "00",
+      "filename": "ls_00",
       "frame": {
         "x": 0,
         "y": 0,
@@ -26,7 +26,7 @@
       }
     },
     {
-      "filename": "01",
+      "filename": "ls_01",
       "frame": {
         "x": 0,
         "y": 295,
@@ -51,7 +51,7 @@
       }
     },
     {
-      "filename": "02",
+      "filename": "ls_02",
       "frame": {
         "x": 0,
         "y": 590,
@@ -76,7 +76,7 @@
       }
     },
     {
-      "filename": "03",
+      "filename": "ls_03",
       "frame": {
         "x": 0,
         "y": 885,
@@ -101,7 +101,7 @@
       }
     },
     {
-      "filename": "04",
+      "filename": "ls_04",
       "frame": {
         "x": 0,
         "y": 1180,
@@ -126,7 +126,7 @@
       }
     },
     {
-      "filename": "05",
+      "filename": "ls_05",
       "frame": {
         "x": 0,
         "y": 1475,
@@ -151,7 +151,7 @@
       }
     },
     {
-      "filename": "06",
+      "filename": "ls_06",
       "frame": {
         "x": 152,
         "y": 0,
@@ -176,7 +176,7 @@
       }
     },
     {
-      "filename": "07",
+      "filename": "ls_07",
       "frame": {
         "x": 152,
         "y": 295,
@@ -201,7 +201,7 @@
       }
     },
     {
-      "filename": "08",
+      "filename": "ls_08",
       "frame": {
         "x": 152,
         "y": 590,
@@ -226,7 +226,7 @@
       }
     },
     {
-      "filename": "09",
+      "filename": "ls_09",
       "frame": {
         "x": 152,
         "y": 885,
@@ -251,7 +251,7 @@
       }
     },
     {
-      "filename": "10",
+      "filename": "ls_10",
       "frame": {
         "x": 152,
         "y": 1180,
@@ -276,7 +276,7 @@
       }
     },
     {
-      "filename": "11",
+      "filename": "ls_11",
       "frame": {
         "x": 152,
         "y": 1475,

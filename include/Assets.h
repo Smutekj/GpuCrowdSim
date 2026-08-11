@@ -13,28 +13,33 @@
 // #include "nlohmann/json.hpp"
 
 DESCRIBED_ENUM(ShaderId,
-        int,
-        RoundedRect,
-        SmoothLine,
-        Field,
-        HealthBar,
-        UiBackground,
-        FuelBar,
-        UiCooldownButton,
-        WaterEffect,
-        WaterEffectGPU,
-        ElectroWall,
-        Blob,
-        BlackHole,
-        FieryBlob,
-        LightningBolt,
-        LightCircle,
-        LaserAim,
-        BlurredRect,
-        Count 
-        );
+               int,
+               RoundedRect,
+               SmoothLine,
+               Field,
+               HealthBar,
+               UiBackground,
+               FuelBar,
+               UiCooldownButton,
+               WaterEffect,
+               WaterEffectGPU,
+               ElectroWall,
+               Blob,
+               BlackHole,
+               FieryBlob,
+               LightningBolt,
+               LightCircle,
+               LaserAim,
+               BlurredRect,
+               Count);
 
 BOOST_DESCRIBE_ENUM(ShaderType, Vertex, Fragment, Compute);
+
+DESCRIBED_ENUM(TextureId,
+               int,
+               CONFIG_TEXTURE_IDS,
+               Count)
+
 
 struct Assets
 {
