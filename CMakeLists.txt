@@ -20,8 +20,14 @@ execute_process(
     OUTPUT_VARIABLE TEXTURE_IDS
     OUTPUT_STRIP_TRAILING_WHITESPACE
 )
+execute_process(
+    COMMAND python3 ${CMAKE_SOURCE_DIR}/Resources/getSpriteIds.py ${CMAKE_SOURCE_DIR}/Resources/
+    OUTPUT_VARIABLE SPRITE_IDS
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+)
 message("Shader Ids: \n${SHADER_IDS}\n")
 message("Texture Ids: \n${TEXTURE_IDS}\n")
+message("Sprite Ids: \n${SPRITE_IDS}\n")
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_ANDROID_STL_TYPE c++_shared)
@@ -90,6 +96,7 @@ endfunction()
 target_compile_definitions(${PROJECT_NAME} PRIVATE RESOURCES_DIR="${RESOURCES_DIR}")
 target_compile_definitions(${PROJECT_NAME} PRIVATE CONFIG_SHADER_IDS=${SHADER_IDS})
 target_compile_definitions(${PROJECT_NAME} PRIVATE CONFIG_TEXTURE_IDS=${TEXTURE_IDS})
+target_compile_definitions(${PROJECT_NAME} PRIVATE CONFIG_SPRITE_IDS="${SPRITE_IDS}")
 
 comma_list_length(${FILENAMES}, TEXTURE_IDS_COUNT)
 target_compile_definitions(${PROJECT_NAME} PRIVATE TEXTURE_IDS="${FILENAMES}" TEXTURE_IDS_COUNT=${TEXTURE_IDS_COUNT})
