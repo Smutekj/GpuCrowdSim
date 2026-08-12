@@ -196,12 +196,12 @@ void PlayerShip::draw(LayersHolder &layers, Assets &assets)
     auto &target = layers.getCanvas("Unit");
     auto &shiny_target = layers.getCanvas("Bloom");
 
-    Sprite ship_sprite = assets.atlases.getSprite("PlayerShip3");
-    float aspect = ship_sprite.getAspect();
-    ship_sprite.setPosition(pos);
-    ship_sprite.setScale(scale.x / aspect, scale.x);
-    ship_sprite.setRotation(utils::dir2angle(orient));
-    target.drawSprite(ship_sprite);
+    SpriteDrawable ship_sprite = assets.atlases.getSpriteDrawable("PlayerShip3");
+    float aspect = ship_sprite.scale.y / ship_sprite.scale.x;
+    ship_sprite.trans = pos;
+    ship_sprite.scale = {scale.x / aspect, scale.x};
+    ship_sprite.angle = utils::dir2angle(orient);
+    target.drawBatched(ship_sprite, assets.atlases.getTextures(spriteId("PlayerShip3")));
 
     if (m_boost_state == BoosterState::Boosting)
     {
@@ -228,9 +228,6 @@ void PlayerShip::onCreation()
 {
     m_particles_left = std::make_unique<Particles>(60);
     m_particles_right = std::make_unique<Particles>(60);
-
-    m_particles_left->setShader("roundedRect");
-    m_particles_right->setShader("roundedRect");
 
     m_basic_emitter = [this](utils::Vector2f spawn_pos)
     {

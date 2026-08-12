@@ -297,6 +297,14 @@ void Application::loadAssets()
     }
     int resources_left = resource_count;
 
+    //! this is bullshit only because BOOST_DESCRIBE has a limit of 64 for enums
+    enum class SpriteId
+    {
+        Count = SPRITE_IDS_ARRAY.size()
+    };
+    m_assets.atlases.registerSpriteId<SpriteId>();
+    m_assets.atlases.registerTextureId<TextureId>();
+
     std::vector<std::shared_ptr<ResourceFetcher>> fetchers;
     for (auto &[resource_type, resources] : resources_data.items())
     {
@@ -385,7 +393,7 @@ void Application::loadAssets()
         {ShaderType::Fragment, std::filesystem::path{"entities/ElectroWall.frag"}},
     };
     pipelines[(int)ShaderId::Blob] = {
-        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
+        {ShaderType::Vertex, std::filesystem::path{"blurredRect.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"entities/blob.frag"}},
     };
     pipelines[(int)ShaderId::BlackHole] = {
@@ -413,11 +421,13 @@ void Application::loadAssets()
         {ShaderType::Fragment, std::filesystem::path{"blurredRect.frag"}},
     };
 
+    std::filesystem::path absolute_path = {resources_dir + "Shaders/"};
+    m_assets.shaders.addIncludeDir(absolute_path / "lygia/");
+
     int i = 0;
     for (auto &pipeline : pipelines)
     {
 
-        std::filesystem::path absolute_path = {resources_dir + "Shaders/"};
         for (ShaderRepresentation &item : pipeline)
         {
             //! prepend absolute path
@@ -465,16 +475,15 @@ void Application::loadAssets()
     //
 
     //! UBO containing sprite atlases
-
-    struct TexRect
-    {
-        Vec2 tex_coord;
-        Vec2 tex_size;
-    };
-    auto &tex_rects = m_assets.atlases.getAtlas().getIds();
-    std::vector<Rectf> rects;
-    for (auto [sprite_id, tex_rect] : tex_rects)
-    {
-        rects.push_back(tex_rect);
-    }
+    // struct TexRect
+    // {
+    //     Vec2 tex_coord;
+    //     Vec2 tex_size;
+    // };
+    // auto &tex_rects = m_assets.atlases.getAtlas().getIds();
+    // std::vector<Rectf> rects;
+    // for (auto [sprite_id, tex_rect] : tex_rects)
+    // {
+    //     rects.push_back(tex_rect);
+    // }
 }

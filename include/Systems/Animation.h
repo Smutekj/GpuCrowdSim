@@ -12,15 +12,19 @@
 class TextureAtlas;
 class LayersHolder;
 class Assets;
+class AtlasEntry;
 
 class AnimationSystem : public SystemI<AnimationSystem, AnimationComponent>
 {
 public:
-    AnimationSystem(LayersHolder& layers, Assets& assets);
-    void registerAnimation(TextureAtlas &atlas, const std::string &id);
+    AnimationSystem(LayersHolder &layers, Assets &assets);
 
-    void preUpdate(float dt, EntityArray &entities){}
-    void update(float dt, EntityArray& entities);
+    void registerAnimation( Texture &texture,
+                           const std::vector<AtlasEntry> &frames,
+                           const std::string &id);
+
+    void preUpdate(float dt, EntityArray &entities) {}
+    void update(float dt, EntityArray &entities);
     void postUpdate(float dt, EntityArray &entities);
 
 private:
@@ -29,14 +33,14 @@ private:
 private:
     struct FrameData
     {
-        std::shared_ptr<Texture> p_texture;
+        Texture * p_texture;
         std::vector<Rect<float>> tex_rects;
     };
 
     std::unordered_map<std::string, FrameData> m_frame_data;
 
-    LayersHolder& m_layers ;
-    Assets& m_assets;
+    LayersHolder &m_layers;
+    Assets &m_assets;
 };
 
 TimedEventId addAnimation(std::function<void(float, int)> animator, float duration, float delay, Scheduler &timers);

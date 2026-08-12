@@ -127,7 +127,6 @@ Game::Game(Renderer &window,
     m_mining_particles.setPeriod(0.02);
     m_mining_particles.setUpdater(basic_updater);
     m_mining_particles.setEmitter(basic_emitter);
-    m_mining_particles.setShader("roundedRect");
 
     m_lights = {
         render::LightSource{
@@ -196,7 +195,7 @@ void Game::initializeLayers()
 
     auto &unit_layer = m_layers.addLayer("Unit", 3, text_options, width, height);
     unit_layer.m_canvas.setShadersPath(shaders_directory);
-    unit_layer.m_canvas.registerDrawable<BlurredRect>();
+    unit_layer.m_canvas.registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
     unit_layer.m_canvas.registerDrawable<AnimatedSpritex>();
     unit_layer.m_canvas.addShader("ElectroWall", "basicinstanced.vert", "ElectroWall.frag");
     unit_layer.m_canvas.addShader("blob", "basicinstanced.vert", "entities/blob.frag");
@@ -215,8 +214,8 @@ void Game::initializeLayers()
     bloom_layer.m_canvas.m_blend_factors = {BlendFactor::One, BlendFactor::One, BlendFactor::One,
                                             BlendFactor::OneMinusSrcAlpha};
     bloom_layer.m_canvas.setShadersPath(shaders_directory);
-    bloom_layer.m_canvas.registerDrawable<BlurredRect>();
     bloom_layer.m_canvas.registerDrawable<AnimatedSpritex>();
+    bloom_layer.m_canvas.registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
     bloom_layer.m_canvas.addShader("ElectroWall", "basicinstanced.vert", "ElectroWall.frag");
     bloom_layer.m_canvas.addShader("portal", "timedSprite.vert", "portal.frag");
     bloom_layer.m_canvas.addShader("electroWallAnim", "timedSprite.vert", "electroWallAnim.frag");
@@ -233,14 +232,14 @@ void Game::initializeLayers()
 
     auto &unittop_layer = m_layers.addLayer("UnitTop", 9, text_options, width, height);
     unittop_layer.m_canvas.setShadersPath(shaders_directory);
-    unittop_layer.m_canvas.registerDrawable<BlurredRect>();
+    unittop_layer.m_canvas.registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
     unittop_layer.m_canvas.addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
     unittop_layer.m_canvas.addShader("smoothLine", "basictex.vert", "smoothLineMeteor.frag");
     unittop_layer.m_canvas.addShader("field", "basicinstanced.vert", "effects/field.frag");
 
     m_window.setShadersPath(shaders_directory);
     //    m_window.addShader("Shiny", "basicinstanced.vert", "shiny.frag");
-    m_window.registerDrawable<BlurredRect>();
+    m_window.registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
     m_window.addShader("healthBar", "basicinstanced.vert", "healthBar.frag");
     m_window.addShader("uiBackground", "basicinstanced.vert", "uiBackground.frag");
     m_window.addShader("fuelBar", "basicinstanced.vert", "fuelBar.frag");
@@ -258,7 +257,7 @@ void Game::initializeLayers()
     m_water_canvas->addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
     m_water_canvas->addShader("waterEffect", "blurredRect.vert", "water/waterEffect.frag");
     m_water_canvas->addShader("waterEffectGPU", "water/particleRect.vert", "water/waterEffect.frag");
-    m_water_canvas->registerDrawable<BlurredRect>();
+    m_water_canvas->registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
 
     std::filesystem::path vert_water_path = std::string{RESOURCES_DIR} + "Shaders/water/water.vert";
     std::filesystem::path frag_water_path = std::string{RESOURCES_DIR} + "Shaders/water/waterShader.frag";
@@ -638,10 +637,13 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_k)
         {
-            GameObjectSpec spec;
-            spec.pos = mouse_pos;
-            spec.size = {0.04};
-            createBlob(spec);
+            for (int i = 0; i < 100; ++i)
+            {
+                GameObjectSpec spec;
+                spec.pos = mouse_pos + utils::randomPosInBox(-Vec2{5 * TILE_DIM}, Vec2{5 * TILE_DIM});
+                spec.size = {0.04};
+                createBlob(spec);
+            }
         }
         if (key_sym == SDLK_h)
         {
@@ -745,7 +747,7 @@ void drawBones(LayersHolder &layers, Assets &assets)
         r.outline_color = {1., 0., 0.7, 1.};
         r.outline_width = TILE_DIM / 10.f;
         r.depth = -i;
-        layers.getCanvas("Unit").drawBatched(r, "roundedRect");
+        layers.getCanvas("Unit").drawBatched(r, {}, &assets.shaders.getShader(ShaderId::RoundedRect));
         i++;
     }
 }
@@ -1064,7 +1066,7 @@ void Game::draw(Renderer &window)
         rect.fill_color = {1, 1, 1, 1};
         rect.outline_color = mouse_hovered ? Color{0, 0, 1, 1} : Color{0, 0, 0, 1};
         rect.outline_width = size.x / 10.f;
-        m_layers.getCanvas("Unit").drawBatched(rect, "roundedRect");
+        m_layers.getCanvas("Unit").drawBatched(rect, {}, &m_assets.shaders.getShader(ShaderId::RoundedRect));
     };
     m_storages.forEach(draw_storage);
 
@@ -1154,7 +1156,8 @@ void Game::draw(Renderer &window)
             rect.blur = std::distance(p_it, begin(m_water_particles));
             rect.pos = p_it->pos;
             rect.scale = Vec2{p_it->size * m_render_particle_size_factor};
-            m_water_canvas->drawBatched(rect, m_cpu_particle_update ? "waterEffect" : "waterEffectGPU");
+            ShaderProgram &shader = m_assets.shaders.getShader(m_cpu_particle_update ? ShaderId::WaterEffect : ShaderId::WaterEffectGPU);
+            m_water_canvas->drawBatched(rect, {}, &shader);
         }
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, s_particle_in_ssbo);
         // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, m_particles_count * sizeof(WaterParticle), m_water_particles.data());
@@ -1233,13 +1236,9 @@ void Game::registerSystems()
 
     auto &animation_system = std::get<AnimationSystem>(m_systems);
     auto &atlases = m_assets.atlases;
-    // animation_system.registerAnimation(atlases.getAtlas("PurpleExplosion"), "PurpleExplosion");
-    // animation_system.registerAnimation(atlases.getAtlas("BlueExplosion"), "BlueExplosion");
-    // animation_system.registerAnimation(atlases.getAtlas("Explosion1"), "Explosion1");
-    // animation_system.registerAnimation(atlases.getAtlas("Explosion2"), "Explosion2");
-    // animation_system.registerAnimation(atlases.getAtlas("Explosion3"), "Explosion3");
-    animation_system.registerAnimation(atlases.getAtlas("LongShield"), "LongShield");
-    animation_system.registerAnimation(atlases.getAtlas("FrontShield1"), "FrontShield1");
+    animation_system.registerAnimation(atlases.getTexture(TextureId::LongShield),
+                                       atlases.getAtlas(TextureId::LongShield),
+                                       "LongShield");
 }
 
 void Game::drawUI()
@@ -1367,11 +1366,12 @@ EntityId Game::createBlob(GameObjectSpec spec, EntityId parent)
     enemy.vel = spec.vel;
     enemy.scale = spec.size / 2.f;
 
-    SpriteComponent s_comp;
+    RectComponent s_comp;
     s_comp.p_canvas = m_layers.getCanvasP("Unit");
-    // s_comp.sprite = m_assets.atlases.getSpriteDrawable("PlayerShip1");
-    s_comp.sprite.color = {0.25, 0.25, 0.25, 0.67};
+    s_comp.rect.fill_color = {0.25, 0.25, 0.25, 0.67};
+    s_comp.rect.outline_color = {2, 1, 0.1, 0.7};
     s_comp.p_shader = &m_assets.shaders.getShader(ShaderId::Blob);
+
     CollisionComponent c_comp;
     c_comp.resolver = ResolverType::Enemy;
 
@@ -1404,7 +1404,7 @@ EntityId Game::createBlob(GameObjectSpec spec, EntityId parent)
     };
     nav_comp.active = true;
     m_world.insertComponent(new_id, b_comp, s_comp, c_comp, m_comp, nav_comp, IntegrationComponent{});
-    
+
     // Vec2 start = spec.pos;
     // g_tail_bone_head = 0;
     // m_bone_nodes.at(g_tail_nodes_count).pos = start;
@@ -1958,7 +1958,7 @@ static void drawItem(const ui::UIElement &element, ui::DrawParams &params)
     rect.fill_color = element.mouse_hovered ? Color{0, 0.5, 0, 0.7} : Color{0.5, 0.5, 0.5, 0.3};
     rect.corner_radius = 0.2;
     rect.depth = params.depth;
-    params.canvas.drawBatched(rect, "roundedRect");
+    params.canvas.drawBatched(rect, {}, &params.assets.shaders.getShader(ShaderId::RoundedRect));
 
     if (!element.content)
     {
@@ -1989,7 +1989,7 @@ static void drawBackground(const ui::UIElement &element, ui::DrawParams &params)
     rect.fill_color = Color{0.3, 0.3, 0.3, 1.};
     rect.corner_radius = 0.1;
     rect.depth = params.depth;
-    params.canvas.drawBatched(rect, "roundedRect");
+    params.canvas.drawBatched(rect, {}, &params.assets.shaders.getShader(ShaderId::RoundedRect));
 }
 
 static void drawArrow(const ui::UIElement &element, ui::DrawParams &params)
@@ -2002,7 +2002,7 @@ static void drawArrow(const ui::UIElement &element, ui::DrawParams &params)
     rect.fill_color = element.mouse_hovered ? Color{0, 0.5, 0, 0.7} : Color{0.5, 0.5, 0.5, 0.3};
     rect.corner_radius = 0.0;
     rect.depth = params.depth;
-    params.layers.getCanvas("Unit").drawBatched(rect, "roundedRect");
+    params.canvas.drawBatched(rect, {}, &params.assets.shaders.getShader(ShaderId::RoundedRect));
 
     rect.pos.x += element.size.x / 2.f;
     rect.scale.x = element.size.x / 6.f;
@@ -2020,9 +2020,10 @@ static void drawPlus(const ui::UIElement &element, ui::DrawParams &params)
     rect.fill_color = element.mouse_hovered ? Color{0, 0.5, 0, 0.7} : Color{0.5, 0.5, 0.5, 0.3};
     rect.corner_radius = 0.0;
     rect.depth = params.depth;
-    params.layers.getCanvas("Unit").drawBatched(rect, "roundedRect");
+    auto &target = params.layers.getCanvas("Unit");
+    params.canvas.drawBatched(rect, {}, &params.assets.shaders.getShader(ShaderId::RoundedRect));
     rect.angle = 3.141592 / 2.f;
-    params.layers.getCanvas("Unit").drawBatched(rect, "roundedRect");
+    params.canvas.drawBatched(rect, {}, &params.assets.shaders.getShader(ShaderId::RoundedRect));
 }
 
 ui::UIElementId Game::makeInventoryUIRect(ui::UI &ui, ui::UIElementId parent_id, InventoryId inventory_id)
@@ -2312,7 +2313,7 @@ void Game::drawGameUI()
                 icon.setPosition(item_pos);
                 icon.setScale(item_size / 2.f);
                 icon.depth = 1000.f;
-                m_window.drawBatched(rect, "roundedRect");
+                m_window.drawBatched(rect, {}, &m_assets.shaders.getShader(ShaderId::RoundedRect));
                 m_window.drawSprite(icon);
             }
             else
@@ -2584,7 +2585,6 @@ EntityId Game::createExplosionEffect(Vec2 pos, float radius, float duration)
     particles.setPeriod(0.004);
     particles.setUpdater(basic_updater);
     particles.setEmitter(basic_emitter);
-    particles.setShader("roundedRect");
 
     LifetimeComponent l_comp = {.life_time = duration,
                                 .on_death = [this, particles_id](EntityId id)
@@ -2630,6 +2630,6 @@ void drawAnimatedBones(Renderer &canvas, Assets &assets)
                       glm::length(glm::vec2(m[1][0], m[1][1]))};
         rect.corner_radius = 0.2;
         rect.fill_color = bone.data.color;
-        canvas.drawBatched(rect, "roundedRect");
+        canvas.drawBatched(rect, {}, &assets.shaders.getShader(ShaderId::RoundedRect));
     }
 }

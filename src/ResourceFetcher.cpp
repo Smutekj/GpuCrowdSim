@@ -141,8 +141,10 @@ void TextureFetcher::initializeImpl(const unsigned char *data, std::size_t num_b
 {
     auto options = deserialize<TextureOptions>(m_meta_data["options"]);
     std::string id = m_meta_data["id"];
-    m_assets_holder.textures.add(m_id, data, num_bytes, options);
-    m_assets_holder.atlases.addTexture(m_id, m_assets_holder.textures.get(m_id));
+    std::size_t tex_id = (std::size_t)stringToEnum<TextureId>(id);
+    Texture texture{data, num_bytes, options};
+    m_assets_holder.atlases.addTexture(tex_id, std::move(texture));
+    m_assets_holder.atlases.addSprite(tex_id, spriteId(id.c_str()), Rectf{0,0,1,1}, id);
 }
 
 JsonFetcher::JsonFetcher(nlohmann::json meta_data, Assets &assets, bool local)
@@ -169,6 +171,7 @@ const static std::unordered_map<std::string, Mix_MusicType> EXTENSION_TO_FORMAT 
     {".flac", Mix_MusicType::MUS_FLAC},
     {".wav", Mix_MusicType::MUS_WAV},
     {".wavpack", Mix_MusicType::MUS_WAVPACK}};
+
 void MusicFetcher::initializeImpl(const unsigned char *data, std::size_t num_bytes)
 {
     std::string extension = m_url.extension();
@@ -190,32 +193,50 @@ void TextureAtlasFetcher::initializeImpl(const unsigned char *data, std::size_t 
     TextureOptions options;
     options.wrap_x = TexWrapParam::Repeat;
     options.wrap_y = TexWrapParam::Repeat;
+    // m_assets_holder.textures.add(id + "-atlas", data, num_bytes, options);
+
+    Texture new_texture(data, num_bytes, options);
     std::string id = m_meta_data["id"];
-    m_assets_holder.textures.add(id + "-atlas", data, num_bytes, options);
+    std::size_t texture_id = (std::size_t)stringToEnum<TextureId>(id);
+    m_assets_holder.atlases.addTexture(texture_id, std::move(new_texture));
 
     m_json_fetcher = std::make_unique<JsonFetcher>(m_meta_data, m_assets_holder, m_is_local);
     m_json_fetcher->m_id = m_id;
     m_json_fetcher->m_url = m_meta_data["json_path"].get<std::string>();
-    m_json_fetcher->m_on_load_success = [this, id = m_id](const unsigned char *data, std::size_t num_bytes)
+    m_json_fetcher->m_on_load_success = [=, this](const unsigned char *data, std::size_t num_bytes)
     {
         nlohmann::json atlas_data = nlohmann::json::parse(data, data + num_bytes);
-        try
+        auto &frame_array = atlas_data.at("frames");
+        for (auto &frame_data : frame_array)
         {
-            m_assets_holder.atlases.addAtlas(m_assets_holder.textures.get(id + "-atlas"), atlas_data);
+            std::string id_string = frame_data.at("filename");
+            std::size_t sprite_id = spriteId(id_string.c_str());
+            Rectf rect = {frame_data.at("frame").value("x", 0.f),
+                          frame_data.at("frame").value("y", 0.f),
+                          frame_data.at("frame").value("w", 1.f),
+                          frame_data.at("frame").value("h", 1.f)};
+            m_assets_holder.atlases.addSprite(texture_id, sprite_id, rect, id_string);
         }
-        catch (std::exception &e)
-        {
-            LOGE("Failed to load texture atlas! \n %s", e.what());
-        }
+        // try
+        // {
+        //     m_assets_holder.atlases.addAtlas(m_assets_holder.textures.get(id + "-atlas"), atlas_data);
+        // }
+        // catch (std::exception &e)
+        // {
+        //     LOGE("Failed to load texture atlas! \n %s", e.what());
+        // }
         m_to_fetch_count--;
     };
     m_json_fetcher->doFetch();
 }
+
 AnimationFetcher::AnimationFetcher(nlohmann::json meta_data, Assets &assets, bool local)
     : ResourceFetcher(meta_data, assets, 2, local) {}
 
 void AnimationFetcher::initializeImpl(const unsigned char *data, std::size_t num_bytes)
 {
+    assert(false);
+
     std::string id = m_meta_data["id"];
     m_assets_holder.textures.add(id + "-atlas", data, num_bytes);
 
@@ -227,7 +248,6 @@ void AnimationFetcher::initializeImpl(const unsigned char *data, std::size_t num
         nlohmann::json atlas_data = nlohmann::json::parse(data, data + num_bytes);
         try
         {
-            m_assets_holder.atlases.addAtlas(m_assets_holder.textures.get(id + "-atlas"), atlas_data);
             // std::cout << "Atlas " << id << " success!" << std::endl;
         }
         catch (std::exception &e)

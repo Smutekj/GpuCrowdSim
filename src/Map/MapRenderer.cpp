@@ -122,7 +122,7 @@ namespace render
             s_chunk_shader->use();
 
             glActiveTexture(GL_TEXTURE0 + 0);
-            glBindTexture(GL_TEXTURE_2D, assets.atlases.getAtlas("Tiles").getTexture().getHandle());
+            glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
             glCheckError();
 
             // glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(chunk.tiles), chunk.tiles.data());
@@ -139,7 +139,7 @@ namespace render
         s_shiny_chunk_shader->setUniform("u_lower_left_chunk_coord", utils::Vector2i{g_map.lower_left_coord});
         s_shiny_chunk_shader->setUniform("u_origin", Vec2{WORLD_CENTER});
         glActiveTexture(GL_TEXTURE0 + 0);
-        glBindTexture(GL_TEXTURE_2D, assets.atlases.getAtlas("Tiles").getTexture().getHandle());
+        glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
         for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
         {
             const MapChunk &chunk = g_map.chunks.at(chunk_id);
@@ -288,20 +288,22 @@ namespace render
         glBindVertexArray(0);
 
         //! load texture coordinates into the UBO
-        auto &atlas = assets.atlases.getAtlas("Tiles").getIds();
-        Vec2 atlas_size = assets.atlases.getAtlas("Tiles").getTexture().getSize();
+        auto &atlas = assets.atlases.getAtlas(TextureId::TileSet);
+        Vec2 atlas_size = assets.atlases.getTexture(TextureId::TileSet).getSize();
         assert(atlas.size() <= tile_atlas.size());
-        for (auto &[id, tex_rect] : atlas)
+        for (auto &[id,  tex_rect, sprite_name] : atlas)
         {
-            tile_atlas[(int)stringToEnum(id, TileType::Count)] = Rectf{tex_rect.pos_x / atlas_size.x,
-                                                                       tex_rect.pos_y / atlas_size.y,
-                                                                       tex_rect.width / atlas_size.x,
-                                                                       tex_rect.height / atlas_size.y};
+            std::size_t i = (std::size_t)stringToEnum<TileType>(sprite_name);
+            tile_atlas[i] = {tex_rect.pos_x / atlas_size.x,
+                             tex_rect.pos_y / atlas_size.y,
+                             tex_rect.width / atlas_size.x,
+                             tex_rect.height / atlas_size.y};
         }
+
         tile_atlas[(int)TileType::None] = Rectf{0, 0, 1, 1};
         glGenBuffers(1, &s_tileset_ubo);
         glBindBuffer(GL_UNIFORM_BUFFER, s_tileset_ubo);
-        glBufferData(GL_UNIFORM_BUFFER, sizeof(tile_atlas), tile_atlas.data(), GL_STATIC_DRAW); 
+        glBufferData(GL_UNIFORM_BUFFER, sizeof(tile_atlas), tile_atlas.data(), GL_STATIC_DRAW);
         glBindBuffer(GL_UNIFORM_BUFFER, 0);
         glCheckError();
     }

@@ -21,8 +21,6 @@ bool loadChunk(ChunkCoord chunk_coord, MapChunk &chunk)
 {
     std::filesystem::path chunk_path = chunkPath(chunk_coord);
 
-    LOGI("Curr dir: %s", std::filesystem::current_path().c_str());
-    LOGI("Loading chunk from file: %s", chunk_path.c_str());
     if (!std::filesystem::exists(chunk_path))
     {
         return false;

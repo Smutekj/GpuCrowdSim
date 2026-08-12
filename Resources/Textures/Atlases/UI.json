@@ -601,31 +601,6 @@
       }
     },
     {
-      "filename": "ClockIcon",
-      "frame": {
-        "x": 1401,
-        "y": 1261,
-        "w": 92,
-        "h": 94
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 92,
-        "h": 94
-      },
-      "sourceSize": {
-        "w": 92,
-        "h": 94
-      },
-      "pivot": {
-        "x": 0.5,
-        "y": 0.5
-      }
-    },
-    {
       "filename": "PlayIcon",
       "frame": {
         "x": 596,

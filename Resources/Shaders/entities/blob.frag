@@ -2,14 +2,17 @@
 
 precision highp float;
 
-in highp vec2 v_tex_coord;
 in vec2 v_resolution;
-in vec2 v_uv;
-in vec4 v_color;
+in highp vec2 v_tex_coord;
+in vec4 v_fill_color;
+in vec4 v_outline_color;
+in float v_corner_radius;
+in float v_outline_width;
+in float v_blur;
 
 out vec4 FragColor;
 
-uniform float u_freq = 1.2;
+uniform float u_freq = 0.9;
 uniform float u_time;
 
 uniform sampler2D u_texture;
@@ -61,15 +64,18 @@ float snoise(vec3 P)
 
 void main()
 {
-    const float base_radius = 0.70;
+    const float base_radius = 0.60;
     const float smooth_factor = 0.05;
     const float border_width = 0.05;
-    const float radius_pertrurbation = 0.25;
+    const float radius_pertrurbation = 0.20;
     const float perturbation_dist_factor = 3.5f;
     
-    vec2 uv = 2.0 * vec2(v_uv) - 1.0;
+    vec2 uv = 2.0 * v_tex_coord - vec2(1.0);
     vec2 uv_rad = vec2(distance(uv, vec2(0.0)), sin(atan(uv.y, uv.x)));
-    float radius = base_radius + radius_pertrurbation * snoise(vec2(perturbation_dist_factor * abs(uv.x), u_time*u_freq));
+    
+    float r1 = radius_pertrurbation * snoise(perturbation_dist_factor * uv + u_time * u_freq+ vec2(u_time * u_freq, 0.f));
+    float r2 =  radius_pertrurbation * snoise(perturbation_dist_factor * uv + vec2(1.124, 5.82) + vec2(-u_time * u_freq, 0.f));
+    float radius = base_radius + r1 + r2;
     float sdf = distance(uv, vec2(0.0)) - radius;
     float shape = 1.0 - smoothstep(-smooth_factor + border_width / 2.0, smooth_factor + border_width / 2.0, sdf);
     float border = smoothstep(-border_width / 2.f - smooth_factor / 2.f, - border_width / 2.f + smooth_factor / 2.f, sdf);
@@ -85,7 +91,7 @@ void main()
     float left_eye_mid = 1.0 - smoothstep(-smooth_factor, smooth_factor, left_eye_mid_sdf);
     float right_eye_mid = 1.0 - smoothstep(-smooth_factor, smooth_factor, right_eye_mid_sdf);
     
-    vec3 color = mix(v_color.rgb, vec3(1.0, 0.0, 0.8824), border);
+    vec3 color = mix(v_fill_color.rgb, vec3(1.0, 0.0, 0.8824), border);
     color = mix(color, vec3(0.9843, 0.1961, 0.0), left_eye + right_eye);
     color = mix(color, vec3(0.8314, 1.0, 0.0), left_eye_mid + right_eye_mid);
     FragColor = vec4(color * shape, shape);

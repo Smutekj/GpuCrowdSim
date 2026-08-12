@@ -67,10 +67,9 @@ struct ParentOffsetComponent
     bool is_absolute = false;
 };
 
-struct IntegrationComponent 
+struct IntegrationComponent
 {
     inline static constexpr std::size_t COUNT = MAX_ENTITY_COUNT;
-
 };
 
 class Renderer;
@@ -79,16 +78,16 @@ struct SpriteComponent
     inline static constexpr std::size_t COUNT = 10000;
 
     Renderer *p_canvas = nullptr;
-    ShaderProgram* p_shader = nullptr;
+    ShaderProgram *p_shader = nullptr;
     SpriteDrawable sprite;
-    TextureArray textures;
+    TextureArray textures = {0, 0};
 };
 struct RectComponent
 {
     inline static constexpr std::size_t COUNT = 10000;
 
     Renderer *p_canvas = nullptr;
-    std::string shader_id = "roundedRect";
+    ShaderProgram* p_shader = nullptr;
     BlurredRect rect;
 };
 
@@ -177,17 +176,16 @@ struct CombatComponent
 
     float health = 100;
     float max_health = 100;
-    
+
     float speed_change = 0.f;
     float speed_modifier = 1.f;
-    
+
     float shield = 0.f;
-    
+
     float electric_resistance = 0.f;
     float fire_resistance = 0.f;
     float radiation_resistance = 0.f;
     float physical_resistance = 0.f;
-    
 };
 
 struct LifetimeComponent
@@ -195,7 +193,7 @@ struct LifetimeComponent
     inline static constexpr std::size_t COUNT = MAX_ENTITY_COUNT / 2;
 
     float life_time;
-    std::function<void(EntityId)> on_death = [](auto){};
+    std::function<void(EntityId)> on_death = [](auto) {};
 };
 
 template <class CompT>

@@ -5,7 +5,6 @@
 #include <numeric>
 #include <filesystem>
 
-
 #include "DrawLayer.h"
 
 #include "TextureAtlas.h"
@@ -21,15 +20,16 @@ AnimationSystem::AnimationSystem(LayersHolder &layers,
 {
 }
 
-void AnimationSystem::registerAnimation(TextureAtlas &atlas, const std::string &id)
+void AnimationSystem::registerAnimation(Texture &texture,
+                                        const std::vector<AtlasEntry> &frames,
+                                        const std::string &id)
 {
-    const auto &frame_id2texrect = atlas.getIds();
-
     int min_num = std::numeric_limits<int>::max();
     std::vector<int> frame_nums;
 
-    for (const auto &[filename, texrect] : frame_id2texrect)
+    for (const auto &[tex_id, texrect, filename_literal] : frames)
     {
+        std::string filename = {filename_literal};
         auto id_pos = filename.find_last_not_of("0123456789");
 
         if (id_pos == std::string::npos)
@@ -46,13 +46,13 @@ void AnimationSystem::registerAnimation(TextureAtlas &atlas, const std::string &
     std::for_each(frame_nums.begin(), frame_nums.end(), [min_num](auto &num)
                   { num -= min_num; });
 
-    m_frame_data[id] = {atlas.getTextureP(), {}};
+    m_frame_data[id] = {&texture, {}};
 
     //! add texrect info
     auto &rects = m_frame_data.at(id).tex_rects;
     rects.resize(frame_nums.size());
     int i = 0;
-    for (auto &[frame_id, rect] : frame_id2texrect)
+    for (auto &[frame_id, rect, _] : frames)
     {
         rects.at(frame_nums[i]) = rect;
         i++;
@@ -87,7 +87,7 @@ void AnimationSystem::postUpdate(float dt, EntityArray &entities)
     for (auto it = begin(comps); it != end(comps); ++it)
     {
         auto &[comp, entity_id] = *it;
-        Entity& entity = entities.at(entity_id);
+        Entity &entity = entities.at(entity_id);
         Sprite sprite;
         sprite.m_texture_handles = {comp.texture_id, 0};
         sprite.m_tex_rect = comp.tex_rect;

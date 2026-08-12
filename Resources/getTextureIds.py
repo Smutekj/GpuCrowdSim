@@ -15,9 +15,11 @@ with open(resourcesJsonFile, "r", encoding="utf-8") as f:
     resourcesData  = json.load(f)
 
 texturesData = resourcesData["Texture"]
-ids = [key for key in texturesData.keys()]
+ids = [key for key, item in texturesData.items()]
+
 atlasesData = resourcesData["Atlas"]
-for key in atlasesData.key():
+
+for key in atlasesData.keys():
     ids.append(key)
 
 print(",".join(ids))

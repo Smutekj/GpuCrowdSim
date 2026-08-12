@@ -59,7 +59,7 @@ void RectSystem::postUpdate(float dt, EntityArray &entities)
     for (std::size_t comp_id = 0; comp_id < comps.size(); ++comp_id)
     {
         auto &[comp, entity_id] = comps[comp_id];
-        comp.p_canvas->drawBatched(comp.rect, comp.shader_id);
+        comp.p_canvas->drawBatched(comp.rect, {}, comp.p_shader);
     }
 }
 

@@ -195,9 +195,9 @@ void main() {
     //! calculate force
     vec2 acc = vec2(0.f);
     vec2 old_vel = p.vel;
-    for(int diy = -2; diy <= 2; ++diy)
+    for(int diy = -1; diy <= 1; ++diy)
     {        
-        for(int dix = -2; dix <= 2; ++dix)
+        for(int dix = -1; dix <= 1; ++dix)
         {
             ivec2 neighbour_grid_coord = ivec2(grid_coord.x + dix, grid_coord.y + diy);
             int neighbour_grid_id = coordToId(neighbour_grid_coord);

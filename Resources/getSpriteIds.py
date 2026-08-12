@@ -17,7 +17,10 @@ with open(resourcesJsonFile, "r", encoding="utf-8") as f:
 atlasesData = resourcesData["Atlas"]
 texturesData = resourcesData["Texture"]
 atlasFilenames = [resourcesDir + item["json_path"] for key, item in atlasesData.items()]
-ids = [key for key in texturesData.keys()]
+ids = []
+for key in texturesData.keys():
+    if ids.count(key) == 0:
+        ids.append(key)
 
 
 for atlasFilename in atlasFilenames:
@@ -26,9 +29,9 @@ for atlasFilename in atlasFilenames:
         atlasData = json.load(f)
 
     for key in atlasData["frames"]:
-        if ids.count(key["filename"] == 0):
+        if ids.count(key["filename"]) == 0:
             ids.append(key["filename"])
 
         
 
-print(",".join(ids))
+print("\",\"".join(ids))
