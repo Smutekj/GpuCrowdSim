@@ -64,42 +64,55 @@ void NavigationSystem::update(float dt, EntityArray &entities)
     for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
     {
         auto &[comp, entity_id] = comps[comp_id];
-
         Entity &entity = entities.at(entity_id);
 
-        //! shorten the path if next_next point is visible
-        RayCastResultDirect cast = rayCastDirect(g_map, entity.pos, comp.next_next);
-        if (cast.reached_target)
-        {
-            comp.next = comp.next_next;
-            comp.needs_next = true;
-        }
-        //! get new path if next point became not visible
-        cast = rayCastDirect(g_map, entity.pos, comp.next);
-        if (!cast.reached_target)
-        {
-            // comp.next = comp.next_next;
-            comp.needs_next = true;
-        }
-
+        //! check if we can see the target
         comp.target = comp.target_entity ? comp.target_entity->pos : comp.target;
-
         Vec2 dr_to_target = comp.target - entity.pos;
         float dist_to_target = utils::norm(dr_to_target);
-        cast = rayCastDirect(g_map, entity.pos, comp.target);
+        RayCastResultDirect cast = rayCastDirect(g_map, entity.pos, comp.target);
         if (!comp.target_visible && cast.reached_target && dist_to_target <= comp.vision_range)
         {
             comp.on_target_visible(comp);
+            comp.needs_next = false;
         }
         else if (comp.target_visible && (!cast.reached_target || dist_to_target > comp.vision_range))
         {
             comp.on_target_disappear(comp);
+            comp.needs_next = true;
         }
-        comp.target_visible = cast.reached_target;
 
+        comp.target_visible = cast.reached_target && dist_to_target <= comp.vision_range;
+        if (cast.reached_target)
+        {
+            comp.needs_next = false;
+            //! move to target
+            utils::Vector2f dr = comp.target - entity.pos;
+            float distance = utils::norm(dr) + TILE_DIM / 100.f;
+            entity.acc += dr / distance * comp.strength;
+            continue;
+        }
         if (!comp.active)
         {
             continue;
+        }
+
+        //! shorten the path if next_next point is visible
+        if (!comp.needs_next)
+        {
+            cast = rayCastDirect(g_map, entity.pos, comp.next_next);
+            if (cast.reached_target)
+            {
+                comp.next = comp.next_next;
+                comp.needs_next = true;
+            }
+            //! get new path if next point became not visible
+            cast = rayCastDirect(g_map, entity.pos, comp.next);
+            if (!cast.reached_target)
+            {
+                // comp.next = comp.next_next;
+                comp.needs_next = true;
+            }
         }
 
         if (comp.needs_next)
@@ -108,6 +121,7 @@ void NavigationSystem::update(float dt, EntityArray &entities)
             if (path.size() == 1)
             {
                 comp.active = false;
+                continue;
             }
             else if (path.size() == 2)
             {
@@ -150,6 +164,23 @@ void NavigationSystem::update(float dt, EntityArray &entities)
         {
             entity.acc += dr_left * comp.obstacle_avoidance_strength - entity.vel;
         }
+    }
+}
+
+void NavigationSystem::draw(Renderer &canvas, EntityArray &entities)
+{
+    auto comps = m_components;
+    std::size_t comp_count = comps.size();
+    for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
+    {
+        auto &[comp, entity_id] = comps[comp_id];
+        Entity &entity = entities.at(entity_id);
+
+        if (!comp.active)
+        {
+            continue;
+        }
+        canvas.drawLineBatched(entity.pos, comp.next, TILE_DIM / 10.f, {0, 1, 0, 0.7});
     }
 }
 

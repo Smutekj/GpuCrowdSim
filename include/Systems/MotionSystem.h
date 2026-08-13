@@ -4,6 +4,9 @@
 #include "System.h"
 #include "Utils/GridNeighbourSearcher.h"
 
+
+class Renderer;
+
 class MotionSystem : public SystemI<MotionSystem, MotionComponent>
 {
 public:
@@ -40,6 +43,8 @@ public:
     void preUpdate(float dt, EntityArray &entities) {}
     void postUpdate(float dt, EntityArray &entities) {};
     void update(float dt, EntityArray &entities);
+    
+    void draw(Renderer& canvas, EntityArray& entities);
 
 private:
 };

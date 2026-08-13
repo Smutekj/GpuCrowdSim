@@ -637,7 +637,7 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_k)
         {
-            for (int i = 0; i < 100; ++i)
+            for (int i = 0; i < 20; ++i)
             {
                 GameObjectSpec spec;
                 spec.pos = mouse_pos + utils::randomPosInBox(-Vec2{5 * TILE_DIM}, Vec2{5 * TILE_DIM});
@@ -1117,6 +1117,10 @@ void Game::draw(Renderer &window)
             m_layers.getCanvas("UnitTop").drawSprite(node_sprite);
         }
     }
+
+    
+    std::get<NavigationSystem>(m_systems).draw(m_layers.getCanvas("UnitTop"), m_world.getEntities());
+    // drawPathfinder(m_player.pos, m_layers.getCanvas("UnitTop"), m_assets);
 
     m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
     m_layers.drawInto(m_window);

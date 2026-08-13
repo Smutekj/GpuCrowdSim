@@ -15,9 +15,9 @@
 #include "RenderBones.h"
 #include "serializers.h"
 
-std::vector<AnimatedBoneRect> draw_bones;
+static std::array<bool, 256> s_button_pressed;
 
-std::array<bool, 256> s_button_pressed;
+static std::vector<AnimatedBoneRect> draw_bones;
 namespace bones
 {
     BOOST_DESCRIBE_STRUCT(bones::AnimationBone::Data, (), (center, scale, rotation, color, value1, value2));

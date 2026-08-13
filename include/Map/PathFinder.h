@@ -25,3 +25,8 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
 
 RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vector2f dir, float max_distance);
 RayCastResultDirect rayCastDirect(const Map &map, utils::Vector2f start, utils::Vector2f target);
+
+
+class Renderer;
+class Assets;
+void drawPathfinder(Vec2 target_pos, Renderer& canvas, Assets& assets);

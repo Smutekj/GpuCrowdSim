@@ -1,9 +1,12 @@
 #include "PathFinder.h"
 
+#include <Renderer.h>
+
 #include <vector>
 #include <queue>
 
 #include "Chunk.h"
+#include "Assets.h"
 
 struct TilePathPoint
 {
@@ -111,7 +114,7 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
 
             int neighbour_id = tileId(neighbour_coord);
             Vec2 center = Vec2{(neighbour_coord.x + 0.5f) * TILE_DIM, (neighbour_coord.y + 0.5f) * TILE_DIM};
-            float new_g_value = g_value + std::abs(dx + dy)*TILE_DIM;
+            float new_g_value = g_value + std::abs(dx + dy) * TILE_DIM;
             float new_f_value = new_g_value + utils::norm(center - start_pos);
             if (new_g_value < tile_g_values.at(neighbour_id).g_value)
             {
@@ -146,7 +149,7 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
 
             int neighbour_id = tileId(neighbour_coord);
             Vec2 center = Vec2{(neighbour_coord.x + 0.5f) * TILE_DIM, (neighbour_coord.y + 0.5f) * TILE_DIM};
-            float new_g_value = g_value + SQRT2*TILE_DIM;
+            float new_g_value = g_value + SQRT2 * TILE_DIM;
             float new_f_value = new_g_value + utils::norm(center - start_pos);
             if (new_g_value < tile_g_values.at(neighbour_id).g_value)
             {
@@ -160,7 +163,7 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
 
     if (!end_found)
     {
-        return {start_pos, end_pos};
+        return {start_pos};
     }
 
     //! smooth the path (we go from agents start towards its goal)
@@ -303,4 +306,38 @@ RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vecto
     result.coord = {tile_x, tile_y};
 
     return result;
+}
+
+void drawPathfinder(Vec2 target_pos, Renderer &canvas, Assets &assets)
+{
+    //! find path from tiles
+    TileCoord end_tile = tileCoordAt(target_pos);
+    TileCoord lower_left_tile = end_tile - TileCoord{PATHFINDING_CHUNK_SIZE / 2, PATHFINDING_CHUNK_SIZE / 2};
+    auto tileId = [=](const TileCoord &coord)
+    {
+        auto dx = coord.x - lower_left_tile.x;
+        auto dy = coord.y - lower_left_tile.y;
+        return dx + dy * PATHFINDING_CHUNK_SIZE;
+    };
+
+    for (size_t iy = 0; iy < PATHFINDING_CHUNK_SIZE; ++iy)
+    {
+        for (size_t ix = 0; ix < PATHFINDING_CHUNK_SIZE; ++ix)
+        {
+            size_t i = ix + iy * PATHFINDING_CHUNK_SIZE;
+
+            TileCoord coord = {ix + lower_left_tile.x, iy + lower_left_tile.y};
+            Vec2 tile_pos = Vec2{coord} * TILE_DIM + Vec2{TILE_DIM / 2.f};
+
+            if (tile_g_values.at(i).g_value != std::numeric_limits<float>::infinity())
+            {
+                Vec2 target_tile_pos = Vec2{tile_g_values.at(i).coord} * TILE_DIM + Vec2{TILE_DIM / 2.f};
+
+                Vec2 dir = target_tile_pos - tile_pos;
+                dir /= utils::norm(dir);
+                dir *= TILE_DIM * 0.8;
+                canvas.drawLineBatched(tile_pos - WORLD_CENTER, tile_pos + dir - WORLD_CENTER, TILE_DIM / 10.f, Color{0, 1, 1, 0.8});
+            }
+        }
+    }
 }
