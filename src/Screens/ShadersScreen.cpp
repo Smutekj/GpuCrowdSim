@@ -145,8 +145,13 @@ void ShadersScreen::handleEvent(const SDL_Event &event)
 
     switch (event.type)
     {
-    case SDL_WINDOWEVENT_RESIZED:
+    case SDL_WINDOWEVENT:
     {
+        if (!(event.window.event == SDL_WINDOWEVENT_RESIZED ||
+              event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED))
+        {
+            break;
+        }
         int new_width = event.window.data1;
         int new_height = event.window.data2;
         float new_aspect = (float)(new_height) / (float)new_width;
@@ -154,6 +159,7 @@ void ShadersScreen::handleEvent(const SDL_Event &event)
         //! check orientation mode and resize camera accordingly
         m_layers.resize(g_game_settings.resolution_scale * new_width,
                         g_game_settings.resolution_scale * new_height);
+        resizeInstance(m_window.getTargetSize());
         break;
     }
     case SDL_MOUSEBUTTONDOWN:
@@ -364,6 +370,32 @@ void ShadersScreen::makeUI()
             ImGui::EndListBox();
         }
 
+        static int tex_slot = 0;
+        if (ImGui::InputInt("Tex Slot", &tex_slot))
+        {
+            tex_slot = std::clamp(tex_slot, 0, 1);
+        }
+        if (ImGui::BeginListBox("Textures Selection"))
+        {
+            for (std::size_t i = 0; i < SPRITE_IDS_ARRAY.size(); ++i)
+            {
+                ShaderId shader_id = (ShaderId)i;
+                bool is_selected = m_selected_sprite_id == i;
+
+                if (ImGui::Selectable(SPRITE_IDS_ARRAY.at(i), is_selected))
+                {
+                    m_selected_textures.at(tex_slot) = m_assets.atlases.getTextures(i)[tex_slot];
+                    m_selected_sprite_tex_rect = m_assets.atlases.getRect(i);
+                    m_selected_sprite_id = i;
+                }
+                if (is_selected)
+                {
+                    ImGui::SetItemDefaultFocus();
+                }
+            }
+            ImGui::EndListBox();
+        }
+
         Vec2 win_size = m_window.getTargetSize();
         if (ImGui::BeginListBox("Instance Selection"))
         {
@@ -375,27 +407,7 @@ void ShadersScreen::makeUI()
                 if (ImGui::Selectable(name.c_str(), is_selected))
                 {
                     m_selected_instance = variantFromIndex<InstanceType>(i);
-                    auto visitor = [&, this](auto &&instance)
-                    {
-                        using T = std::decay_t<decltype(instance)>;
-
-                        if constexpr (std::is_same_v<T, BlurredRect>)
-                        {
-                            instance.pos = win_size / 2.f;
-                            instance.scale = win_size / 2.f;
-                        }
-                        else if constexpr (std::is_same_v<T, SpriteDrawable>)
-                        {
-                            instance.trans = win_size / 2.f;
-                            instance.scale = win_size / 2.f;
-                        }
-                        else if constexpr (std::is_same_v<T, AnimatedSpritex>)
-                        {
-                            instance.pos = win_size / 2.f;
-                            instance.scale = win_size / 2.f;
-                        }
-                    };
-                    std::visit(visitor, m_selected_instance);
+                    resizeInstance(win_size);
                 }
             }
             ImGui::EndListBox();
@@ -418,13 +430,24 @@ void ShadersScreen::makeUI()
             else if constexpr (std::is_same_v<T, SpriteDrawable>)
             {
                 ImGui::InputFloat4("Color", &instance.color.r);
-                ImGui::InputFloat4("Outline Color", &instance.outline_color.r);
-                ImGui::InputFloat("Outline Width", &instance.outline_width);
-                ImGui::InputFloat("Corner Radius", &instance.corner_radius);
-                ImGui::InputFloat("Blur", &instance.blur);
+                instance.tex_coords = {m_selected_sprite_tex_rect.pos_x, m_selected_sprite_tex_rect.pos_y};
+                instance.tex_size = {m_selected_sprite_tex_rect.width, m_selected_sprite_tex_rect.height};
             }
             else if constexpr (std::is_same_v<T, AnimatedSpritex>)
             {
+                // ImGui::InputFloat4("Color", &instance.color1.r);
+                float color_f[4] = {instance.color.r / (255.f),
+                                    instance.color.g / (255.f),
+                                    instance.color.b / (255.f),
+                                    instance.color.a / (255.f)};
+                bool changed_value = ImGui::ColorPicker4("Color", color_f);
+                instance.color = {(u_int8_t)(color_f[0] * 255),
+                                  (u_int8_t)(color_f[1] * 255),
+                                  (u_int8_t)(color_f[2] * 255),
+                                  (u_int8_t)(color_f[3] * 255)};
+
+                instance.tex_coord = {m_selected_sprite_tex_rect.pos_x, m_selected_sprite_tex_rect.pos_y};
+                instance.tex_size = {m_selected_sprite_tex_rect.width, m_selected_sprite_tex_rect.height};
             }
         };
         std::visit(instance_visitor, m_selected_instance);
@@ -433,6 +456,11 @@ void ShadersScreen::makeUI()
         {
             drawShaderUniforms(m_assets.shaders.getShader(m_selected_shader));
         }
+    }
+    ImGui::End();
+
+    if (ImGui::Begin("Textures"))
+    {
     }
     ImGui::End();
 
@@ -479,4 +507,33 @@ void ShadersScreen::makeUI()
 
 void ShadersScreen::activate()
 {
+}
+
+void ShadersScreen::resizeInstance(Vec2 win_size)
+{
+    if(m_selected_instance.valueless_by_exception())
+    {
+        return;
+    }
+    auto visitor = [&, this](auto &&instance)
+    {
+        using T = std::decay_t<decltype(instance)>;
+
+        if constexpr (std::is_same_v<T, BlurredRect>)
+        {
+            instance.pos = win_size / 2.f;
+            instance.scale = win_size / 2.f;
+        }
+        else if constexpr (std::is_same_v<T, SpriteDrawable>)
+        {
+            instance.trans = win_size / 2.f;
+            instance.scale = win_size / 2.f;
+        }
+        else if constexpr (std::is_same_v<T, AnimatedSpritex>)
+        {
+            instance.pos = win_size / 2.f;
+            instance.scale = win_size / 2.f;
+        }
+    };
+    std::visit(visitor, m_selected_instance);
 }
