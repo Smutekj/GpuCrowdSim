@@ -197,14 +197,7 @@ void Game::initializeLayers()
     unit_layer.m_canvas.setShadersPath(shaders_directory);
     unit_layer.m_canvas.registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
     unit_layer.m_canvas.registerDrawable<AnimatedSpritex>();
-    unit_layer.m_canvas.addShader("ElectroWall", "basicinstanced.vert", "ElectroWall.frag");
-    unit_layer.m_canvas.addShader("blob", "basicinstanced.vert", "entities/blob.frag");
-    unit_layer.m_canvas.addShader("lightningBolt", "basicinstanced.vert", "lightningBolt.frag");
-    unit_layer.m_canvas.addShader("lightCircle", "basicinstanced.vert", "circleSprite.frag");
-    unit_layer.m_canvas.addShader("laserAim", "basicinstanced.vert", "laserAim.frag");
-    unit_layer.m_canvas.addShader("blackHole", "basicinstanced.vert", "entities/blackHole.frag");
     unit_layer.m_canvas.addShader("smoothLine", "basictex.vert", "smoothLine.frag");
-    unit_layer.m_canvas.addShader("fieryBlob", "blurredRect.vert", "entities/fieryBlob.frag");
     unit_layer.m_canvas.addShader("blurredRect", "blurredRect.vert", "blurredRect2.frag");
     unit_layer.m_canvas.addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
 
@@ -216,14 +209,7 @@ void Game::initializeLayers()
     bloom_layer.m_canvas.setShadersPath(shaders_directory);
     bloom_layer.m_canvas.registerDrawable<AnimatedSpritex>();
     bloom_layer.m_canvas.registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
-    bloom_layer.m_canvas.addShader("ElectroWall", "basicinstanced.vert", "ElectroWall.frag");
-    bloom_layer.m_canvas.addShader("portal", "timedSprite.vert", "portal.frag");
-    bloom_layer.m_canvas.addShader("electroWallAnim", "timedSprite.vert", "electroWallAnim.frag");
     bloom_layer.m_canvas.addShader("laser", "basicinstanced.vert", "laser.frag");
-    bloom_layer.m_canvas.addShader("lightningStrike", "basictex.vert", "lightningStrike.frag");
-    bloom_layer.m_canvas.addShader("lightCircle", "basicinstanced.vert", "circleSprite.frag");
-    bloom_layer.m_canvas.addShader("smoothLine", "basictex.vert", "smoothLineMeteor.frag");
-    bloom_layer.m_canvas.addShader("blurredRect", "blurredRect.vert", "blurredRect2.frag");
     bloom_layer.m_canvas.addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
     if (g_game_settings.bloom_on)
     {
@@ -240,10 +226,7 @@ void Game::initializeLayers()
     m_window.setShadersPath(shaders_directory);
     //    m_window.addShader("Shiny", "basicinstanced.vert", "shiny.frag");
     m_window.registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
-    m_window.addShader("healthBar", "basicinstanced.vert", "healthBar.frag");
     m_window.addShader("uiBackground", "basicinstanced.vert", "uiBackground.frag");
-    m_window.addShader("fuelBar", "basicinstanced.vert", "fuelBar.frag");
-    m_window.addShader("uiCooldownButton", "basicinstanced.vert", "uiCooldownButton.frag");
     m_window.addShader("smoothLine", "basictex.vert", "smoothLine.frag");
     m_window.addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
 
@@ -294,30 +277,6 @@ void Game::initializeLayers()
 
 void Game::initializeGameListeners()
 {
-    auto on_state_change = [this](const auto &event)
-    {
-        LOGD("Received game state change event!");
-        ChangeGameStateEvent state = event;
-        if (state == ChangeGameStateEvent::RestartObstacles)
-        {
-            restartGame();
-            //! reset stats for achievements
-            m_stats = {};
-        }
-        else if (state == ChangeGameStateEvent::RestartBasic)
-        {
-            restartGame();
-            //! reset stats for achievements
-            m_stats = {};
-        }
-        else if (state == ChangeGameStateEvent::Resurrect)
-        {
-            restartGame();
-        }
-    };
-    m_game_state_listener =
-        std::make_unique<PostBox<ChangeGameStateEvent>>(m_messenger, on_state_change);
-
     auto on_message = [this](const MessageEvent &event)
     {
         auto message_visitor = [this](auto &&message)
@@ -477,7 +436,7 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_ESCAPE)
         {
-            m_messenger.send(ChangeGameStateEvent::Pause);
+            m_messenger.send(StateChangeEvent{.type = StateChangeEventType::Pause});
         }
         if (key_sym == SDLK_w || key_sym == SDLK_UP)
         {

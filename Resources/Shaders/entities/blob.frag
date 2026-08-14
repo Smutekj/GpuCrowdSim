@@ -92,7 +92,7 @@ void main()
     float right_eye_mid = 1.0 - smoothstep(-smooth_factor, smooth_factor, right_eye_mid_sdf);
     
     vec3 color = mix(v_fill_color.rgb, vec3(1.0, 0.0, 0.8824), border);
-    color = mix(color, vec3(0.9843, 0.1961, 0.0), left_eye + right_eye);
+    color = mix(color, vec3(0.2157, 0.0, 1.0), left_eye + right_eye);
     color = mix(color, vec3(0.8314, 1.0, 0.0), left_eye_mid + right_eye_mid);
     FragColor = vec4(color * shape, shape);
 }

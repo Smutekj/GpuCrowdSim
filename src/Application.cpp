@@ -12,12 +12,6 @@
 #include "Utils/IOUtils.h"
 #include "Utils/Logging.h"
 #include "include/Shader.h"
-#include "Screens/Game.h"
-#include "Screens/PauseScreen.h"
-#include "Screens/LoadingScreen.h"
-#include "Screens/AnimationEditorScreen.h"
-#include "Screens/ShadersScreen.h"
-#include "Screens/SettingsScreen.h"
 #include "serializers.h"
 #include "Network.h"
 #include "Bindings/Bridge.h"
@@ -56,6 +50,52 @@ Application::Application(int width, int height)
 #endif
 
     registerSerializers(); //! it needs to be run exactly once but i don't know where to put this :(
+
+    m_screens[(int)ScreenId::Loading] = std::make_unique<LoadingScreen>(m_window_canvas,
+                                                                           m_assets,
+                                                                           m_messenger);
+
+    auto on_state_change = [this](const StateChangeEvent &event)
+    {
+        switch (event.type)
+        {
+        case StateChangeEventType::Resume:
+        {
+            popScreen();
+            break;
+        }
+        case StateChangeEventType::Resurrect:
+        {
+            break;
+        }
+        case StateChangeEventType::Settings:
+        {
+            break;
+        }
+        case StateChangeEventType::Exit:
+        {
+            break;
+        }
+        case StateChangeEventType::Shaders:
+        {
+            pushScreen(ScreenId::Shaders);
+            break;
+        }
+        case StateChangeEventType::Animations:
+        {
+            pushScreen(ScreenId::Animations);
+            break;
+        }
+        case StateChangeEventType::Pause:
+        {
+            break;
+        }
+        };
+    };
+    m_state_change_listener.subscribe(
+        m_messenger,
+        on_state_change
+    );
 }
 
 Application::~Application()
@@ -66,20 +106,23 @@ Application::~Application()
 
 void Application::run()
 {
-    m_screen_stack.push_back(std::make_unique<LoadingScreen>(m_window_canvas,
-                                                             m_assets,
-                                                             m_messenger));
+    pushScreen(ScreenId::Loading);
+
     loadAssets();
-    m_screen_stack.pop_back();
-    // m_screen_stack.push_back(
-    //     std::make_unique<Game>(m_window_canvas,
-    //                            m_bindings,
-    //                            m_assets,
-    //                            m_messenger));
-    m_screen_stack.push_back(
-        std::make_unique<ShadersScreen>(m_window_canvas,
-                                                m_assets,
-                                                m_messenger));
+    
+    m_screens[(int)ScreenId::Game] = std::make_unique<Game>(m_window_canvas,
+                                                            m_bindings,
+                                                            m_assets,
+                                                            m_messenger);
+    m_screens[(int)ScreenId::Shaders] = std::make_unique<ShadersScreen>(m_window_canvas,
+                                                                        m_assets,
+                                                                        m_messenger);
+    m_screens[(int)ScreenId::Animations] = std::make_unique<AnimationEditorScreen>(m_window_canvas,
+                                                                                   m_assets,
+                                                                                   m_messenger);
+
+    activateScreen(ScreenId::Game);
+
 #if defined(EMSCRIPTEN)
     int fps = 0; // Use browser's requestAnimationFrame
     emscripten_set_main_loop_arg(gameLoop, (void *)this, fps, true);
@@ -99,7 +142,6 @@ void Application::close()
 
 void Application::restartGame()
 {
-    m_messenger.send(ChangeGameStateEvent::RestartBasic);
 }
 
 void Application::iterate()
@@ -110,7 +152,7 @@ void Application::iterate()
 
     handleEvents();
 
-    if (m_screen_stack.empty())
+    if (m_screen_history.empty())
     {
         LOGI("Stack empty");
         m_messenger.distributeMessages();
@@ -124,23 +166,16 @@ void Application::iterate()
         SDL_Delay(16);
         return;
     }
-    m_screen_stack.back()->update(m_dt);
+    Screen &active_screen = *m_screens.at((int)m_active_screen);
+    active_screen.update(m_dt);
     m_messenger.distributeMessages();
 
     m_window.clear({0, 0, 0, 1});
-    if (!m_screen_stack.empty())
-    {
-        m_screen_stack.back()->draw(m_window_canvas);
-    }
+    active_screen.draw(m_window_canvas);
 
     SDL_GL_SwapWindow(m_window.getHandle());
 
     //! perform polled stack actions
-    while (!m_stack_actions.empty())
-    {
-        m_stack_actions.front()(m_screen_stack);
-        m_stack_actions.pop_front();
-    }
 
     //! measure time
     m_dt = std::min((float)dt_frame / 1000.f, 0.06f);
@@ -235,28 +270,28 @@ void Application::handleEvents()
             pause();
         }
 
-        if (!SDL_AtomicGet(&m_game_is_paused) && !m_screen_stack.empty())
+        if (!SDL_AtomicGet(&m_game_is_paused))
         {
-            m_screen_stack.back()->handleEvent(event);
+            m_screens.at((int)m_active_screen)->handleEvent(event);
         }
     }
 }
 
 void Application::pause()
 {
-    if (m_active_screen_id == ScreenId::Game)
-    {
-        m_messenger.send(ChangeGameStateEvent::Pause);
-    }
+    // if (m_active_screen_id == ScreenId::Game)
+    // {
+    //     m_messenger.send(ChangeGameStateEvent::Pause);
+    // }
 }
 
 void Application::resume()
 {
-    if (m_active_screen_id == ScreenId::Pause ||
-        m_active_screen_id == ScreenId::Settings)
-    {
-        m_messenger.send(ChangeGameStateEvent::Resume);
-    }
+    // if (m_active_screen_id == ScreenId::Pause ||
+    //     m_active_screen_id == ScreenId::Settings)
+    // {
+    //     m_messenger.send(ChangeGameStateEvent::Resume);
+    // }
 }
 
 void inline gameLoop(void *mainLoopArg)
@@ -487,4 +522,27 @@ void Application::loadAssets()
     // {
     //     rects.push_back(tex_rect);
     // }
+}
+void Application::activateScreen(ScreenId target_screen)
+{
+    m_screen_history.clear();
+    pushScreen(target_screen);
+}
+
+void Application::pushScreen(ScreenId target_screen)
+{
+    auto screen_id = (std::size_t)target_screen;
+    m_screens.at(screen_id)->activate();
+    m_active_screen = target_screen;
+    m_screen_history.push_back(target_screen);
+}
+
+void Application::popScreen()
+{
+    assert(m_screen_history.size() > 1);
+
+    m_screen_history.pop_back();
+    m_active_screen = m_screen_history.back();
+
+    m_screens.at((int)m_active_screen)->activate();
 }

@@ -330,16 +330,16 @@ void ShadersScreen::makeUI()
         bool is_open = false;
         ImVec2 position;
         ImVec2 size;
+        void (*on_click)(ShadersScreen &) = nullptr;
         void (*draw)(ShadersScreen &) = nullptr;
     };
-    static std::array<UIWindowState, 2> s_windows = {
+    static std::array<UIWindowState, 1> s_windows = {
         UIWindowState{
-            .name = "Lights",
-        },
-        UIWindowState{
-            .name = "Combat",
-        },
-    };
+            .name = "Back",
+            .on_click = [](ShadersScreen &screen)
+            {
+                screen.m_messenger.send(StateChangeEvent{.type = StateChangeEventType::Resume});
+            }}};
 
     if (ImGui::Begin("Menu"))
     {
@@ -475,7 +475,15 @@ void ShadersScreen::makeUI()
         {
             if (ImGui::Button(window_state.name, ImVec2{window_size.x / s_windows.size(), NAV_BAR_HEIGHT}))
             {
-                window_state.is_open = !window_state.is_open;
+                if (!window_state.on_click)
+                {
+
+                    window_state.is_open = !window_state.is_open;
+                }
+                else
+                {
+                    window_state.on_click(*this);
+                }
             }
             ImGui::SameLine();
         }
@@ -511,7 +519,7 @@ void ShadersScreen::activate()
 
 void ShadersScreen::resizeInstance(Vec2 win_size)
 {
-    if(m_selected_instance.valueless_by_exception())
+    if (m_selected_instance.valueless_by_exception())
     {
         return;
     }

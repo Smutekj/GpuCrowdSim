@@ -129,12 +129,12 @@ namespace devui
                 nav.obstacle_avoidance_distance = m_game.m_boid_avoid_obstacle_distance;
                 nav.obstacle_avoidance_strength = m_game.m_boid_avoid_obstacle_strength;
             }
-            auto &mots= m_game.m_world.getComponents<MotionComponent>();
+            auto &mots = m_game.m_world.getComponents<MotionComponent>();
             count = mots.size();
             for (std::size_t i = 0; i < count; ++i)
             {
                 auto &[mot, entity_id] = mots.getAll()[i];
-                mot.break_factor  = m_game.m_enemy_break_factor;
+                mot.break_factor = m_game.m_enemy_break_factor;
             }
         }
     }
@@ -151,12 +151,19 @@ namespace devui
             bool is_open = false;
             ImVec2 position;
             ImVec2 size;
+            void (*on_click)(Game &) = nullptr;
             void (*draw)(Game &) = nullptr;
         };
-        static std::array<UIWindowState, 5> s_windows = {
+        static std::array<UIWindowState, 6> s_windows = {
             UIWindowState{
                 .name = "Lights",
                 .draw = drawLightsUI,
+            },
+            UIWindowState{
+                .name = "Shaders",
+                .on_click = [](Game& game){
+                    game.m_messenger.send(StateChangeEvent{.type = StateChangeEventType::Shaders});
+                },
             },
             UIWindowState{
                 .name = "Combat",
@@ -183,9 +190,15 @@ namespace devui
         {
             for (UIWindowState &window_state : s_windows)
             {
+
                 if (ImGui::Button(window_state.name, ImVec2{window_size.x / (float)s_windows.size(), (float)NAV_BAR_HEIGHT}))
                 {
-                    window_state.is_open = !window_state.is_open;
+                    if (!window_state.on_click)
+                    {
+                        window_state.is_open = !window_state.is_open;
+                    }else{
+                        window_state.on_click(m_game);
+                    }
                 }
                 ImGui::SameLine();
             }

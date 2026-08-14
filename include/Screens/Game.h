@@ -120,7 +120,6 @@ public:
 
     std::vector<std::unique_ptr<PostBoxI>> m_event_listeners;
     std::unique_ptr<PostBox<EntityDiedEvent>> m_player_died_postbox;
-    std::unique_ptr<PostBox<ChangeGameStateEvent>> m_game_state_listener;
     std::unique_ptr<PostBox<MessageEvent>> m_message_listener;
 
     double m_dt = 0.;

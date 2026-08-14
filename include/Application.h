@@ -19,7 +19,33 @@
 #include "PostBox.h"
 #include "GameEvents.h"
 
+#include "Screens/Game.h"
+#include "Screens/PauseScreen.h"
+#include "Screens/LoadingScreen.h"
+#include "Screens/AnimationEditorScreen.h"
+#include "Screens/ShadersScreen.h"
+#include "Screens/SettingsScreen.h"
+
 void gameLoop(void *mainLoopArg);
+
+enum class ScreenId
+{
+    Loading,
+    Game,
+    Pause,
+    Shaders,
+    Animations,
+    Settings,
+    Count
+};
+
+struct ScreenStackAction
+{
+    ScreenId type;
+    union
+    {
+    };
+};
 
 class Application
 {
@@ -40,16 +66,6 @@ public:
     void close();
     void restartGame();
 
-    enum class ScreenId
-    {
-        Menu = 0,
-        Game,
-        GameOver,
-        Settings,
-        Pause,
-        Count
-    };
-
     friend void gameLoop(void *);
     friend void loadAssetsLoop(void *);
 
@@ -65,9 +81,6 @@ public:
 
 private:
     PostOffice m_messenger;
-    ScreenStack m_screen_stack;
-    ScreenId m_active_screen_id = ScreenId::Menu;
-    std::deque<StackAction> m_stack_actions;
 
     KeyBindings m_bindings;
     nlohmann::json m_text_resources;
@@ -75,11 +88,21 @@ private:
     float m_dt = 0.f; //<! time step
     Statistics m_avg_frame_time;
 
-    std::unique_ptr<PostBox<GameOverEvent>> m_game_listener;
-    std::unique_ptr<PostBox<ChangeGameStateEvent>> m_game_listener2;
+    PostBox<StateChangeEvent> m_state_change_listener;
 
     SDL_atomic_t m_game_is_paused;
 
     utils::TimeType m_tic_frame;
     std::size_t m_frame_count = 0;
+
+    std::array<std::unique_ptr<Screen>, (int)ScreenId::Count> m_screens;
+    ScreenId m_active_screen = ScreenId::Loading;
+    std::vector<ScreenId> m_screen_history;
+
+    std::deque<StackAction> m_stack_actions;
+    
+
+    void activateScreen(ScreenId target_screen);
+    void pushScreen(ScreenId target_screen);
+    void popScreen();
 };

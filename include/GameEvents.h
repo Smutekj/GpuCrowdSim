@@ -80,17 +80,22 @@ struct GameOverEvent
     Stats stats;
 };
 
-enum class ChangeGameStateEvent
+enum class StateChangeEventType 
 {
-    RestartBasic,
-    RestartObstacles,
     Resume,
     Resurrect,
     Settings,
     Exit,
-    Shop,
+    Shaders,
+    Animations,
     Pause
 };
+
+struct StateChangeEvent
+{
+    StateChangeEventType type;
+};
+
 
 struct KillEntityMessage
 {

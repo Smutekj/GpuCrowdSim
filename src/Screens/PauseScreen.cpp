@@ -92,34 +92,34 @@ void PauseScreen::makeUI()
     buttons_row.size_strategy_x = ui::ParentWidthRatio{1.f};
     buttons_row.size_strategy_y = ui::WrapContent{};
 
-    m_buttons = {
-        IconButton{"Quit",
-                   m_assets.atlases.getSprite("CloseIcon"),
-                   [this]()
-                   {
-                       m_ui.addAnimation(0, ui::makeDisappearTopAnim(0.69));
-                       auto switch_screen = [this]()
-                       { m_messenger.send(ChangeGameStateEvent::Shop); };
-                       m_scheduler.runDelayed(switch_screen, 0.69);
-                   }},
-        IconButton{"Settings",
-                   m_assets.atlases.getSprite("SettingsIcon"),
-                   [this]()
-                   {
-                       m_ui.addAnimation(0, ui::makeDisappearTopAnim(0.69));
-                       auto switch_screen = [this]()
-                       { m_messenger.send(ChangeGameStateEvent::Settings); };
-                       m_scheduler.runDelayed(switch_screen, 0.69);
-                   }},
-        IconButton{"Resume",
-                   m_assets.atlases.getSprite("PlayIcon"),
-                   [this]()
-                   {
-                       m_ui.addAnimation(0, ui::makeDisappearTopAnim(0.69));
-                       auto switch_screen = [this]()
-                       { m_messenger.send(ChangeGameStateEvent::Resume); };
-                       m_scheduler.runDelayed(switch_screen, 0.69);
-                   }}};
+    // m_buttons = {
+    //     IconButton{"Quit",
+    //                m_assets.atlases.getSprite("CloseIcon"),
+    //                [this]()
+    //                {
+    //                    m_ui.addAnimation(0, ui::makeDisappearTopAnim(0.69));
+    //                    auto switch_screen = [this]()
+    //                    { m_messenger.send(StateChangeEvent{.type = StateChangeEventType::Shop});
+    //                    m_scheduler.runDelayed(switch_screen, 0.69);
+    //                }},
+    //     IconButton{"Settings",
+    //                m_assets.atlases.getSprite("SettingsIcon"),
+    //                [this]()
+    //                {
+    //                    m_ui.addAnimation(0, ui::makeDisappearTopAnim(0.69));
+    //                    auto switch_screen = [this]()
+    //                    { m_messenger.send(ChangeGameStateEvent::Settings); };
+    //                    m_scheduler.runDelayed(switch_screen, 0.69);
+    //                }},
+    //     IconButton{"Resume",
+    //                m_assets.atlases.getSprite("PlayIcon"),
+    //                [this]()
+    //                {
+    //                    m_ui.addAnimation(0, ui::makeDisappearTopAnim(0.69));
+    //                    auto switch_screen = [this]()
+    //                    { m_messenger.send(ChangeGameStateEvent::Resume); };
+    //                    m_scheduler.runDelayed(switch_screen, 0.69);
+    //                }}};
 
     ui::EventListener click_listener;
     click_listener.callback = ui::MouseButtonDownCallback{
