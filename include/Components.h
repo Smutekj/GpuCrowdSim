@@ -4,6 +4,7 @@
 #include <functional>
 #include <string>
 #include <limits>
+#include <variant>
 
 #include "Rect.h"
 #include "Color.h"
@@ -87,8 +88,116 @@ struct RectComponent
     inline static constexpr std::size_t COUNT = 10000;
 
     Renderer *p_canvas = nullptr;
-    ShaderProgram* p_shader = nullptr;
+    ShaderProgram *p_shader = nullptr;
     BlurredRect rect;
+};
+
+struct AttackInstance
+{
+    float damage_type1;
+    float damage_type2;
+};
+
+struct AttackTemplate
+{
+    float attack_duration;
+    std::function<EntityId(EntityId)> on_attack;
+};
+
+std::array<AttackTemplate, 10> ATTACKS;
+
+enum class EnemyState : uint8_t
+{
+    Attacking,
+    Chasing,
+    Idle,
+    Searching,
+};
+
+enum CombatState
+{
+    
+    TargetVisible = 1 << 0,
+    Attacking = 1 << 1,
+
+};
+
+enum class EnemyType : uint8_t
+{
+    Suicide,
+    Blob,
+    Shooter,
+    Count
+};
+
+enum class AbilityId
+{
+     
+};
+
+using Target = std::variant<EntityId, utils::Vector2f>;
+
+struct AbilityTemplate
+{
+    std::function<void(EntityId, Target)> on_use;
+
+    float cast_time;
+    float cooldown;
+    float energy_cost;
+};
+std::array<AbilityTemplate, 2> g_ability_registry;
+
+//! instance is created whenever an ability is being casted or is on cooldown
+//! it needs to be erased if it's enemy dies
+using AbilityInstanceId = uint32_t;
+struct AbilityInstance
+{
+    EntityId owner;
+    Target target;
+
+    AbilityId id;
+
+    float cast_timer;
+    float cooldown_timer;
+};
+utils::ArrayList<AbilityInstance, AbilityInstanceId, 2000> g_abilities;
+
+
+struct EnemyAI
+{
+    std::function<void(EntityId)> on_death;
+    std::function<void(EntityId)> on_low_hp;
+    std::function<void(EntityId, EntityId)> on_target_visible;
+    std::function<void(EntityId, EntityId)> on_target_disappear;
+};
+
+struct EnemyTemplate
+{
+    EnemyAI ai;
+    
+    std::vector<AbilityId> abilities;
+};
+
+std::array<EnemyTemplate, (int)EnemyType::Count> g_enemies;
+
+struct EnemyComponent
+{
+    inline static constexpr std::size_t COUNT = 1500;
+
+    utils::Vector2f pos;
+    utils::Vector2f vel;
+    
+    float vision_range = TILE_DIM*10.f;
+    float attack_range = TILE_DIM*5.f;
+
+    utils::Vector2f target_pos = {0, 0};
+    EntityId target_id = NULL_ENTITY;
+
+    float action_timer = 0.f;
+
+    EnemyType type;
+    EnemyState state = EnemyState::Idle;
+    
 };
 
 struct BoidComponent
