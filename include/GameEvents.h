@@ -11,9 +11,7 @@
 
 struct EntityDiedEvent
 {
-    ObjectType type;
-    int id;
-    utils::Vector2f where;
+    EntityId id;
 };
 
 struct EntityLeftViewEvent

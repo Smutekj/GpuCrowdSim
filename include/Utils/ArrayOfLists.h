@@ -139,7 +139,8 @@ namespace utils
         {
             return m_data.at(id).datum;
         }
-        const DataType &at(IdType id)const
+
+        const DataType &at(IdType id) const
         {
             return m_data.at(id).datum;
         }
@@ -160,7 +161,6 @@ namespace utils
             assert(m_count < MAX_SIZE);
 
             IdType new_id = takeIdFromFreelist();
-
             //! add to back of the list
             //! tail always points to head
             IdType tail_id = m_data.at(HEAD_ELEMENT).prev;
@@ -225,7 +225,7 @@ namespace utils
             }
         }
         template <class Callback>
-        void forEachIndexed(Callback &&action)const
+        void forEachIndexed(Callback &&action) const
         {
             IdType current_id = m_data.at(HEAD_ELEMENT).next;
             while (current_id != HEAD_ELEMENT)
@@ -283,6 +283,200 @@ namespace utils
         std::array<Item, MAX_SIZE + 2> m_data;
 
         IdType m_freelist_head = NULL_ELEMENT;
+        IdType m_count = 0;
+        IdType m_max_count = 0;
+    };
+
+    //! holder of components, where each entity can hold multiple components
+    template <class DataType,
+              class IdType,
+              IdType MAX_ENTITY_COUNT,
+              IdType MAX_COMPONENT_COUNT>
+    class MultiComponentHolder
+    {
+        static constexpr IdType NULL_COMP = MAX_COMPONENT_COUNT + 1;
+
+        struct Item
+        {
+            DataType datum;
+
+            IdType entity_id;
+            IdType list_id;
+        };
+        struct ListEntry
+        {
+            IdType comp_id = NULL_COMP;
+            IdType next = NULL_COMP;
+        };
+        struct EntityList
+        {
+            IdType head = NULL_COMP;
+            IdType tail = NULL_COMP;
+            IdType count = 0;
+        };
+
+    public:
+        MultiComponentHolder() = default;
+
+        DataType *at(IdType id, uint32_t index)
+        {
+
+            IdType curr = m_entity_component_lists.at(id).head;
+            assert(index < m_entity_component_lists.at(id).count);
+
+            for (uint32_t i = 0; i < index; ++i)
+            {
+                m_component_lists[curr].comp_id;
+                curr = m_component_lists[curr].next;
+                assert(curr != NULL_COMP);
+            }
+
+            return &m_components.at(m_component_lists[curr].comp_id);
+        }
+
+        bool empty() const
+        {
+            return m_count == 0;
+        }
+
+        bool contains(IdType query) const
+        {
+            return query < m_max_count &&
+                   m_entity_component_lists.at(query).count == 0;
+        }
+
+        IdType insert(IdType entity_id, DataType datum)
+        {
+            assert(m_count < MAX_COMPONENT_COUNT);
+
+            IdType new_id = takeIdFromFreelist();
+
+            EntityList &entity_data = m_entity_component_lists.at(entity_id);
+
+            if (entity_data.count == 0)
+            {
+                //! initialize new head
+                entity_data.head = new_id;
+            }
+            else
+            {
+                m_component_lists.at(entity_data.tail).next = new_id;
+            }
+
+            entity_data.tail = new_id;
+
+            m_component_lists.at(new_id).next = NULL_COMP;
+            m_component_lists.at(new_id).comp_id = m_count;
+            m_entity_component_lists.at(entity_id).count++;
+            m_components.at(m_count) = {datum, new_id, entity_id};
+            m_count++;
+
+            return new_id;
+        }
+
+        bool eraseOne(IdType id, int index)
+        {
+            assert(false);
+            return false;
+        }
+
+        bool erase(IdType removed_id)
+        {
+            if (!contains(removed_id))
+            {
+                return false;
+            }
+
+            EntityList &entity_list_data = m_entity_component_lists.at(removed_id);
+            assert(m_count >= entity_list_data.count);
+
+            IdType curr = entity_list_data.head;
+            while (curr != NULL_COMP)
+            {
+                ListEntry &list_item = m_component_lists.at(curr);
+                IdType removed_comp_id = list_item.comp_id;
+
+                Item &last_item = m_components.at(m_count - 1);
+                m_component_lists.at(last_item.list_id).comp_id = removed_comp_id;
+                if (removed_comp_id != m_count - 1)
+                {
+                    m_components.at(removed_comp_id) = std::move(last_item);
+                }
+
+                curr = list_item.next;
+                m_count--;
+            }
+
+            entity_list_data.count = 0;
+
+            //! return to free list
+            m_component_lists.at(entity_list_data.tail).next = m_freelist_head;
+            m_freelist_head = entity_list_data.head;
+            
+            m_entity_component_lists.at(removed_id) = {};
+
+            return true;
+        }
+
+        //! removes all elements of the list
+        void clear()
+        {
+            m_freelist_head = NULL_COMP;
+            m_count = 0;
+            m_max_count = 0;
+        }
+
+        template <class Callback>
+        void forEach(IdType entity_id, Callback &&action)
+        {
+            IdType curr = m_entity_component_lists.at(entity_id).head;
+            while (curr != NULL_COMP)
+            {
+                ListEntry &list_item = m_component_lists.at(curr);
+                IdType comp_id = list_item.comp_id;
+
+                action(m_components[comp_id].datum, m_components[comp_id].entity_id);
+
+                curr = list_item.next;
+            }
+        }
+        template <class Callback>
+        void forEach(Callback &&action)
+        {
+            for (IdType comp_id = 0; comp_id < m_count; ++comp_id)
+            {
+                action(m_components[comp_id].datum, m_components[comp_id].entity_id);
+            }
+        }
+
+        IdType size() const
+        {
+            return m_count;
+        }
+
+    private:
+        IdType takeIdFromFreelist()
+        {
+            IdType new_id = m_freelist_head;
+            if (m_freelist_head == NULL_COMP)
+            {
+                new_id = m_max_count;
+                m_max_count++;
+            }
+
+            m_freelist_head = m_component_lists.at(m_freelist_head).next;
+            assert(m_component_lists.at(m_freelist_head).comp_id == NULL_COMP);
+
+            return new_id;
+        }
+
+    private:
+        std::array<Item, MAX_COMPONENT_COUNT> m_components;
+
+        std::array<ListEntry, MAX_COMPONENT_COUNT + 2> m_component_lists;
+        std::array<EntityList, MAX_ENTITY_COUNT> m_entity_component_lists;
+
+        IdType m_freelist_head = NULL_COMP;
         IdType m_count = 0;
         IdType m_max_count = 0;
     };

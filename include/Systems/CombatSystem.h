@@ -5,12 +5,6 @@
 #include "PostBox.h"
 
 
-enum class CombatState
-{
-    Stunned,
-
-    Count,
-};
 
 enum class ShieldType
 {

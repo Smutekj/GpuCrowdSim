@@ -75,6 +75,7 @@ Game::Game(Renderer &window,
           CombatSystem{m_messenger, m_world},
           IntegrationSystem{},
           TimedEventSystem{messenger, m_scheduler}),
+      m_enemy_system(m_world),
       m_collision_system(m_messenger,
                          m_world.getComponents<CollisionComponent>(),
                          m_world.getComponents<PhysicsComponent>()),
@@ -157,6 +158,8 @@ Game::Game(Renderer &window,
 
     m_player_id = m_world.insertEntity();
     m_world.insertComponent(m_player_id, c_comp, h_comp, p_comp);
+    
+    m_enemy_system.initialize(m_messenger);
 }
 
 void Game::initializeLayers()
@@ -596,7 +599,7 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_k)
         {
-            for (int i = 0; i < 20; ++i)
+            for (int i = 0; i < 2; ++i)
             {
                 GameObjectSpec spec;
                 spec.pos = mouse_pos + utils::randomPosInBox(-Vec2{5 * TILE_DIM}, Vec2{5 * TILE_DIM});
@@ -885,6 +888,7 @@ void Game::update(float dt)
         (update(system), ...);
     };
     std::apply(preupdate_system, m_systems);
+    m_enemy_system.preUpdate(dt, m_world.getEntities());
 
     //! update
     m_collision_system.update(dt, m_world.getEntities());
@@ -901,6 +905,7 @@ void Game::update(float dt)
         // ((system.updateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())), ...);
     };
     std::apply(update_system, m_systems);
+    m_enemy_system.update(dt, m_world.getEntities());
 
     //! post update
     auto postupdate_system = [dt, this](auto &...system)
@@ -908,6 +913,7 @@ void Game::update(float dt)
         ((system.postUpdateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())), ...);
     };
     std::apply(postupdate_system, m_systems);
+    m_enemy_system.postUpdate(dt, m_world.getEntities());
     m_collision_system.postUpdate(dt, m_world.getEntities());
     m_world.postUpdate(dt);
     m_world.checkEntities();
@@ -1341,32 +1347,16 @@ EntityId Game::createBlob(GameObjectSpec spec, EntityId parent)
     CombatComponent comb_comp;
     comb_comp.target = m_player_id;
 
-    BoidComponent b_comp;
-    b_comp.target_pos = m_player.pos;
-    b_comp.align_radius = m_boid_align_radius;
-    b_comp.avoid_radius = m_boid_repulsion_radius;
-    b_comp.align_strength = m_boid_align_strength;
-    b_comp.avoid_strength = m_boid_repulsion_strength;
+    EnemyComponent e_comp;
+    e_comp.type = EnemyType::Blob;
+    e_comp.target = m_player_id;
+    e_comp.next_nav_pos = m_player.pos;
 
     MotionComponent m_comp;
     m_comp.max_vel = TILE_DIM * 10.f;
 
-    NavigationComponent nav_comp;
-    nav_comp.target_entity = &m_player;
-    nav_comp.target = m_player.pos;
-    nav_comp.obstacle_avoidance_distance = m_boid_avoid_obstacle_distance;
-    nav_comp.obstacle_avoidance_strength = m_boid_avoid_obstacle_strength;
-    nav_comp.on_target_disappear = [this, new_id, &enemy](auto &comp)
-    {
-        m_world.get<NavigationComponent>(new_id).active = true;
-    };
-    nav_comp.on_target_visible = [this, new_id, &enemy](auto &comp)
-    {
-        auto &nav_comp = m_world.get<NavigationComponent>(new_id);
-        comp.active = false;
-    };
-    nav_comp.active = true;
-    m_world.insertComponent(new_id, b_comp, s_comp, c_comp, m_comp, nav_comp, IntegrationComponent{});
+    m_world.insertComponent(new_id,  s_comp, c_comp, m_comp,  IntegrationComponent{});
+    m_enemy_system.insert(new_id, e_comp);
 
     // Vec2 start = spec.pos;
     // g_tail_bone_head = 0;

@@ -22,6 +22,7 @@
 #include "TargetSystem.h"
 #include "TimedEventSystem.h"
 #include "CollisionSystem.h"
+#include "EnemySystem.h"
 #include "LifetimeSystem.h"
 #include "Animation.h"
 #include "MotionSystem.h"
@@ -173,6 +174,8 @@ public:
         IntegrationSystem,
         TimedEventSystem>
         m_systems;
+
+    EnemySystem m_enemy_system;
 
     collisions::CollisionSystem m_collision_system;
 
@@ -1166,5 +1169,4 @@ public:
         Renderer *p_canvas = nullptr;
     };
     utils::ArrayList<ParticleEffectData, int, 300> m_particles;
-    
 };

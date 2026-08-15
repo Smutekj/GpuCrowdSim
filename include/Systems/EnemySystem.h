@@ -1,0 +1,224 @@
+#pragma once
+
+#include <bitset>
+
+#include "Components.h"
+#include "System.h"
+#include "Entity.h"
+#include "Utils/ArrayOfLists.h"
+#include "Chunk.h"
+#include "PostBox.h"
+#include "GameEvents.h"
+
+class Renderer;
+class GameWorld;
+
+struct CombatEventTemplate
+{
+    float attack_duration;
+
+    std::function<EntityId(EntityId)> on_attack;
+};
+
+struct CombatEventInstance
+{
+    float damage_type1;
+    float damage_type2;
+
+    uint32_t event_id;
+};
+
+enum class EnemyState : uint8_t
+{
+    Attacking,
+    Chasing,
+    Idle,
+    Searching,
+};
+
+enum class CombatState : uint8_t
+{
+    TargetVisible = 1 << 0,
+    Attacking = 1 << 1,
+    Chasing = 1 << 2,
+    NeedsNextNavPoint = 1 << 3,
+};
+
+enum class EnemyType : uint8_t
+{
+    Suicide,
+    Blob,
+    Shooter,
+    Count
+};
+
+enum class AbilityId
+{
+
+};
+
+using Target = std::variant<EntityId, utils::Vector2f>;
+
+struct AbilityTemplate
+{
+    std::function<void(EntityId, Target)> on_use;
+
+    float cast_time;
+    float cooldown;
+    float energy_cost;
+    float range;
+    float area_radius;
+
+    bool targeted;
+};
+
+//! instance is created whenever an ability is being casted or is on cooldown
+//! it needs to be erased if it's enemy dies
+using AbilityInstanceId = uint32_t;
+struct AbilityInstance
+{
+    EntityId owner;
+    Target target;
+
+    AbilityId id;
+
+    float cast_timer;
+    float cooldown_timer;
+};
+
+struct EnemyAI
+{
+    std::function<void(EntityId)> on_death;
+    std::function<void(EntityId)> on_low_hp;
+    std::function<void(EntityId, Target)> on_target_visible = [](auto, auto) {};
+    std::function<void(EntityId, Target)> on_target_invisible = [](auto, auto) {};
+    std::function<void(EntityId, Target)> on_target_appearance = [](auto, auto) {};
+    std::function<void(EntityId, Target)> on_target_disappearance = [](auto, auto) {};
+};
+
+struct EnemyTemplate
+{
+
+    float boid_repulsion_strength = 1.f;
+    float boid_align_strength = 1.f;
+    float boid_target_strength = 1.f;
+
+    float vision_range = TILE_DIM * 10.f;
+
+    float attack_range;
+    float attack_rate;
+
+    float max_speed;
+
+    EnemyAI ai;
+    std::vector<AbilityId> abilities;
+};
+
+enum StatusEffect2
+{
+    Stunned = 1 << 0,
+    Burning = 1 << 1,
+    Electrified = 1 << 2,
+    Confused = 1 << 3,
+    ForcedMovement = 1 << 4,
+    Enraged = 1 << 5,
+};
+
+struct EnemyComponent
+{
+    inline static constexpr std::size_t COUNT = 1500;
+
+    utils::Vector2f pos;
+    utils::Vector2f vel;
+
+    float vision_range = 10.f * TILE_DIM;
+    float attack_range = 1.f * TILE_DIM;
+
+    utils::Vector2f next_nav_pos;
+    Target target;
+
+    float action_timer = 0.f;
+
+    EnemyType type;
+    EnemyState state = EnemyState::Idle;
+
+    uint8_t combat_state = 0;
+};
+
+class EnemySystem
+{
+
+public:
+    EnemySystem(GameWorld &world);
+
+    void initialize(PostOffice &messenger);
+
+    void preUpdate(float dt, EntityArray &entities);
+    void postUpdate(float dt, EntityArray &entities);
+    void update(float dt, EntityArray &entities);
+
+    bool contains(EntityId id) const;
+    void insert(EntityId id, EnemyComponent comp);
+    void erase(EntityId id);
+
+private:
+    GameWorld &m_world;
+
+    PostBox<EntityDiedEvent> m_entity_death_listener;
+
+    std::deque<CombatEventInstance> m_event_queue;
+
+    std::array<CombatEventTemplate, 10> m_attacks;
+    std::array<AbilityTemplate, 2> m_ability_registry;
+    utils::MultiComponentHolder<AbilityInstance, EntityId, 2000, 4000> m_abilities;
+
+    struct EnemyGridData
+    {
+        utils::Vector2f pos;
+        utils::Vector2f vel;
+        uint32_t comp_id;
+    };
+
+    using GridId = uint32_t;
+    inline static constexpr uint8_t ENEMY_GRID_MAX_ENTRY_COUNT = 4;
+    inline static constexpr GridId ENEMY_GRID_SIZE = CHUNK_SIZE * 2;
+    inline static constexpr float ENEMY_GRID_CELL_DIM = TILE_DIM;
+    inline static constexpr float ENEMY_GRID_DIM = TILE_DIM * ENEMY_GRID_SIZE;
+    struct NeighbourGridEntry
+    {
+        std::array<EnemyGridData, ENEMY_GRID_MAX_ENTRY_COUNT> enemy_data;
+        uint8_t count = 0;
+    };
+    //! the extra two position is for stuff outisde of grid to avoid if-jumps
+    std::array<NeighbourGridEntry, ENEMY_GRID_SIZE * ENEMY_GRID_SIZE + 2> m_neighbour_grid;
+
+    utils::Vector2f m_grid_center;
+
+    std::array<EnemyTemplate, (int)EnemyType::Count> m_enemy_templates;
+
+    struct Item
+    {
+        EnemyComponent datum;
+        EntityId id;
+    };
+    std::array<Item, EnemyComponent::COUNT> m_components_array;
+    std::array<uint32_t, MAX_ENTITY_COUNT> m_entity_component_id;
+    std::size_t m_component_count = 0;
+
+
+    float m_boid_repulsion_strength = 30.f;
+    float m_boid_cohesion_strength = 0.f;
+    float m_boid_align_strength = 1.f;
+    float m_boid_target_strength = 2.f;
+
+    struct NavData
+    {
+        Vec2 next;
+        Vec2 next_next;
+        Vec2 target;
+        bool needs_next = true;
+    };
+    std::array<NavData, MAX_ENTITY_COUNT> m_entity_nav_data;
+    
+    std::vector<uint32_t> grid_ids;
+};
