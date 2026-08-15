@@ -1,5 +1,8 @@
 #include "EnemySystem.h"
 
+#include "Renderer.h"
+#include "Assets.h"
+
 #include "PathFinder.h"
 
 EnemySystem::EnemySystem(GameWorld &world)
@@ -143,6 +146,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
             enemy_template.ai.on_target_invisible(entity_id, comp.target);
             comp.state = EnemyState::Chasing;
             comp.combat_state &= ~((uint8_t)CombatState::TargetVisible);
+            m_entity_nav_data.at(entity_id).needs_next = true;
         }
     }
 
@@ -171,7 +175,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
         //! shorten the path if next_next point is visible
         if (!nav_data.needs_next)
         {
-            RayCastResultDirect next_cast = rayCastDirect(g_map, comp.pos, nav_data.next);
+            RayCastResultDirect next_cast = rayCastDirect(g_map, comp.pos, comp.next_nav_pos);
             RayCastResultDirect next_next_cast = rayCastDirect(g_map, comp.pos, nav_data.next_next);
             if (next_next_cast.reached_target)
             {
@@ -250,7 +254,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
                 Vec2 dr = slot.pos - comp.pos;
                 float dist = utils::dist(slot.pos, comp.pos);
                 //! repulsion
-                if (dist < TILE_DIM * 2.f)
+                if (dist < m_boid_repulsion_radius)
                 {
                     acc += m_boid_repulsion_strength * (-dr / (dist + 0.01f * TILE_DIM) * (dist + 0.01f * TILE_DIM));
                     avg_dr += slot.pos;
@@ -276,7 +280,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
             Vec2 dr = slot.pos - comp.pos;
             float dist = utils::dist(slot.pos, comp.pos);
             //! repulsion
-            if (dist < TILE_DIM * 2.f)
+            if (dist < m_boid_repulsion_radius)
             {
                 acc += m_boid_repulsion_strength * (-dr / (dist + 0.01f * TILE_DIM) * (dist + 0.01f * TILE_DIM));
                 avg_dr += slot.pos;
@@ -303,6 +307,28 @@ void EnemySystem::update(float dt, EntityArray &entities)
                m_boid_target_strength * (target - comp.pos) / (target_dist + 0.01f * TILE_DIM) * follows_target;
 
         entities.at(entity_id).acc += acc;
+    }
+
+    //! move away from walls
+    for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
+    {
+        auto &[comp, entity_id] = m_components[comp_id];
+        Entity &entity = entities[entity_id];
+
+        Vec2 dr = comp.next_nav_pos - comp.pos;
+        dr /= utils::norm(dr) + TILE_DIM / 10.f;
+        Vec2 dr_left = utils::rotate(dr, std::numbers::pi_v<float> / 4.f);
+        Vec2 dr_right = utils::rotate(dr, -std::numbers::pi_v<float> / 4.f);
+        RayCastResultDirect cast_left = rayCastDirect(g_map, comp.pos, comp.pos + m_boid_avoid_obstacle_dist * dr_left);
+        if (!cast_left.reached_target)
+        {
+            entity.acc += dr_right * m_boid_avoid_obstacle_strength - comp.vel;
+        }
+        RayCastResultDirect cast_right = rayCastDirect(g_map, comp.pos, comp.pos + m_boid_avoid_obstacle_dist * dr_right);
+        if (!cast_right.reached_target)
+        {
+            entity.acc += dr_left * m_boid_avoid_obstacle_strength - comp.vel;
+        }
     }
 }
 
@@ -375,4 +401,19 @@ void EnemySystem::erase(EntityId id)
 
     m_entity_component_id.at(id) = NULL_ENTITY;
     m_component_count--;
+}
+
+void EnemySystem::draw(Renderer &canvas, Assets &assets)
+{
+    std::span<Item> m_components = {begin(m_components_array), begin(m_components_array) + m_component_count};
+    for (std::size_t comp_id = 0; comp_id < m_component_count; ++comp_id)
+    {
+        auto &[comp, entity_id] = m_components[comp_id];
+
+        canvas.drawLineBatched(comp.pos, comp.next_nav_pos, TILE_DIM / 10.f, {0, 1, 0, 0.7});
+        if (comp.combat_state & (uint8_t)(CombatState::TargetVisible))
+        {
+            canvas.drawCricleBatched(comp.pos, TILE_DIM / 4.f, Color{0.5, 0.5, 0., 0.5});
+        }
+    }
 }

@@ -40,6 +40,98 @@ void initPathFindingWithSameTarget(Vec2 target_pos)
     };
 
     tile_g_values.at(tileId(end_tile)).g_value = 0.f;
+
+    //! create flow field
+    std::array<utils::Vector2i, 8> offsets = {
+        utils::Vector2i{0, -1},
+        utils::Vector2i{-1, 0},
+        utils::Vector2i{+1, 0},
+        utils::Vector2i{0, +1},
+    };
+    std::array<utils::Vector2i, 8> diag_offsets = {
+        utils::Vector2i{-1, -1},
+        utils::Vector2i{+1, -1},
+        utils::Vector2i{-1, +1},
+        utils::Vector2i{+1, +1},
+    };
+
+    std::deque<QueueEntry> to_visit;
+    to_visit.push_back(QueueEntry{
+        end_tile,
+        0,
+        0,
+    });
+    while (!to_visit.empty())
+    {
+        auto [coord, g_value, f_value] = to_visit.front();
+        to_visit.pop_front();
+
+        for (auto [dx, dy] : offsets)
+        {
+            TileCoord neighbour_coord = TileCoord{coord.x + dx, coord.y + dy};
+            //! limit search to the square
+            if (neighbour_coord.x < lower_left_tile.x ||
+                neighbour_coord.x >= lower_left_tile.x + PATHFINDING_CHUNK_SIZE ||
+                neighbour_coord.y < lower_left_tile.y ||
+                neighbour_coord.y >= lower_left_tile.y + PATHFINDING_CHUNK_SIZE)
+            {
+                continue;
+            }
+            if (g_map.tileAt(neighbour_coord).type != TileType::None)
+            {
+                continue;
+            }
+
+            int neighbour_id = tileId(neighbour_coord);
+            Vec2 center = Vec2{(neighbour_coord.x + 0.5f) * TILE_DIM, (neighbour_coord.y + 0.5f) * TILE_DIM};
+            float new_g_value = g_value + std::abs(dx + dy) * TILE_DIM;
+            float new_f_value = new_g_value;
+            auto &neighbour_tile = tile_g_values.at(neighbour_id);
+            if (new_g_value < neighbour_tile.g_value)
+            {
+                to_visit.push_back({.coord = neighbour_coord, .g_value = new_g_value, .f_value = new_f_value});
+                neighbour_tile =
+                    {
+                        coord,
+                        new_g_value,
+                    };
+            }
+        }
+
+        for (auto [dx, dy] : diag_offsets)
+        {
+            TileCoord neighbour_coord = TileCoord{coord.x + dx, coord.y + dy};
+            //! limit search to the square
+            if (neighbour_coord.x < lower_left_tile.x ||
+                neighbour_coord.x >= lower_left_tile.x + PATHFINDING_CHUNK_SIZE ||
+                neighbour_coord.y < lower_left_tile.y ||
+                neighbour_coord.y >= lower_left_tile.y + PATHFINDING_CHUNK_SIZE)
+            {
+                continue;
+            }
+
+            TileCoord adj1_coord = TileCoord{coord.x, neighbour_coord.y};
+            TileCoord adj2_coord = TileCoord{neighbour_coord.x, coord.y};
+            TileType tile_center = g_map.tileAt(neighbour_coord).type;
+            TileType tile_adj1 = g_map.tileAt(adj1_coord).type;
+            TileType tile_adj2 = g_map.tileAt(adj2_coord).type;
+            if (tile_center != TileType::None || tile_adj1 != TileType::None || tile_adj2 != TileType::None)
+            {
+                continue;
+            }
+
+            int neighbour_id = tileId(neighbour_coord);
+            Vec2 center = Vec2{(neighbour_coord.x + 0.5f) * TILE_DIM, (neighbour_coord.y + 0.5f) * TILE_DIM};
+            float new_g_value = g_value + SQRT2 * TILE_DIM;
+            if (new_g_value < tile_g_values.at(neighbour_id).g_value)
+            {
+                to_visit.push_back({.coord = neighbour_coord, .g_value = new_g_value, .f_value = 0});
+                tile_g_values.at(tileId(neighbour_coord)) = {
+                    coord,
+                    new_g_value};
+            }
+        }
+    }
 }
 
 std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f end_pos)
@@ -78,90 +170,99 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
         utils::Vector2i{+1, +1},
     };
 
-    to_visit.push(
-        QueueEntry{
-            end_tile,
-            0,
-            0,
-        });
-    bool end_found = false;
-    while (!to_visit.empty())
-    {
-        auto [coord, g_value, f_value] = to_visit.top();
-        to_visit.pop();
+    // to_visit.push(
+    //     QueueEntry{
+    //         end_tile,
+    //         0,
+    //         0,
+    //     });
+    // bool end_found = false;
+    // while (!to_visit.empty())
+    // {
+    //     auto [coord, g_value, f_value] = to_visit.top();
+    //     to_visit.pop();
 
-        if (coord == start_tile)
-        {
-            end_found = true;
-            break;
-        }
+    //     if (coord == start_tile)
+    //     {
+    //         end_found = true;
+    //         break;
+    //     }
 
-        for (auto [dx, dy] : offsets)
-        {
-            TileCoord neighbour_coord = TileCoord{coord.x + dx, coord.y + dy};
-            //! limit search to the square
-            if (neighbour_coord.x < lower_left_tile.x ||
-                neighbour_coord.x >= lower_left_tile.x + PATHFINDING_CHUNK_SIZE ||
-                neighbour_coord.y < lower_left_tile.y ||
-                neighbour_coord.y >= lower_left_tile.y + PATHFINDING_CHUNK_SIZE)
-            {
-                continue;
-            }
-            if (g_map.tileAt(neighbour_coord).type != TileType::None)
-            {
-                continue;
-            }
+    //     for (auto [dx, dy] : offsets)
+    //     {
+    //         TileCoord neighbour_coord = TileCoord{coord.x + dx, coord.y + dy};
+    //         //! limit search to the square
+    //         if (neighbour_coord.x < lower_left_tile.x ||
+    //             neighbour_coord.x >= lower_left_tile.x + PATHFINDING_CHUNK_SIZE ||
+    //             neighbour_coord.y < lower_left_tile.y ||
+    //             neighbour_coord.y >= lower_left_tile.y + PATHFINDING_CHUNK_SIZE)
+    //         {
+    //             continue;
+    //         }
+    //         if (g_map.tileAt(neighbour_coord).type != TileType::None)
+    //         {
+    //             continue;
+    //         }
 
-            int neighbour_id = tileId(neighbour_coord);
-            Vec2 center = Vec2{(neighbour_coord.x + 0.5f) * TILE_DIM, (neighbour_coord.y + 0.5f) * TILE_DIM};
-            float new_g_value = g_value + std::abs(dx + dy) * TILE_DIM;
-            float new_f_value = new_g_value + utils::norm(center - start_pos);
-            if (new_g_value < tile_g_values.at(neighbour_id).g_value)
-            {
-                to_visit.push({.coord = neighbour_coord, .g_value = new_g_value, .f_value = new_f_value});
-                tile_g_values.at(tileId(neighbour_coord)) = {
-                    coord,
-                    new_g_value};
-            }
-        }
+    //         int neighbour_id = tileId(neighbour_coord);
+    //         Vec2 center = Vec2{(neighbour_coord.x + 0.5f) * TILE_DIM, (neighbour_coord.y + 0.5f) * TILE_DIM};
+    //         float new_g_value = g_value + std::abs(dx + dy) * TILE_DIM;
+    //         float new_f_value = new_g_value + utils::norm(center - start_pos);
+    //         auto &neighbour_tile = tile_g_values.at(neighbour_id);
+    //         if (new_g_value < neighbour_tile.g_value)
+    //         {
+    //             to_visit.push({.coord = neighbour_coord, .g_value = new_g_value, .f_value = new_f_value});
+    //             neighbour_tile =
+    //                 {
+    //                     coord,
+    //                     new_g_value,
+    //                 };
+    //         }
+    //     }
 
-        for (auto [dx, dy] : diag_offsets)
-        {
-            TileCoord neighbour_coord = TileCoord{coord.x + dx, coord.y + dy};
-            //! limit search to the square
-            if (neighbour_coord.x < lower_left_tile.x ||
-                neighbour_coord.x >= lower_left_tile.x + PATHFINDING_CHUNK_SIZE ||
-                neighbour_coord.y < lower_left_tile.y ||
-                neighbour_coord.y >= lower_left_tile.y + PATHFINDING_CHUNK_SIZE)
-            {
-                continue;
-            }
+    //     for (auto [dx, dy] : diag_offsets)
+    //     {
+    //         TileCoord neighbour_coord = TileCoord{coord.x + dx, coord.y + dy};
+    //         //! limit search to the square
+    //         if (neighbour_coord.x < lower_left_tile.x ||
+    //             neighbour_coord.x >= lower_left_tile.x + PATHFINDING_CHUNK_SIZE ||
+    //             neighbour_coord.y < lower_left_tile.y ||
+    //             neighbour_coord.y >= lower_left_tile.y + PATHFINDING_CHUNK_SIZE)
+    //         {
+    //             continue;
+    //         }
 
-            TileCoord adj1_coord = TileCoord{coord.x, neighbour_coord.y};
-            TileCoord adj2_coord = TileCoord{neighbour_coord.x, coord.y};
-            TileType tile_center = g_map.tileAt(neighbour_coord).type;
-            TileType tile_adj1 = g_map.tileAt(adj1_coord).type;
-            TileType tile_adj2 = g_map.tileAt(adj2_coord).type;
-            if (tile_center != TileType::None || tile_adj1 != TileType::None || tile_adj2 != TileType::None)
-            {
-                continue;
-            }
+    //         TileCoord adj1_coord = TileCoord{coord.x, neighbour_coord.y};
+    //         TileCoord adj2_coord = TileCoord{neighbour_coord.x, coord.y};
+    //         TileType tile_center = g_map.tileAt(neighbour_coord).type;
+    //         TileType tile_adj1 = g_map.tileAt(adj1_coord).type;
+    //         TileType tile_adj2 = g_map.tileAt(adj2_coord).type;
+    //         if (tile_center != TileType::None || tile_adj1 != TileType::None || tile_adj2 != TileType::None)
+    //         {
+    //             continue;
+    //         }
 
-            int neighbour_id = tileId(neighbour_coord);
-            Vec2 center = Vec2{(neighbour_coord.x + 0.5f) * TILE_DIM, (neighbour_coord.y + 0.5f) * TILE_DIM};
-            float new_g_value = g_value + SQRT2 * TILE_DIM;
-            float new_f_value = new_g_value + utils::norm(center - start_pos);
-            if (new_g_value < tile_g_values.at(neighbour_id).g_value)
-            {
-                to_visit.push({.coord = neighbour_coord, .g_value = new_g_value, .f_value = new_f_value});
-                tile_g_values.at(tileId(neighbour_coord)) = {
-                    coord,
-                    new_g_value};
-            }
-        }
-    }
+    //         int neighbour_id = tileId(neighbour_coord);
+    //         Vec2 center = Vec2{(neighbour_coord.x + 0.5f) * TILE_DIM, (neighbour_coord.y + 0.5f) * TILE_DIM};
+    //         float new_g_value = g_value + SQRT2 * TILE_DIM;
+    //         float new_f_value = new_g_value + utils::norm(center - start_pos);
+    //         if (new_g_value < tile_g_values.at(neighbour_id).g_value)
+    //         {
+    //             to_visit.push({.coord = neighbour_coord, .g_value = new_g_value, .f_value = new_f_value});
+    //             tile_g_values.at(tileId(neighbour_coord)) = {
+    //                 coord,
+    //                 new_g_value};
+    //         }
+    //     }
+    // }
 
-    if (!end_found)
+    // if (!end_found)
+    // {
+    //     return {start_pos};
+    // }
+    // 
+    
+    if(tile_g_values.at(tileId(start_tile)).g_value == std::numeric_limits<float>::infinity())
     {
         return {start_pos};
     }

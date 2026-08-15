@@ -11,6 +11,7 @@
 #include "GameEvents.h"
 
 class Renderer;
+class Assets;
 class GameWorld;
 
 struct CombatEventTemplate
@@ -156,12 +157,13 @@ public:
     void preUpdate(float dt, EntityArray &entities);
     void postUpdate(float dt, EntityArray &entities);
     void update(float dt, EntityArray &entities);
+    
+    void draw(Renderer& canvas, Assets& assets);
 
     bool contains(EntityId id) const;
     void insert(EntityId id, EnemyComponent comp);
     void erase(EntityId id);
 
-private:
     GameWorld &m_world;
 
     PostBox<EntityDiedEvent> m_entity_death_listener;
@@ -206,10 +208,13 @@ private:
     std::size_t m_component_count = 0;
 
 
-    float m_boid_repulsion_strength = 30.f;
+    float m_boid_repulsion_strength = 10.f;
+    float m_boid_repulsion_radius = TILE_DIM;
     float m_boid_cohesion_strength = 0.f;
-    float m_boid_align_strength = 1.f;
-    float m_boid_target_strength = 2.f;
+    float m_boid_align_strength = 10.f;
+    float m_boid_target_strength = 5.f;
+    float m_boid_avoid_obstacle_strength = 5.f;
+    float m_boid_avoid_obstacle_dist = TILE_DIM;
 
     struct NavData
     {

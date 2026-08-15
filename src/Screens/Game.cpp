@@ -599,7 +599,7 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_k)
         {
-            for (int i = 0; i < 2; ++i)
+            for (int i = 0; i < 20; ++i)
             {
                 GameObjectSpec spec;
                 spec.pos = mouse_pos + utils::randomPosInBox(-Vec2{5 * TILE_DIM}, Vec2{5 * TILE_DIM});
@@ -731,6 +731,13 @@ void initBones(int count)
 
 void Game::update(float dt)
 {
+    m_enemy_system.m_boid_repulsion_strength = m_boid_repulsion_strength;
+    m_enemy_system.m_boid_repulsion_radius = m_boid_repulsion_radius;
+    m_enemy_system.m_boid_align_strength  = m_boid_align_strength;
+    m_enemy_system.m_boid_target_strength = m_boid_target_strength;
+    m_enemy_system.m_boid_avoid_obstacle_strength = m_boid_avoid_obstacle_strength;
+    m_enemy_system.m_boid_avoid_obstacle_dist = m_boid_avoid_obstacle_distance;
+
     dt *= m_time_slow_factor * g_game_settings.speed;
     m_dt = dt;
 
@@ -1084,7 +1091,8 @@ void Game::draw(Renderer &window)
     }
 
     
-    std::get<NavigationSystem>(m_systems).draw(m_layers.getCanvas("UnitTop"), m_world.getEntities());
+    // std::get<NavigationSystem>(m_systems).draw(m_layers.getCanvas("UnitTop"), m_world.getEntities());
+    m_enemy_system.draw(m_layers.getCanvas("UnitTop"), m_assets);
     // drawPathfinder(m_player.pos, m_layers.getCanvas("UnitTop"), m_assets);
 
     m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
