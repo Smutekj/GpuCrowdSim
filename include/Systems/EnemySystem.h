@@ -13,6 +13,7 @@
 class Renderer;
 class Assets;
 class GameWorld;
+class Game;
 
 struct CombatEventTemplate
 {
@@ -39,10 +40,11 @@ enum class EnemyState : uint8_t
 
 enum class CombatState : uint8_t
 {
-    TargetVisible = 1 << 0,
-    Attacking = 1 << 1,
-    Chasing = 1 << 2,
-    NeedsNextNavPoint = 1 << 3,
+    TargetVisible = 0,
+    Attacking = 1,
+    Chasing = 2,
+    NeedsNextNavPoint = 3,
+    Turning = 4,
 };
 
 enum class EnemyType : uint8_t
@@ -97,9 +99,9 @@ struct EnemyAI
     std::function<void(EntityId, Target)> on_target_disappearance = [](auto, auto) {};
 };
 
+struct EnemyComponent;
 struct EnemyTemplate
 {
-
     float boid_repulsion_strength = 1.f;
     float boid_align_strength = 1.f;
     float boid_target_strength = 1.f;
@@ -110,6 +112,9 @@ struct EnemyTemplate
     float attack_rate;
 
     float max_speed;
+
+    std::function<EntityId(EntityId, const EnemyComponent &)> on_attack = [](auto, const auto &)
+    { return NULL_ENTITY; };
 
     EnemyAI ai;
     std::vector<AbilityId> abilities;
@@ -140,10 +145,23 @@ struct EnemyComponent
 
     float action_timer = 0.f;
 
+    float hp = 100;
+
     EnemyType type;
     EnemyState state = EnemyState::Idle;
 
     uint8_t combat_state = 0;
+
+    template <CombatState bit>
+    void setStateBit(bool value)
+    {
+        combat_state = (combat_state & ~(1u << (uint8_t)bit)) | (uint8_t(value) << (uint8_t)bit);
+    }
+    template <CombatState bit>
+    bool getStateBit() const
+    {
+        return (combat_state & (1u << (uint8_t)bit)) != 0;
+    }
 };
 
 class EnemySystem
@@ -152,13 +170,13 @@ class EnemySystem
 public:
     EnemySystem(GameWorld &world);
 
-    void initialize(PostOffice &messenger);
+    void initialize(PostOffice &messenger, Game &game);
 
     void preUpdate(float dt, EntityArray &entities);
     void postUpdate(float dt, EntityArray &entities);
     void update(float dt, EntityArray &entities);
-    
-    void draw(Renderer& canvas, Assets& assets);
+
+    void draw(Renderer &canvas, Assets &assets);
 
     bool contains(EntityId id) const;
     void insert(EntityId id, EnemyComponent comp);
@@ -207,7 +225,6 @@ public:
     std::array<uint32_t, MAX_ENTITY_COUNT> m_entity_component_id;
     std::size_t m_component_count = 0;
 
-
     float m_boid_repulsion_strength = 10.f;
     float m_boid_repulsion_radius = TILE_DIM;
     float m_boid_cohesion_strength = 0.f;
@@ -215,6 +232,7 @@ public:
     float m_boid_target_strength = 5.f;
     float m_boid_avoid_obstacle_strength = 5.f;
     float m_boid_avoid_obstacle_dist = TILE_DIM;
+    float m_boid_overlap_strength = 0.001f;
 
     struct NavData
     {
@@ -224,6 +242,8 @@ public:
         bool needs_next = true;
     };
     std::array<NavData, MAX_ENTITY_COUNT> m_entity_nav_data;
-    
+
     std::vector<uint32_t> grid_ids;
+
+    PostOffice *m_messenger;
 };

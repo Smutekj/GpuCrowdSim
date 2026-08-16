@@ -36,7 +36,7 @@ void MotionSystem::postUpdate(float dt, EntityArray &entities)
         }
         if (speed > 0.f)
         {
-            entity.orient = entity.vel / (speed + std::numeric_limits<float>::epsilon());
+            // entity.orient = entity.vel / (speed + std::numeric_limits<float>::epsilon());
         }
     }
 }

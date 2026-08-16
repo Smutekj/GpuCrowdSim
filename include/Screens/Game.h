@@ -79,6 +79,7 @@ public:
     void drawGameUI();
     void initializeInventory();
     void initializeAbilityBar();
+    void initializePlayerUI();
 
     void drawParticles();
 
@@ -176,6 +177,7 @@ public:
         m_systems;
 
     EnemySystem m_enemy_system;
+    friend EnemySystem;
 
     collisions::CollisionSystem m_collision_system;
 
@@ -1146,7 +1148,7 @@ public:
     float m_boid_target_strength = 1.f;
     float m_boid_avoid_obstacle_strength = 1.f;
     float m_boid_avoid_obstacle_distance = TILE_DIM;
-    float m_enemy_break_factor = 0.5;
+    float m_enemy_break_factor = 6.0;
 
     struct SuicideEnemy
     {
@@ -1169,4 +1171,5 @@ public:
         Renderer *p_canvas = nullptr;
     };
     utils::ArrayList<ParticleEffectData, int, 300> m_particles;
+    
 };

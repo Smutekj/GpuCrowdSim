@@ -1,12 +1,14 @@
 #include "PathFinder.h"
 
 #include <Renderer.h>
+#include <Utils/Logging.h>
 
 #include <vector>
 #include <queue>
 
 #include "Chunk.h"
 #include "Assets.h"
+#include "Utils/Time.h"
 
 struct TilePathPoint
 {
@@ -21,14 +23,14 @@ struct QueueEntry
 };
 
 constexpr float SQRT2 = 1.4142135623730950488016887242097f;
-constexpr int PATHFINDING_CHUNK_SIZE = CHUNK_SIZE;
-std::array<TilePathPoint, PATHFINDING_CHUNK_SIZE * PATHFINDING_CHUNK_SIZE> tile_g_values;
+constexpr int PATHFINDING_CHUNK_SIZE = 1.5*CHUNK_SIZE;
+std::array<TilePathPoint, PATHFINDING_CHUNK_SIZE * PATHFINDING_CHUNK_SIZE> g_tile_g_values;
+
+double g_pathfinding_init_time = 0.f;
 
 void initPathFindingWithSameTarget(Vec2 target_pos)
 {
-    tile_g_values.fill(TilePathPoint{
-        .coord = TileCoord{0, 0},
-        .g_value = std::numeric_limits<float>::infinity()});
+    auto tic = utils::timeNow();
 
     TileCoord end_tile = tileCoordAt(target_pos);
     TileCoord lower_left_tile = end_tile - TileCoord{PATHFINDING_CHUNK_SIZE / 2, PATHFINDING_CHUNK_SIZE / 2};
@@ -39,9 +41,13 @@ void initPathFindingWithSameTarget(Vec2 target_pos)
         return dx + dy * PATHFINDING_CHUNK_SIZE;
     };
 
-    tile_g_values.at(tileId(end_tile)).g_value = 0.f;
+    g_tile_g_values.fill(TilePathPoint{
+        .coord = TileCoord{0, 0},
+        .g_value = std::numeric_limits<float>::infinity()});
+    g_tile_g_values.at(tileId(end_tile)).g_value = 0.f;
 
     //! create flow field
+
     std::array<utils::Vector2i, 8> offsets = {
         utils::Vector2i{0, -1},
         utils::Vector2i{-1, 0},
@@ -86,7 +92,7 @@ void initPathFindingWithSameTarget(Vec2 target_pos)
             Vec2 center = Vec2{(neighbour_coord.x + 0.5f) * TILE_DIM, (neighbour_coord.y + 0.5f) * TILE_DIM};
             float new_g_value = g_value + std::abs(dx + dy) * TILE_DIM;
             float new_f_value = new_g_value;
-            auto &neighbour_tile = tile_g_values.at(neighbour_id);
+            TilePathPoint &neighbour_tile = g_tile_g_values.at(neighbour_id);
             if (new_g_value < neighbour_tile.g_value)
             {
                 to_visit.push_back({.coord = neighbour_coord, .g_value = new_g_value, .f_value = new_f_value});
@@ -123,15 +129,21 @@ void initPathFindingWithSameTarget(Vec2 target_pos)
             int neighbour_id = tileId(neighbour_coord);
             Vec2 center = Vec2{(neighbour_coord.x + 0.5f) * TILE_DIM, (neighbour_coord.y + 0.5f) * TILE_DIM};
             float new_g_value = g_value + SQRT2 * TILE_DIM;
-            if (new_g_value < tile_g_values.at(neighbour_id).g_value)
+            TilePathPoint &neighbour_tile = g_tile_g_values.at(neighbour_id);
+            if (new_g_value < neighbour_tile.g_value)
             {
                 to_visit.push_back({.coord = neighbour_coord, .g_value = new_g_value, .f_value = 0});
-                tile_g_values.at(tileId(neighbour_coord)) = {
-                    coord,
-                    new_g_value};
+                neighbour_tile =
+                    {
+                        coord,
+                        new_g_value,
+                    };
             }
         }
     }
+
+    g_pathfinding_init_time = utils::getDt(utils::timeNow(), tic);
+    LOGI("Pathfinding init took: %f", g_pathfinding_init_time);
 }
 
 std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f end_pos)
@@ -148,8 +160,76 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
         auto dy = coord.y - lower_left_tile.y;
         return dx + dy * PATHFINDING_CHUNK_SIZE;
     };
+    auto isOutisdeChunk = [=](const TileCoord &coord)
+    {
+        return coord.x < lower_left_tile.x ||
+               coord.x >= lower_left_tile.x + PATHFINDING_CHUNK_SIZE ||
+               coord.y < lower_left_tile.y ||
+               coord.y >= lower_left_tile.y + PATHFINDING_CHUNK_SIZE;
+    };
 
-    std::vector<QueueEntry> to_visit_storage;
+    if (isOutisdeChunk(start_tile) ||
+        g_tile_g_values.at(tileId(start_tile)).g_value == std::numeric_limits<float>::infinity())
+    {
+        return {start_pos};
+    }
+
+    //! smooth the path (we go from agents start towards its goal)
+    Vec2 prev_path_point = end_pos;
+    path.push_back(start_pos);
+    TileCoord current = start_tile;
+    while (current != end_tile)
+    {
+        TileCoord next = g_tile_g_values.at(tileId(current)).coord;
+
+        Vec2 path_point = {
+            (next.x + 0.5f) * TILE_DIM - WORLD_CENTER.x,
+            (next.y + 0.5f) * TILE_DIM - WORLD_CENTER.y};
+
+        RayCastResultDirect cast = rayCastDirect(g_map, path_point, path.front());
+        if (!cast.reached_target)
+        {
+            path.push_back(prev_path_point);
+        }
+
+        prev_path_point = path_point;
+        current = next;
+    }
+    path.push_back(end_pos);
+    return path;
+}
+
+std::deque<utils::Vector2f> findNewPath(utils::Vector2f start_pos, utils::Vector2f end_pos)
+{
+    std::deque<Vec2> path;
+
+    //! find path from tiles
+    TileCoord start_tile = tileCoordAt(start_pos);
+    TileCoord end_tile = tileCoordAt(end_pos);
+    TileCoord lower_left_tile = end_tile - TileCoord{PATHFINDING_CHUNK_SIZE / 2, PATHFINDING_CHUNK_SIZE / 2};
+    auto tileId = [=](const TileCoord &coord)
+    {
+        auto dx = coord.x - lower_left_tile.x;
+        auto dy = coord.y - lower_left_tile.y;
+        return dx + dy * PATHFINDING_CHUNK_SIZE;
+    };
+    auto isOutisdeChunk = [=](const TileCoord &coord)
+    {
+        return coord.x < lower_left_tile.x ||
+               coord.x >= lower_left_tile.x + PATHFINDING_CHUNK_SIZE ||
+               coord.y < lower_left_tile.y ||
+               coord.y >= lower_left_tile.y + PATHFINDING_CHUNK_SIZE;
+    };
+
+    std::array<TilePathPoint, PATHFINDING_CHUNK_SIZE * PATHFINDING_CHUNK_SIZE> tile_g_values;
+    tile_g_values.fill(TilePathPoint{
+        .coord = TileCoord{0, 0},
+        .g_value = std::numeric_limits<float>::infinity(),
+    });
+    tile_g_values.at(tileId(end_tile)).g_value = 0.f;
+
+    std::vector<QueueEntry>
+        to_visit_storage;
     to_visit_storage.reserve(tile_g_values.size());
     auto min_distance_comparator = [](const QueueEntry &p1, const QueueEntry &p2)
     {
@@ -170,99 +250,93 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
         utils::Vector2i{+1, +1},
     };
 
-    // to_visit.push(
-    //     QueueEntry{
-    //         end_tile,
-    //         0,
-    //         0,
-    //     });
-    // bool end_found = false;
-    // while (!to_visit.empty())
-    // {
-    //     auto [coord, g_value, f_value] = to_visit.top();
-    //     to_visit.pop();
+    to_visit.push(
+        QueueEntry{
+            end_tile,
+            0,
+            0,
+        });
+    bool end_found = false;
+    while (!to_visit.empty())
+    {
+        auto [coord, g_value, f_value] = to_visit.top();
+        to_visit.pop();
 
-    //     if (coord == start_tile)
-    //     {
-    //         end_found = true;
-    //         break;
-    //     }
+        if (coord == start_tile)
+        {
+            end_found = true;
+            break;
+        }
 
-    //     for (auto [dx, dy] : offsets)
-    //     {
-    //         TileCoord neighbour_coord = TileCoord{coord.x + dx, coord.y + dy};
-    //         //! limit search to the square
-    //         if (neighbour_coord.x < lower_left_tile.x ||
-    //             neighbour_coord.x >= lower_left_tile.x + PATHFINDING_CHUNK_SIZE ||
-    //             neighbour_coord.y < lower_left_tile.y ||
-    //             neighbour_coord.y >= lower_left_tile.y + PATHFINDING_CHUNK_SIZE)
-    //         {
-    //             continue;
-    //         }
-    //         if (g_map.tileAt(neighbour_coord).type != TileType::None)
-    //         {
-    //             continue;
-    //         }
+        for (auto [dx, dy] : offsets)
+        {
+            TileCoord neighbour_coord = TileCoord{coord.x + dx, coord.y + dy};
+            //! limit search to the square
+            if (neighbour_coord.x < lower_left_tile.x ||
+                neighbour_coord.x >= lower_left_tile.x + PATHFINDING_CHUNK_SIZE ||
+                neighbour_coord.y < lower_left_tile.y ||
+                neighbour_coord.y >= lower_left_tile.y + PATHFINDING_CHUNK_SIZE)
+            {
+                continue;
+            }
+            if (g_map.tileAt(neighbour_coord).type != TileType::None)
+            {
+                continue;
+            }
 
-    //         int neighbour_id = tileId(neighbour_coord);
-    //         Vec2 center = Vec2{(neighbour_coord.x + 0.5f) * TILE_DIM, (neighbour_coord.y + 0.5f) * TILE_DIM};
-    //         float new_g_value = g_value + std::abs(dx + dy) * TILE_DIM;
-    //         float new_f_value = new_g_value + utils::norm(center - start_pos);
-    //         auto &neighbour_tile = tile_g_values.at(neighbour_id);
-    //         if (new_g_value < neighbour_tile.g_value)
-    //         {
-    //             to_visit.push({.coord = neighbour_coord, .g_value = new_g_value, .f_value = new_f_value});
-    //             neighbour_tile =
-    //                 {
-    //                     coord,
-    //                     new_g_value,
-    //                 };
-    //         }
-    //     }
+            int neighbour_id = tileId(neighbour_coord);
+            Vec2 center = Vec2{(neighbour_coord.x + 0.5f) * TILE_DIM, (neighbour_coord.y + 0.5f) * TILE_DIM};
+            float new_g_value = g_value + std::abs(dx + dy) * TILE_DIM;
+            float new_f_value = new_g_value + utils::norm(center - start_pos);
+            auto &neighbour_tile = tile_g_values.at(neighbour_id);
+            if (new_g_value < neighbour_tile.g_value)
+            {
+                to_visit.push({.coord = neighbour_coord, .g_value = new_g_value, .f_value = new_f_value});
+                neighbour_tile =
+                    {
+                        coord,
+                        new_g_value,
+                    };
+            }
+        }
 
-    //     for (auto [dx, dy] : diag_offsets)
-    //     {
-    //         TileCoord neighbour_coord = TileCoord{coord.x + dx, coord.y + dy};
-    //         //! limit search to the square
-    //         if (neighbour_coord.x < lower_left_tile.x ||
-    //             neighbour_coord.x >= lower_left_tile.x + PATHFINDING_CHUNK_SIZE ||
-    //             neighbour_coord.y < lower_left_tile.y ||
-    //             neighbour_coord.y >= lower_left_tile.y + PATHFINDING_CHUNK_SIZE)
-    //         {
-    //             continue;
-    //         }
+        for (auto [dx, dy] : diag_offsets)
+        {
+            TileCoord neighbour_coord = TileCoord{coord.x + dx, coord.y + dy};
+            //! limit search to the square
+            if (neighbour_coord.x < lower_left_tile.x ||
+                neighbour_coord.x >= lower_left_tile.x + PATHFINDING_CHUNK_SIZE ||
+                neighbour_coord.y < lower_left_tile.y ||
+                neighbour_coord.y >= lower_left_tile.y + PATHFINDING_CHUNK_SIZE)
+            {
+                continue;
+            }
 
-    //         TileCoord adj1_coord = TileCoord{coord.x, neighbour_coord.y};
-    //         TileCoord adj2_coord = TileCoord{neighbour_coord.x, coord.y};
-    //         TileType tile_center = g_map.tileAt(neighbour_coord).type;
-    //         TileType tile_adj1 = g_map.tileAt(adj1_coord).type;
-    //         TileType tile_adj2 = g_map.tileAt(adj2_coord).type;
-    //         if (tile_center != TileType::None || tile_adj1 != TileType::None || tile_adj2 != TileType::None)
-    //         {
-    //             continue;
-    //         }
+            TileCoord adj1_coord = TileCoord{coord.x, neighbour_coord.y};
+            TileCoord adj2_coord = TileCoord{neighbour_coord.x, coord.y};
+            TileType tile_center = g_map.tileAt(neighbour_coord).type;
+            TileType tile_adj1 = g_map.tileAt(adj1_coord).type;
+            TileType tile_adj2 = g_map.tileAt(adj2_coord).type;
+            if (tile_center != TileType::None || tile_adj1 != TileType::None || tile_adj2 != TileType::None)
+            {
+                continue;
+            }
 
-    //         int neighbour_id = tileId(neighbour_coord);
-    //         Vec2 center = Vec2{(neighbour_coord.x + 0.5f) * TILE_DIM, (neighbour_coord.y + 0.5f) * TILE_DIM};
-    //         float new_g_value = g_value + SQRT2 * TILE_DIM;
-    //         float new_f_value = new_g_value + utils::norm(center - start_pos);
-    //         if (new_g_value < tile_g_values.at(neighbour_id).g_value)
-    //         {
-    //             to_visit.push({.coord = neighbour_coord, .g_value = new_g_value, .f_value = new_f_value});
-    //             tile_g_values.at(tileId(neighbour_coord)) = {
-    //                 coord,
-    //                 new_g_value};
-    //         }
-    //     }
-    // }
+            int neighbour_id = tileId(neighbour_coord);
+            Vec2 center = Vec2{(neighbour_coord.x + 0.5f) * TILE_DIM, (neighbour_coord.y + 0.5f) * TILE_DIM};
+            float new_g_value = g_value + SQRT2 * TILE_DIM;
+            float new_f_value = new_g_value + utils::norm(center - start_pos);
+            if (new_g_value < tile_g_values.at(neighbour_id).g_value)
+            {
+                to_visit.push({.coord = neighbour_coord, .g_value = new_g_value, .f_value = new_f_value});
+                tile_g_values.at(tileId(neighbour_coord)) = {
+                    coord,
+                    new_g_value};
+            }
+        }
+    }
 
-    // if (!end_found)
-    // {
-    //     return {start_pos};
-    // }
-    // 
-    
-    if(tile_g_values.at(tileId(start_tile)).g_value == std::numeric_limits<float>::infinity())
+    if (!end_found)
     {
         return {start_pos};
     }
@@ -291,7 +365,6 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
     path.push_back(end_pos);
     return path;
 }
-
 RayCastResultDirect rayCastDirect(const Map &map, utils::Vector2f start, utils::Vector2f target)
 {
     RayCastResultDirect result;
@@ -430,9 +503,9 @@ void drawPathfinder(Vec2 target_pos, Renderer &canvas, Assets &assets)
             TileCoord coord = {ix + lower_left_tile.x, iy + lower_left_tile.y};
             Vec2 tile_pos = Vec2{coord} * TILE_DIM + Vec2{TILE_DIM / 2.f};
 
-            if (tile_g_values.at(i).g_value != std::numeric_limits<float>::infinity())
+            if (g_tile_g_values.at(i).g_value != std::numeric_limits<float>::infinity())
             {
-                Vec2 target_tile_pos = Vec2{tile_g_values.at(i).coord} * TILE_DIM + Vec2{TILE_DIM / 2.f};
+                Vec2 target_tile_pos = Vec2{g_tile_g_values.at(i).coord} * TILE_DIM + Vec2{TILE_DIM / 2.f};
 
                 Vec2 dir = target_tile_pos - tile_pos;
                 dir /= utils::norm(dir);

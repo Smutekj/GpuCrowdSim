@@ -155,11 +155,13 @@ Game::Game(Renderer &window,
     CollisionComponent c_comp(ResolverType::Player, {{-1, -1}, {-0.2, -1}, {1, -0.3}, {1, +0.3}, {-0.2, 1}, {-1, 1}});
     HealthComponent h_comp = {100, 100, 0};
     PhysicsComponent p_comp = {.mass = 1, .moment_of_inertia = std::numeric_limits<float>::infinity(), .angle_vel = 0};
+    CombatComponent comb_comp = {.health = 200, .max_health = 200};
 
     m_player_id = m_world.insertEntity();
-    m_world.insertComponent(m_player_id, c_comp, h_comp, p_comp);
-    
-    m_enemy_system.initialize(m_messenger);
+    m_world.get(m_player_id).scale *= 0.8;
+    m_world.insertComponent(m_player_id, c_comp, h_comp, p_comp, comb_comp);
+
+    m_enemy_system.initialize(m_messenger, *this);
 }
 
 void Game::initializeLayers()
@@ -599,10 +601,10 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_k)
         {
-            for (int i = 0; i < 20; ++i)
+            for (int i = 0; i < 1; ++i)
             {
                 GameObjectSpec spec;
-                spec.pos = mouse_pos + utils::randomPosInBox(-Vec2{5 * TILE_DIM}, Vec2{5 * TILE_DIM});
+                spec.pos = mouse_pos + 0.f * utils::randomPosInBox(-Vec2{5 * TILE_DIM}, Vec2{5 * TILE_DIM});
                 spec.size = {0.04};
                 createBlob(spec);
             }
@@ -733,7 +735,7 @@ void Game::update(float dt)
 {
     m_enemy_system.m_boid_repulsion_strength = m_boid_repulsion_strength;
     m_enemy_system.m_boid_repulsion_radius = m_boid_repulsion_radius;
-    m_enemy_system.m_boid_align_strength  = m_boid_align_strength;
+    m_enemy_system.m_boid_align_strength = m_boid_align_strength;
     m_enemy_system.m_boid_target_strength = m_boid_target_strength;
     m_enemy_system.m_boid_avoid_obstacle_strength = m_boid_avoid_obstacle_strength;
     m_enemy_system.m_boid_avoid_obstacle_dist = m_boid_avoid_obstacle_distance;
@@ -1090,7 +1092,30 @@ void Game::draw(Renderer &window)
         }
     }
 
-    
+    //! draw player health bar
+    BlurredRect health_bar;
+    health_bar.pos = m_player.pos + Vec2{0.f, m_player.scale.y};
+    health_bar.scale = {m_player.scale.x * 1.5, m_player.scale.x * 1.5f / 8.f};
+    health_bar.fill_color = {1, 0, 0, 0.8};
+    health_bar.outline_color = {1.0, 0.5, 0.1, 1};
+    health_bar.corner_radius = 0.2;
+    health_bar.outline_width = health_bar.scale.x*0.05;
+    health_bar.depth = 0;
+    float hp = m_world.get<CombatComponent>(m_player_id).health;
+    float max_hp = m_world.get<CombatComponent>(m_player_id).max_health;
+    //! background
+    m_layers.getCanvas("UnitTop").drawBatched(health_bar, {}, nullptr);
+    health_bar.fill_color = {0, 1, 0, 1.0};
+    health_bar.outline_color = {0.0, 0.0, 0.0, 0};
+    health_bar.depth = 1;
+    float scale = health_bar.scale.x*0.95;
+    float diff = health_bar.scale.x * 0.05;
+    health_bar.scale.x = scale * (hp / max_hp);
+    health_bar.scale.y = health_bar.scale.y - diff/2.f;
+    float left_pos = health_bar.pos.x - scale;
+    health_bar.pos.x = left_pos + health_bar.scale.x;
+    m_layers.getCanvas("UnitTop").drawBatched(health_bar, {}, nullptr);
+
     // std::get<NavigationSystem>(m_systems).draw(m_layers.getCanvas("UnitTop"), m_world.getEntities());
     m_enemy_system.draw(m_layers.getCanvas("UnitTop"), m_assets);
     // drawPathfinder(m_player.pos, m_layers.getCanvas("UnitTop"), m_assets);
@@ -1203,6 +1228,10 @@ void Game::registerSystems()
                 .source = id2,
                 .target = id1,
             });
+        }
+        if (m_enemy_system.contains(id1))
+        {
+            m_enemy_system.m_components_array[m_enemy_system.m_entity_component_id[id1]].datum.hp -= 25;
         }
     };
     m_collision_system.registerResolver(ResolverType::Player, ResolverType::Pickup, die_second);
@@ -1343,11 +1372,11 @@ EntityId Game::createBlob(GameObjectSpec spec, EntityId parent)
     enemy.vel = spec.vel;
     enemy.scale = spec.size / 2.f;
 
-    RectComponent s_comp;
-    s_comp.p_canvas = m_layers.getCanvasP("Unit");
-    s_comp.rect.fill_color = {0.25, 0.25, 0.25, 0.67};
-    s_comp.rect.outline_color = {2, 1, 0.1, 0.7};
-    s_comp.p_shader = &m_assets.shaders.getShader(ShaderId::Blob);
+    // RectComponent s_comp;
+    // s_comp.p_canvas = m_layers.getCanvasP("Unit");
+    // s_comp.rect.fill_color = {0.25, 0.25, 0.25, 0.67};
+    // s_comp.rect.outline_color = {2, 1, 0.1, 0.7};
+    // s_comp.p_shader = &m_assets.shaders.getShader(ShaderId::Blob);
 
     CollisionComponent c_comp;
     c_comp.resolver = ResolverType::Enemy;
@@ -1363,7 +1392,7 @@ EntityId Game::createBlob(GameObjectSpec spec, EntityId parent)
     MotionComponent m_comp;
     m_comp.max_vel = TILE_DIM * 10.f;
 
-    m_world.insertComponent(new_id,  s_comp, c_comp, m_comp,  IntegrationComponent{});
+    m_world.insertComponent(new_id, c_comp);
     m_enemy_system.insert(new_id, e_comp);
 
     // Vec2 start = spec.pos;
@@ -1422,7 +1451,7 @@ EntityId Game::createEnemy(GameObjectSpec spec)
         spec.pos = enemy.pos;
         spec.vel = TILE_DIM * 10.f * dr;
         spec.orient = dr;
-        spec.size = {enemy.scale.x, enemy.scale.x / 8.f};
+        spec.size = {enemy.scale.x / 8.f, enemy.scale.x / 8.f};
         createBullet(spec, ResolverType::EnemyProjectile, new_id);
         return true;
     };
@@ -2433,6 +2462,21 @@ void Game::initializeAbilityBar()
     {
         makeAbilityUIRect(m_ui, items_grid_id, g_ability_bar.at(ix));
     }
+}
+
+void Game::initializePlayerUI()
+{
+    // auto [bar, bar_id] = m_ui.addElementToBack2(0);
+    // auto [health_bar, health_bar_id] = m_ui.addElementToBack2(bar_id);
+
+    // constexpr float BAR_WIDTH = ABILITY_BAR_ITEM_COUNT * ITEM_SIZE + (ABILITY_BAR_ITEM_COUNT - 1) * ITEM_MARGIN;
+    // bar.position = ui::ParentAnchor{.type = ui::AnchorPosition::BottomLeft};
+    // bar.size_strategy_x = BAR_WIDTH + ITEM_SIZE;
+    // bar.size_strategy_y = ui::ParentHeightRatio{.ratio = 0.08f};
+    // bar.layout.direction = ui::LayoutDirection::Column;
+    // bar.layout.arrangement = ui::Arrangement::Center;
+    // bar.padding = {ITEM_SIZE * 0.5, ITEM_SIZE * 0.15};
+    // bar.draw = drawBackground;
 }
 
 ui::UIElementId Game::makeAbilityUIRect(ui::UI &ui, ui::UIElementId parent_id, ItemLocationId &content)
