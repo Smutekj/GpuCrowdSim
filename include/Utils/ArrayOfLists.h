@@ -331,7 +331,7 @@ namespace utils
                 assert(curr != NULL_COMP);
             }
 
-            return &m_components.at(m_component_lists[curr].comp_id);
+            return &m_components.at(m_component_lists[curr].comp_id).datum;
         }
 
         bool empty() const
@@ -341,8 +341,7 @@ namespace utils
 
         bool contains(IdType query) const
         {
-            return query < m_max_count &&
-                   m_entity_component_lists.at(query).count == 0;
+            return m_entity_component_lists.at(query).count != 0;
         }
 
         IdType insert(IdType entity_id, DataType datum)

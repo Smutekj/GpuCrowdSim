@@ -46,27 +46,32 @@ enum class CombatState : uint8_t
     NeedsNextNavPoint = 3,
     Turning = 4,
     Casting = 5,
-    PhasedMove= 6,
+    PhasedMove = 6,
 };
 
 enum class EnemyType : uint8_t
 {
     Suicide,
     Blob,
+    SuicideBlob,
     Shooter,
+    Magi,
     Count
 };
 
-enum class AbilityId
+enum class AbilityId : uint8_t
 {
+    Fireball = 0,
 
+    Count
 };
 
 using Target = std::variant<EntityId, utils::Vector2f>;
+struct EnemyComponent;
 
 struct AbilityTemplate
 {
-    std::function<void(EntityId, Target)> on_use;
+    std::function<void(EntityId, EnemyComponent &)> on_use;
 
     float cast_time;
     float cooldown;
@@ -91,22 +96,23 @@ struct AbilityInstance
     float cooldown_timer;
 };
 
-struct EnemyComponent;
 struct EnemyAI
 {
     std::function<void(EntityId)> on_death;
     std::function<void(EntityId)> on_low_hp;
-    std::function<void(EntityId, Target, EnemyComponent&)> on_target_visible = [](auto, auto, auto&) {};
-    std::function<void(EntityId, Target, EnemyComponent&)> on_target_invisible = [](auto, auto, auto&) {};
-    std::function<void(EntityId, Target, EnemyComponent&)> on_target_appearance = [](auto, auto, auto&) {};
-    std::function<void(EntityId, Target, EnemyComponent&)> on_target_disappearance = [](auto, auto, auto&) {};
+    std::function<void(EntityId, Target, EnemyComponent &)> on_target_visible = [](auto, auto, auto &) {};
+    std::function<void(EntityId, Target, EnemyComponent &)> on_target_invisible = [](auto, auto, auto &) {};
+    std::function<void(EntityId, Target, EnemyComponent &)> on_target_appearance = [](auto, auto, auto &) {};
+    std::function<void(EntityId, Target, EnemyComponent &)> on_target_disappearance = [](auto, auto, auto &) {};
 };
 
 struct EnemyTemplate
 {
-    float boid_repulsion_strength = 1.f;
+    float boid_repulsion_strength = 0.1f;
     float boid_align_strength = 1.f;
+    float boid_cohesion_strength = 0.f;
     float boid_target_strength = 1.f;
+    float overlap_constraint_strength = 1.f;
 
     float vision_range = TILE_DIM * 10.f;
 
@@ -115,7 +121,7 @@ struct EnemyTemplate
 
     float max_speed;
 
-    std::function<EntityId(EntityId, const EnemyComponent &)> on_attack = [](auto, const auto &)
+    std::function<EntityId(EntityId, EnemyComponent &)> on_attack = [](auto, auto &)
     { return NULL_ENTITY; };
 
     EnemyAI ai;
@@ -146,14 +152,15 @@ struct EnemyComponent
     Target target;
 
     float action_timer = 0.f;
-    float max_vel = TILE_DIM*4.f;
+    float max_speed = TILE_DIM * 4.f;
 
     float hp = 100;
 
     EnemyType type;
     EnemyState state = EnemyState::Idle;
-
     uint8_t combat_state = 0;
+    uint8_t selected_ability_index = 255;
+    
 
     template <CombatState bit>
     void setStateBit(bool value)
@@ -182,7 +189,7 @@ public:
     void draw(Renderer &canvas, Assets &assets);
 
     bool contains(EntityId id) const;
-    EnemyComponent& get(EntityId);
+    EnemyComponent &get(EntityId);
     void insert(EntityId id, EnemyComponent comp);
     void erase(EntityId id);
 
@@ -193,7 +200,7 @@ public:
     std::deque<CombatEventInstance> m_event_queue;
 
     std::array<CombatEventTemplate, 10> m_attacks;
-    std::array<AbilityTemplate, 2> m_ability_registry;
+    std::array<AbilityTemplate, (int)AbilityId::Count> m_ability_registry;
     utils::MultiComponentHolder<AbilityInstance, EntityId, 2000, 4000> m_abilities;
 
     struct EnemyGridData
@@ -237,6 +244,8 @@ public:
     float m_boid_avoid_obstacle_strength = 5.f;
     float m_boid_avoid_obstacle_dist = TILE_DIM;
     float m_boid_overlap_strength = 0.001f;
+
+    float m_slow_factor = 6.f;
 
     struct NavData
     {

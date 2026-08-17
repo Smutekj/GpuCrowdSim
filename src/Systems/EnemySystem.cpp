@@ -25,33 +25,6 @@ void EnemySystem::initialize(PostOffice &messenger, Game &game)
         }
     };
     m_entity_death_listener.subscribe(messenger, on_death);
-    EnemyTemplate shooter;
-    shooter.attack_rate = 1.0f;
-    shooter.attack_range = 8.f * TILE_DIM;
-    shooter.vision_range = 8.f * TILE_DIM;
-    shooter.on_attack = [&](EntityId attacker, const EnemyComponent &comp)
-    {
-        GameObjectSpec spec;
-        spec.pos = comp.pos;
-        spec.vel = m_world.get(attacker).orient * TILE_DIM * 8.f;
-        spec.size = {TILE_DIM / 4.f, TILE_DIM / 16.f};
-        spec.orient = m_world.get(attacker).orient;
-
-        return game.createBullet(spec, ResolverType::EnemyProjectile, attacker);
-    };
-    m_enemy_templates[(int)EnemyType::Shooter] = shooter;
-
-    EnemyTemplate blob;
-    blob.attack_rate = 0.5f;
-    blob.attack_range = TILE_DIM / 2.f;
-    blob.vision_range = TILE_DIM / 2.f;
-    blob.on_attack = [&](EntityId attacker, const EnemyComponent &comp)
-    {
-        m_messenger->send(CombatEvent{.damage = 10, .source = attacker, .target = std::get<EntityId>(comp.target)});
-        return NULL_ENTITY;
-    };
-
-    m_enemy_templates[(int)EnemyType::Blob] = blob;
 }
 
 void EnemySystem::preUpdate(float dt, EntityArray &entities)
@@ -98,6 +71,20 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
         entry.count++;
         entry.count = std::min(entry.count, ENEMY_GRID_MAX_ENTRY_COUNT);
     }
+
+    //! update ability timers
+    for (uint32_t comp_id = 0; comp_id < comp_count; ++comp_id)
+    {
+        const auto &[comp, entity_id] = m_components[comp_id];
+    }
+
+    auto update_ability = [this, dt](AbilityInstance &ability, EntityId id)
+    {
+        const AbilityTemplate &ability_def = m_ability_registry.at((int)(ability.id));
+        ability.cooldown_timer -= dt;
+        ability.cooldown_timer = std::max(0.f, ability.cooldown_timer);
+    };
+    m_abilities.forEach(update_ability);
 }
 
 void EnemySystem::update(float dt, EntityArray &entities)
@@ -279,6 +266,8 @@ void EnemySystem::update(float dt, EntityArray &entities)
         int scatter_count = 0;
         int align_count = 0;
 
+        const EnemyTemplate &enemy_def = m_enemy_templates.at((int)comp.type);
+
         float size = entity.scale.x;
         for (GridId neighbour_id : neighbour_offsets)
         {
@@ -292,10 +281,10 @@ void EnemySystem::update(float dt, EntityArray &entities)
                 float dist = utils::dist(slot.pos, comp.pos);
                 float smooth_dist = dist + 0.1 * TILE_DIM;
                 //! repulsion
-                if (dist < m_boid_repulsion_radius)
+                if (dist < size * 3.f)
                 {
                     Vec2 dir = (-dr / smooth_dist);
-                    acc += m_boid_repulsion_strength * dir / smooth_dist;
+                    acc += enemy_def.boid_repulsion_strength * dir / (smooth_dist / size);
                     avg_dr += slot.pos;
                     scatter_count++;
                 }
@@ -323,7 +312,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
             if (dist < m_boid_repulsion_radius)
             {
                 Vec2 dir = (-dr / smooth_dist);
-                acc += m_boid_repulsion_strength * dir / smooth_dist;
+                acc += enemy_def.boid_repulsion_strength * dir / (smooth_dist / size);
                 avg_dr += slot.pos;
                 scatter_count++;
             }
@@ -342,10 +331,11 @@ void EnemySystem::update(float dt, EntityArray &entities)
 
         avg_vel /= std::max(align_count, 1);
         avg_dr /= std::max(scatter_count, 1);
+        Vec2 dir = (target - comp.pos) / (target_dist + 0.01f * TILE_DIM);
 
-        acc += m_boid_cohesion_strength * (avg_dr - comp.pos) * (scatter_count != 0) +
-               m_boid_align_strength * (avg_vel - comp.vel) +
-               m_boid_target_strength * (target - comp.pos) / (target_dist + 0.01f * TILE_DIM) * follows_target;
+        acc += enemy_def.boid_cohesion_strength * (avg_dr - comp.pos) * (scatter_count != 0) +
+               enemy_def.boid_align_strength * (avg_vel - comp.vel) +
+               (comp.max_speed * m_slow_factor) * dir * follows_target;
 
         entities.at(entity_id).acc += acc;
     }
@@ -386,7 +376,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
         comp.setStateBit<CombatState::Turning>(utils::angleBetween(target_orient, entity.orient) < 0.05);
     }
 
-    //! attack
+    //! perform action (attack or cast ability)
     for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
     {
         auto &[comp, entity_id] = m_components[comp_id];
@@ -397,15 +387,34 @@ void EnemySystem::update(float dt, EntityArray &entities)
         }
 
         const EnemyTemplate &enemy_def = m_enemy_templates.at((int)comp.type);
-        EntityId target = std::get<EntityId>(comp.target);
+        Vec2 target = std::visit(target_visitor, comp.target);
+        float target_dist = utils::dist(target, comp.pos);
+        bool target_in_range = target_dist < comp.attack_range;
         comp.action_timer += dt;
+
+        if (comp.selected_ability_index != std::numeric_limits<decltype(comp.selected_ability_index)>::max())
+        {
+            //! will cast ability
+            AbilityInstance *p_ability = m_abilities.at(entity_id, comp.selected_ability_index);
+            assert(p_ability);
+            const AbilityTemplate &ability_def = m_ability_registry.at((int)p_ability->id);
+
+            if (comp.action_timer >= ability_def.cast_time &&
+                p_ability->cooldown_timer <= 0.f &&
+                target_dist <= ability_def.range)
+            {
+                ability_def.on_use(entity_id, comp);
+                p_ability->cooldown_timer = ability_def.cooldown;
+                comp.action_timer = 0.f;
+            }
+
+            entities.at(entity_id).acc = {0.f};
+            continue;
+        }
         if (comp.action_timer >= enemy_def.attack_rate)
         {
             comp.action_timer = 0.f;
             enemy_def.on_attack(entity_id, comp);
-
-            Vec2 target = std::visit(target_visitor, comp.target);
-            bool target_in_range = utils::dist(target, comp.pos) < comp.attack_range;
 
             if (!target_in_range || !comp.getStateBit<CombatState::TargetVisible>())
             {
@@ -414,6 +423,13 @@ void EnemySystem::update(float dt, EntityArray &entities)
         }
 
         entities.at(entity_id).acc = {0.f};
+    }
+
+    //! select ability if available
+    for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
+    {
+        auto &[comp, entity_id] = m_components[comp_id];
+
     }
 
     //! hp
@@ -450,12 +466,12 @@ void EnemySystem::postUpdate(float dt, EntityArray &entities)
     {
         auto &[comp, entity_id] = m_components[comp_id];
         Entity &entity = entities.at(entity_id);
-        entity.vel += (entity.acc - entity.vel * 6.f) * dt;
+        entity.vel += (entity.acc - entity.vel * m_slow_factor) * dt;
 
         bool attacking = comp.getStateBit<CombatState::Attacking>();
         bool casting = comp.getStateBit<CombatState::Casting>();
 
-        utils::truncate(entity.vel, (!attacking && !casting) * comp.max_vel);
+        utils::truncate(entity.vel, (!attacking && !casting) * comp.max_speed);
     }
 
     //! prevent overlap
@@ -547,6 +563,7 @@ void EnemySystem::insert(EntityId id, EnemyComponent comp)
     const EnemyTemplate &enemy_def = m_enemy_templates.at((size_t)comp.type);
     comp.vision_range = enemy_def.vision_range;
     comp.attack_range = enemy_def.attack_range;
+    comp.max_speed = enemy_def.max_speed;
     m_entity_component_id.at(id) = m_component_count;
     m_components_array.at(m_component_count) = {comp, id};
     m_component_count++;
@@ -557,6 +574,11 @@ void EnemySystem::insert(EntityId id, EnemyComponent comp)
         ability.id = ability_id;
         ability.owner = id;
         m_abilities.insert(id, ability);
+    }
+    
+    if(m_abilities.contains(id))
+    {
+        get(id).selected_ability_index = 0;
     }
 
     m_entity_nav_data.at(id) = {.next = comp.next_nav_pos,
@@ -578,6 +600,8 @@ void EnemySystem::erase(EntityId id)
     }
 
     m_entity_component_id.at(id) = NULL_ENTITY;
+
+    m_abilities.erase(id);
     m_component_count--;
 }
 

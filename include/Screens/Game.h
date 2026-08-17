@@ -83,6 +83,7 @@ public:
 
     void initializeEnemyTemplates();
     void initializeEnemySuicide();
+    void initializeAbilities();
 
     void drawParticles();
 
@@ -93,7 +94,7 @@ public:
     EntityId createSuicideEnemy(GameObjectSpec spec);
     EntityId createBullet(GameObjectSpec spec, ResolverType type, EntityId parent = ROOT_ENTITY);
     EntityId createRocket(GameObjectSpec spec, ResolverType type, EntityId parent = ROOT_ENTITY);
-    EntityId createBlob(GameObjectSpec spec, EntityId parent = ROOT_ENTITY);
+    EntityId createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent = ROOT_ENTITY);
     EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
     EntityId createStorage(TileCoord tile_coord, int rows, int cols);
     EntityId createExplosionEffect(Vec2 pos, float radius, float duration);
