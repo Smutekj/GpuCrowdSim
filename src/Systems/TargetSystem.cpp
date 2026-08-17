@@ -39,7 +39,7 @@ void TargetSystem::update(float dt, EntityArray &entities)
         else if (!comp.target_reached)
         {
             comp.target_reached = true;
-            comp.on_reaching_target();
+            comp.on_reaching_target(entity_id);
         }
     }
 }

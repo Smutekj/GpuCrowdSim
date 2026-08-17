@@ -25,21 +25,26 @@ void EnemySystem::initialize(PostOffice &messenger, Game &game)
         }
     };
     m_entity_death_listener.subscribe(messenger, on_death);
+    EnemyTemplate shooter;
+    shooter.attack_rate = 1.0f;
+    shooter.attack_range = 8.f * TILE_DIM;
+    shooter.vision_range = 8.f * TILE_DIM;
+    shooter.on_attack = [&](EntityId attacker, const EnemyComponent &comp)
+    {
+        GameObjectSpec spec;
+        spec.pos = comp.pos;
+        spec.vel = m_world.get(attacker).orient * TILE_DIM * 8.f;
+        spec.size = {TILE_DIM / 4.f, TILE_DIM / 16.f};
+        spec.orient = m_world.get(attacker).orient;
+
+        return game.createBullet(spec, ResolverType::EnemyProjectile, attacker);
+    };
+    m_enemy_templates[(int)EnemyType::Shooter] = shooter;
 
     EnemyTemplate blob;
-    blob.attack_rate = 1.0f;
+    blob.attack_rate = 0.5f;
     blob.attack_range = TILE_DIM / 2.f;
     blob.vision_range = TILE_DIM / 2.f;
-    // blob.on_attack = [&](EntityId attacker, const EnemyComponent &comp)
-    // {
-    //     GameObjectSpec spec;
-    //     spec.pos = comp.pos;
-    //     spec.vel = m_world.get(attacker).orient * TILE_DIM * 8.f;
-    //     spec.size = {TILE_DIM / 4.f, TILE_DIM / 16.f};
-    //     spec.orient = m_world.get(attacker).orient;
-
-    //     return game.createBullet(spec, ResolverType::EnemyProjectile, attacker);
-    // };
     blob.on_attack = [&](EntityId attacker, const EnemyComponent &comp)
     {
         m_messenger->send(CombatEvent{.damage = 10, .source = attacker, .target = std::get<EntityId>(comp.target)});
@@ -151,18 +156,18 @@ void EnemySystem::update(float dt, EntityArray &entities)
 
         if (!target_was_visible && target_is_visible)
         {
-            enemy_template.ai.on_target_appearance(entity_id, comp.target);
+            enemy_template.ai.on_target_appearance(entity_id, comp.target, comp);
         }
         else if (target_was_visible && !target_is_visible)
         {
-            enemy_template.ai.on_target_disappearance(entity_id, comp.target);
+            enemy_template.ai.on_target_disappearance(entity_id, comp.target, comp);
             comp.state = EnemyState::Chasing;
             m_entity_nav_data.at(entity_id).needs_next = true;
         }
 
         if (target_is_visible)
         {
-            enemy_template.ai.on_target_visible(entity_id, comp.target);
+            enemy_template.ai.on_target_visible(entity_id, comp.target, comp);
             if (dist_to_target < enemy_template.attack_range)
             {
                 comp.state = EnemyState::Attacking;
@@ -173,7 +178,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
         }
         else
         {
-            enemy_template.ai.on_target_invisible(entity_id, comp.target);
+            enemy_template.ai.on_target_invisible(entity_id, comp.target, comp);
             comp.state = EnemyState::Chasing;
             m_entity_nav_data.at(entity_id).needs_next = true;
         }
@@ -247,6 +252,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
     for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
     {
         auto &[comp, entity_id] = m_components[comp_id];
+        Entity &entity = entities.at(entity_id);
 
         GridId grid_id = gridIdAt(comp.pos);
         grid_id = std::min(grid_id, ENEMY_GRID_SIZE * ENEMY_GRID_SIZE);
@@ -273,7 +279,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
         int scatter_count = 0;
         int align_count = 0;
 
-        float size = 0.04f / 2.f;
+        float size = entity.scale.x;
         for (GridId neighbour_id : neighbour_offsets)
         {
             const NeighbourGridEntry &entry = m_neighbour_grid[neighbour_id];
@@ -284,11 +290,12 @@ void EnemySystem::update(float dt, EntityArray &entities)
 
                 Vec2 dr = slot.pos - comp.pos;
                 float dist = utils::dist(slot.pos, comp.pos);
-                float smooth_dist = dist + 0.01 * TILE_DIM;
+                float smooth_dist = dist + 0.1 * TILE_DIM;
                 //! repulsion
                 if (dist < m_boid_repulsion_radius)
                 {
-                    acc += m_boid_repulsion_strength * (-dr / (smooth_dist * smooth_dist));
+                    Vec2 dir = (-dr / smooth_dist);
+                    acc += m_boid_repulsion_strength * dir / smooth_dist;
                     avg_dr += slot.pos;
                     scatter_count++;
                 }
@@ -311,11 +318,12 @@ void EnemySystem::update(float dt, EntityArray &entities)
 
             Vec2 dr = slot.pos - comp.pos;
             float dist = utils::dist(slot.pos, comp.pos);
-            float smooth_dist = dist + 0.01 * TILE_DIM;
+            float smooth_dist = dist + 0.1 * TILE_DIM;
             //! repulsion
             if (dist < m_boid_repulsion_radius)
             {
-                acc += m_boid_repulsion_strength * (-dr / (smooth_dist * smooth_dist));
+                Vec2 dir = (-dr / smooth_dist);
+                acc += m_boid_repulsion_strength * dir / smooth_dist;
                 avg_dr += slot.pos;
                 scatter_count++;
             }
@@ -441,15 +449,24 @@ void EnemySystem::postUpdate(float dt, EntityArray &entities)
     for (std::size_t comp_id = 0; comp_id < m_component_count; ++comp_id)
     {
         auto &[comp, entity_id] = m_components[comp_id];
-        Entity& entity = entities.at(entity_id);
+        Entity &entity = entities.at(entity_id);
         entity.vel += (entity.acc - entity.vel * 6.f) * dt;
+
+        bool attacking = comp.getStateBit<CombatState::Attacking>();
+        bool casting = comp.getStateBit<CombatState::Casting>();
+
+        utils::truncate(entity.vel, (!attacking && !casting) * comp.max_vel);
     }
 
     //! prevent overlap
     for (std::size_t comp_id = 0; comp_id < m_component_count; ++comp_id)
     {
         auto &[comp, entity_id] = m_components[comp_id];
-        Entity& entity = entities.at(entity_id);
+        Entity &entity = entities.at(entity_id);
+        if (comp.getStateBit<CombatState::PhasedMove>())
+        {
+            continue;
+        }
 
         GridId grid_id = gridIdAt(comp.pos);
 
@@ -465,7 +482,7 @@ void EnemySystem::postUpdate(float dt, EntityArray &entities)
             grid_id - ENEMY_GRID_SIZE + 1,
         };
 
-        float size = 0.04f / 2.f;
+        float size = entity.scale.x;
         for (GridId neighbour_id : neighbour_offsets)
         {
             const NeighbourGridEntry &entry = m_neighbour_grid[neighbour_id];
@@ -488,13 +505,14 @@ void EnemySystem::postUpdate(float dt, EntityArray &entities)
                 bool approaching = utils::dot(dv, dr) < 0.f;
                 if (overlap > 0.f && approaching)
                 {
-                    entity.vel -= norm * utils::dot(entity.vel, norm);
+                    //! constraint is modulated by overlap
+                    entity.vel -= norm * utils::dot(entity.vel, norm) * std::clamp(overlap / (0.5f * size), 0.0f, 1.f);
                 }
             }
         }
     }
-    
-    //! integrate 
+
+    //! integrate
     for (std::size_t comp_id = 0; comp_id < m_component_count; ++comp_id)
     {
         auto &[comp, entity_id] = m_components[comp_id];
@@ -516,6 +534,11 @@ void EnemySystem::postUpdate(float dt, EntityArray &entities)
 bool EnemySystem::contains(EntityId id) const
 {
     return m_entity_component_id.at(id) != NULL_ENTITY;
+}
+
+EnemyComponent &EnemySystem::get(EntityId id)
+{
+    return m_components_array.at(m_entity_component_id.at(id)).datum;
 }
 
 void EnemySystem::insert(EntityId id, EnemyComponent comp)

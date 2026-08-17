@@ -57,8 +57,7 @@ void ParentOffsetSystem::update(float dt, EntityArray &entities)
 
 void NavigationSystem::update(float dt, EntityArray &entities)
 {
-    initPathFindingWithSameTarget(entities.at(0).pos);
-
+    // initPathFindingWithSameTarget(entities.at(0).pos);
     auto comps = m_components;
     std::size_t comp_count = comps.size();
     for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)

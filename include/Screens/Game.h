@@ -81,6 +81,9 @@ public:
     void initializeAbilityBar();
     void initializePlayerUI();
 
+    void initializeEnemyTemplates();
+    void initializeEnemySuicide();
+
     void drawParticles();
 
     EntityId createShield(EntityId parent, float duration);
@@ -1141,8 +1144,8 @@ public:
 
     utils::ArrayList<StorageBuilding, int, 100> m_storages;
 
-    float m_boid_repulsion_radius = TILE_DIM;
-    float m_boid_repulsion_strength = 1.f;
+    float m_boid_repulsion_radius = TILE_DIM / 2.f;
+    float m_boid_repulsion_strength = 0.1f;
     float m_boid_align_radius = TILE_DIM;
     float m_boid_align_strength = 1.f;
     float m_boid_target_strength = 1.f;
@@ -1171,5 +1174,4 @@ public:
         Renderer *p_canvas = nullptr;
     };
     utils::ArrayList<ParticleEffectData, int, 300> m_particles;
-    
 };

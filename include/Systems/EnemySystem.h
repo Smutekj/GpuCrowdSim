@@ -45,6 +45,8 @@ enum class CombatState : uint8_t
     Chasing = 2,
     NeedsNextNavPoint = 3,
     Turning = 4,
+    Casting = 5,
+    PhasedMove= 6,
 };
 
 enum class EnemyType : uint8_t
@@ -89,17 +91,17 @@ struct AbilityInstance
     float cooldown_timer;
 };
 
+struct EnemyComponent;
 struct EnemyAI
 {
     std::function<void(EntityId)> on_death;
     std::function<void(EntityId)> on_low_hp;
-    std::function<void(EntityId, Target)> on_target_visible = [](auto, auto) {};
-    std::function<void(EntityId, Target)> on_target_invisible = [](auto, auto) {};
-    std::function<void(EntityId, Target)> on_target_appearance = [](auto, auto) {};
-    std::function<void(EntityId, Target)> on_target_disappearance = [](auto, auto) {};
+    std::function<void(EntityId, Target, EnemyComponent&)> on_target_visible = [](auto, auto, auto&) {};
+    std::function<void(EntityId, Target, EnemyComponent&)> on_target_invisible = [](auto, auto, auto&) {};
+    std::function<void(EntityId, Target, EnemyComponent&)> on_target_appearance = [](auto, auto, auto&) {};
+    std::function<void(EntityId, Target, EnemyComponent&)> on_target_disappearance = [](auto, auto, auto&) {};
 };
 
-struct EnemyComponent;
 struct EnemyTemplate
 {
     float boid_repulsion_strength = 1.f;
@@ -144,6 +146,7 @@ struct EnemyComponent
     Target target;
 
     float action_timer = 0.f;
+    float max_vel = TILE_DIM*4.f;
 
     float hp = 100;
 
@@ -179,6 +182,7 @@ public:
     void draw(Renderer &canvas, Assets &assets);
 
     bool contains(EntityId id) const;
+    EnemyComponent& get(EntityId);
     void insert(EntityId id, EnemyComponent comp);
     void erase(EntityId id);
 

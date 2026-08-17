@@ -92,7 +92,6 @@ struct RectComponent
     BlurredRect rect;
 };
 
-
 struct BoidComponent
 {
     inline static constexpr std::size_t COUNT = 1000;
@@ -114,7 +113,7 @@ struct TargetComponent
     float targetting_strength = 0.25f;
     float target_radius = 0.05f; //! how close do i want to reach the target (negative to always follow the target)
     bool target_reached = false;
-    std::function<void()> on_reaching_target = []() {};
+    std::function<void(EntityId)> on_reaching_target = [](EntityId) {};
 };
 
 struct AvoidMeteorsComponent
