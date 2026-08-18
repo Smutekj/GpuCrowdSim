@@ -21,12 +21,12 @@ void main() {
     vec2 uv_world = vec2(uv.x * v_resolution.x / 2.f, uv.y * v_resolution.y / 2.f);
     vec2 size_world = v_resolution / 2.f ;
     
-    float sdf = sdRoundedBox(uv_world, size_world, v_corner_radius * v_resolution.y);
-    float shape = 1.f - smoothstep(-v_outline_width, - v_outline_width * 0.5f, sdf);
+    float sdf = sdRoundedBox(uv_world, size_world, v_corner_radius * min(v_resolution.x, v_resolution.y));
+    float shape = 1.f - smoothstep(-v_outline_width, 0.f, sdf);
     float outline = smoothstep(-v_outline_width, - v_outline_width * 0.5f, sdf) - smoothstep(-v_outline_width * 0.5f, 0.0f, sdf);
     
     vec4 result = vec4(v_fill_color.rgb * v_fill_color.a * shape, v_fill_color.a * shape);
     result = mix(result, v_outline_color, outline);
     
-    FragColor = vec4(1,1,0,1);
+    FragColor = result;
 }

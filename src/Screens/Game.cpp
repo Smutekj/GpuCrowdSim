@@ -170,16 +170,16 @@ Game::Game(Renderer &window,
 
         particle.pos = pos + Vec2{TILE_DIM, 0.f};
         particle.acc = {0.01f, 0.02f};
-        particle.color1 = Color{1.2, 0, 0.6, 0.6};
+        particle.color1 = Color{1.2, 0, 0.6, 1.};
         particle.color2 = Color{1.1, 0.5, 0.1, 1.0};
-        particle.size = {TILE_DIM * 0.05f};
-        particle.vel = {-0.05f, 0.f};
+        particle.size = {TILE_DIM * 0.055f};
+        particle.vel = utils::randf(TILE_DIM, TILE_DIM * 5.f) * utils::angle2dir(utils::randf(0, 2.f* 3.141592f));
         particle.v1 = 0.4;
-        particle.v2 = 0.16;
+        particle.v2 = 0.01;
         particle.life_time = 1.f;
         return particle;
     };
-    emitter.spawn_period = 0.005f;
+    emitter.spawn_period = 0.0003f;
     m_particles_manager.insert(m_player_id, emitter);
 
     m_enemy_system.initialize(m_messenger, *this);

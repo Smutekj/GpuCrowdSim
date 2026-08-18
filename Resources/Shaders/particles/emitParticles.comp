@@ -39,7 +39,7 @@ void main() {
     ParticlesDefinition owner = owners[p_in.owner_id];
     
     uint new_part_id = atomicAdd(particles_max_count_out, 1);
-    particles_out[particles_max_count_out] = p_in;
+    particles_out[new_part_id] = p_in;
     
 }
 

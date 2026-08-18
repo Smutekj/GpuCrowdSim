@@ -239,11 +239,12 @@ void GPUParticlesManager::update(float dt, EntityArray &entities)
     // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(GPUParticleUpdateData) * m_gpu_data.maxCount(), m_gpu_data.data());
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, m_particles_in_ssbo);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 3, m_particles_out_ssbo);
+
     //! zero the particle counter
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_particles_out_ssbo);
     constexpr GLuint ZERO = 0u;
     glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(GLuint), &ZERO);
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 4, m_particles_emitted_ssbo);
+
     glCheckError();
 
     glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, m_indirect_dispatch_update_command_buffer);
@@ -266,6 +267,7 @@ void GPUParticlesManager::update(float dt, EntityArray &entities)
     glDispatchCompute(m_emitted_particles_count, 1, 1);
     glCheckError();
 
+    //! update command buffers
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, m_indirect_draw_command_buffer);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 6, m_indirect_dispatch_update_command_buffer);
     m_write_command_shader.use();
