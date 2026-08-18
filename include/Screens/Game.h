@@ -1175,4 +1175,7 @@ public:
         Renderer *p_canvas = nullptr;
     };
     utils::ArrayList<ParticleEffectData, int, 300> m_particles;
+    
+
+    GPUParticlesManager m_particles_manager;
 };

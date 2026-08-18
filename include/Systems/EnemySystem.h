@@ -32,7 +32,7 @@ struct CombatEventInstance
 
 enum class EnemyState : uint8_t
 {
-    Attacking,
+    Fighting,
     Chasing,
     Idle,
     Searching,
@@ -126,6 +126,7 @@ struct EnemyTemplate
 
     EnemyAI ai;
     std::vector<AbilityId> abilities;
+    
 };
 
 enum StatusEffect2

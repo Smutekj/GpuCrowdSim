@@ -80,7 +80,8 @@ Game::Game(Renderer &window,
                          m_world.getComponents<CollisionComponent>(),
                          m_world.getComponents<PhysicsComponent>()),
       m_mining_particles(100),
-      m_ui(m_window.getTarget())
+      m_ui(m_window.getTarget()),
+      m_particles_manager(m_assets)
 {
 
     SoundSystem::setMasterVolume(0.f);
@@ -161,6 +162,25 @@ Game::Game(Renderer &window,
     m_world.get(m_player_id).scale *= 0.5;
     m_player.scale *= 0.5;
     m_world.insertComponent(m_player_id, c_comp, h_comp, p_comp, comb_comp);
+
+    GPUParticleEmitter emitter;
+    emitter.emitter = [this](Vec2 pos, float time)
+    {
+        GPUParticle particle;
+
+        particle.pos = pos + Vec2{TILE_DIM, 0.f};
+        particle.acc = {0.01f, 0.02f};
+        particle.color1 = Color{1.2, 0, 0.6, 0.6};
+        particle.color2 = Color{1.1, 0.5, 0.1, 1.0};
+        particle.size = {TILE_DIM * 0.05f};
+        particle.vel = {-0.05f, 0.f};
+        particle.v1 = 0.4;
+        particle.v2 = 0.16;
+        particle.life_time = 1.f;
+        return particle;
+    };
+    emitter.spawn_period = 0.005f;
+    m_particles_manager.insert(m_player_id, emitter);
 
     m_enemy_system.initialize(m_messenger, *this);
     initializeEnemyTemplates();
@@ -498,14 +518,6 @@ void Game::handleEvent(const SDL_Event &event)
         {
             inserted.insert(m_world.insertEntity());
         }
-        if (key_sym == SDLK_o)
-        {
-            if (!inserted.empty())
-            {
-                m_world.erase(*inserted.begin());
-                inserted.erase(inserted.begin());
-            }
-        }
         if (key_sym == SDLK_b)
         {
             Inventory &player_inventory = g_inventories.at(m_player_inventory_id);
@@ -603,7 +615,7 @@ void Game::handleEvent(const SDL_Event &event)
             for (int i = 0; i < 1; ++i)
             {
                 GameObjectSpec spec;
-                spec.pos = mouse_pos + 1.f * utils::randomPosInBox(-Vec2{5 * TILE_DIM}, Vec2{5 * TILE_DIM});
+                spec.pos = mouse_pos + 0.f * utils::randomPosInBox(-Vec2{5 * TILE_DIM}, Vec2{5 * TILE_DIM});
                 spec.size = {0.04};
                 createEnemy(spec, EnemyType::Magi);
             }
@@ -742,6 +754,8 @@ void initBones(int count)
 
 void Game::update(float dt)
 {
+    m_particles_manager.update(dt, m_world.getEntities());
+
     m_enemy_system.m_boid_repulsion_strength = m_boid_repulsion_strength;
     m_enemy_system.m_boid_repulsion_radius = m_boid_repulsion_radius;
     m_enemy_system.m_boid_align_strength = m_boid_align_strength;
@@ -851,21 +865,6 @@ void Game::update(float dt)
         float angle = utils::angleBetween(mouse2player, m_player.orient);
         m_player.orient -= (m_player.orient - turn_responsivity_factor * mouse2player) * turn_speed_factor * dt;
         m_player.orient /= utils::norm(m_player.orient);
-    }
-
-    if (m_testing_raycast_speed)
-    {
-        float md = 0.f;
-        for (int i = 0; i < 20000; ++i)
-        {
-            RayCastResultTile cast = rayCastMap(g_map,
-                                                m_player.pos,
-                                                utils::angle2dir(utils::randf(0, 2.f * std::numbers::pi_v<float>)),
-                                                1);
-            md = std::max(cast.distance, md);
-        }
-        LOGI("distance: %f", md);
-        s_raycast_time = getDt(utils::timeNow(), tic);
     }
 
     m_camera.update(dt);
@@ -1130,6 +1129,7 @@ void Game::draw(Renderer &window)
     m_enemy_system.draw(m_layers.getCanvas("UnitTop"), m_assets);
     // drawPathfinder(m_player.pos, m_layers.getCanvas("UnitTop"), m_assets);
 
+    m_particles_manager.draw(m_layers.getCanvas("Bloom"), m_camera.getView(), m_assets);
     m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
     m_layers.drawInto(m_window);
 
@@ -2170,6 +2170,11 @@ void Game::initializeEnemyTemplates()
         comp.setStateBit<CombatState::Casting>(true);
         return NULL_ENTITY;
     };
+    magi.ai.on_target_disappearance = [&, this](EntityId attacker, Target target, EnemyComponent &comp)
+    {
+        comp.setStateBit<CombatState::Casting>(false);
+        return NULL_ENTITY;
+    };
     magi.abilities.push_back(AbilityId::Fireball);
     m_enemy_system.m_enemy_templates[(int)EnemyType::Magi] = magi;
 
@@ -2251,15 +2256,15 @@ void Game::initializeAbilities()
 
         bullet.pos = caster.pos;
         bullet.vel = dir * TILE_DIM * 10.f;
-        bullet.scale = TILE_DIM * 0.5f;
+        bullet.scale = TILE_DIM * 0.3f;
 
         RectComponent s_comp;
         s_comp.p_canvas = m_layers.getCanvasP("Bloom");
         s_comp.rect = BlurredRect{
             .fill_color = {1.5, 0.2, 0., 1.},
-            .outline_color = {2.0, 0.7, 0.1, 1.},
+            .outline_color = {6.0, 0.7, 0.1, 1.},
             .corner_radius = 0.5,
-            .outline_width = TILE_DIM * 0.1f,
+            .outline_width = TILE_DIM * 0.3f,
         };
         CollisionComponent c_comp;
         c_comp.resolver = ResolverType::EnemyProjectile;
@@ -2291,7 +2296,7 @@ void Game::initializeAbilities()
     ability_def.cast_time = 1.f;
     ability_def.area_radius = TILE_DIM * 3.f;
     ability_def.targeted = true;
-    ability_def.cooldown = 10.f;
+    ability_def.cooldown = 2.f;
     ability_def.on_use = cast_fireball;
     ability_def.range = TILE_DIM * 10.f;
 

@@ -66,7 +66,7 @@ void main()
 {
     const float base_radius = 0.60;
     const float smooth_factor = 0.05;
-    const float border_width = 0.05;
+    float border_width = v_outline_width;
     const float radius_pertrurbation = 0.20;
     const float perturbation_dist_factor = 3.5f;
     
@@ -91,7 +91,7 @@ void main()
     float left_eye_mid = 1.0 - smoothstep(-smooth_factor, smooth_factor, left_eye_mid_sdf);
     float right_eye_mid = 1.0 - smoothstep(-smooth_factor, smooth_factor, right_eye_mid_sdf);
     
-    vec3 color = mix(v_fill_color.rgb, vec3(1.0, 0.0, 0.8824), border);
+    vec3 color = mix(v_fill_color.rgb, v_outline_color.rgb, border);
     color = mix(color, vec3(0.2157, 0.0, 1.0), left_eye + right_eye);
     color = mix(color, vec3(0.8314, 1.0, 0.0), left_eye_mid + right_eye_mid);
     FragColor = vec4(color * shape, shape);

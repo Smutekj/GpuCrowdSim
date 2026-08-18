@@ -1,0 +1,45 @@
+#version 460
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+precision highp float;
+
+#include "particle.glsl"
+
+struct ParticlesDefinition {
+    vec2 force;
+    float slow_factor;
+};
+
+layout(std430, binding = 1)buffer ParticleOwners {
+    uint owner_count;
+    ParticlesDefinition owners[];
+};
+
+//! particles that survive into next frame
+layout(std430, binding = 3)buffer ParticlesOut {
+    uint particles_max_count_out;
+    Particle particles_out[];
+};
+
+//! particles that were emitted this frame
+layout(std430, binding = 4)buffer EmittedParticles {
+    // uint particles_emitted_count;
+    Particle particles_emitted[];
+};
+
+void main() {
+    uint part_id = gl_GlobalInvocationID.x;
+    // if (part_id >= particles_emitted_count)
+    // {
+    //     return;
+    // }
+    
+    Particle p_in = particles_emitted[part_id];
+    ParticlesDefinition owner = owners[p_in.owner_id];
+    
+    uint new_part_id = atomicAdd(particles_max_count_out, 1);
+    particles_out[particles_max_count_out] = p_in;
+    
+}
+

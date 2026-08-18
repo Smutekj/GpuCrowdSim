@@ -1,0 +1,59 @@
+#version 460
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1)in;
+
+precision highp float;
+
+#include "particle.glsl"
+
+//! owns particles and defines how they behave
+struct ParticlesDefinition {
+    uint max_count;
+    
+    Vec2 force;
+};
+
+layout(std430, binding = 5)buffer ParticleOwners {
+    
+    uint owner_count;
+    ParticleDefinition owners[]
+}
+
+struct ParticleIndex {
+    uint particle_id;
+    uint generation;
+};
+layout(std430, binding = 3)buffer ActiveIndsIn {
+    uint active_particles_count_in;
+    ParticleIndex active_inds_in[];
+}
+
+layout(std430, binding = 4)buffer ActiveIndsOut {
+    uint active_particles_count_out;
+    ParticleIndex active_inds_out[];
+}
+
+layout(std430, binding = 1)buffer Particles {
+    uint particles_max_count;
+    Particle particles[];
+};
+
+uniform mat4 u_view_projection;
+uniform int u_particle_count;
+uniform float u_dt;
+
+void main() {
+    uint id = gl_GlobalInvocationID.x;
+    
+    if (id >= u_particle_count) {
+        return;
+    }
+    
+    uint part_id = active_inds_in[id];
+    
+    Particle p_in = particles[part_id];
+    ParticleDefinition owner = owners[p_in.owner_id];
+    
+    particles[particles_max_count] = p_out;
+    particles_max_count_out = atomicAdd(particles_max_count_out, 1);
+}

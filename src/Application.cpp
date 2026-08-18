@@ -52,8 +52,8 @@ Application::Application(int width, int height)
     registerSerializers(); //! it needs to be run exactly once but i don't know where to put this :(
 
     m_screens[(int)ScreenId::Loading] = std::make_unique<LoadingScreen>(m_window_canvas,
-                                                                           m_assets,
-                                                                           m_messenger);
+                                                                        m_assets,
+                                                                        m_messenger);
 
     auto on_state_change = [this](const StateChangeEvent &event)
     {
@@ -94,8 +94,7 @@ Application::Application(int width, int height)
     };
     m_state_change_listener.subscribe(
         m_messenger,
-        on_state_change
-    );
+        on_state_change);
 }
 
 Application::~Application()
@@ -109,7 +108,7 @@ void Application::run()
     pushScreen(ScreenId::Loading);
 
     loadAssets();
-    
+
     m_screens[(int)ScreenId::Game] = std::make_unique<Game>(m_window_canvas,
                                                             m_bindings,
                                                             m_assets,
@@ -455,6 +454,19 @@ void Application::loadAssets()
     pipelines[(int)ShaderId::BlurredRect] = {
         {ShaderType::Vertex, std::filesystem::path{"blurredRect.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"blurredRect.frag"}},
+    };
+    pipelines[(int)ShaderId::UpdateParticles] = {
+        {ShaderType::Compute, std::filesystem::path{"particles/updateParticles.comp"}},
+    };
+    pipelines[(int)ShaderId::EmitParticles] = {
+        {ShaderType::Compute, std::filesystem::path{"particles/emitParticles.comp"}},
+    };
+    pipelines[(int)ShaderId::DrawParticles] = {
+        {ShaderType::Vertex, std::filesystem::path{"particles/drawParticles.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"particles/drawParticles.frag"}},
+    };
+    pipelines[(int)ShaderId::WriteCommandBuffersParticles] = {
+        {ShaderType::Compute, std::filesystem::path{"particles/writeCommandBuffers.comp"}},
     };
 
     std::filesystem::path absolute_path = {resources_dir + "Shaders/"};

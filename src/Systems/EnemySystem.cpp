@@ -138,7 +138,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
 
         if (target_is_visible && dist_to_target < TILE_DIM)
         {
-            comp.state = EnemyState::Attacking;
+            comp.state = EnemyState::Fighting;
         }
 
         if (!target_was_visible && target_is_visible)
@@ -157,7 +157,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
             enemy_template.ai.on_target_visible(entity_id, comp.target, comp);
             if (dist_to_target < enemy_template.attack_range)
             {
-                comp.state = EnemyState::Attacking;
+                comp.state = EnemyState::Fighting;
             }
             m_entity_nav_data.at(entity_id).needs_next = false;
             m_entity_nav_data.at(entity_id).next = target;
@@ -381,7 +381,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
     {
         auto &[comp, entity_id] = m_components[comp_id];
 
-        if (comp.state != EnemyState::Attacking)
+        if (comp.state != EnemyState::Fighting)
         {
             continue;
         }
@@ -407,6 +407,10 @@ void EnemySystem::update(float dt, EntityArray &entities)
                 p_ability->cooldown_timer = ability_def.cooldown;
                 comp.action_timer = 0.f;
             }
+            if (!target_in_range || !comp.getStateBit<CombatState::TargetVisible>())
+            {
+                comp.state = EnemyState::Chasing;
+            }
 
             entities.at(entity_id).acc = {0.f};
             continue;
@@ -429,7 +433,6 @@ void EnemySystem::update(float dt, EntityArray &entities)
     for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
     {
         auto &[comp, entity_id] = m_components[comp_id];
-
     }
 
     //! hp
@@ -575,8 +578,8 @@ void EnemySystem::insert(EntityId id, EnemyComponent comp)
         ability.owner = id;
         m_abilities.insert(id, ability);
     }
-    
-    if(m_abilities.contains(id))
+
+    if (m_abilities.contains(id))
     {
         get(id).selected_ability_index = 0;
     }
@@ -619,23 +622,61 @@ void EnemySystem::draw(Renderer &canvas, Assets &assets)
         //     canvas.drawCricleBatched(comp.pos, TILE_DIM / 4.f, Color{0.5, 0.5, 0., 0.5});
         // }
 
-        BlurredRect rect;
-        rect.pos = comp.pos;
-        rect.angle = utils::dir2angle(entity.orient);
-        rect.scale = entity.scale;
-        rect.fill_color = {0.25, 0.25, 0.25, 0.67};
-        rect.outline_color = {2, 1, 0.1, 0.7};
-
-        const EnemyTemplate &enemy_def = m_enemy_templates.at((int)comp.type);
-        if (comp.state == EnemyState::Attacking)
+        switch (comp.type)
         {
-            float x = comp.action_timer / enemy_def.attack_rate;
-            x = std::clamp(x, 0.f, 1.f);
+        case EnemyType::SuicideBlob:
+        {
+            BlurredRect rect;
+            rect.pos = comp.pos;
+            rect.angle = utils::dir2angle(entity.orient);
+            rect.scale = entity.scale;
+            rect.fill_color = {1.25, 0.25, 0.25, 0.67};
+            rect.outline_color = {0.7, 0.2, 1.1, 1.0};
+            rect.outline_width = 0.05;
 
-            Vec2 attack_offset = x < 0.5 ? (x) * (entity.orient * entity.scale.x / 2.f) : (1. - x) * entity.orient * entity.scale.x / 2.f;
-            rect.pos += attack_offset;
+            const EnemyTemplate &enemy_def = m_enemy_templates.at((int)comp.type);
+            if (comp.state == EnemyState::Fighting)
+            {
+                float x = comp.action_timer / enemy_def.attack_rate;
+                x = std::clamp(x, 0.f, 1.f);
+
+                Vec2 attack_offset = x < 0.5 ? (x) * (entity.orient * entity.scale.x / 2.f) : (1. - x) * entity.orient * entity.scale.x / 2.f;
+                rect.pos += attack_offset;
+            }
+
+            canvas.drawBatched(rect, {}, &assets.shaders.getShader(ShaderId::Blob));
         }
+        case EnemyType::Magi:
+        {
+            BlurredRect rect;
+            rect.pos = comp.pos;
+            rect.angle = utils::dir2angle(entity.orient);
+            rect.scale = entity.scale;
+            rect.fill_color = {0.25, 0.35, 0.85, 0.67};
+            rect.outline_color = {3, 1, 0.1, 0.7};
+            rect.outline_width = 0.10;
 
-        canvas.drawBatched(rect, {}, &assets.shaders.getShader(ShaderId::Blob));
+            const EnemyTemplate &enemy_def = m_enemy_templates.at((int)comp.type);
+            if (comp.state == EnemyState::Fighting && comp.getStateBit<CombatState::Casting>())
+            {
+                float x = comp.action_timer / enemy_def.attack_rate;
+                x = std::clamp(x, 0.f, 1.f);
+
+                Vec2 attack_offset = x < 0.5 ? (x) * (entity.orient * entity.scale.x / 2.f) : (1. - x) * entity.orient * entity.scale.x / 2.f;
+                rect.pos += attack_offset;
+            }
+
+            canvas.drawBatched(rect, {}, &assets.shaders.getShader(ShaderId::Blob));
+        }
+        case EnemyType::Shooter:
+        {
+            SpriteDrawable sprite = assets.atlases.getSpriteDrawable(spriteId("PlayerShip2"));
+            sprite.trans = comp.pos;
+            sprite.angle = utils::dir2angle(entity.orient);
+            sprite.scale = entity.scale;
+
+            canvas.drawBatched(sprite, assets.atlases.getTextures(spriteId("PlayerShip2")));
+        }
+        }
     }
 }

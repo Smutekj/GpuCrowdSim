@@ -92,6 +92,7 @@ struct RectComponent
     BlurredRect rect;
 };
 
+
 struct BoidComponent
 {
     inline static constexpr std::size_t COUNT = 1000;

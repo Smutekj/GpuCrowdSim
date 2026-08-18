@@ -1,9 +1,16 @@
 #include "SpriteSystem.h"
 
 #include "Renderer.h"
+#include "ViewMatrix.h"
 #include "DrawLayer.h"
+#include "IncludesGl.h"
 
 #include "Entity.h"
+#include "Assets.h"
+
+#ifndef DEBUG
+#define DEBUG 1
+#endif
 
 SpriteSystem::SpriteSystem(LayersHolder &layers)
     : m_layers(layers)
@@ -65,4 +72,246 @@ void RectSystem::postUpdate(float dt, EntityArray &entities)
 
 void RectSystem::update(float dt, EntityArray &entities)
 {
+}
+
+GPUParticlesManager::GPUParticlesManager(Assets &assets)
+    : m_update_shader(assets.shaders.getShader(ShaderId::UpdateParticles)),
+      m_emit_shader(assets.shaders.getShader(ShaderId::EmitParticles)),
+      m_write_command_shader(assets.shaders.getShader(ShaderId::WriteCommandBuffersParticles))
+{
+    initialize();
+}
+
+GPUParticlesManager::~GPUParticlesManager()
+{
+    glDeleteBuffers(1, &m_particles_in_ssbo);
+    glDeleteBuffers(1, &m_particles_out_ssbo);
+    glDeleteBuffers(1, &m_particles_emitted_ssbo);
+    glDeleteBuffers(1, &m_owners_ssbo);
+    glDeleteBuffers(1, &m_indirect_draw_command_buffer);
+    glDeleteBuffers(1, &m_indirect_dispatch_update_command_buffer);
+    glDeleteBuffers(1, &m_particles_vbo);
+    glDeleteVertexArrays(1, &m_particles_vao);
+}
+
+void GPUParticlesManager::initialize()
+{
+    //! initialize particles VAOs/VBOs
+    glCreateBuffers(1, &m_particles_vbo);
+    glCreateVertexArrays(1, &m_particles_vao);
+    static constexpr float VERTEX_RECT[6 * 4] = {
+        -1, -1, 0, 0,
+        -1, +1, 0, 1,
+        +1, -1, 1, 0,
+        +1, +1, 1, 1,
+        +1, -1, 1, 0,
+        -1, +1, 0, 1};
+
+    VAOId layout;
+    layout.vertex_attirbutes = {
+        makeAttribute(utils::Vector2f{}),
+        makeAttribute(utils::Vector2f{})};
+    layout.vertex_size = 2 * 4 + 2 * 4; //! 2 floats for pos, 2 float for tex
+
+    glBindVertexArray(m_particles_vao);
+    glBindBuffer(GL_ARRAY_BUFFER, m_particles_vbo);
+    glBufferData(GL_ARRAY_BUFFER,
+                 sizeof(VERTEX_RECT),
+                 VERTEX_RECT,
+                 GL_STATIC_DRAW);
+    std::size_t offset = 0;
+    std::size_t attrib_id = 0;
+    for (auto attrib : layout.vertex_attirbutes)
+    {
+        glEnableVertexAttribArray(attrib_id);
+
+        glVertexAttribPointer(attrib_id,
+                              attrib.count,
+                              attrib.type_id,
+                              attrib.is_normalized,
+                              layout.vertex_size, (void *)(offset));
+        glCheckError();
+
+        glVertexAttribDivisor(attrib_id, 0);
+        attrib_id++;
+        offset += attrib.size;
+    }
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindVertexArray(0);
+
+    layout.max_instance_count = 30000;
+
+    layout.max_vertex_buffer_count = 6; //! vertices are just a square
+    layout.instance_size = sizeof(SpriteDrawable);
+    layout.depth_offset = offsetof(SpriteDrawable, depth);
+
+    layout.vertex_attirbutes = SpriteVertexLayout::getVertexAttributes();
+    layout.vertex_size = SpriteVertexLayout::size;
+
+    glCreateBuffers(1, &m_owners_ssbo);
+    glCreateBuffers(1, &m_particles_in_ssbo);
+    glCreateBuffers(1, &m_particles_out_ssbo);
+    glCreateBuffers(1, &m_particles_emitted_ssbo);
+    glCreateBuffers(1, &m_indirect_draw_command_buffer);
+    glCreateBuffers(1, &m_indirect_dispatch_update_command_buffer);
+
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_owners_ssbo);
+    glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(m_gpu_data.at(0)) * 1000, nullptr, GL_STREAM_DRAW);
+
+    constexpr GLuint ZERO = 0u;
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_particles_in_ssbo);
+    glBufferData(GL_SHADER_STORAGE_BUFFER, 4u + sizeof(GPUParticle) * PARTICLES_MAX_COUNT, nullptr, GL_STATIC_DRAW);
+    glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(GLuint), &ZERO);
+
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_particles_out_ssbo);
+    glBufferData(GL_SHADER_STORAGE_BUFFER, 4u + sizeof(GPUParticle) * PARTICLES_MAX_COUNT, nullptr, GL_STATIC_DRAW);
+    glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(GLuint), &ZERO);
+
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_particles_emitted_ssbo);
+    glBufferData(GL_SHADER_STORAGE_BUFFER, 4u + sizeof(GPUParticle) * PARTICLES_EMITTED_PER_FRAME_MAX_COUNT, nullptr, GL_STREAM_DRAW);
+    glCheckError();
+
+    struct
+    {
+        GLuint count;
+        GLuint instanceCount;
+        GLuint first;
+        GLuint baseInstance;
+    } draw_arrays_indirect_command;
+    draw_arrays_indirect_command.count = 6;
+    draw_arrays_indirect_command.instanceCount = 0;
+    draw_arrays_indirect_command.first = 0;
+    draw_arrays_indirect_command.baseInstance = 0;
+    glBindBuffer(GL_DRAW_INDIRECT_BUFFER, m_indirect_draw_command_buffer);
+    glBufferData(GL_DRAW_INDIRECT_BUFFER, sizeof(draw_arrays_indirect_command), (const void *)&draw_arrays_indirect_command, GL_STATIC_DRAW);
+    glCheckError();
+
+    struct
+    {
+        GLuint x;
+        GLuint y;
+        GLuint z;
+    } update_dispatch_command_buffer;
+    update_dispatch_command_buffer.x = 0;
+    update_dispatch_command_buffer.y = 0;
+    update_dispatch_command_buffer.z = 0;
+    glBindBuffer(GL_DRAW_INDIRECT_BUFFER, m_indirect_dispatch_update_command_buffer);
+    glBufferData(GL_DRAW_INDIRECT_BUFFER, sizeof(update_dispatch_command_buffer), (const void *)&update_dispatch_command_buffer, GL_STATIC_DRAW);
+    glCheckError();
+}
+
+void GPUParticlesManager::update(float dt, EntityArray &entities)
+{
+    m_emitted_particles_count = 0;
+
+    auto emitters = m_emitters.getSpan();
+    std::size_t emitter_count = m_emitters.size();
+
+    for (std::size_t id = 0; id < emitter_count; ++id)
+    {
+        auto &[emitter, entity_id] = emitters[id];
+        const Entity &entity = entities.at(entity_id);
+
+        uint32_t spawned_particles = std::floor((emitter.timer + dt) / emitter.spawn_period) -
+                                     std::floor(emitter.timer / emitter.spawn_period);
+
+        emitter.timer += dt;
+        if (!emitter.periodic)
+        {
+            assert(emitter.max_spawn_count <= emitter.spawn_count);
+            spawned_particles = std::min(spawned_particles, emitter.max_spawn_count - emitter.spawn_count);
+        }
+        emitter.timer -= (emitter.periodic) * (std::floor(emitter.timer / emitter.spawn_period) * emitter.spawn_period);
+
+        emitter.spawn_count += spawned_particles;
+
+        for (std::size_t part_id = 0; part_id < spawned_particles; part_id++)
+        {
+            m_new_particles_buffer[m_emitted_particles_count] = emitter.emitter(entity.pos, emitter.timer);
+            m_emitted_particles_count++;
+        }
+    }
+
+    constexpr int LOCAL_SIZE = 1;
+
+    //! update particles
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, m_owners_ssbo);
+    // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(GPUParticleUpdateData) * m_gpu_data.maxCount(), m_gpu_data.data());
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, m_particles_in_ssbo);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 3, m_particles_out_ssbo);
+    //! zero the particle counter
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_particles_out_ssbo);
+    constexpr GLuint ZERO = 0u;
+    glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(GLuint), &ZERO);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 4, m_particles_emitted_ssbo);
+    glCheckError();
+
+    glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, m_indirect_dispatch_update_command_buffer);
+    glCheckError();
+    m_update_shader.setUniform("u_dt", dt);
+    m_update_shader.use();
+    glDispatchComputeIndirect((GLintptr) nullptr);
+    glCheckError();
+
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+    glCheckError();
+
+    //! emit particles
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 4, m_particles_emitted_ssbo);
+    // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(m_emitted_particles_count), &m_emitted_particles_count);
+    glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(m_new_particles_buffer[0]) * m_emitted_particles_count, m_new_particles_buffer.data());
+
+    m_emit_shader.use();
+    uint32_t emit_groups = (m_emitted_particles_count + LOCAL_SIZE - 1) / LOCAL_SIZE;
+    glDispatchCompute(m_emitted_particles_count, 1, 1);
+    glCheckError();
+
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, m_indirect_draw_command_buffer);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 6, m_indirect_dispatch_update_command_buffer);
+    m_write_command_shader.use();
+    glDispatchCompute(1, 1, 1);
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_COMMAND_BARRIER_BIT);
+    glCheckError();
+
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, 0);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, 0);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 3, 0);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 4, 0);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, 0);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 6, 0);
+    glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, 0);
+}
+
+void GPUParticlesManager::draw(Renderer &canvas, View view, Assets &assets)
+{
+
+    canvas.getTarget().bind();
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 3, m_particles_out_ssbo);
+    glBindBuffer(GL_DRAW_INDIRECT_BUFFER, m_indirect_draw_command_buffer);
+    glCheckError();
+
+    ShaderProgram &shader = assets.shaders.getShader(ShaderId::DrawParticles);
+    glm::mat4 view_mat = getMatrix(view);
+    shader.setUniform("u_view_projection", view_mat);
+    shader.use();
+    glCheckError();
+
+    //! bind vao
+    glBindVertexArray(m_particles_vao);
+
+    glDrawArraysIndirect(GL_TRIANGLES, (void *)nullptr);
+    glCheckError();
+
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 3, 0);
+    glBindBuffer(GL_DRAW_INDIRECT_BUFFER, 0);
+    glBindVertexArray(0);
+    glCheckError();
+
+    std::swap(m_particles_in_ssbo, m_particles_out_ssbo);
+}
+
+void GPUParticlesManager::insert(EntityId owner, GPUParticleEmitter particles)
+{
+    m_emitters.insert(particles, owner);
+    m_gpu_data.insert({});
 }
