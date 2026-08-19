@@ -34,5 +34,6 @@ void main() {
     vec4 result = vec4(v_fill_color.rgb * shape, v_fill_color.a * shape);
     result = mix(result, v_outline_color, outline);
     
-    FragColor = v_fill_color * color; //vec4(shape*v_fill_color.rgb * v_fill_color.a, v_fill_color.a*shape);
+    float alpha = color.a * v_fill_color.a;
+    FragColor = vec4(v_fill_color.rgb * color.rgb * alpha, alpha); //vec4(shape*v_fill_color.rgb * v_fill_color.a, v_fill_color.a*shape);
 }

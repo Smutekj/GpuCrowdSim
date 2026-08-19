@@ -188,21 +188,22 @@ Game::Game(Renderer &window,
         GPUParticle particle;
         const Entity &entity = m_world.get(owner_id);
 
-        particle.pos = pos + entity.orient * entity.scale.x / 2.f;
+        particle.pos = pos + entity.orient * 3.*entity.scale.x ;
         particle.acc = {0.f};
         particle.color1 = Color{1.0f, 0.1f, 0.5f, 1.0f};
         particle.color2 = Color{1.0f, 0.3f, 0.1f, 0.0f};
-        particle.size = {TILE_DIM * 0.17f};
+        particle.size = {TILE_DIM};
         particle.vel = utils::randf(2 * TILE_DIM, TILE_DIM * 4.f) * utils::rotate(entity.orient, utils::randf(-3.14f / 2.f, 3.14f / 2.f));
         particle.v1 = 0.5;
         particle.v2 = particle.size.x * 0.1f;
-        particle.life_time = 0.6f;
+        particle.life_time = 1.0f;
         return particle;
     };
     GPUParticleUpdateData gpu_data;
-    gpu_data.sprite_id = m_assets.atlases.getSpriteAtlasIndex(spriteId("dirt_01")); 
-    emitter.spawn_period = 0.01f;
+    gpu_data.sprite_id = m_assets.atlases.getSpriteAtlasIndex(spriteId("twirl_01")); 
+    emitter.spawn_period = 1.00f;
     m_particles_manager.insert(m_player_id, emitter, gpu_data);
+    
 
     m_enemy_system.initialize(m_messenger, *this);
     initializeEnemyTemplates();

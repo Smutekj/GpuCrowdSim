@@ -485,6 +485,7 @@ void ShadersScreen::makeUI()
         particle_params_value_changed |= drawUI(m_emitter_params);
         if (particle_params_value_changed)
         {
+            selected_emitter.timer = 0.;
             selected_emitter.emitter = getEmitter();
         }
     };
