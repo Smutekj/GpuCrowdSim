@@ -1178,4 +1178,5 @@ public:
     
 
     GPUParticlesManager m_particles_manager;
+    GPUParticlesManager m_shiny_particles_manager;
 };

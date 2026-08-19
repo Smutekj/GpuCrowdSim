@@ -81,7 +81,8 @@ Game::Game(Renderer &window,
                          m_world.getComponents<PhysicsComponent>()),
       m_mining_particles(100),
       m_ui(m_window.getTarget()),
-      m_particles_manager(m_assets)
+      m_particles_manager(m_assets),
+      m_shiny_particles_manager(m_assets)
 {
 
     SoundSystem::setMasterVolume(0.f);
@@ -164,23 +165,44 @@ Game::Game(Renderer &window,
     m_world.insertComponent(m_player_id, c_comp, h_comp, p_comp, comb_comp);
 
     GPUParticleEmitter emitter;
-    emitter.emitter = [this](Vec2 pos, float time)
+    emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
     {
         GPUParticle particle;
+        const Entity &entity = m_world.get(owner_id);
 
-        particle.pos = pos + Vec2{TILE_DIM, 0.f};
-        particle.acc = {0.01f, 0.02f};
-        particle.color1 = Color{1.2, 0, 0.6, 1.};
-        particle.color2 = Color{1.1, 0.5, 0.1, 1.0};
-        particle.size = {TILE_DIM * 0.055f};
-        particle.vel = utils::randf(TILE_DIM, TILE_DIM * 5.f) * utils::angle2dir(utils::randf(0, 2.f* 3.141592f));
-        particle.v1 = 0.4;
-        particle.v2 = 0.01;
-        particle.life_time = 1.f;
+        particle.pos = pos + entity.orient * entity.scale.x / 2.f;
+        particle.acc = {0.f};
+        particle.color1 = Color{2.2f, 0.1f, 0.1f, 1.0f};
+        particle.color2 = Color{2.5f, 1.5f, 0.1f, 1.0f};
+        particle.size = {TILE_DIM * 0.07f};
+        particle.vel = utils::randf(TILE_DIM, TILE_DIM * 2.f) * utils::rotate(entity.orient, utils::randf(-3.14f / 2.f, 3.14f / 2.f));
+        particle.v1 = 0.5;
+        particle.v2 = 0.003;
+        particle.life_time = 0.6f;
         return particle;
     };
-    emitter.spawn_period = 0.0003f;
-    m_particles_manager.insert(m_player_id, emitter);
+    emitter.spawn_period = 0.01f;
+    // m_shiny_particles_manager.insert(m_player_id, emitter);
+    emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
+    {
+        GPUParticle particle;
+        const Entity &entity = m_world.get(owner_id);
+
+        particle.pos = pos + entity.orient * entity.scale.x / 2.f;
+        particle.acc = {0.f};
+        particle.color1 = Color{1.0f, 0.1f, 0.5f, 1.0f};
+        particle.color2 = Color{1.0f, 0.3f, 0.1f, 0.0f};
+        particle.size = {TILE_DIM * 0.17f};
+        particle.vel = utils::randf(2 * TILE_DIM, TILE_DIM * 4.f) * utils::rotate(entity.orient, utils::randf(-3.14f / 2.f, 3.14f / 2.f));
+        particle.v1 = 0.5;
+        particle.v2 = particle.size.x * 0.1f;
+        particle.life_time = 0.6f;
+        return particle;
+    };
+    GPUParticleUpdateData gpu_data;
+    gpu_data.sprite_id = m_assets.atlases.getSpriteAtlasIndex(spriteId("dirt_01")); 
+    emitter.spawn_period = 0.01f;
+    m_particles_manager.insert(m_player_id, emitter, gpu_data);
 
     m_enemy_system.initialize(m_messenger, *this);
     initializeEnemyTemplates();
@@ -196,17 +218,17 @@ void Game::initializeLayers()
 
     m_layers = {};
 
-    TextureOptions bloom_options;
-    bloom_options.wrap_x = TexWrapParam::ClampEdge;
-    bloom_options.wrap_y = TexWrapParam::ClampEdge;
-    bloom_options.internal_format = TextureFormat::RGBA16F;
-    bloom_options.format = TextureFormat::RGBA;
+    TextureOptions bloom_tex_options;
+    bloom_tex_options.wrap_x = TexWrapParam::ClampEdge;
+    bloom_tex_options.wrap_y = TexWrapParam::ClampEdge;
+    bloom_tex_options.internal_format = TextureFormat::RGBA16F;
+    bloom_tex_options.format = TextureFormat::RGBA;
     // bloom_options.internal_format = TextureFormat::R11G11B10F;
     // bloom_options.format = TextureFormat::RGB;
-    bloom_options.data_type = TextureDataTypes::HalfFloat;
-    bloom_options.mag_param = TexMappingParam::Linear;
-    bloom_options.min_param = TexMappingParam::Linear;
-    bloom_options.mipmap_levels = 0;
+    bloom_tex_options.data_type = TextureDataTypes::HalfFloat;
+    bloom_tex_options.mag_param = TexMappingParam::Linear;
+    bloom_tex_options.min_param = TexMappingParam::Linear;
+    bloom_tex_options.mipmap_levels = 0;
 
     TextureOptions text_options;
     text_options.data_type = TextureDataTypes::UByte;
@@ -231,7 +253,7 @@ void Game::initializeLayers()
 
     LOGD("width: %d : height: %d", width, height);
 
-    auto &bloom_layer = m_layers.addLayer("Bloom", 7, bloom_options, width, height);
+    auto &bloom_layer = m_layers.addLayer("Bloom", 7, bloom_tex_options, width, height);
     bloom_layer.m_canvas.m_blend_factors = {BlendFactor::One, BlendFactor::One, BlendFactor::One,
                                             BlendFactor::OneMinusSrcAlpha};
     bloom_layer.m_canvas.setShadersPath(shaders_directory);
@@ -241,7 +263,7 @@ void Game::initializeLayers()
     bloom_layer.m_canvas.addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
     if (g_game_settings.bloom_on)
     {
-        bloom_layer.addEffect(std::make_unique<BloomPhysical>(width, height, 3, bloom_options));
+        bloom_layer.addEffect(std::make_unique<BloomPhysical>(width, height, bloom_tex_options));
     }
 
     auto &unittop_layer = m_layers.addLayer("UnitTop", 9, text_options, width, height);
@@ -263,7 +285,7 @@ void Game::initializeLayers()
     m_layers.getLayer("UnitTop")->setBackground({0.f, 0.f, 0.f, 0.f});
 
     m_water_buffer = std::make_unique<FrameBuffer>(
-        width, height, bloom_options);
+        width, height, bloom_tex_options);
     m_water_canvas = std::make_unique<Renderer>(*m_water_buffer);
     m_water_canvas->addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
     m_water_canvas->addShader("waterEffect", "blurredRect.vert", "water/waterEffect.frag");
@@ -755,6 +777,7 @@ void initBones(int count)
 void Game::update(float dt)
 {
     m_particles_manager.update(dt, m_world.getEntities());
+    m_shiny_particles_manager.update(dt, m_world.getEntities());
 
     m_enemy_system.m_boid_repulsion_strength = m_boid_repulsion_strength;
     m_enemy_system.m_boid_repulsion_radius = m_boid_repulsion_radius;
@@ -1126,12 +1149,14 @@ void Game::draw(Renderer &window)
     m_layers.getCanvas("UnitTop").drawBatched(health_bar, {}, nullptr);
 
     // std::get<NavigationSystem>(m_systems).draw(m_layers.getCanvas("UnitTop"), m_world.getEntities());
+    // m_particles_manager.draw(m_layers.getCanvas("Bloom"), m_camera.getView(), m_assets);
     m_enemy_system.draw(m_layers.getCanvas("UnitTop"), m_assets);
     // drawPathfinder(m_player.pos, m_layers.getCanvas("UnitTop"), m_assets);
 
-    m_particles_manager.draw(m_layers.getCanvas("Bloom"), m_camera.getView(), m_assets);
+    // m_shiny_particles_manager.draw(m_layers.getCanvas("Bloom"), m_camera.getView(), m_assets);
     m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
     m_layers.drawInto(m_window);
+    m_particles_manager.draw(m_window, m_camera.getView(), m_assets);
 
     if (m_simulate_water)
     {
@@ -1321,7 +1346,7 @@ void Game::activate()
         bloom_options.mag_param = TexMappingParam::Linear;
         bloom_options.min_param = TexMappingParam::Linear;
         bloom_options.mipmap_levels = 0;
-        bloom_layer.addEffect(std::make_unique<BloomPhysical>(width, height, 3, bloom_options));
+        bloom_layer.addEffect(std::make_unique<BloomPhysical>(width, height, bloom_options));
     }
     else if (!g_game_settings.bloom_on)
     {

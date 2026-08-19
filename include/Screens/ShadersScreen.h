@@ -12,6 +12,33 @@
 #include "Assets.h"
 #include "Sprites.h"
 #include "BlurredRect.h"
+#include "SpriteSystem.h"
+#include "GameWorld.h"
+
+struct EmitterParameters
+{
+    float offset_min = 0.f;
+    float offset_max = 1.f;
+    float angle_min = 0;
+    float angle_max = 2.f * std::numbers::pi_v<float>;
+    Color start_color1 = {1, 1, 1, 1};
+    Color start_color2 = {0, 0, 0, 0};
+
+    float v1;
+    float v2;
+
+    Vec2 start_vel = {0, 0};
+    float start_vel_min = 0.f;
+    float start_vel_max = 1.f;
+    float start_vel_angle_min = 0.f;
+    float start_vel_angle_max = 2.f * std::numbers::pi_v<float>;
+
+    Vec2 particle_scale_min = {0.f, 0.f};
+    Vec2 particle_scale_max = {10.f, 10.f};
+
+    float life_time = 1.f;
+    float life_time_spread = 0.f;
+};
 
 class ShadersScreen : public Screen
 {
@@ -36,6 +63,8 @@ private:
     void handleKeyUpEvent(const SDL_KeyboardEvent &key);
     
     void resizeInstance(Vec2 win_size);
+    
+    std::function<GPUParticle(Vec2 pos, EntityId owner_id, float time)> getEmitter();
 
 private:
     PostOffice &m_messenger;
@@ -56,4 +85,18 @@ private:
     bool m_animation_running = true;
     bool m_left_button_held = false;
     ShaderId m_selected_shader = ShaderId::Count;
+    
+    EntityId m_max_entity_count = 0;
+    std::vector<EntityId> m_entity_freelist;
+    std::unordered_map<EntityId, std::string>  m_entities;
+    
+    GameWorld m_world;
+    
+    EmitterParameters m_emitter_params;
+    
+    
+    std::string m_new_entity_name;
+    EntityId m_selected_entity_id = NULL_ENTITY;
+    GPUParticlesManager m_gpu_particles;
 };
+

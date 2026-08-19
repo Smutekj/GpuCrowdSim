@@ -92,7 +92,6 @@ EntityId GameWorld::takeFromFreelist()
     return new_id;
 }
 
-std::unordered_set<EntityId> ids;
 
 EntityId GameWorld::insertEntity(EntityId parent_id)
 {

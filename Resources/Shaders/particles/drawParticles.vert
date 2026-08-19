@@ -1,11 +1,18 @@
 #version 460
-
 precision highp float;
-
-#include "particle.glsl"
 
 layout(location = 0)in vec2 a_position;
 layout(location = 1)in vec2 a_tex_pos;
+
+#include "particle.glsl"
+
+layout(std140, binding = 7)uniform TileRects {
+    vec4 sprite_atlas[100];
+};
+
+layout(std430, binding = 1)buffer ParticleOwners {
+    ParticlesDefinition definitions[];
+};
 
 //! particles that survive into next frame
 layout(std430, binding = 3)buffer ParticlesOut {
@@ -14,7 +21,8 @@ layout(std430, binding = 3)buffer ParticlesOut {
 };
 
 out vec2 v_resolution;
-out highp vec2 v_tex_coord;
+out vec2 v_tex_coord;
+out vec2 v_uv;
 out vec4 v_fill_color;
 out vec4 v_outline_color;
 out float v_corner_radius;
@@ -33,7 +41,13 @@ void main()
     gl_Position = u_view_projection * vec4(transformed_pos + p.pos, 0.0, 1.0);
     
     v_resolution = p.scale * 2.0;
-    v_tex_coord = a_tex_pos;
+    v_uv = a_tex_pos;
+    
+    ParticlesDefinition definition = definitions[p.owner_id];
+    vec4 tex_rect = sprite_atlas[definition.sprite_id];
+    vec2 tex_rect_pos = tex_rect.xy;
+    vec2 tex_rect_size = tex_rect.zw;
+    v_tex_coord = vec2(tex_rect_pos.x + tex_rect_size.x * a_position.x, tex_rect_pos.y - tex_rect_size.y * (1.0 - a_position.y));
     
     v_fill_color = p.color1;
     v_outline_color = p.color2;

@@ -43,7 +43,7 @@ namespace render
         bloom_options.data_type = TextureDataTypes::HalfFloat;
         bloom_options.mag_param = TexMappingParam::Linear;
         bloom_options.min_param = TexMappingParam::Linear;
-        s_bloom_effect = std::make_unique<BloomPhysical>(width, height, 3, bloom_options);
+        s_bloom_effect = std::make_unique<BloomPhysical>(width, height, bloom_options);
         initTileMap(assets);
 
         std::filesystem::path vert_sim_light_path = std::string{RESOURCES_DIR} + "Shaders/map/lightSim.vert";

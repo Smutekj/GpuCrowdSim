@@ -124,4 +124,6 @@ private:
     std::deque<EntityId> m_to_erase;
 
     PostOffice &m_messenger;
+
+    std::unordered_set<EntityId> ids; //! for debugging?
 };

@@ -174,8 +174,6 @@ void Application::iterate()
 
     SDL_GL_SwapWindow(m_window.getHandle());
 
-    //! perform polled stack actions
-
     //! measure time
     m_dt = std::min((float)dt_frame / 1000.f, 0.06f);
     Shader::m_time += m_dt;

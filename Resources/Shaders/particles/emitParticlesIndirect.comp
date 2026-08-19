@@ -15,7 +15,6 @@ struct ParticlesDefinition {
 
 layout(std430, binding = 5)buffer ParticleOwners {
     
-    uint owner_count;
     ParticleDefinition owners[]
 }
 

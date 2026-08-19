@@ -2,8 +2,11 @@
 
 precision highp float;
 
+uniform sampler2D u_sprite_atlas;
+
 in vec2 v_resolution;
-in highp vec2 v_tex_coord;
+in vec2 v_tex_coord;
+in vec2 v_uv;
 in vec4 v_fill_color;
 in vec4 v_outline_color;
 in float v_corner_radius;
@@ -17,7 +20,10 @@ float sdRoundedBox(vec2 p, vec2 size, float radius) {
 out vec4 FragColor;
 
 void main() {
-    vec2 uv = vec2((v_tex_coord.x * 2.f - 1.f), (v_tex_coord.y * 2.f - 1.f));
+    
+    vec4 color = texture(u_sprite_atlas, v_tex_coord);
+    
+    vec2 uv = vec2((v_uv.x * 2.f - 1.f), (v_uv.y * 2.f - 1.f));
     vec2 uv_world = vec2(uv.x * v_resolution.x / 2.f, uv.y * v_resolution.y / 2.f);
     vec2 size_world = v_resolution / 2.f ;
     
@@ -25,8 +31,8 @@ void main() {
     float shape = 1.f - smoothstep(-v_outline_width, 0.f, sdf);
     float outline = smoothstep(-v_outline_width, - v_outline_width * 0.5f, sdf) - smoothstep(-v_outline_width * 0.5f, 0.0f, sdf);
     
-    vec4 result = vec4(v_fill_color.rgb * v_fill_color.a * shape, v_fill_color.a * shape);
+    vec4 result = vec4(v_fill_color.rgb * shape, v_fill_color.a * shape);
     result = mix(result, v_outline_color, outline);
     
-    FragColor = result;
+    FragColor = v_fill_color * color; //vec4(shape*v_fill_color.rgb * v_fill_color.a, v_fill_color.a*shape);
 }

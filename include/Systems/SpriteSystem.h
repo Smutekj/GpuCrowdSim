@@ -11,6 +11,7 @@
 class LayersHolder;
 class Assets;
 
+
 class SpriteSystem : public SystemI<SpriteSystem, SpriteComponent>
 {
 public:
@@ -81,6 +82,7 @@ private:
     Components<Particles2<BlurredRect>, 1000> m_rect_particles;
 };
 
+using GPUDataId = uint32_t;
 struct GPUParticle
 {
     alignas(8) Vec2 pos;
@@ -104,7 +106,7 @@ struct GPUParticle
 
 struct GPUParticleEmitter
 {
-    std::function<GPUParticle(Vec2, float)> emitter;
+    std::function<GPUParticle(Vec2, EntityId, float)> emitter;
     double timer = 0.;
     float spawn_period = 0.06f;
     uint32_t spawn_count = 0;
@@ -112,16 +114,19 @@ struct GPUParticleEmitter
     bool periodic = true;
     bool active = true;
 };
-
 struct GPUParticleUpdateData
 {
-    Vec2 force = {0.f, 0.f};
+    alignas(16) Color target_color1;
+    alignas(16) Color target_color2;
+    alignas(8) Vec2 force = {0.f, 0.f};
+    alignas(8) Vec2 size_change_speed = {0.f};
     float slow_factor = 0.f;
-    //! some other stuff
+    float alpha_change_speed1;
+    float alpha_change_speed2;
+    uint sprite_id;
 };
 
-#include "Shader.h"
-
+class Shader;
 class GPUParticlesManager
 {
     static inline constexpr uint PARTICLES_MAX_COUNT = 100000;
@@ -131,24 +136,36 @@ public:
     explicit GPUParticlesManager(Assets &assets);
     ~GPUParticlesManager();
 
-    void initialize();
+    void initialize(Assets &assets);
 
-    void insert(EntityId owner, GPUParticleEmitter particles);
+    void insert(EntityId owner_id, GPUParticleEmitter particles, GPUParticleUpdateData gpu_data);
+    bool erase(EntityId owner_id);
     void update(float dt, EntityArray &entities);
     void draw(Renderer &canvas, View view, Assets &assets);
+
+    GPUParticleEmitter* getEmitterP(EntityId owner_id);
+    GPUParticleEmitter& getEmitter(EntityId owner_id);
+    
+    GPUParticleUpdateData* getGPUParticlesDataP(EntityId owner_id);
+    void setParticlesData(EntityId owner_id, GPUParticleUpdateData new_particles_data);
 
 private:
     uint32_t m_emitted_particles_count = 0;
     alignas(8) std::array<GPUParticle, PARTICLES_EMITTED_PER_FRAME_MAX_COUNT> m_new_particles_buffer;
 
-    Components<GPUParticleEmitter, 1000> m_emitters;
-    utils::ArrayList<GPUParticleUpdateData, EntityId, 1000> m_gpu_data; //!< this data is sent to GPU
-                                                                        //
+    Components<GPUParticleEmitter, 1000> m_emitters;                //! emitters are owned by the CPU
+    
+    GPUDataId m_max_gpu_data_count = 0;
+    std::unordered_map<EntityId, GPUDataId> m_entity_gpu_data_ids;
+    std::vector<GPUDataId>  m_free_gpu_data_ids;
+    alignas(16) std::array<GPUParticleUpdateData, 1000> m_gpu_data; //!< this data is sent to GPU, it is owned by the entity contains data to update and draw particles
 
+    //! shaders
     ShaderProgram &m_update_shader;
     ShaderProgram &m_emit_shader;
     ShaderProgram &m_write_command_shader;
 
+    //! opengl buffer handles
     GLuint m_owners_ssbo;                             //! binding 1
     GLuint m_particles_in_ssbo;                       //! binding 2
     GLuint m_particles_out_ssbo;                      //! binding 3
@@ -158,4 +175,6 @@ private:
 
     GLuint m_particles_vao;
     GLuint m_particles_vbo;
+    
+    TextureArray m_textures = {};
 };

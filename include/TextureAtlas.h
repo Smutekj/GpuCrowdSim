@@ -12,12 +12,13 @@
 
 struct SpriteEntry
 {
-    std::size_t tex_id;
+    uint32_t tex_id;
+    uint32_t atlas_id;
     Rectf tex_rect;
 };
 struct AtlasEntry
 {
-    std::size_t tex_id;
+    uint32_t tex_id;
     Rectf tex_rect;
     std::string sprite_name;
 };
@@ -33,18 +34,19 @@ class TextureHolder2
     };
 
 public:
-    void addTexture(std::size_t id, Texture &&texture);
-    void addSprite(std::size_t texture_id,
+    void addTexture(uint32_t id, Texture &&texture);
+    void addSprite(uint32_t texture_id,
             std::size_t sprite_id,
             Rectf rect,
             const std::string& sprite_name);
 
-    Rectf getRect(std::size_t id) const;
+    Rectf getRect(uint32_t id) const;
     Sprite getSprite(const char *id) const;
     SpriteDrawable getSpriteDrawable(const char *id) const;
     SpriteDrawable getSpriteDrawable(std::size_t id) const;
     TextureArray getTextures(std::size_t id) const;
     TextureArray getTextures(const char *sprite_id) const;
+    uint32_t getSpriteAtlasIndex(uint32_t sprite_id)const;
 
     template <
         class EnumType,

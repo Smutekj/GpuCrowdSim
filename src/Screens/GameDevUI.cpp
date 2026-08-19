@@ -5,6 +5,8 @@
 #include <imgui_impl_sdl2.h>
 #include <imgui_stdlib.h>
 
+#include "PostEffects.h"
+
 #include "Bridge.h"
 #include "Game.h"
 #include "Window.h"
@@ -74,6 +76,15 @@ namespace devui
         ImGui::InputFloat("Repulsion Force", &m_game.m_repulsion_force);
         ImGui::InputFloat("u_water_range ", &m_game.m_water_range);
         ImGui::Checkbox("Use CPU", &m_game.m_cpu_particle_update);
+    }
+    
+    static void drawLayersUI(Game &m_game)
+    {
+        auto p_bloom = static_cast<BloomPhysical*>(m_game.m_layers.getLayer("Bloom")->getEffect(0));
+
+        ImGui::InputFloat("Source Weight", &p_bloom->source_weight);
+        ImGui::InputFloat("Modulation", &p_bloom->color_modulation);
+        
     }
 
     static void drawPlayerUI(Game &m_game)
@@ -155,7 +166,7 @@ namespace devui
             void (*on_click)(Game &) = nullptr;
             void (*draw)(Game &) = nullptr;
         };
-        static std::array<UIWindowState, 6> s_windows = {
+        static std::array s_windows = {
             UIWindowState{
                 .name = "Lights",
                 .draw = drawLightsUI,
@@ -180,6 +191,10 @@ namespace devui
             UIWindowState{
                 .name = "Water",
                 .draw = drawWaterUI,
+            },
+            UIWindowState{
+                .name = "Layers",
+                .draw = drawLayersUI,
             },
         };
 

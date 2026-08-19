@@ -1,4 +1,3 @@
-
 struct Particle {
     vec2 pos;
     vec2 vel;
@@ -17,4 +16,16 @@ struct Particle {
     float age;
     
     uint owner_id;
+};
+
+struct ParticlesDefinition {
+    vec4 target_color1;
+    vec4 target_color2;
+    vec2 force;
+    vec2 size_change_speed;
+    float slow_factor;
+    float alpha_change_speed1;
+    float alpha_change_speed2;
+
+    uint sprite_id;
 };

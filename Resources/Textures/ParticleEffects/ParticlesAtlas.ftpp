@@ -1,0 +1,406 @@
+{
+  "meta": {
+    "version": "0.6.7"
+  },
+  "savePath": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects",
+  "images": [
+    {
+      "name": "circle_01.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/circle_01.png",
+      "folder": ""
+    },
+    {
+      "name": "circle_02.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/circle_02.png",
+      "folder": ""
+    },
+    {
+      "name": "circle_03.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/circle_03.png",
+      "folder": ""
+    },
+    {
+      "name": "circle_04.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/circle_04.png",
+      "folder": ""
+    },
+    {
+      "name": "circle_05.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/circle_05.png",
+      "folder": ""
+    },
+    {
+      "name": "dirt_01.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/dirt_01.png",
+      "folder": ""
+    },
+    {
+      "name": "dirt_02.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/dirt_02.png",
+      "folder": ""
+    },
+    {
+      "name": "dirt_03.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/dirt_03.png",
+      "folder": ""
+    },
+    {
+      "name": "fire_01.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/fire_01.png",
+      "folder": ""
+    },
+    {
+      "name": "fire_02.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/fire_02.png",
+      "folder": ""
+    },
+    {
+      "name": "flame_01.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/flame_01.png",
+      "folder": ""
+    },
+    {
+      "name": "flame_02.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/flame_02.png",
+      "folder": ""
+    },
+    {
+      "name": "flame_03.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/flame_03.png",
+      "folder": ""
+    },
+    {
+      "name": "flame_04.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/flame_04.png",
+      "folder": ""
+    },
+    {
+      "name": "flame_05.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/flame_05.png",
+      "folder": ""
+    },
+    {
+      "name": "flame_06.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/flame_06.png",
+      "folder": ""
+    },
+    {
+      "name": "flare_01.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/flare_01.png",
+      "folder": ""
+    },
+    {
+      "name": "light_01.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/light_01.png",
+      "folder": ""
+    },
+    {
+      "name": "light_02.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/light_02.png",
+      "folder": ""
+    },
+    {
+      "name": "light_03.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/light_03.png",
+      "folder": ""
+    },
+    {
+      "name": "magic_01.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/magic_01.png",
+      "folder": ""
+    },
+    {
+      "name": "magic_02.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/magic_02.png",
+      "folder": ""
+    },
+    {
+      "name": "magic_03.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/magic_03.png",
+      "folder": ""
+    },
+    {
+      "name": "magic_04.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/magic_04.png",
+      "folder": ""
+    },
+    {
+      "name": "magic_05.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/magic_05.png",
+      "folder": ""
+    },
+    {
+      "name": "muzzle_01.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/muzzle_01.png",
+      "folder": ""
+    },
+    {
+      "name": "muzzle_02.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/muzzle_02.png",
+      "folder": ""
+    },
+    {
+      "name": "muzzle_03.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/muzzle_03.png",
+      "folder": ""
+    },
+    {
+      "name": "muzzle_04.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/muzzle_04.png",
+      "folder": ""
+    },
+    {
+      "name": "muzzle_05.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/muzzle_05.png",
+      "folder": ""
+    },
+    {
+      "name": "scorch_01.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/scorch_01.png",
+      "folder": ""
+    },
+    {
+      "name": "scorch_02.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/scorch_02.png",
+      "folder": ""
+    },
+    {
+      "name": "scorch_03.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/scorch_03.png",
+      "folder": ""
+    },
+    {
+      "name": "scratch_01.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/scratch_01.png",
+      "folder": ""
+    },
+    {
+      "name": "slash_01.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/slash_01.png",
+      "folder": ""
+    },
+    {
+      "name": "slash_02.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/slash_02.png",
+      "folder": ""
+    },
+    {
+      "name": "slash_03.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/slash_03.png",
+      "folder": ""
+    },
+    {
+      "name": "slash_04.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/slash_04.png",
+      "folder": ""
+    },
+    {
+      "name": "smoke_01.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/smoke_01.png",
+      "folder": ""
+    },
+    {
+      "name": "smoke_02.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/smoke_02.png",
+      "folder": ""
+    },
+    {
+      "name": "smoke_03.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/smoke_03.png",
+      "folder": ""
+    },
+    {
+      "name": "smoke_04.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/smoke_04.png",
+      "folder": ""
+    },
+    {
+      "name": "smoke_05.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/smoke_05.png",
+      "folder": ""
+    },
+    {
+      "name": "smoke_06.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/smoke_06.png",
+      "folder": ""
+    },
+    {
+      "name": "smoke_07.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/smoke_07.png",
+      "folder": ""
+    },
+    {
+      "name": "smoke_08.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/smoke_08.png",
+      "folder": ""
+    },
+    {
+      "name": "smoke_09.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/smoke_09.png",
+      "folder": ""
+    },
+    {
+      "name": "smoke_10.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/smoke_10.png",
+      "folder": ""
+    },
+    {
+      "name": "spark_01.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/spark_01.png",
+      "folder": ""
+    },
+    {
+      "name": "spark_02.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/spark_02.png",
+      "folder": ""
+    },
+    {
+      "name": "spark_03.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/spark_03.png",
+      "folder": ""
+    },
+    {
+      "name": "spark_04.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/spark_04.png",
+      "folder": ""
+    },
+    {
+      "name": "spark_05.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/spark_05.png",
+      "folder": ""
+    },
+    {
+      "name": "spark_06.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/spark_06.png",
+      "folder": ""
+    },
+    {
+      "name": "spark_07.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/spark_07.png",
+      "folder": ""
+    },
+    {
+      "name": "star_01.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/star_01.png",
+      "folder": ""
+    },
+    {
+      "name": "star_02.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/star_02.png",
+      "folder": ""
+    },
+    {
+      "name": "star_03.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/star_03.png",
+      "folder": ""
+    },
+    {
+      "name": "star_04.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/star_04.png",
+      "folder": ""
+    },
+    {
+      "name": "star_05.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/star_05.png",
+      "folder": ""
+    },
+    {
+      "name": "star_06.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/star_06.png",
+      "folder": ""
+    },
+    {
+      "name": "star_07.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/star_07.png",
+      "folder": ""
+    },
+    {
+      "name": "star_08.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/star_08.png",
+      "folder": ""
+    },
+    {
+      "name": "star_09.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/star_09.png",
+      "folder": ""
+    },
+    {
+      "name": "trace_01.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/trace_01.png",
+      "folder": ""
+    },
+    {
+      "name": "trace_02.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/trace_02.png",
+      "folder": ""
+    },
+    {
+      "name": "trace_03.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/trace_03.png",
+      "folder": ""
+    },
+    {
+      "name": "trace_04.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/trace_04.png",
+      "folder": ""
+    },
+    {
+      "name": "trace_05.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/trace_05.png",
+      "folder": ""
+    },
+    {
+      "name": "trace_06.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/trace_06.png",
+      "folder": ""
+    },
+    {
+      "name": "trace_07.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/trace_07.png",
+      "folder": ""
+    },
+    {
+      "name": "twirl_01.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/twirl_01.png",
+      "folder": ""
+    },
+    {
+      "name": "twirl_02.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/twirl_02.png",
+      "folder": ""
+    },
+    {
+      "name": "twirl_03.png",
+      "path": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects/PNG/twirl_03.png",
+      "folder": ""
+    }
+  ],
+  "folders": [],
+  "packOptions": {
+    "textureName": "ParticlesAtlas",
+    "textureFormat": "png",
+    "removeFileExtension": true,
+    "prependFolderName": true,
+    "base64Export": false,
+    "tinify": false,
+    "tinifyKey": "",
+    "scale": 1,
+    "filter": "none",
+    "exporter": "JSON (array)",
+    "fileName": "pack-result",
+    "savePath": "/home/smutekj/projects/DysonSphere/Resources/Textures/ParticleEffects",
+    "width": 5000,
+    "height": 5000,
+    "fixedSize": false,
+    "powerOfTwo": false,
+    "padding": 0,
+    "extrude": 0,
+    "allowRotation": false,
+    "allowTrim": false,
+    "trimMode": "trim",
+    "alphaThreshold": "0",
+    "detectIdentical": true,
+    "packer": "OptimalPacker",
+    "packerMethod": "Automatic"
+  }
+}
