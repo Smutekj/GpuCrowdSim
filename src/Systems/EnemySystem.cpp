@@ -37,6 +37,7 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
         auto &[comp, entity_id] = m_components[comp_id];
         comp.pos = entities[entity_id].pos;
         comp.vel = entities[entity_id].vel;
+        comp.radius = entities.at(entity_id).scale.x;
     }
 
     m_grid_center = entities.at(0).pos;
@@ -67,7 +68,7 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
         NeighbourGridEntry &entry = m_neighbour_grid[grid_id];
 
         uint8_t slot_id = entry.count;
-        entry.enemy_data[slot_id] = {comp.pos, comp.vel, comp_id};
+        entry.enemy_data[slot_id] = {comp.pos, comp.vel, comp_id, comp.radius, comp.state == EnemyState::Fighting};
         entry.count++;
         entry.count = std::min(entry.count, ENEMY_GRID_MAX_ENTRY_COUNT);
     }
@@ -143,29 +144,31 @@ void EnemySystem::update(float dt, EntityArray &entities)
 
         if (!target_was_visible && target_is_visible)
         {
-            enemy_template.ai.on_target_appearance(entity_id, comp.target, comp);
+            enemy_template.ai.on_target_appearance(entity_id, comp);
         }
         else if (target_was_visible && !target_is_visible)
         {
-            enemy_template.ai.on_target_disappearance(entity_id, comp.target, comp);
+            enemy_template.ai.on_target_disappearance(entity_id, comp);
             comp.state = EnemyState::Chasing;
+            comp.setStateBit<CombatState::Flanking>(false);
+            comp.setStateBit<CombatState::Attacking>(false);
+            comp.setStateBit<CombatState::Casting>(false);
             m_entity_nav_data.at(entity_id).needs_next = true;
         }
 
         if (target_is_visible)
         {
-            enemy_template.ai.on_target_visible(entity_id, comp.target, comp);
-            if (dist_to_target < enemy_template.attack_range)
+            enemy_template.ai.on_target_visible(entity_id, comp);
+            if (dist_to_target < enemy_template.attack_range && !comp.getStateBit<CombatState::Flanking>())
             {
                 comp.state = EnemyState::Fighting;
             }
             m_entity_nav_data.at(entity_id).needs_next = false;
             m_entity_nav_data.at(entity_id).next = target;
-            comp.next_nav_pos = target;
         }
         else
         {
-            enemy_template.ai.on_target_invisible(entity_id, comp.target, comp);
+            enemy_template.ai.on_target_invisible(entity_id, comp);
             comp.state = EnemyState::Chasing;
             m_entity_nav_data.at(entity_id).needs_next = true;
         }
@@ -179,7 +182,11 @@ void EnemySystem::update(float dt, EntityArray &entities)
         auto &[comp, entity_id] = m_components[comp_id];
         if (comp.state != EnemyState::Chasing)
         {
-            comp.next_nav_pos = std::visit(target_visitor, comp.target);
+            if (!comp.getStateBit<CombatState::Flanking>())
+            {
+                //! move directly tovard target if I am not flanking him
+                comp.next_nav_pos = std::visit(target_visitor, comp.target);
+            }
             continue;
         }
 
@@ -268,6 +275,9 @@ void EnemySystem::update(float dt, EntityArray &entities)
 
         const EnemyTemplate &enemy_def = m_enemy_templates.at((int)comp.type);
 
+        Vec2 move_dir = comp.next_nav_pos - comp.pos;
+        move_dir /= utils::norm(move_dir) + TILE_DIM * 0.001f;
+
         float size = entity.scale.x;
         for (GridId neighbour_id : neighbour_offsets)
         {
@@ -293,6 +303,15 @@ void EnemySystem::update(float dt, EntityArray &entities)
                 {
                     avg_vel += comp.vel;
                     align_count++;
+                }
+                //! avoid stationary enemies
+                float avoid_stationary_sign = 2.f * (utils::cross(move_dir, dr) > 0.f) - 1.f;
+                Vec2 avoid_stationary_dir = dr / smooth_dist;
+                avoid_stationary_dir = {avoid_stationary_dir.y, -avoid_stationary_dir.x};
+                float closest_point_to_obstacle_dist = std::abs(utils::cross(dr, move_dir));
+                if (slot.is_stationary && closest_point_to_obstacle_dist < size + slot.size)
+                {
+                    acc += avoid_stationary_sign * avoid_stationary_dir * m_avoid_stationary_strength;
                 }
             }
         }
@@ -322,12 +341,22 @@ void EnemySystem::update(float dt, EntityArray &entities)
                 avg_vel += comp.vel;
                 align_count++;
             }
+                //! avoid stationary enemies
+                float avoid_stationary_sign = 2.f * (utils::cross(move_dir, dr) > 0.f) - 1.f;
+                Vec2 avoid_stationary_dir = dr / smooth_dist;
+                avoid_stationary_dir = {avoid_stationary_dir.y, -avoid_stationary_dir.x};
+                float closest_point_to_obstacle_dist = std::abs(utils::cross(dr, move_dir));
+                if (slot.is_stationary && closest_point_to_obstacle_dist < size + slot.size)
+                {
+                    acc += avoid_stationary_sign * avoid_stationary_dir * m_avoid_stationary_strength;
+                }
         }
 
         Vec2 target = comp.next_nav_pos;
         float target_dist = utils::dist(target, comp.pos);
 
         bool follows_target = comp.state == EnemyState::Chasing; //(comp.combat_state & (1 << (uint8_t)CombatState::Chasing));
+        bool flanks = comp.getStateBit<CombatState::Flanking>();
 
         avg_vel /= std::max(align_count, 1);
         avg_dr /= std::max(scatter_count, 1);
@@ -335,7 +364,13 @@ void EnemySystem::update(float dt, EntityArray &entities)
 
         acc += enemy_def.boid_cohesion_strength * (avg_dr - comp.pos) * (scatter_count != 0) +
                enemy_def.boid_align_strength * (avg_vel - comp.vel) +
-               (comp.max_speed * m_slow_factor) * dir * follows_target;
+               (comp.max_speed * m_slow_factor) * dir * (follows_target || flanks);
+
+        if (target_dist < TILE_DIM * 0.3f)
+        {
+            enemy_def.ai.on_nav_target_reached(entity_id, comp);
+        }
+        //! avoid fighitng enemies in front of me
 
         entities.at(entity_id).acc += acc;
     }
@@ -522,7 +557,7 @@ void EnemySystem::postUpdate(float dt, EntityArray &entities)
                 Vec2 norm = dr / dist;
                 float overlap = 2.f * size - dist;
                 bool approaching = utils::dot(dv, dr) < 0.f;
-                if (overlap > 0.f && approaching)
+                if (overlap > 0.f && approaching && slot.is_stationary)
                 {
                     //! constraint is modulated by overlap
                     entity.vel -= norm * utils::dot(entity.vel, norm) * std::clamp(overlap / (0.5f * size), 0.0f, 1.f);
@@ -616,22 +651,16 @@ void EnemySystem::draw(Renderer &canvas, Assets &assets)
         auto &[comp, entity_id] = m_components[comp_id];
         Entity &entity = m_world.get(entity_id);
 
-        // canvas.drawLineBatched(comp.pos, comp.next_nav_pos, TILE_DIM / 10.f, {0, 1, 0, 0.7});
-        // if (comp.combat_state & (uint8_t)(CombatState::TargetVisible))
-        // {
-        //     canvas.drawCricleBatched(comp.pos, TILE_DIM / 4.f, Color{0.5, 0.5, 0., 0.5});
-        // }
-
         switch (comp.type)
         {
-        case EnemyType::SuicideBlob:
+        case EnemyType::Blob:
         {
             BlurredRect rect;
             rect.pos = comp.pos;
             rect.angle = utils::dir2angle(entity.orient);
             rect.scale = entity.scale;
-            rect.fill_color = {1.25, 0.25, 0.25, 0.67};
-            rect.outline_color = {0.7, 0.2, 1.1, 1.0};
+            rect.fill_color = {1.05, 0.05, 0.55, 0.67};
+            rect.outline_color = {1.0, 0.6, 0.0, 1.0};
             rect.outline_width = 0.05;
 
             const EnemyTemplate &enemy_def = m_enemy_templates.at((int)comp.type);
@@ -645,6 +674,21 @@ void EnemySystem::draw(Renderer &canvas, Assets &assets)
             }
 
             canvas.drawBatched(rect, {}, &assets.shaders.getShader(ShaderId::Blob));
+            break;
+        }
+        case EnemyType::SuicideBlob:
+        {
+            BlurredRect rect;
+            rect.pos = comp.pos;
+            rect.angle = utils::dir2angle(entity.orient);
+            rect.scale = entity.scale;
+            rect.fill_color = {1.25, 0.55, 0.05, 0.67};
+            rect.outline_color = {0.0, 1.1, 0.7, 1.0};
+            rect.outline_width = 0.05;
+
+
+            canvas.drawBatched(rect, {}, &assets.shaders.getShader(ShaderId::Blob));
+            break;
         }
         case EnemyType::Magi:
         {
@@ -663,10 +707,11 @@ void EnemySystem::draw(Renderer &canvas, Assets &assets)
                 x = std::clamp(x, 0.f, 1.f);
 
                 Vec2 attack_offset = x < 0.5 ? (x) * (entity.orient * entity.scale.x / 2.f) : (1. - x) * entity.orient * entity.scale.x / 2.f;
-                rect.pos += attack_offset;
+                // rect.pos += attack_offset;
             }
 
             canvas.drawBatched(rect, {}, &assets.shaders.getShader(ShaderId::Blob));
+            break;
         }
         case EnemyType::Shooter:
         {
@@ -676,7 +721,19 @@ void EnemySystem::draw(Renderer &canvas, Assets &assets)
             sprite.scale = entity.scale;
 
             canvas.drawBatched(sprite, assets.atlases.getTextures(spriteId("PlayerShip2")));
+            break;
         }
+        }
+    }
+
+    if (m_show_navpoints)
+    {
+
+        for (std::size_t comp_id = 0; comp_id < m_component_count; ++comp_id)
+        {
+            auto &[comp, entity_id] = m_components[comp_id];
+
+            canvas.drawLineBatched(comp.pos, comp.next_nav_pos, TILE_DIM / 10.f, {0, 1, 0, 0.5});
         }
     }
 }

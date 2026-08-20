@@ -401,7 +401,8 @@ namespace utils
                 {
                     m_components.at(removed_comp_id) = std::move(last_item);
                 }
-
+                
+                list_item.comp_id = NULL_COMP;
                 curr = list_item.next;
                 m_count--;
             }

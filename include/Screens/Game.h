@@ -97,7 +97,7 @@ public:
     EntityId createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent = ROOT_ENTITY);
     EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
     EntityId createStorage(TileCoord tile_coord, int rows, int cols);
-    EntityId createExplosionEffect(Vec2 pos, float radius, float duration);
+    EntityId createExplosionEffect(Vec2 pos, float radius, float part_size, float duration, std::size_t max_count);
 
     // void createEnemyWave(Vec2 pos);
 
@@ -1175,7 +1175,6 @@ public:
         Renderer *p_canvas = nullptr;
     };
     utils::ArrayList<ParticleEffectData, int, 300> m_particles;
-    
 
     GPUParticlesManager m_particles_manager;
     GPUParticlesManager m_shiny_particles_manager;

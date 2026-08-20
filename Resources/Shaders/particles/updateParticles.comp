@@ -43,6 +43,7 @@ void main() {
     p_out.vel += p_out.acc * u_dt;
     p_out.pos += p_out.vel * u_dt;
     p_out.scale -= u_dt / p_out.life_time * vec2(0.010625);
+    p_out.angle += owner.angle_vel * u_dt;
     
     uint new_part_id = atomicAdd(particles_max_count_out, 1);
     particles_out[new_part_id] = p_out;

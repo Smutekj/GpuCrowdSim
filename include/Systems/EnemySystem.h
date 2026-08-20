@@ -36,9 +36,10 @@ enum class EnemyState : uint8_t
     Chasing,
     Idle,
     Searching,
+    Flanking,
 };
 
-enum class CombatState : uint8_t
+enum class CombatState : uint16_t
 {
     TargetVisible = 0,
     Attacking = 1,
@@ -47,6 +48,7 @@ enum class CombatState : uint8_t
     Turning = 4,
     Casting = 5,
     PhasedMove = 6,
+    Flanking = 7,
 };
 
 enum class EnemyType : uint8_t
@@ -100,10 +102,11 @@ struct EnemyAI
 {
     std::function<void(EntityId)> on_death;
     std::function<void(EntityId)> on_low_hp;
-    std::function<void(EntityId, Target, EnemyComponent &)> on_target_visible = [](auto, auto, auto &) {};
-    std::function<void(EntityId, Target, EnemyComponent &)> on_target_invisible = [](auto, auto, auto &) {};
-    std::function<void(EntityId, Target, EnemyComponent &)> on_target_appearance = [](auto, auto, auto &) {};
-    std::function<void(EntityId, Target, EnemyComponent &)> on_target_disappearance = [](auto, auto, auto &) {};
+    std::function<void(EntityId, EnemyComponent &)> on_target_visible = [](auto, auto &) {};
+    std::function<void(EntityId, EnemyComponent &)> on_target_invisible = [](auto, auto &) {};
+    std::function<void(EntityId, EnemyComponent &)> on_target_appearance = [](auto, auto &) {};
+    std::function<void(EntityId, EnemyComponent &)> on_nav_target_reached = [](auto, auto &) {};
+    std::function<void(EntityId, EnemyComponent &)> on_target_disappearance = [](auto, auto &) {};
 };
 
 struct EnemyTemplate
@@ -126,7 +129,6 @@ struct EnemyTemplate
 
     EnemyAI ai;
     std::vector<AbilityId> abilities;
-    
 };
 
 enum StatusEffect2
@@ -145,6 +147,7 @@ struct EnemyComponent
 
     utils::Vector2f pos;
     utils::Vector2f vel;
+    float radius;
 
     float vision_range = 10.f * TILE_DIM;
     float attack_range = 1.f * TILE_DIM;
@@ -161,7 +164,6 @@ struct EnemyComponent
     EnemyState state = EnemyState::Idle;
     uint8_t combat_state = 0;
     uint8_t selected_ability_index = 255;
-    
 
     template <CombatState bit>
     void setStateBit(bool value)
@@ -209,6 +211,8 @@ public:
         utils::Vector2f pos;
         utils::Vector2f vel;
         uint32_t comp_id;
+        float size;
+        bool is_stationary;
     };
 
     using GridId = uint32_t;
@@ -245,6 +249,7 @@ public:
     float m_boid_avoid_obstacle_strength = 5.f;
     float m_boid_avoid_obstacle_dist = TILE_DIM;
     float m_boid_overlap_strength = 0.001f;
+    float m_avoid_stationary_strength = 5.f;
 
     float m_slow_factor = 6.f;
 
@@ -260,4 +265,6 @@ public:
     std::vector<uint32_t> grid_ids;
 
     PostOffice *m_messenger;
+    
+    bool m_show_navpoints = false;
 };

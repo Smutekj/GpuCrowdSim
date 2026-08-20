@@ -26,6 +26,8 @@ struct ParticlesDefinition {
     float slow_factor;
     float alpha_change_speed1;
     float alpha_change_speed2;
+    
+    float angle_vel;
 
     uint sprite_id;
 };

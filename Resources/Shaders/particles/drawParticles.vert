@@ -47,7 +47,7 @@ void main()
     vec4 tex_rect = sprite_atlas[definition.sprite_id];
     vec2 tex_rect_pos = tex_rect.xy;
     vec2 tex_rect_size = tex_rect.zw;
-    v_tex_coord = vec2(tex_rect_pos.x + tex_rect_size.x * a_tex_pos.x, tex_rect_pos.y - tex_rect_size.y * (1.0 - a_tex_pos.y));
+    v_tex_coord = vec2(tex_rect_pos.x + tex_rect_size.x * a_tex_pos.x, tex_rect_pos.y - tex_rect_size.y * (1.-a_tex_pos.y));
     
     v_fill_color = p.color1;
     v_outline_color = p.color2;

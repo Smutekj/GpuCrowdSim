@@ -19,8 +19,12 @@ struct EmitterParameters
 {
     float offset_min = 0.f;
     float offset_max = 1.f;
-    float angle_min = 0;
-    float angle_max = 2.f * std::numbers::pi_v<float>;
+
+    float offset_angle = 0;
+    float offset_angle_spread = 2.f * std::numbers::pi_v<float>;
+
+    float angle = 0;
+    float angle_spread = 2.f * std::numbers::pi_v<float>;
     Color start_color1 = {1, 1, 1, 1};
     Color start_color2 = {0, 0, 0, 0};
 
@@ -64,7 +68,7 @@ private:
     
     void resizeInstance(Vec2 win_size);
     
-    std::function<GPUParticle(Vec2 pos, EntityId owner_id, float time)> getEmitter();
+    std::function<GPUParticle(Vec2 pos, EntityId owner_id, float time)> createEmitter();
 
 private:
     PostOffice &m_messenger;

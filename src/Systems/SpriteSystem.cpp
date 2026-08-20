@@ -142,15 +142,6 @@ void GPUParticlesManager::initialize(Assets &assets)
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindVertexArray(0);
 
-    layout.max_instance_count = 30000;
-
-    layout.max_vertex_buffer_count = 6; //! vertices are just a square
-    layout.instance_size = sizeof(SpriteDrawable);
-    layout.depth_offset = offsetof(SpriteDrawable, depth);
-
-    layout.vertex_attirbutes = SpriteVertexLayout::getVertexAttributes();
-    layout.vertex_size = SpriteVertexLayout::size;
-
     glCreateBuffers(1, &m_owners_ssbo);
     glCreateBuffers(1, &m_particles_in_ssbo);
     glCreateBuffers(1, &m_particles_out_ssbo);
@@ -212,7 +203,7 @@ void GPUParticlesManager::initialize(Assets &assets)
     {
         sprite_tex_rects.at(i) = {
             atlas_entry.tex_rect.pos_x / atlas_texture.getSize().x,
-            atlas_entry.tex_rect.pos_y / atlas_texture.getSize().y,
+            1.f - atlas_entry.tex_rect.pos_y / atlas_texture.getSize().y,
             atlas_entry.tex_rect.width / atlas_texture.getSize().x,
             atlas_entry.tex_rect.height / atlas_texture.getSize().y,
         };
@@ -275,6 +266,10 @@ void GPUParticlesManager::update(float dt, EntityArray &entities)
         }
     }
 
+    static int i = 0;
+    i += m_emitted_particles_count;
+    std::cout << i << std::endl;
+
     constexpr int LOCAL_SIZE = 1;
 
     //! update particles
@@ -307,10 +302,14 @@ void GPUParticlesManager::update(float dt, EntityArray &entities)
     // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(m_emitted_particles_count), &m_emitted_particles_count);
     glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(m_new_particles_buffer[0]) * m_emitted_particles_count, m_new_particles_buffer.data());
 
-    m_emit_shader.use();
-    uint32_t emit_groups = (m_emitted_particles_count + LOCAL_SIZE - 1) / LOCAL_SIZE;
-    glDispatchCompute(m_emitted_particles_count, 1, 1);
-    glCheckError();
+    if (m_emitted_particles_count > 0)
+    {
+        m_emit_shader.use();
+        uint32_t emit_groups = (m_emitted_particles_count + LOCAL_SIZE - 1) / LOCAL_SIZE;
+        glDispatchCompute(m_emitted_particles_count, 1, 1);
+        glCheckError();
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_COMMAND_BARRIER_BIT);
+    }
 
     //! update command buffers
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, m_indirect_draw_command_buffer);

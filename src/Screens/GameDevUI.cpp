@@ -109,6 +109,7 @@ namespace devui
     {
         ImGui::Text("Combat");
         bool value_changed = false;
+        ImGui::Checkbox("Show Nav Points", &m_game.m_enemy_system.m_show_navpoints);
         value_changed |= ImGui::InputFloat("Repulsion Radius", &m_game.m_boid_repulsion_radius);
         value_changed |= ImGui::InputFloat("Align Radius", &m_game.m_boid_align_radius);
         value_changed |= ImGui::InputFloat("Repulsion Strength", &m_game.m_boid_repulsion_strength);
@@ -116,6 +117,7 @@ namespace devui
         value_changed |= ImGui::InputFloat("Target Strength", &m_game.m_boid_target_strength);
         value_changed |= ImGui::InputFloat("Avoid Obstacle Dist", &m_game.m_boid_avoid_obstacle_distance);
         value_changed |= ImGui::InputFloat("Avoid Obstacle Strength", &m_game.m_boid_avoid_obstacle_strength);
+        value_changed |= ImGui::InputFloat("Avoid Stationary Strength", &m_game.m_enemy_system.m_avoid_stationary_strength);
         value_changed |= ImGui::InputFloat("Overlap Strength", &m_game.m_enemy_system.m_boid_overlap_strength);
 
         value_changed |= ImGui::InputFloat("Break Factor", &m_game.m_enemy_break_factor);

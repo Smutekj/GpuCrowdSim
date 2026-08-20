@@ -100,8 +100,10 @@ BOOST_DESCRIBE_STRUCT(EmitterParameters, (),
                       (
                           offset_min,
                           offset_max,
-                          angle_min,
-                          angle_max,
+                          offset_angle,
+                          offset_angle_spread,
+                          angle,
+                          angle_spread,
                           start_color1,
                           start_color2,
                           v1,
@@ -126,7 +128,7 @@ bool drawUI(Type &params)
         using MemberType = std::decay_t<decltype(params.*spec_member.pointer)>;
         if constexpr (boost::describe::has_describe_members<MemberType>::value)
         {
-            value_changed |= drawUI<MemberType>( params.*spec_member.pointer);
+            value_changed |= drawUI<MemberType>(params.*spec_member.pointer);
         }
         else
         {
@@ -137,7 +139,7 @@ bool drawUI(Type &params)
     return value_changed;
 }
 
-std::function<GPUParticle(Vec2 pos, EntityId owner_id, float time)> ShadersScreen::getEmitter()
+std::function<GPUParticle(Vec2 pos, EntityId owner_id, float time)> ShadersScreen::createEmitter()
 {
     auto emitter = [this](Vec2 pos, EntityId owner_id, float time)
     {
@@ -146,13 +148,16 @@ std::function<GPUParticle(Vec2 pos, EntityId owner_id, float time)> ShadersScree
 
         const EmitterParameters &params = m_emitter_params;
         float offset_radius = utils::randf(params.offset_min, params.offset_max);
-        particle.pos = pos + offset_radius * utils::angle2dir(utils::randf(params.angle_min, params.angle_max));
+        float offset_angle = params.offset_angle + utils::randf(-params.offset_angle_spread / 2.f, params.offset_angle_spread / 2.f);
+        particle.pos = pos + offset_radius * utils::angle2dir(offset_angle);
 
         particle.acc = {0.f};
         particle.color1 = params.start_color1;
         particle.color2 = params.start_color2;
 
-        Vec2 scale = utils::randomPosInBox(params.particle_scale_min, params.particle_scale_max);
+        particle.angle = params.angle + utils::randf(-params.angle_spread / 2.f, params.angle_spread / 2.f);
+
+        Vec2 scale = utils::randomPosInBox(params.particle_scale_min, params.particle_scale_max - params.particle_scale_min);
         particle.size = scale;
 
         Vec2 vel = params.start_vel;
@@ -421,7 +426,7 @@ void ShadersScreen::makeUI()
             m_selected_entity_id = m_world.insertEntity();
             m_entities[m_selected_entity_id] = m_new_entity_name;
             GPUParticleEmitter emitter;
-            emitter.emitter = getEmitter();
+            emitter.emitter = createEmitter();
             m_gpu_particles.insert(m_selected_entity_id, emitter, {});
         }
         ImGui::SameLine();
@@ -486,7 +491,7 @@ void ShadersScreen::makeUI()
         if (particle_params_value_changed)
         {
             selected_emitter.timer = 0.;
-            selected_emitter.emitter = getEmitter();
+            selected_emitter.emitter = createEmitter();
         }
     };
 

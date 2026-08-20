@@ -123,6 +123,7 @@ struct GPUParticleUpdateData
     float slow_factor = 0.f;
     float alpha_change_speed1;
     float alpha_change_speed2;
+    float angle_vel = 0.f;
     uint sprite_id;
 };
 
