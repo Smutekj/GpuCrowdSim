@@ -152,9 +152,11 @@ Game::Game(Renderer &window,
 
     initializeInventory();
     initializeAbilityBar();
+    m_enemy_system.initialize(m_messenger, *this);
 
     //! initialize player
     CollisionComponent c_comp(ResolverType::Player, {{-1, -1}, {-0.2, -1}, {1, -0.3}, {1, +0.3}, {-0.2, 1}, {-1, 1}});
+    c_comp.collides_with_walls = false;
     HealthComponent h_comp = {10000, 10000, 0};
     PhysicsComponent p_comp = {.mass = 1, .moment_of_inertia = std::numeric_limits<float>::infinity(), .angle_vel = 0};
     CombatComponent comb_comp = {.health = 20000, .max_health = 20000};
@@ -163,6 +165,13 @@ Game::Game(Renderer &window,
     m_world.get(m_player_id).scale *= 0.5;
     m_player.scale *= 0.5;
     m_world.insertComponent(m_player_id, c_comp, h_comp, p_comp, comb_comp);
+    EnemyComponent comp;
+    comp.state = EnemyState::Fighting;
+    comp.target = m_player_id;
+    comp.type = EnemyType::Player;
+    comp.hp = 50000;
+
+    // m_enemy_system.insert(m_player_id, comp);
 
     GPUParticleEmitter emitter;
     emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
@@ -206,7 +215,6 @@ Game::Game(Renderer &window,
     emitter.spawn_period = 0.002;
     m_particles_manager.insert(m_player_id, emitter, gpu_data);
 
-    m_enemy_system.initialize(m_messenger, *this);
     initializeEnemyTemplates();
     initializeAbilities();
 }
@@ -904,11 +912,13 @@ void Game::update(float dt)
     utils::truncate(m_player.vel, m_player.m_max_thrust_speed * 0.8);
     m_player.vel += (m_player.acc - m_player.vel * m_player.m_slow_factor) * dt;
     Vec2 vel = (1.f - 0.5f * m_player_shooting) * m_player.vel;
-    collideWithMap(g_map, m_player.pos, m_player.vel, m_player.scale * 2.f, [this](Tile &tile)
+    collideWithMap(g_map, m_player.pos, vel, m_player.scale * 2.f,
+                   [this](Tile &tile)
                    { m_pulling_hook = false; });
     m_player.pos += vel * dt;
+    collideWithMap(g_map, m_player.pos, vel, m_player.scale * 2.f);
     m_world.get(m_player_id).pos = m_player.pos;
-    m_world.get(m_player_id).vel = m_player.vel;
+    m_world.get(m_player_id).vel = vel;
     m_world.get(m_player_id).acc = m_player.orient;
     m_world.get(m_player_id).orient = m_player.orient;
     m_world.get(m_player_id).scale = m_player.scale;
@@ -1409,6 +1419,7 @@ EntityId Game::createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent)
 
     CollisionComponent c_comp;
     c_comp.resolver = ResolverType::Enemy;
+    c_comp.collides_with_walls = false;
 
     CombatComponent comb_comp;
     comb_comp.target = m_player_id;
@@ -2200,7 +2211,9 @@ void Game::initializeEnemyTemplates()
             comp.next_nav_pos = flanking_pos;
             comp.state = EnemyState::Flanking;
             comp.setStateBit<CombatState::Flanking>(true);
-        }else{
+        }
+        else
+        {
             comp.state = EnemyState::Fighting;
             comp.setStateBit<CombatState::Attacking>(true);
         }
@@ -2226,15 +2239,44 @@ void Game::initializeEnemyTemplates()
     {
         return NULL_ENTITY;
     };
-    magi.ai.on_target_appearance = [&, this](EntityId attacker, EnemyComponent &comp)
+    magi.ai.on_target_appearance = [&, this](EntityId attacker_id, EnemyComponent &comp)
     {
-        comp.setStateBit<CombatState::Casting>(true);
-        return NULL_ENTITY;
+        Entity &attacker = m_world.get(attacker_id);
+        Entity &target_entity = m_world.get(std::get<EntityId>(comp.target));
+        //! generate flanking position
+        Vec2 attack_dir = attacker.pos - target_entity.pos; //! points towards attacker
+        attack_dir /= utils::norm(attack_dir);
+        float angle = utils::randf(-3.14f, 3.14f);
+        float target_dist = utils::dist(attacker.pos, target_entity.pos);
+        float dist = utils::randf(target_dist, target_dist * 0.5f);
+        Vec2 flanking_pos = target_entity.pos + dist * utils::rotate(attack_dir, angle);
+
+        RayCastResultDirect cast = rayCastDirect(g_map, comp.pos, flanking_pos);
+        if (cast.reached_target)
+        {
+            comp.next_nav_pos = flanking_pos;
+            comp.state = EnemyState::Flanking;
+            comp.setStateBit<CombatState::Flanking>(true);
+        }
+        else
+        {
+            comp.state = EnemyState::Fighting;
+            comp.setStateBit<CombatState::Casting>(true);
+        }
     };
     magi.ai.on_target_disappearance = [&, this](EntityId attacker, EnemyComponent &comp)
     {
         comp.setStateBit<CombatState::Casting>(false);
         return NULL_ENTITY;
+    };
+    magi.ai.on_nav_target_reached = [&, this](EntityId attacker, EnemyComponent &comp)
+    {
+        if (comp.getStateBit<CombatState::Flanking>())
+        {
+            comp.setStateBit<CombatState::Flanking>(false);
+            comp.setStateBit<CombatState::Casting>(true);
+            comp.state = EnemyState::Fighting;
+        }
     };
     magi.abilities.push_back(AbilityId::Fireball);
     m_enemy_system.m_enemy_templates[(int)EnemyType::Magi] = magi;
@@ -2250,6 +2292,17 @@ void Game::initializeEnemyTemplates()
         return NULL_ENTITY;
     };
     m_enemy_system.m_enemy_templates[(int)EnemyType::Blob] = blob;
+
+    EnemyTemplate player;
+    player.attack_range = TILE_DIM / 2.f;
+    player.vision_range = TILE_DIM / 2.f;
+    player.max_speed = std::numeric_limits<float>::infinity();
+    player.on_attack = [&, this](EntityId attacker, EnemyComponent &comp)
+    {
+        comp.state = EnemyState::Fighting;
+        return NULL_ENTITY;
+    };
+    m_enemy_system.m_enemy_templates[(int)EnemyType::Player] = player;
 }
 
 void Game::initializeAbilities()
@@ -2300,14 +2353,14 @@ void Game::initializeAbilities()
                     Vec2 dr = m_world.get(entity_id).pos - pos;
                     dr /= utils::norm2(dr);
                     utils::truncate(dr, 1.f);
-                    m_world.get(entity_id).vel += dr * 10.f * TILE_DIM;
+                    // m_world.get(entity_id).vel += dr * 10.f * TILE_DIM;
                 }
             }
             if (utils::dist(m_player.pos, pos) < TILE_DIM * 2.f)
             {
                 Vec2 dr = m_player.pos - pos;
                 dr /= utils::norm2(dr);
-                m_player.vel += dr * TILE_DIM * 5.f;
+                m_player.vel += dr * TILE_DIM * 1.f;
             }
             createExplosionEffect(pos, TILE_DIM * 3.f, TILE_DIM / 20.f, 0.6f, 20);
         };
@@ -2315,7 +2368,7 @@ void Game::initializeAbilities()
         dir /= utils::norm(dir);
 
         bullet.pos = caster.pos;
-        bullet.vel = dir * TILE_DIM * 10.f;
+        bullet.vel = dir * TILE_DIM * 6.f;
         bullet.scale = {size};
 
         RectComponent s_comp;

@@ -53,6 +53,7 @@ enum class CombatState : uint16_t
 
 enum class EnemyType : uint8_t
 {
+    Player,
     Suicide,
     Blob,
     SuicideBlob,
@@ -216,7 +217,7 @@ public:
     };
 
     using GridId = uint32_t;
-    inline static constexpr uint8_t ENEMY_GRID_MAX_ENTRY_COUNT = 4;
+    inline static constexpr uint8_t ENEMY_GRID_MAX_ENTRY_COUNT = 8;
     inline static constexpr GridId ENEMY_GRID_SIZE = CHUNK_SIZE * 2;
     inline static constexpr float ENEMY_GRID_CELL_DIM = TILE_DIM;
     inline static constexpr float ENEMY_GRID_DIM = TILE_DIM * ENEMY_GRID_SIZE;
@@ -241,7 +242,7 @@ public:
     std::array<uint32_t, MAX_ENTITY_COUNT> m_entity_component_id;
     std::size_t m_component_count = 0;
 
-    float m_boid_repulsion_strength = 10.f;
+    float m_boid_repulsion_strength = 5.f;
     float m_boid_repulsion_radius = TILE_DIM;
     float m_boid_cohesion_strength = 0.f;
     float m_boid_align_strength = 10.f;
@@ -249,7 +250,8 @@ public:
     float m_boid_avoid_obstacle_strength = 5.f;
     float m_boid_avoid_obstacle_dist = TILE_DIM;
     float m_boid_overlap_strength = 0.001f;
-    float m_avoid_stationary_strength = 5.f;
+    float m_avoid_stationary_strength = 0.5f;
+    float m_overlap_constraint_factor = 0.f;
 
     float m_slow_factor = 6.f;
 

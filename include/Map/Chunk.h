@@ -203,8 +203,8 @@ inline Tile tileAt(utils::Vector2f pos)
 
     ChunkInfo &chunk_info = g_map.chunks_info.at(id);
     utils::Vector2f ll = chunk_info.lowerLeft();
-    int ix = std::floor((pos.x - ll.x) / TILE_DIM);
-    int iy = std::floor((pos.y - ll.y) / TILE_DIM);
+    int ix = std::floor(std::abs((pos.x - ll.x)) / TILE_DIM);
+    int iy = std::floor(std::abs((pos.y - ll.y)) / TILE_DIM);
     int tile_ind = iy * CHUNK_SIZE + ix;
     assert(tile_ind >= 0 && tile_ind < CHUNK_SIZE * CHUNK_SIZE);
     if (tile_ind < 0 || tile_ind >= CHUNK_SIZE * CHUNK_SIZE)

@@ -721,8 +721,12 @@ namespace collisions
         {
             auto &comp = it->comp;
             Entity &entity = entities.at(it->entity_id);
-            collideWithMap(g_map, entity.pos, entity.vel, entity.scale * 2.f, comp.on_wall_collision);
-            assert(!std::isnan(entity.vel.x));
+
+            if (comp.collides_with_walls)
+            {
+                collideWithMap(g_map, entity.pos, entity.vel, entity.scale * 2.f, comp.on_wall_collision);
+            }
+            assert(!std::isnan(entity.vel.x) && !std::isnan(entity.vel.y));
         }
     }
 

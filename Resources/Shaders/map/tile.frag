@@ -2,34 +2,12 @@
 
 precision highp float;
 
-struct Tile {
-    int id;
-    int dir;
-};
-
-layout(std430, binding = 2)buffer Map {
-    Tile chunks[];
-};
-
-struct Neighbours {
-    int up;
-    int right;
-    int down;
-    int left;
-    
-    int up_right;
-    int up_left;
-    int down_left;
-    int down_right;
-};
+#include "mapTiles.glsl"
 
 in vec2 v_tex_coord;
 in vec2 v_uv;
 flat in int v_tile;
 flat in Neighbours v_neighbours;
-
-uniform float u_tile_size;
-uniform int u_chunk_size;
 
 uniform ivec2 u_chunk_coord;
 
@@ -37,10 +15,6 @@ uniform sampler2D u_atlas;
 
 out vec4 FragColor;
 
-// float sdRoundedBox(vec2 p, vec2 size, float radius) {
-    // vec2 d = abs(p) - size + radius;
-    // return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - radius;
-// }
 
 float roundedBoxSDF(vec2 CenterPosition, vec2 Size, float Radius) {
     return length(max(abs(CenterPosition) - Size + Radius, 0.0)) - Radius;

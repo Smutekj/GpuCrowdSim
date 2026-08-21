@@ -44,6 +44,7 @@ struct CollisionComponent
     ConvexPolygon shape;
 
     ObjectType type;
+    bool collides_with_walls = true;
 
     ResolverType resolver;
 

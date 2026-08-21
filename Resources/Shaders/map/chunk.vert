@@ -5,38 +5,16 @@ precision highp float;
 layout(location = 0)in vec2 a_position;
 layout(location = 1)in vec2 a_tex_pos;
 
-struct Tile {
-    int id;
-    int dir;
-};
+#include "mapTiles.glsl"
 
 struct TexRect {
     vec2 pos;
     vec2 size;
 };
 
-layout(std430, binding = 2)buffer Map {
-    Tile chunks[];
-};
-
 layout(std140, binding = 3)uniform TileRects {
     TexRect tile_atlas[5];
 };
-
-struct Neighbours {
-    int up;
-    int right;
-    int down;
-    int left;
-    
-    int up_right;
-    int up_left;
-    int down_left;
-    int down_right;
-};
-
-// //! instance attributes
-// layout(location = 2) in vec2 a_tile_coord;
 
 out vec2 v_tex_coord;
 out vec2 v_uv;
@@ -44,41 +22,12 @@ out int v_tile;
 out Neighbours v_neighbours;
 
 uniform mat4 u_view_projection;
-uniform float u_tile_dim;
-uniform int u_chunk_size;
-uniform ivec2 u_lower_left_chunk_coord;
-uniform int u_chunks_in_map_count;
-uniform vec2 u_origin;
 
 uniform ivec2 u_chunk_coord;
 uniform ivec2 u_mined_tile_coord;
 uniform float u_mining_time;
 uniform float u_mining_displacement_speed = 10.0;
 uniform float u_mining_displacement_amplitude = 0.05;
-
-ivec2 chunkCoordFromTileCoord(ivec2 coord) {
-    return ivec2(coord.x / u_chunk_size, coord.y / u_chunk_size);
-}
-
-int chunkIdFromChunkCoord(ivec2 coord) {
-    int ix = coord.x - u_lower_left_chunk_coord.x;
-    int iy = coord.y - u_lower_left_chunk_coord.y;
-    return ix + iy * u_chunks_in_map_count;
-}
-int chunkIdFromTileCoord(ivec2 coord) {
-    return chunkIdFromChunkCoord(chunkCoordFromTileCoord(coord));
-}
-int mapIdFromTileCoord(ivec2 tile_coord) {
-    
-    ivec2 chunk_coord = chunkCoordFromTileCoord(tile_coord);
-    ivec2 chunk_tile_ll = ivec2(chunk_coord.x * u_chunk_size, chunk_coord.y * u_chunk_size);
-    ivec2 tile_coord_offset = ivec2(tile_coord.x - chunk_tile_ll.x, tile_coord.y - chunk_tile_ll.y);
-    
-    int chunk_id = chunkIdFromChunkCoord(chunk_coord);
-    int first_tile_id = chunk_id * u_chunk_size * u_chunk_size;
-    int offset = tile_coord_offset.x + tile_coord_offset.y * u_chunk_size;
-    return first_tile_id + offset;
-}
 
 void main() {
     

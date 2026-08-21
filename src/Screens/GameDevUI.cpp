@@ -119,6 +119,7 @@ namespace devui
         value_changed |= ImGui::InputFloat("Avoid Obstacle Strength", &m_game.m_boid_avoid_obstacle_strength);
         value_changed |= ImGui::InputFloat("Avoid Stationary Strength", &m_game.m_enemy_system.m_avoid_stationary_strength);
         value_changed |= ImGui::InputFloat("Overlap Strength", &m_game.m_enemy_system.m_boid_overlap_strength);
+        value_changed |= ImGui::InputFloat("Overlap Constraint Strength", &m_game.m_enemy_system.m_overlap_constraint_factor);
 
         value_changed |= ImGui::InputFloat("Break Factor", &m_game.m_enemy_break_factor);
 

@@ -465,7 +465,7 @@ namespace utils
             }
 
             m_freelist_head = m_component_lists.at(m_freelist_head).next;
-            assert(m_component_lists.at(m_freelist_head).comp_id == NULL_COMP);
+            // assert(m_component_lists.at(m_freelist_head).comp_id == NULL_COMP);
 
             return new_id;
         }

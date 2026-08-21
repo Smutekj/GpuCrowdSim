@@ -250,13 +250,14 @@ void EnemySystem::update(float dt, EntityArray &entities)
 
         GridId grid_id = gridIdAt(comp.pos);
         grid_id = std::min(grid_id, ENEMY_GRID_SIZE * ENEMY_GRID_SIZE);
-        if (grid_id == ENEMY_GRID_SIZE)
+        if (comp_id == 0 || grid_id == ENEMY_GRID_SIZE)
         {
             //! outside of a grid
             continue;
         }
 
-        std::array<GridId, 8> neighbour_offsets = {
+        std::array neighbour_offsets = {
+            grid_id,
             grid_id + 1,
             grid_id - 1,
             grid_id + ENEMY_GRID_SIZE - 1,
@@ -286,15 +287,19 @@ void EnemySystem::update(float dt, EntityArray &entities)
             for (uint8_t entry_slot = 0; entry_slot < entry.count; ++entry_slot)
             {
                 const EnemyGridData &slot = entry.enemy_data[entry_slot];
+                if (slot.comp_id == comp_id) [[unlikely]]
+                {
+                    continue;
+                }
 
                 Vec2 dr = slot.pos - comp.pos;
                 float dist = utils::dist(slot.pos, comp.pos);
                 float smooth_dist = dist + 0.1 * TILE_DIM;
                 //! repulsion
-                if (dist < size * 3.f)
+                if (dist < 1.1*(size + slot.size))
                 {
                     Vec2 dir = (-dr / smooth_dist);
-                    acc += enemy_def.boid_repulsion_strength * dir / (smooth_dist / size);
+                    acc += m_boid_repulsion_strength * dir / (smooth_dist / size);
                     avg_dr += slot.pos;
                     scatter_count++;
                 }
@@ -309,47 +314,11 @@ void EnemySystem::update(float dt, EntityArray &entities)
                 Vec2 avoid_stationary_dir = dr / smooth_dist;
                 avoid_stationary_dir = {avoid_stationary_dir.y, -avoid_stationary_dir.x};
                 float closest_point_to_obstacle_dist = std::abs(utils::cross(dr, move_dir));
-                if (slot.is_stationary && closest_point_to_obstacle_dist < size + slot.size)
+                if (slot.comp_id != 0 && slot.is_stationary && closest_point_to_obstacle_dist < size + slot.size)
                 {
-                    acc += avoid_stationary_sign * avoid_stationary_dir * m_avoid_stationary_strength;
+                    acc += avoid_stationary_sign * avoid_stationary_dir * m_avoid_stationary_strength / smooth_dist - comp.vel / comp.max_speed;
                 }
             }
-        }
-
-        //! my own grid cell needs extra check to avoid self-collision
-        NeighbourGridEntry &entry = m_neighbour_grid[grid_id];
-        // assert(entry.count > 0);
-        entry.count = std::max(entry.count, (uint8_t)1u);
-        for (uint8_t i = 0; i < entry.count - 1; ++i)
-        {
-            const EnemyGridData &slot = entry.enemy_data[(i + comp_id + 1) % entry.count];
-
-            Vec2 dr = slot.pos - comp.pos;
-            float dist = utils::dist(slot.pos, comp.pos);
-            float smooth_dist = dist + 0.1 * TILE_DIM;
-            //! repulsion
-            if (dist < m_boid_repulsion_radius)
-            {
-                Vec2 dir = (-dr / smooth_dist);
-                acc += enemy_def.boid_repulsion_strength * dir / (smooth_dist / size);
-                avg_dr += slot.pos;
-                scatter_count++;
-            }
-            //! alignmenent
-            if (dist < TILE_DIM * 2.f)
-            {
-                avg_vel += comp.vel;
-                align_count++;
-            }
-                //! avoid stationary enemies
-                float avoid_stationary_sign = 2.f * (utils::cross(move_dir, dr) > 0.f) - 1.f;
-                Vec2 avoid_stationary_dir = dr / smooth_dist;
-                avoid_stationary_dir = {avoid_stationary_dir.y, -avoid_stationary_dir.x};
-                float closest_point_to_obstacle_dist = std::abs(utils::cross(dr, move_dir));
-                if (slot.is_stationary && closest_point_to_obstacle_dist < size + slot.size)
-                {
-                    acc += avoid_stationary_sign * avoid_stationary_dir * m_avoid_stationary_strength;
-                }
         }
 
         Vec2 target = comp.next_nav_pos;
@@ -416,7 +385,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
     {
         auto &[comp, entity_id] = m_components[comp_id];
 
-        if (comp.state != EnemyState::Fighting)
+        if (comp_id == 0 || comp.state != EnemyState::Fighting)
         {
             continue;
         }
@@ -424,7 +393,8 @@ void EnemySystem::update(float dt, EntityArray &entities)
         const EnemyTemplate &enemy_def = m_enemy_templates.at((int)comp.type);
         Vec2 target = std::visit(target_visitor, comp.target);
         float target_dist = utils::dist(target, comp.pos);
-        bool target_in_range = target_dist < comp.attack_range;
+        float target_radius = entities.at(std::get<EntityId>(comp.target)).scale.x;
+        bool target_in_range = target_dist - target_radius - comp.radius < comp.attack_range;
         comp.action_timer += dt;
 
         if (comp.selected_ability_index != std::numeric_limits<decltype(comp.selected_ability_index)>::max())
@@ -452,13 +422,14 @@ void EnemySystem::update(float dt, EntityArray &entities)
         }
         if (comp.action_timer >= enemy_def.attack_rate)
         {
-            comp.action_timer = 0.f;
-            enemy_def.on_attack(entity_id, comp);
 
             if (!target_in_range || !comp.getStateBit<CombatState::TargetVisible>())
             {
                 comp.state = EnemyState::Chasing;
             }
+
+            comp.action_timer = 0.f;
+            enemy_def.on_attack(entity_id, comp);
         }
 
         entities.at(entity_id).acc = {0.f};
@@ -509,7 +480,7 @@ void EnemySystem::postUpdate(float dt, EntityArray &entities)
         bool attacking = comp.getStateBit<CombatState::Attacking>();
         bool casting = comp.getStateBit<CombatState::Casting>();
 
-        utils::truncate(entity.vel, (!attacking && !casting) * comp.max_speed);
+        utils::truncate(entity.vel, (!casting) * comp.max_speed);
     }
 
     //! prevent overlap
@@ -555,15 +526,17 @@ void EnemySystem::postUpdate(float dt, EntityArray &entities)
                 float dist_sq = utils::dot(dr, dr);
 
                 Vec2 norm = dr / dist;
-                float overlap = 2.f * size - dist;
+                float overlap = (slot.size + size) - dist;
                 bool approaching = utils::dot(dv, dr) < 0.f;
                 if (overlap > 0.f && approaching && slot.is_stationary)
                 {
                     //! constraint is modulated by overlap
-                    entity.vel -= norm * utils::dot(entity.vel, norm) * std::clamp(overlap / (0.5f * size), 0.0f, 1.f);
+                    entity.vel -= norm * utils::dot(entity.vel, norm) * std::clamp(overlap / (0.3f*(size+slot.size)), 0.0f, 1.f);
+                    entity.pos -= norm * overlap * dt * m_overlap_constraint_factor;
                 }
             }
         }
+        collideWithMap(g_map, entity.pos, entity.vel, entity.scale*2.f);
     }
 
     //! integrate
@@ -685,7 +658,6 @@ void EnemySystem::draw(Renderer &canvas, Assets &assets)
             rect.fill_color = {1.25, 0.55, 0.05, 0.67};
             rect.outline_color = {0.0, 1.1, 0.7, 1.0};
             rect.outline_width = 0.05;
-
 
             canvas.drawBatched(rect, {}, &assets.shaders.getShader(ShaderId::Blob));
             break;
