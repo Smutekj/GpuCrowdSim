@@ -280,6 +280,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
         move_dir /= utils::norm(move_dir) + TILE_DIM * 0.001f;
 
         float size = entity.scale.x;
+        
         for (GridId neighbour_id : neighbour_offsets)
         {
             const NeighbourGridEntry &entry = m_neighbour_grid[neighbour_id];
@@ -296,7 +297,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
                 float dist = utils::dist(slot.pos, comp.pos);
                 float smooth_dist = dist + 0.1 * TILE_DIM;
                 //! repulsion
-                if (dist < 1.1*(size + slot.size))
+                if (dist < 1.1 * (size + slot.size))
                 {
                     Vec2 dir = (-dr / smooth_dist);
                     acc += m_boid_repulsion_strength * dir / (smooth_dist / size);
@@ -309,14 +310,53 @@ void EnemySystem::update(float dt, EntityArray &entities)
                     avg_vel += comp.vel;
                     align_count++;
                 }
+
                 //! avoid stationary enemies
-                float avoid_stationary_sign = 2.f * (utils::cross(move_dir, dr) > 0.f) - 1.f;
-                Vec2 avoid_stationary_dir = dr / smooth_dist;
-                avoid_stationary_dir = {avoid_stationary_dir.y, -avoid_stationary_dir.x};
                 float closest_point_to_obstacle_dist = std::abs(utils::cross(dr, move_dir));
-                if (slot.comp_id != 0 && slot.is_stationary && closest_point_to_obstacle_dist < size + slot.size)
+                bool on_collision_course = closest_point_to_obstacle_dist < size + slot.size;
+                if (comp.state != EnemyState::Fighting && slot.comp_id != 0 && slot.is_stationary && on_collision_course)
                 {
-                    acc += avoid_stationary_sign * avoid_stationary_dir * m_avoid_stationary_strength / smooth_dist - comp.vel / comp.max_speed;
+                    bool avoiding_right = utils::cross(move_dir, dr) > TILE_DIM/10.f;
+                    Vec2 avoid_stationary_dir = dr / smooth_dist;
+                    avoid_stationary_dir = {avoid_stationary_dir.y, -avoid_stationary_dir.x};
+                    bool is_avoiding_stationary = comp.getStateBit<CombatState::AvoidingStationary>();
+                    if (!is_avoiding_stationary)
+                    {
+                        //! selected direction if we just started avoiding
+                        comp.setStateBit<CombatState::AvoidingStationary>(true);
+                        comp.setStateBit<CombatState::AvoidingStationaryRight>(avoiding_right);
+                    }
+
+                    float overlap = (dist - (comp.radius + slot.size)) / (comp.radius + slot.size);
+                    float strength = m_avoid_stationary_strength * std::clamp(std::lerp(1.f, 0.f, overlap), 0.f, 1.f);
+                    float avoid_stationary_sign = 2.f * (comp.getStateBit<CombatState::AvoidingStationaryRight>()) - 1.f;
+                    // float avoid_stationary_sign = 2.f * (avoiding_right) - 1.f;
+                    acc += avoid_stationary_sign * avoid_stationary_dir * strength;// - comp.vel;
+                }
+            }
+        }
+        
+        //! avoid stationary agents
+        for (GridId neighbour_id : neighbour_offsets)
+        {
+            const NeighbourGridEntry &entry = m_neighbour_grid[neighbour_id];
+
+            for (uint8_t entry_slot = 0; entry_slot < entry.count; ++entry_slot)
+            {
+                const EnemyGridData &slot = entry.enemy_data[entry_slot];
+                if (slot.comp_id == comp_id)
+                {
+                    continue;
+                }
+
+                Vec2 dr = slot.pos - comp.pos;
+                float dist = utils::dist(slot.pos, comp.pos);
+                float smooth_dist = dist + 0.01 * TILE_DIM;
+                //! avoid stationary enemies
+                float closest_point_to_obstacle_dist = std::abs(utils::cross(dr, move_dir));
+                bool on_collision_course = closest_point_to_obstacle_dist < size + slot.size;
+                if (comp.state != EnemyState::Fighting && slot.comp_id != 0 && slot.is_stationary && on_collision_course)
+                {
                 }
             }
         }
@@ -531,12 +571,12 @@ void EnemySystem::postUpdate(float dt, EntityArray &entities)
                 if (overlap > 0.f && approaching && slot.is_stationary)
                 {
                     //! constraint is modulated by overlap
-                    entity.vel -= norm * utils::dot(entity.vel, norm) * std::clamp(overlap / (0.3f*(size+slot.size)), 0.0f, 1.f);
+                    entity.vel -= norm * utils::dot(entity.vel, norm) * std::clamp(overlap / (0.3f * (size + slot.size)), 0.0f, 1.f);
                     entity.pos -= norm * overlap * dt * m_overlap_constraint_factor;
                 }
             }
         }
-        collideWithMap(g_map, entity.pos, entity.vel, entity.scale*2.f);
+        collideWithMap(g_map, entity.pos, entity.vel, entity.scale * 2.f);
     }
 
     //! integrate
@@ -635,6 +675,8 @@ void EnemySystem::draw(Renderer &canvas, Assets &assets)
             rect.fill_color = {1.05, 0.05, 0.55, 0.67};
             rect.outline_color = {1.0, 0.6, 0.0, 1.0};
             rect.outline_width = 0.05;
+            rect.fill_color = comp.state == EnemyState::Fighting ? Color{1.2f, 0.1f, 0.f, 0.5f} : Color{0, 1, 0, 1};
+            rect.outline_color = comp.getStateBit<CombatState::AvoidingStationary>() ? Color{0, 1, 0, 1} : Color{1, 1, 1, 1};
 
             const EnemyTemplate &enemy_def = m_enemy_templates.at((int)comp.type);
             if (comp.state == EnemyState::Fighting)

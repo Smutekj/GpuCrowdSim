@@ -37,6 +37,7 @@ enum class EnemyState : uint8_t
     Idle,
     Searching,
     Flanking,
+    Avoiding,
 };
 
 enum class CombatState : uint16_t
@@ -47,8 +48,13 @@ enum class CombatState : uint16_t
     NeedsNextNavPoint = 3,
     Turning = 4,
     Casting = 5,
-    PhasedMove = 6,
-    Flanking = 7,
+
+    AvoidingStationary = 6,
+    AvoidingStationaryRight = 7,
+
+    PhasedMove = 8,
+    Flanking = 9,
+
 };
 
 enum class EnemyType : uint8_t
@@ -142,6 +148,39 @@ enum StatusEffect2
     Enraged = 1 << 5,
 };
 
+template <class T,
+         typename = std::enable_if_t<std::is_enum_v<T>>>
+struct BitField
+{
+    using ValueT = std::underlying_type_t<T>;
+
+    template <T bit_pos>
+    void setBit()
+    {
+        value |= ((ValueT)1u << ((ValueT)bit_pos));
+    }
+    template <T bit_pos>
+    void setBit(bool bit_value)
+    {
+        if (bit_value)
+        {
+            value |= ((ValueT)1u << ((ValueT)bit_pos));
+        }
+        else
+        {
+            value &= ~((ValueT)1u << ((ValueT)bit_pos));
+        }
+    }
+    template <T bit_pos>
+    bool isSet() const
+    {
+        return value & ((ValueT)1u << ((ValueT)bit_pos));
+    }
+
+private:
+    ValueT value;
+};
+
 struct EnemyComponent
 {
     inline static constexpr std::size_t COUNT = 1500;
@@ -163,13 +202,14 @@ struct EnemyComponent
 
     EnemyType type;
     EnemyState state = EnemyState::Idle;
-    uint8_t combat_state = 0;
+    std::underlying_type_t<CombatState> combat_state = 0;
+    // BitField<CombatState> combat_state;
     uint8_t selected_ability_index = 255;
 
     template <CombatState bit>
     void setStateBit(bool value)
     {
-        combat_state = (combat_state & ~(1u << (uint8_t)bit)) | (uint8_t(value) << (uint8_t)bit);
+        combat_state = (combat_state & ~(1u << (uint16_t)bit)) | ((uint16_t)value << (uint16_t)bit);
     }
     template <CombatState bit>
     bool getStateBit() const
@@ -267,6 +307,6 @@ public:
     std::vector<uint32_t> grid_ids;
 
     PostOffice *m_messenger;
-    
+
     bool m_show_navpoints = false;
 };
