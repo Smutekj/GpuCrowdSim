@@ -653,20 +653,20 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_k)
         {
-            for (int i = 0; i < 1; ++i)
+            for (int i = 0; i < 10; ++i)
             {
                 GameObjectSpec spec;
-                spec.pos = mouse_pos + 0.f * utils::randomPosInBox(-Vec2{5 * TILE_DIM}, Vec2{5 * TILE_DIM});
-                createEnemy(spec, utils::randi(0, 0) == 0 ? EnemyType::Blob : EnemyType::SuicideBlob);
+                spec.pos = mouse_pos + 3.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{ TILE_DIM});
+                createEnemy(spec, utils::randi(0, 5) > 0 ? EnemyType::Blob : EnemyType::SuicideBlob);
             }
         }
         if (key_sym == SDLK_p)
         {
-            for (int i = 0; i < 1; ++i)
+            for (int i = 0; i < 7; ++i)
             {
                 GameObjectSpec spec;
-                spec.pos = mouse_pos + 0.f * utils::randomPosInBox(-Vec2{5 * TILE_DIM}, Vec2{5 * TILE_DIM});
-                createEnemy(spec, utils::randi(0, 4) > 0 ? EnemyType::BigBlob : EnemyType::SuicideBlob);
+                spec.pos = mouse_pos + 3.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
+                createEnemy(spec, utils::randi(0, 4) > 0 ? EnemyType::Shooter  : EnemyType::SuicideBlob);
             }
         }
         if (key_sym == SDLK_h)
@@ -2165,7 +2165,7 @@ void Game::initializeEnemySuicide()
     m_enemy_system.m_enemy_templates.at((int)EnemyType::Suicide) = enemy_def;
 
     enemy_def.vision_range = enemy_def.attack_range;
-    enemy_def.max_speed = TILE_DIM * 5.f;
+    enemy_def.max_speed = TILE_DIM * 6.f;
     enemy_def.ai.on_target_appearance = [this](EntityId id, EnemyComponent &comp)
     {
         Entity &enemy = m_world.get(id);
@@ -2237,7 +2237,7 @@ void Game::initializeEnemyTemplates()
 
     //! initialize blobs
     EnemyTemplate magi;
-    magi.radius = TILE_DIM * 0.75f;
+    magi.radius = TILE_DIM * 0.65f;
     magi.attack_rate = 1.0f;
     magi.attack_range = 8.f * TILE_DIM;
     magi.vision_range = 8.f * TILE_DIM;
@@ -2283,6 +2283,7 @@ void Game::initializeEnemyTemplates()
             comp.setStateBit<CombatState::Flanking>(false);
             comp.setStateBit<CombatState::Casting>(true);
             comp.state = EnemyState::Fighting;
+            comp.action_timer = 0.f;
         }
     };
     magi.abilities.push_back(AbilityId::Fireball);
@@ -2293,7 +2294,7 @@ void Game::initializeEnemyTemplates()
     blob.attack_range = TILE_DIM / 2.f;
     blob.vision_range = TILE_DIM / 2.f;
     blob.radius = TILE_DIM / 8.f;
-    blob.max_speed = TILE_DIM * 2.f;
+    blob.max_speed = TILE_DIM * 6.f;
     blob.on_attack = [&, this](EntityId attacker, EnemyComponent &comp)
     {
         m_messenger.send(CombatEvent{.damage = 10, .source = attacker, .target = std::get<EntityId>(comp.target)});
@@ -2306,7 +2307,7 @@ void Game::initializeEnemyTemplates()
     big_blob.attack_range = TILE_DIM / 2.f;
     big_blob.vision_range = TILE_DIM / 2.f;
     big_blob.radius = TILE_DIM / 3.f;
-    big_blob.max_speed = TILE_DIM * 2.f;
+    big_blob.max_speed = TILE_DIM * 5.f;
     big_blob.on_attack = [&, this](EntityId attacker, EnemyComponent &comp)
     {
         m_messenger.send(CombatEvent{.damage = 30, .source = attacker, .target = std::get<EntityId>(comp.target)});

@@ -657,6 +657,7 @@ void EnemySystem::insert(EntityId id, EnemyComponent comp)
         AbilityInstance ability;
         ability.id = ability_id;
         ability.owner = id;
+        ability.cooldown_timer = 0.f;
         m_abilities.insert(id, ability);
     }
 

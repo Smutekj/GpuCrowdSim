@@ -102,8 +102,8 @@ struct AbilityInstance
 
     AbilityId id;
 
-    float cast_timer;
-    float cooldown_timer;
+    float cast_timer = 0.f;
+    float cooldown_timer = 0.f;
 };
 
 struct EnemyAI
