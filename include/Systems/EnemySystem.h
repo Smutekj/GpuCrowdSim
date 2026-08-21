@@ -62,6 +62,7 @@ enum class EnemyType : uint8_t
     Player,
     Suicide,
     Blob,
+    BigBlob,
     SuicideBlob,
     Shooter,
     Magi,
@@ -128,6 +129,9 @@ struct EnemyTemplate
 
     float attack_range;
     float attack_rate;
+    float turn_speed = 8.f;
+
+    float radius = TILE_DIM / 4.f;
 
     float max_speed;
 
@@ -149,7 +153,7 @@ enum StatusEffect2
 };
 
 template <class T,
-         typename = std::enable_if_t<std::is_enum_v<T>>>
+          typename = std::enable_if_t<std::is_enum_v<T>>>
 struct BitField
 {
     using ValueT = std::underlying_type_t<T>;
@@ -209,12 +213,21 @@ struct EnemyComponent
     template <CombatState bit>
     void setStateBit(bool value)
     {
-        combat_state = (combat_state & ~(1u << (uint16_t)bit)) | ((uint16_t)value << (uint16_t)bit);
+        using BitType = std::underlying_type_t<CombatState>;
+        if (value)
+        {
+            combat_state |= (1u << (BitType)bit);
+        }
+        else
+        {
+            combat_state &= ~(1u << (BitType)bit);
+        }
     }
     template <CombatState bit>
     bool getStateBit() const
     {
-        return (combat_state & (1u << (uint8_t)bit)) != 0;
+        using BitType = std::underlying_type_t<CombatState>;
+        return (combat_state & (1u << (BitType)bit)) != 0;
     }
 };
 
@@ -291,7 +304,7 @@ public:
     float m_boid_avoid_obstacle_dist = TILE_DIM;
     float m_boid_overlap_strength = 0.001f;
     float m_avoid_stationary_strength = 0.5f;
-    float m_overlap_constraint_factor = 0.f;
+    float m_overlap_constraint_factor = 0.1f;
 
     float m_slow_factor = 6.f;
 
