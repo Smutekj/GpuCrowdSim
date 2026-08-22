@@ -40,10 +40,12 @@ void main() {
     }
     
     Particle p_out = p_in;
-    p_out.vel += p_out.acc * u_dt;
+    p_out.vel += (p_out.acc  - owner.slow_factor*p_in.vel + owner.force) * u_dt;
     p_out.pos += p_out.vel * u_dt;
-    p_out.scale -= u_dt / p_out.life_time * vec2(0.010625);
+    p_out.scale += owner.size_change_speed * u_dt ;
     p_out.angle += owner.angle_vel * u_dt;
+    p_out.color1.a += owner.alpha_change_speed1 * u_dt;
+    p_out.color2.a += owner.alpha_change_speed2 * u_dt;
     
     uint new_part_id = atomicAdd(particles_max_count_out, 1);
     particles_out[new_part_id] = p_out;

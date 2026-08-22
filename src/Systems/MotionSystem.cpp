@@ -52,6 +52,7 @@ void ParentOffsetSystem::update(float dt, EntityArray &entities)
 
         assert(!std::isnan(parent.vel.x));
         entity.pos = parent.pos + utils::rotate(comp.offset, parent.orient);
+        entity.orient = parent.orient;
     }
 }
 

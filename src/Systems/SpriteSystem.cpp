@@ -243,6 +243,10 @@ void GPUParticlesManager::update(float dt, EntityArray &entities)
         auto &[emitter, entity_id] = emitters[id];
         const Entity &entity = entities.at(entity_id);
 
+        if (!emitter.active)
+        {
+            continue;
+        }
         GPUDataId gpu_data_id = m_entity_gpu_data_ids.at(entity_id);
 
         uint32_t spawned_particles = std::floor((emitter.timer + dt) / emitter.spawn_period) -

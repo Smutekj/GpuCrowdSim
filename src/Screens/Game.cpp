@@ -656,7 +656,7 @@ void Game::handleEvent(const SDL_Event &event)
             for (int i = 0; i < 10; ++i)
             {
                 GameObjectSpec spec;
-                spec.pos = mouse_pos + 3.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{ TILE_DIM});
+                spec.pos = mouse_pos + 3.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
                 createEnemy(spec, utils::randi(0, 5) > 0 ? EnemyType::Blob : EnemyType::SuicideBlob);
             }
         }
@@ -666,7 +666,7 @@ void Game::handleEvent(const SDL_Event &event)
             {
                 GameObjectSpec spec;
                 spec.pos = mouse_pos + 3.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
-                createEnemy(spec, utils::randi(0, 4) > 0 ? EnemyType::Shooter  : EnemyType::SuicideBlob);
+                createEnemy(spec, utils::randi(0, 4) > 0 ? EnemyType::Shooter : EnemyType::SuicideBlob);
             }
         }
         if (key_sym == SDLK_h)
@@ -1438,6 +1438,46 @@ EntityId Game::createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent)
 
     m_world.insertComponent(new_id, c_comp);
     m_enemy_system.insert(new_id, e_comp);
+
+    if (type == EnemyType::Magi)
+    {
+        GPUParticleEmitter emitter;
+        emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
+        {
+            GPUParticle particle;
+            const Entity &entity = m_world.get(owner_id);
+
+            particle.pos = pos + utils::randf(0, TILE_DIM / 16.f) * utils::angle2dir(utils::randf(0, 6.28f));
+            particle.acc = {0.f};
+            particle.color1 = Color{1.0f, 0.4f, 0.1l, 0.3f};
+            particle.color2 = Color{1.0f, 0.3f, 0.1f, 0.0f};
+            particle.size = {TILE_DIM * 0.10f};
+            particle.angle = utils::randf(0, 6.f);
+            particle.vel = utils::randf(0.3f * TILE_DIM, TILE_DIM * 0.5f) * utils::rotate(entity.orient, utils::randf(-3.14f / 4.f, 3.14f / 4.f));
+            particle.v1 = 0.5;
+            particle.v2 = particle.size.x * 0.1f;
+            particle.life_time = 0.6f;
+            return particle;
+        };
+        emitter.active = false;
+        GPUParticleUpdateData gpu_data;
+        gpu_data.sprite_id = m_assets.atlases.getSpriteAtlasIndex(spriteId("circle_03"));
+        gpu_data.angle_vel = 10.f;
+        gpu_data.alpha_change_speed1 = -0.15f / 0.6f;
+        gpu_data.size_change_speed = -Vec2{TILE_DIM * 0.1f / 0.6f};
+        emitter.spawn_period = 0.002;
+
+        ParentOffsetComponent offset_comp;
+        EntityId particles_left_id = m_world.insertEntity(new_id);
+        offset_comp.offset = {enemy.scale.x * 0.7, enemy.scale.y * 0.7};
+        m_world.insertComponent(particles_left_id, offset_comp);
+        m_particles_manager.insert(particles_left_id, emitter, gpu_data);
+
+        EntityId particles_right_id = m_world.insertEntity(new_id);
+        offset_comp.offset = {enemy.scale.x * 0.7, -enemy.scale.y * 0.7};
+        m_world.insertComponent(particles_right_id, offset_comp);
+        m_particles_manager.insert(particles_right_id, emitter, gpu_data);
+    }
 
     return new_id;
 }
@@ -2237,7 +2277,7 @@ void Game::initializeEnemyTemplates()
 
     //! initialize blobs
     EnemyTemplate magi;
-    magi.radius = TILE_DIM * 0.65f;
+    magi.radius = TILE_DIM * 0.45f;
     magi.attack_rate = 1.0f;
     magi.attack_range = 8.f * TILE_DIM;
     magi.vision_range = 8.f * TILE_DIM;
@@ -2269,14 +2309,21 @@ void Game::initializeEnemyTemplates()
         {
             comp.state = EnemyState::Fighting;
             comp.setStateBit<CombatState::Casting>(true);
+            //! activate particles
+            m_particles_manager.getEmitter(attacker.child).active = true;
+            m_particles_manager.getEmitter(m_world.get(attacker.child).next).active = true;
+            comp.action_timer = 0.f;
         }
     };
-    magi.ai.on_target_disappearance = [&, this](EntityId attacker, EnemyComponent &comp)
+    magi.ai.on_target_disappearance = [&, this](EntityId attacker_id, EnemyComponent &comp)
     {
+        Entity &attacker = m_world.get(attacker_id);
         comp.setStateBit<CombatState::Casting>(false);
+        m_particles_manager.getEmitter(attacker.child).active = false;
+        m_particles_manager.getEmitter(m_world.get(attacker.child).next).active = false;
         return NULL_ENTITY;
     };
-    magi.ai.on_nav_target_reached = [&, this](EntityId attacker, EnemyComponent &comp)
+    magi.ai.on_nav_target_reached = [&, this](EntityId attacker_id, EnemyComponent &comp)
     {
         if (comp.getStateBit<CombatState::Flanking>())
         {
@@ -2284,6 +2331,10 @@ void Game::initializeEnemyTemplates()
             comp.setStateBit<CombatState::Casting>(true);
             comp.state = EnemyState::Fighting;
             comp.action_timer = 0.f;
+            //! activate particles
+            Entity &attacker = m_world.get(attacker_id);
+            m_particles_manager.getEmitter(attacker.child).active = true;
+            m_particles_manager.getEmitter(m_world.get(attacker.child).next).active = true;
         }
     };
     magi.abilities.push_back(AbilityId::Fireball);

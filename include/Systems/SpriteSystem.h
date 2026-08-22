@@ -121,8 +121,8 @@ struct GPUParticleUpdateData
     alignas(8) Vec2 force = {0.f, 0.f};
     alignas(8) Vec2 size_change_speed = {0.f};
     float slow_factor = 0.f;
-    float alpha_change_speed1;
-    float alpha_change_speed2;
+    float alpha_change_speed1 = 0.f;
+    float alpha_change_speed2 = 0.f;
     float angle_vel = 0.f;
     uint sprite_id;
 };
