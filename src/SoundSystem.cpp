@@ -50,11 +50,7 @@ SoundSystem::~SoundSystem()
 void SoundSystem::play(const std::string &id, float distance)
 {
     assert(SoundSystem::get().m_chunks.contains(id));
-    if (distance < 0.f)
-    {
-        // std::cout << "WARNING! Cannot play sound at negative distance!" << std::endl;
-        return;
-    }
+    distance = std::max(distance, 0.f);
 
     float max_distance = SoundSystem::get().m_max_distance;
     distance = std::min(max_distance, distance); //! truncate the distance

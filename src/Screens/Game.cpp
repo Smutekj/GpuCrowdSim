@@ -85,7 +85,7 @@ Game::Game(Renderer &window,
       m_shiny_particles_manager(m_assets)
 {
 
-    SoundSystem::setMasterVolume(0.f);
+    // SoundSystem::setMasterVolume(0.f);
     LOGD("WINDOW SIZE %d : %d", window.getTargetSize().x, window.getTargetSize().y);
     auto seed = time(NULL);
     LOGI("Seed: %ld", seed);
@@ -552,11 +552,19 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_b)
         {
-            Inventory &player_inventory = g_inventories.at(m_player_inventory_id);
-            Inventory &player_reaction_inventory = g_inventories.at(m_player_reaction_inventory_id);
-            m_ui.get(player_inventory.window_id).visible = !m_ui.get(player_inventory.window_id).visible;
-            m_ui.get(player_reaction_inventory.window_id).visible = !m_ui.get(player_reaction_inventory.window_id).visible;
+            EntityId new_id= m_world.insertEntity();
+            BuildingComponent b_comp;
+            b_comp.pos = tileCoordAt(mouse_pos);
+            b_comp.size = {2,2};
+            m_enemy_system.insertBuilding(new_id, b_comp);
         }
+        // if (key_sym == SDLK_b)
+        // {
+        //     Inventory &player_inventory = g_inventories.at(m_player_inventory_id);
+        //     Inventory &player_reaction_inventory = g_inventories.at(m_player_reaction_inventory_id);
+        //     m_ui.get(player_inventory.window_id).visible = !m_ui.get(player_inventory.window_id).visible;
+        //     m_ui.get(player_reaction_inventory.window_id).visible = !m_ui.get(player_reaction_inventory.window_id).visible;
+        // }
         if (key_sym == SDLK_z)
         {
             createStorage(tileCoordAt(mouse_pos), 4, 4);
@@ -653,20 +661,20 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_k)
         {
-            for (int i = 0; i < 10; ++i)
+            for (int i = 0; i < 1; ++i)
             {
                 GameObjectSpec spec;
                 spec.pos = mouse_pos + 3.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
-                createEnemy(spec, utils::randi(0, 5) > 0 ? EnemyType::Blob : EnemyType::SuicideBlob);
+                createEnemy(spec, utils::randi(0, 0) == 0 ? EnemyType::Blob : EnemyType::SuicideBlob);
             }
         }
         if (key_sym == SDLK_p)
         {
-            for (int i = 0; i < 7; ++i)
+            for (int i = 0; i < 1; ++i)
             {
                 GameObjectSpec spec;
                 spec.pos = mouse_pos + 3.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
-                createEnemy(spec, utils::randi(0, 4) > 0 ? EnemyType::Shooter : EnemyType::SuicideBlob);
+                createEnemy(spec, utils::randi(0, 0) == 0 ? EnemyType::Shooter : EnemyType::SuicideBlob);
             }
         }
         if (key_sym == SDLK_h)
@@ -1278,7 +1286,7 @@ void Game::registerSystems()
         if (m_world.contains<CombatComponent>(id1))
         {
             m_messenger.send(CombatEvent{
-                .damage = 25,
+                .damage = 10,
                 .source = id2,
                 .target = id1,
             });
@@ -1435,7 +1443,15 @@ EntityId Game::createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent)
     e_comp.type = type;
     e_comp.target = m_player_id;
     e_comp.next_nav_pos = m_player.pos;
+    e_comp.hp = type == EnemyType::Blob ? 20 : 100;
 
+    auto on_death = [this](EntityId id)
+    {
+        SoundSystem::play("Pop");
+    };
+    m_world.insertOnDeathCallback(new_id, on_death);
+    
+    
     m_world.insertComponent(new_id, c_comp);
     m_enemy_system.insert(new_id, e_comp);
 
@@ -2204,14 +2220,16 @@ void Game::initializeEnemySuicide()
     enemy_def.on_attack = on_attack;
     m_enemy_system.m_enemy_templates.at((int)EnemyType::Suicide) = enemy_def;
 
-    enemy_def.vision_range = enemy_def.attack_range;
+    enemy_def.vision_range = TILE_DIM * 5.f;
     enemy_def.max_speed = TILE_DIM * 6.f;
     enemy_def.ai.on_target_appearance = [this](EntityId id, EnemyComponent &comp)
     {
         Entity &enemy = m_world.get(id);
-        enemy.acc *= 3.f;
-
-        comp.max_speed = TILE_DIM * 8.f;
+        comp.max_speed = TILE_DIM * 10.f;
+    };
+    enemy_def.ai.on_target_disappearance = [this](EntityId id, EnemyComponent &comp)
+    {
+        comp.max_speed = TILE_DIM * 7.f;
     };
     m_enemy_system.m_enemy_templates.at((int)EnemyType::SuicideBlob) = enemy_def;
 }

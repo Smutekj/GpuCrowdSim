@@ -7,12 +7,15 @@
 #include "CollisionComponent.h"
 #include "ComponentHolder.h"
 #include "PostOffice.h"
+#include "Utils/ArrayOfLists.h"
 
 class ToolBoxUI;
 struct Assets;
 class LayersHolder;
 class PlayerShip;
 class PostOffice;
+
+using OnDeathCallbackFn = std::function<void(EntityId)>;
 
 class GameWorld
 {
@@ -68,7 +71,7 @@ public:
     {
         return std::get<CompsHolder<CompT>>(m_components);
     }
-    
+
     bool contains(EntityId entity_id)
     {
         return m_entities.at(entity_id).parent != NULL_ENTITY;
@@ -89,6 +92,10 @@ public:
     void eraseQueuedEntities();
 
     void checkEntities();
+
+    size_t insertOnDeathCallback(EntityId id, OnDeathCallbackFn callback);
+    bool removeOnDeathCallback(EntityId id, size_t index);
+    bool removeOnDeathCallbacks(EntityId id);
 
 private:
     void putOnFreeList(EntityId id);
@@ -122,6 +129,8 @@ private:
         m_components;
 
     std::deque<EntityId> m_to_erase;
+
+    std::array<OnDeathCallbackFn, MAX_ENTITY_COUNT> m_on_death_callbacks;
 
     PostOffice &m_messenger;
 

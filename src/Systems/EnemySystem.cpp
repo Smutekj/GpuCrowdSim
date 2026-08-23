@@ -86,6 +86,44 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
         ability.cooldown_timer = std::max(0.f, ability.cooldown_timer);
     };
     m_abilities.forEach(update_ability);
+
+    //! find most threatening target
+    for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
+    {
+        auto &[enemy_comp, entity_id] = m_components[comp_id];
+
+        float threat = 0.f;
+        float min_dist = std::numeric_limits<float>::infinity();
+        EntityId most_threatening_building_id = NULL_ENTITY;
+
+        //! find closest building with free attack spots
+        for (auto &[building, entity_id] : m_buildings.getSpan())
+        {
+            Vec2 building_pos = building.worldPosition();
+            float dist = utils::dist(enemy_comp.pos, building_pos);
+            if (dist < TILE_DIM * 5.f && dist < min_dist)
+            {
+                min_dist = dist;
+                most_threatening_building_id = entity_id;
+            }
+        }
+
+        if (!enemy_comp.getStateBit<CombatState::TargetingBuilding>() &&
+            most_threatening_building_id != NULL_ENTITY)
+        {
+            enemy_comp.target = most_threatening_building_id;
+            enemy_comp.setStateBit<CombatState::TargetVisible>(false);
+            enemy_comp.setStateBit<CombatState::TargetingBuilding>(true);
+            enemy_comp.next_nav_pos = m_buildings.get(most_threatening_building_id).worldPosition();
+        }
+        else if (enemy_comp.getStateBit<CombatState::TargetingBuilding>() &&
+                 most_threatening_building_id == NULL_ENTITY)
+        {
+            enemy_comp.target = EntityId{0}; //! target player?
+            enemy_comp.setStateBit<CombatState::TargetVisible>(false);
+            enemy_comp.setStateBit<CombatState::TargetingBuilding>(false);
+        }
+    }
 }
 
 void EnemySystem::update(float dt, EntityArray &entities)
@@ -140,6 +178,10 @@ void EnemySystem::update(float dt, EntityArray &entities)
         if (target_is_visible && dist_to_target < TILE_DIM)
         {
             comp.state = EnemyState::Fighting;
+        }
+        if (comp.getStateBit<CombatState::TargetingBuilding>() && cast.tile == TileType::Building)
+        {
+            target_is_visible = true;
         }
 
         if (!target_was_visible && target_is_visible)
@@ -461,6 +503,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
             entities.at(entity_id).acc = {0.f};
             continue;
         }
+
         if (comp.action_timer >= enemy_def.attack_rate)
         {
 
@@ -608,7 +651,7 @@ void EnemySystem::postUpdate(float dt, EntityArray &entities)
                 entity.pos += norm * overlap * dt * m_overlap_constraint_factor;
             }
         }
-        
+
         collideWithMap(g_map, entity.pos, entity.vel, entity.scale * 2.f);
     }
 
@@ -809,4 +852,100 @@ void EnemySystem::draw(Renderer &canvas, Assets &assets)
             canvas.drawLineBatched(comp.pos, comp.next_nav_pos, TILE_DIM / 10.f, {0, 1, 0, 0.5});
         }
     }
+
+    //! draw buildings
+    auto draw_building = [&, this](BuildingComponent &building) {};
+    for (auto &building_data : m_buildings.getSpan())
+    {
+        auto &[building, entity_id] = building_data;
+        BlurredRect rect;
+        rect.fill_color = {1, 1, 1, 1};
+        rect.outline_color = {1, 0, 1, 1};
+        rect.pos = building.worldPosition();
+        rect.scale = Vec2{building.size} * TILE_DIM / 2.f;
+        rect.outline_width = TILE_DIM / 10.f;
+        rect.corner_radius = 0.25f;
+        canvas.drawBatched(rect, TextureArray{});
+    }
 }
+
+void EnemySystem::insertBuilding(EntityId id, BuildingComponent comp)
+{
+    //! check if we can build the building;
+    for (size_t iy = comp.pos.y; iy < comp.pos.y + comp.size.y; ++iy)
+    {
+        for (size_t ix = comp.pos.x; ix < comp.pos.x + comp.size.x; ++ix)
+        {
+            TileCoord map_coord = {ix, iy};
+            if (g_map.tileAt(map_coord).type != TileType::None)
+            {
+                return;
+            }
+        }
+    }
+
+    for (size_t iy = comp.pos.y; iy < comp.pos.y + comp.size.y; ++iy)
+    {
+        for (size_t ix = comp.pos.x; ix < comp.pos.x + comp.size.x; ++ix)
+        {
+            TileCoord map_coord = {ix, iy};
+            g_map.tileAt(map_coord).type = TileType::Building;
+        }
+    }
+
+    m_buildings.insert(comp, id);
+    m_world.get(id).pos = comp.worldPosition();
+}
+bool EnemySystem::eraseBuilding(EntityId id)
+{
+    return m_buildings.erase(id);
+}
+
+// BuildingSystem::BuildingSystem(GameWorld &world)
+// {
+//     m_entity_building_id.fill(NULL_BUILDING_ID);
+// }
+
+// void BuildingSystem::initialize(PostOffice &messenger, Game &game)
+// {
+// }
+// void BuildingSystem::preUpdate(float dt, EntityArray &entities)
+// {
+// }
+// void BuildingSystem::postUpdate(float dt, EntityArray &entities)
+// {
+// }
+// void BuildingSystem::update(float dt, EntityArray &entities)
+// {
+// }
+
+// void BuildingSystem::draw(Renderer &canvas, Assets &assets)
+// {
+// }
+
+// bool BuildingSystem::contains(EntityId id) const
+// {
+//     return m_entity_building_id.at(id) != NULL_BUILDING_ID;
+// }
+// BuildingComponent &BuildingSystem::get(EntityId id)
+// {
+//     return m_buildings.at(m_entity_building_id.at(id));
+// }
+// void BuildingSystem::insert(EntityId id, BuildingComponent comp)
+// {
+//     for (size_t iy = comp.pos.y; iy < comp.pos.y + comp.size.y; ++iy)
+//     {
+//         for (size_t ix = comp.pos.x; ix < comp.pos.x + comp.size.x; ++ix)
+//         {
+//             TileCoord map_coord = {ix, iy};
+//             g_map.tileAt(map_coord).type = TileType::Building;
+//         }
+//     }
+
+//     BuildingId building_id = m_buildings.insert(comp);
+//     m_entity_building_id.at(id) = building_id;
+// }
+// bool BuildingSystem::erase(EntityId id)
+// {
+//     return m_buildings.erase(m_entity_building_id.at(id));
+// }

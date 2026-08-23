@@ -93,6 +93,11 @@ struct RectComponent
 };
 
 
+struct DeathCallbackComponent
+{
+    std::function<void(EntityId)> on_death;
+};
+
 struct BoidComponent
 {
     inline static constexpr std::size_t COUNT = 1000;

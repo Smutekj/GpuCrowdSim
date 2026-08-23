@@ -38,6 +38,7 @@ DESCRIBED_ENUM(TileType, int,
                Uranium,
                Platinum,
                Gold,
+               Building,
                Count)
 
 struct Tile

@@ -18,6 +18,7 @@ struct RayCastResultDirect
     utils::Vector2f hit_point;
     float distance = std::numeric_limits<float>::infinity();
     bool reached_target = false; 
+    TileType tile = TileType::None;
 };
 
 void initPathFindingWithSameTarget(Vec2 target_pos);

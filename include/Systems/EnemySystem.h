@@ -55,6 +55,8 @@ enum class CombatState : uint16_t
     PhasedMove = 8,
     Flanking = 9,
 
+    TargetingBuilding = 10,
+
 };
 
 enum class EnemyType : uint8_t
@@ -231,6 +233,46 @@ struct EnemyComponent
     }
 };
 
+enum class BuildingType : uint8_t
+{
+    GunTower = 0,
+    SlowTower,
+    ExplosiveTower,
+    MiningHub,
+    Heart,
+};
+
+struct BuildingComponent
+{
+    TileCoord pos;
+    TileCoord size;
+
+    BuildingType type;
+    bool offensive = true;
+
+    Vec2 worldPosition() const
+    {
+        return Vec2{pos} * TILE_DIM + Vec2{size} * TILE_DIM / 2.f - WORLD_CENTER;
+    }
+};
+
+enum class TargetStrategy
+{
+    HighestHealth,
+    LowestHealth,
+    Closest,
+    Furthest,
+};
+
+struct TowerComponent
+{
+    EntityId target = NULL_ENTITY;
+
+    float damage = 10.f;
+    float attack_speed = 1.f;
+    float range = TILE_DIM * 6.f;
+};
+
 class EnemySystem
 {
 
@@ -246,9 +288,12 @@ public:
     void draw(Renderer &canvas, Assets &assets);
 
     bool contains(EntityId id) const;
-    EnemyComponent &get(EntityId);
+    EnemyComponent &get(EntityId id);
     void insert(EntityId id, EnemyComponent comp);
     void erase(EntityId id);
+
+    void insertBuilding(EntityId id, BuildingComponent comp);
+    bool eraseBuilding(EntityId id);
 
     GameWorld &m_world;
 
@@ -322,4 +367,59 @@ public:
     PostOffice *m_messenger;
 
     bool m_show_navpoints = false;
+
+    //! buildings
+    using BuildingId = uint16_t;
+    static inline constexpr BuildingId NULL_BUILDING_ID = std::numeric_limits<BuildingId>::max();
+    // utils::ArrayList<BuildingComponent, EntityId, 1000> m_buildings;
+    Components<BuildingComponent, 1000> m_buildings;
+    std::array<BuildingId, MAX_ENTITY_COUNT> m_entity_building_id;
+
+    enum class GoalType
+    {
+        ReachSpot,
+        DestroyBuilding,
+        KillEntity,
+        None,
+    };
+    struct EnemyGoal
+    {
+        float time_since_start = 0.f;
+    };
+
+    struct ThreatTableEntry
+    {
+        float threat_value = 0.f;
+        EntityId target = NULL_ENTITY;
+    };
+    struct ThreatTable
+    {
+        float last_update_time = 0.f;
+        std::array<ThreatTableEntry, 5> m_entries;
+        uint8_t entry_count = 0;
+    };
+    std::array<ThreatTable, MAX_ENTITY_COUNT> m_threat_tables;
+};
+
+class BuildingSystem
+{
+public:
+    BuildingSystem(GameWorld &world);
+
+    void initialize(PostOffice &messenger, Game &game);
+
+    void preUpdate(float dt, EntityArray &entities);
+    void postUpdate(float dt, EntityArray &entities);
+    void update(float dt, EntityArray &entities);
+
+    void draw(Renderer &canvas, Assets &assets);
+
+    bool contains(EntityId id) const;
+    BuildingComponent &get(EntityId id);
+    void insert(EntityId id, BuildingComponent comp);
+    bool erase(EntityId id);
+
+    std::vector<BuildingComponent> getBuildingsNear();
+
+private:
 };

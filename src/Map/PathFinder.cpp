@@ -190,6 +190,11 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
         if (!cast.reached_target)
         {
             path.push_back(prev_path_point);
+            if(next == TileCoord{0,0})
+            {
+                path.push_back(end_pos);
+                return path;
+            }
         }
 
         prev_path_point = path_point;
@@ -398,6 +403,7 @@ RayCastResultDirect rayCastDirect(const Map &map, utils::Vector2f start, utils::
             result.reached_target = false;
             result.hit_point = pos;
             result.distance = distance;
+            result.tile = tile;
             return result;
         }
         Vec2 v_ur = TILE_DIM * Vec2{tile_x + dtile_x, tile_y + dtile_y} - pos - WORLD_CENTER;
@@ -422,6 +428,7 @@ RayCastResultDirect rayCastDirect(const Map &map, utils::Vector2f start, utils::
     result.distance = max_distance;
     result.hit_point = target;
     result.reached_target = true;
+    result.tile = TileType::None;
     return result;
 }
 

@@ -121,6 +121,10 @@
     }
   },
   "Sound": {
+    "Pop": {
+      "volume": 100,
+      "path": "Sounds/Pop.wav"
+    },
     "ElectroShock1": {
       "volume": 100,
       "path": "Sounds/ElectroShock1.wav"
