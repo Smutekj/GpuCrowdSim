@@ -14,6 +14,10 @@ class Renderer;
 class Assets;
 class GameWorld;
 class Game;
+namespace collisions
+{
+    class CollisionSystem;
+}
 
 struct CombatEventTemplate
 {
@@ -32,12 +36,14 @@ struct CombatEventInstance
 
 enum class EnemyState : uint8_t
 {
-    Fighting,
-    Chasing,
-    Idle,
-    Searching,
-    Flanking,
-    Avoiding,
+    Fighting, //! standing still
+    Chasing, //! moving directly towards target
+    Navigating, //! moving towards next nav pos
+    Idle, //! moving randomly around or something like that
+    Flanking, //! moving to a visible point around the target
+    Avoiding, //! moving so as to avoid Fighting enemies (not done yet)
+    Moving, //! moving towards a single point
+    Searching, //! ???
 };
 
 enum class CombatState : uint16_t
@@ -53,9 +59,8 @@ enum class CombatState : uint16_t
     AvoidingStationaryRight = 7,
 
     PhasedMove = 8,
-    Flanking = 9,
 
-    TargetingBuilding = 10,
+    TargetingBuilding = 9,
 
 };
 
@@ -277,7 +282,7 @@ class EnemySystem
 {
 
 public:
-    EnemySystem(GameWorld &world);
+    EnemySystem(GameWorld &world, collisions::CollisionSystem& collisions);
 
     void initialize(PostOffice &messenger, Game &game);
 
@@ -296,6 +301,7 @@ public:
     bool eraseBuilding(EntityId id);
 
     GameWorld &m_world;
+    collisions::CollisionSystem& m_collisions;
 
     PostBox<EntityDiedEvent> m_entity_death_listener;
 

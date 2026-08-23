@@ -180,10 +180,10 @@ public:
         TimedEventSystem>
         m_systems;
 
+    collisions::CollisionSystem m_collision_system;
+    
     EnemySystem m_enemy_system;
     friend EnemySystem;
-
-    collisions::CollisionSystem m_collision_system;
 
     std::deque<utils::Vector2f> m_path;
 

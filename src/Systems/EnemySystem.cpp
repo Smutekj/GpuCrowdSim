@@ -5,9 +5,11 @@
 
 #include "PathFinder.h"
 #include "Game.h"
+#include "CollisionSystem.h"
 
-EnemySystem::EnemySystem(GameWorld &world)
-    : m_world(world)
+EnemySystem::EnemySystem(GameWorld &world, collisions::CollisionSystem&collisions)
+    : m_world(world),
+      m_collisions(collisions)
 {
 }
 
@@ -186,49 +188,48 @@ void EnemySystem::update(float dt, EntityArray &entities)
 
         if (!target_was_visible && target_is_visible)
         {
+            comp.state = EnemyState::Chasing;
             enemy_template.ai.on_target_appearance(entity_id, comp);
         }
         else if (target_was_visible && !target_is_visible)
         {
-            enemy_template.ai.on_target_disappearance(entity_id, comp);
-            comp.state = EnemyState::Chasing;
-            comp.setStateBit<CombatState::Flanking>(false);
+            comp.state = EnemyState::Navigating;
             comp.setStateBit<CombatState::Attacking>(false);
             comp.setStateBit<CombatState::Casting>(false);
+            enemy_template.ai.on_target_disappearance(entity_id, comp);
             m_entity_nav_data.at(entity_id).needs_next = true;
         }
 
         if (target_is_visible)
         {
-            enemy_template.ai.on_target_visible(entity_id, comp);
-            if (dist_to_target < enemy_template.attack_range && !comp.getStateBit<CombatState::Flanking>())
+            if (dist_to_target < enemy_template.attack_range && comp.state != EnemyState::Flanking)
             {
                 comp.state = EnemyState::Fighting;
             }
+            enemy_template.ai.on_target_visible(entity_id, comp);
             m_entity_nav_data.at(entity_id).needs_next = false;
             m_entity_nav_data.at(entity_id).next = target;
         }
         else
         {
+            comp.state = EnemyState::Navigating;
             enemy_template.ai.on_target_invisible(entity_id, comp);
-            comp.state = EnemyState::Chasing;
             m_entity_nav_data.at(entity_id).needs_next = true;
         }
         comp.setStateBit<CombatState::TargetVisible>(target_is_visible);
     }
 
     initPathFindingWithSameTarget(m_grid_center);
-    //! navigation
+    //! navigation (we find move point here based on EnemyState)
     for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
     {
         auto &[comp, entity_id] = m_components[comp_id];
-        if (comp.state != EnemyState::Chasing)
+        if (comp.state == EnemyState::Chasing || comp.state == EnemyState::Fighting)
         {
-            if (!comp.getStateBit<CombatState::Flanking>())
-            {
-                //! move directly tovard target if I am not flanking him
-                comp.next_nav_pos = std::visit(target_visitor, comp.target);
-            }
+            comp.next_nav_pos = std::visit(target_visitor, comp.target);
+        }
+        else if (comp.state != EnemyState::Navigating)
+        {
             continue;
         }
 
@@ -403,22 +404,40 @@ void EnemySystem::update(float dt, EntityArray &entities)
             }
         }
 
-        Vec2 target = comp.next_nav_pos;
-        float target_dist = utils::dist(target, comp.pos);
+        Vec2 move_pos = comp.next_nav_pos;
+        float move_pos_dist = utils::dist(move_pos, comp.pos);
 
-        bool follows_target = comp.state == EnemyState::Chasing; //(comp.combat_state & (1 << (uint8_t)CombatState::Chasing));
-        bool flanks = comp.getStateBit<CombatState::Flanking>();
+        bool follows_target = comp.state == EnemyState::Chasing || comp.state == EnemyState::Navigating;
+        bool flanks = comp.state == EnemyState::Flanking;
 
         avg_vel /= std::max(align_count, 1);
         avg_dr /= std::max(scatter_count, 1);
-        Vec2 dir = (target - comp.pos) / (target_dist + 0.01f * TILE_DIM);
+        Vec2 dir = (move_pos - comp.pos) / (move_pos_dist + 0.01f * TILE_DIM);
 
         acc += enemy_def.boid_cohesion_strength * (avg_dr - comp.pos) * (scatter_count != 0) +
                enemy_def.boid_align_strength * (avg_vel - comp.vel) +
                (comp.max_speed * m_slow_factor) * dir * (follows_target || flanks);
 
-        if (target_dist < TILE_DIM * 0.3f)
+        if (move_pos_dist < TILE_DIM * 0.3f)
         {
+            if (comp.state == EnemyState::Flanking)
+            {
+                Vec2 target_pos = std::visit(target_visitor, comp.target);
+                bool target_visible = comp.getStateBit<CombatState::TargetVisible>();
+                bool target_in_attack_range = utils::dist(target_pos, comp.pos) < comp.attack_range;
+                if (target_in_attack_range && target_visible)
+                {
+                    comp.state = EnemyState::Fighting;
+                }
+                else if (!target_in_attack_range && target_visible)
+                {
+                    comp.state = EnemyState::Chasing;
+                }
+                else
+                {
+                    comp.state == EnemyState::Navigating;
+                }
+            }
             enemy_def.ai.on_nav_target_reached(entity_id, comp);
         }
         //! avoid fighitng enemies in front of me
@@ -463,7 +482,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
         comp.setStateBit<CombatState::Turning>(utils::angleBetween(target_orient, entity.orient) < 0.05f);
     }
 
-    //! perform action (attack or cast ability)
+    //! perform combat action (attack or cast ability)
     for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
     {
         auto &[comp, entity_id] = m_components[comp_id];
@@ -478,6 +497,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
         float target_dist = utils::dist(target, comp.pos);
         float target_radius = entities.at(std::get<EntityId>(comp.target)).scale.x;
         bool target_in_range = target_dist - target_radius - comp.radius < comp.attack_range;
+        bool target_visible = comp.getStateBit<CombatState::TargetVisible>();
         comp.action_timer += dt;
 
         if (comp.selected_ability_index != std::numeric_limits<decltype(comp.selected_ability_index)>::max())
@@ -495,9 +515,13 @@ void EnemySystem::update(float dt, EntityArray &entities)
                 p_ability->cooldown_timer = ability_def.cooldown;
                 comp.action_timer = 0.f;
             }
-            if (!target_in_range || !comp.getStateBit<CombatState::TargetVisible>())
+            if (!target_in_range && target_visible)
             {
                 comp.state = EnemyState::Chasing;
+            }
+            else if (!target_visible)
+            {
+                comp.state = EnemyState::Navigating;
             }
 
             entities.at(entity_id).acc = {0.f};
@@ -507,9 +531,13 @@ void EnemySystem::update(float dt, EntityArray &entities)
         if (comp.action_timer >= enemy_def.attack_rate)
         {
 
-            if (!target_in_range || !comp.getStateBit<CombatState::TargetVisible>())
+            if (!target_in_range && target_visible)
             {
                 comp.state = EnemyState::Chasing;
+            }
+            else if (!target_visible)
+            {
+                comp.state = EnemyState::Navigating;
             }
 
             comp.action_timer = 0.f;

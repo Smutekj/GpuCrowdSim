@@ -75,10 +75,10 @@ Game::Game(Renderer &window,
           CombatSystem{m_messenger, m_world},
           IntegrationSystem{},
           TimedEventSystem{messenger, m_scheduler}),
-      m_enemy_system(m_world),
       m_collision_system(m_messenger,
                          m_world.getComponents<CollisionComponent>(),
                          m_world.getComponents<PhysicsComponent>()),
+      m_enemy_system(m_world, m_collision_system),
       m_mining_particles(100),
       m_ui(m_window.getTarget()),
       m_particles_manager(m_assets),
@@ -552,10 +552,10 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_b)
         {
-            EntityId new_id= m_world.insertEntity();
+            EntityId new_id = m_world.insertEntity();
             BuildingComponent b_comp;
             b_comp.pos = tileCoordAt(mouse_pos);
-            b_comp.size = {2,2};
+            b_comp.size = {1, 1};
             m_enemy_system.insertBuilding(new_id, b_comp);
         }
         // if (key_sym == SDLK_b)
@@ -1450,8 +1450,7 @@ EntityId Game::createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent)
         SoundSystem::play("Pop");
     };
     m_world.insertOnDeathCallback(new_id, on_death);
-    
-    
+
     m_world.insertComponent(new_id, c_comp);
     m_enemy_system.insert(new_id, e_comp);
 
@@ -2260,7 +2259,6 @@ void Game::initializeEnemyTemplates()
     {
         Entity &attacker = m_world.get(attacker_id);
         Entity &target_entity = m_world.get(std::get<EntityId>(comp.target));
-        comp.setStateBit<CombatState::Flanking>(true);
         //! generate flanking position
         Vec2 attack_dir = attacker.pos - target_entity.pos; //! points towards attacker
         attack_dir /= utils::norm(attack_dir);
@@ -2274,7 +2272,6 @@ void Game::initializeEnemyTemplates()
         {
             comp.next_nav_pos = flanking_pos;
             comp.state = EnemyState::Flanking;
-            comp.setStateBit<CombatState::Flanking>(true);
         }
         else
         {
@@ -2284,9 +2281,8 @@ void Game::initializeEnemyTemplates()
     };
     shooter.ai.on_nav_target_reached = [&, this](EntityId attacker, EnemyComponent &comp)
     {
-        if (comp.getStateBit<CombatState::Flanking>())
+        if (comp.state == EnemyState::Flanking)
         {
-            comp.setStateBit<CombatState::Flanking>(false);
             comp.setStateBit<CombatState::Attacking>(true);
             comp.state = EnemyState::Fighting;
         }
@@ -2321,7 +2317,6 @@ void Game::initializeEnemyTemplates()
         {
             comp.next_nav_pos = flanking_pos;
             comp.state = EnemyState::Flanking;
-            comp.setStateBit<CombatState::Flanking>(true);
         }
         else
         {
@@ -2343,9 +2338,8 @@ void Game::initializeEnemyTemplates()
     };
     magi.ai.on_nav_target_reached = [&, this](EntityId attacker_id, EnemyComponent &comp)
     {
-        if (comp.getStateBit<CombatState::Flanking>())
+        if (comp.state == EnemyState::Flanking)
         {
-            comp.setStateBit<CombatState::Flanking>(false);
             comp.setStateBit<CombatState::Casting>(true);
             comp.state = EnemyState::Fighting;
             comp.action_timer = 0.f;
