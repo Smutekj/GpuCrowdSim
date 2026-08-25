@@ -36,14 +36,14 @@ struct CombatEventInstance
 
 enum class EnemyState : uint8_t
 {
-    Fighting, //! standing still
-    Chasing, //! moving directly towards target
+    Fighting,   //! standing still
+    Chasing,    //! moving directly towards target
     Navigating, //! moving towards next nav pos
-    Idle, //! moving randomly around or something like that
-    Flanking, //! moving to a visible point around the target
-    Avoiding, //! moving so as to avoid Fighting enemies (not done yet)
-    Moving, //! moving towards a single point
-    Searching, //! ???
+    Idle,       //! moving randomly around or something like that
+    Flanking,   //! moving to a visible point around the target
+    Avoiding,   //! moving so as to avoid Fighting enemies (not done yet)
+    Moving,     //! moving towards a single point
+    Searching,  //! ???
 };
 
 enum class CombatState : uint16_t
@@ -192,6 +192,44 @@ private:
     ValueT value;
 };
 
+
+using CombatCellListId = uint16_t;
+static inline constexpr CombatCellListId NULL_COMBAT_CELL_LIST_ID = std::numeric_limits<CombatCellListId>::max();
+struct CombatComponent
+{
+    inline static constexpr std::size_t COUNT = MAX_ENTITY_COUNT / 2;
+
+    Vec2 pos;
+
+    EntityId target = NULL_ENTITY;
+
+    uint8_t team_id = 0;
+
+    float health = 100;
+    float max_health = 100;
+
+    float speed_change = 0.f;
+    float speed_modifier = 1.f;
+
+    float attack_range = 5.f * TILE_DIM;
+    float vision_range = 6.f * TILE_DIM;
+
+    float action_timer = 0.f;
+
+    float shield = 0.f;
+
+    float electric_resistance = 0.f;
+    float fire_resistance = 0.f;
+    float radiation_resistance = 0.f;
+    float physical_resistance = 0.f;
+
+    CombatCellListId next = NULL_COMBAT_CELL_LIST_ID;
+
+    BitField<CombatState> combat_state;
+    
+    std::vector<uint16_t> neighbour_enemy_ids_list;
+};
+
 struct EnemyComponent
 {
     inline static constexpr std::size_t COUNT = 1500;
@@ -278,11 +316,22 @@ struct TowerComponent
     float range = TILE_DIM * 6.f;
 };
 
+using GridId = uint32_t;
+inline static constexpr uint8_t ENEMY_GRID_MAX_ENTRY_COUNT = 8;
+inline static constexpr GridId ENEMY_GRID_SIZE = CHUNK_SIZE * 2;
+inline static constexpr float ENEMY_GRID_CELL_DIM = TILE_DIM;
+inline static constexpr float ENEMY_GRID_DIM = TILE_DIM * ENEMY_GRID_SIZE;
+
+static inline constexpr float COMBAT_GRID_CELL_DIM = TILE_DIM * 5.f;
+static inline constexpr GridId COMBAT_GRID_SIZE = 64;
+static inline constexpr float COMBAT_GRID_DIM = COMBAT_GRID_CELL_DIM * COMBAT_GRID_SIZE;
+static inline constexpr int MAX_PARTIES_COUNT = 2;
+
 class EnemySystem
 {
 
 public:
-    EnemySystem(GameWorld &world, collisions::CollisionSystem& collisions);
+    EnemySystem(GameWorld &world, collisions::CollisionSystem &collisions);
 
     void initialize(PostOffice &messenger, Game &game);
 
@@ -301,7 +350,7 @@ public:
     bool eraseBuilding(EntityId id);
 
     GameWorld &m_world;
-    collisions::CollisionSystem& m_collisions;
+    collisions::CollisionSystem &m_collisions;
 
     PostBox<EntityDiedEvent> m_entity_death_listener;
 
@@ -320,11 +369,6 @@ public:
         bool is_stationary;
     };
 
-    using GridId = uint32_t;
-    inline static constexpr uint8_t ENEMY_GRID_MAX_ENTRY_COUNT = 8;
-    inline static constexpr GridId ENEMY_GRID_SIZE = CHUNK_SIZE * 2;
-    inline static constexpr float ENEMY_GRID_CELL_DIM = TILE_DIM;
-    inline static constexpr float ENEMY_GRID_DIM = TILE_DIM * ENEMY_GRID_SIZE;
     struct NeighbourGridEntry
     {
         std::array<EnemyGridData, ENEMY_GRID_MAX_ENTRY_COUNT> enemy_data;
@@ -368,7 +412,8 @@ public:
     };
     std::array<NavData, MAX_ENTITY_COUNT> m_entity_nav_data;
 
-    std::vector<uint32_t> grid_ids;
+    std::vector<uint32_t> m_enemy_grid_ids;
+    std::vector<uint32_t> m_combat_grid_ids;
 
     PostOffice *m_messenger;
 
@@ -405,6 +450,15 @@ public:
         uint8_t entry_count = 0;
     };
     std::array<ThreatTable, MAX_ENTITY_COUNT> m_threat_tables;
+
+    Components<CombatComponent, 1000> m_combat_components;
+
+    struct CombatGridEntry
+    {
+        size_t count = 0;
+        std::array<CombatCellListId, MAX_PARTIES_COUNT> list_heads;
+    };
+    std::array<CombatGridEntry, COMBAT_GRID_SIZE * COMBAT_GRID_SIZE + 2> m_combat_grid;
 };
 
 class BuildingSystem

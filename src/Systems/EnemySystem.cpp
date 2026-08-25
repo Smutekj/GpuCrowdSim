@@ -7,7 +7,7 @@
 #include "Game.h"
 #include "CollisionSystem.h"
 
-EnemySystem::EnemySystem(GameWorld &world, collisions::CollisionSystem&collisions)
+EnemySystem::EnemySystem(GameWorld &world, collisions::CollisionSystem &collisions)
     : m_world(world),
       m_collisions(collisions)
 {
@@ -29,6 +29,20 @@ void EnemySystem::initialize(PostOffice &messenger, Game &game)
     m_entity_death_listener.subscribe(messenger, on_death);
 }
 
+template <float GRID_CELL_DIM, float GRID_DIM>
+static GridId gridIdAt(Vec2 pos, const Vec2 &grid_ll)
+{
+    uint32_t ix = (uint32_t)std::floor((pos.x - grid_ll.x) / GRID_CELL_DIM);
+    uint32_t iy = (uint32_t)std::floor((pos.y - grid_ll.y) / GRID_CELL_DIM);
+    if (pos.x - grid_ll.x < 0.f || pos.x - grid_ll.x > GRID_DIM ||
+        pos.y - grid_ll.y < 0.f || pos.y - grid_ll.y > GRID_DIM)
+    {
+        return GRID_SIZE * GRID_SIZE;
+    };
+
+    return ix + iy * GRID_SIZE;
+};
+
 void EnemySystem::preUpdate(float dt, EntityArray &entities)
 {
     std::span<Item> m_components = {begin(m_components_array), begin(m_components_array) + m_component_count};
@@ -43,29 +57,16 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
     }
 
     m_grid_center = entities.at(0).pos;
-    auto grid_ll = m_grid_center - Vec2{ENEMY_GRID_DIM / 2.f};
-
-    auto gridIdAt = [grid_ll](Vec2 pos) -> GridId
-    {
-        uint32_t ix = (uint32_t)std::floor((pos.x - grid_ll.x) / ENEMY_GRID_CELL_DIM);
-        uint32_t iy = (uint32_t)std::floor((pos.y - grid_ll.y) / ENEMY_GRID_CELL_DIM);
-        if (pos.x - grid_ll.x < 0.f || pos.x - grid_ll.x > ENEMY_GRID_DIM ||
-            pos.y - grid_ll.y < 0.f || pos.y - grid_ll.y > ENEMY_GRID_DIM)
-        {
-            return ENEMY_GRID_SIZE * ENEMY_GRID_SIZE;
-        };
-
-        return ix + iy * ENEMY_GRID_SIZE;
-    };
-
+    Vec2 grid_ll = m_grid_center - Vec2{ENEMY_GRID_DIM / 2.f};
+    //
     //! distribute on a neighbour grid
     for (uint32_t comp_id = 0; comp_id < comp_count; ++comp_id)
     {
         const auto &[comp, entity_id] = m_components[comp_id];
 
-        GridId grid_id = gridIdAt(comp.pos);
+        GridId grid_id = gridIdAt<ENEMY_GRID_CELL_DIM, ENEMY_GRID_DIM>(comp.pos, grid_ll);
         grid_id = std::min(grid_id, ENEMY_GRID_SIZE * ENEMY_GRID_SIZE);
-        grid_ids.push_back(grid_id);
+        m_enemy_grid_ids.push_back(grid_id);
 
         NeighbourGridEntry &entry = m_neighbour_grid[grid_id];
 
@@ -73,6 +74,97 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
         entry.enemy_data[slot_id] = {comp.pos, comp.vel, comp_id, comp.radius, comp.state == EnemyState::Fighting};
         entry.count++;
         entry.count = std::min(entry.count, ENEMY_GRID_MAX_ENTRY_COUNT);
+    }
+
+    //! distribute on a combat grid
+    std::span combat_components = m_combat_components.getSpan();
+    for (uint32_t comp_id = 0; comp_id < combat_components.size(); ++comp_id)
+    {
+        auto &[comp, entity_id] = combat_components[comp_id];
+
+        comp.pos = entities.at(entity_id).pos;
+        GridId grid_id = gridIdAt<COMBAT_GRID_CELL_DIM, COMBAT_GRID_DIM>(comp.pos, grid_ll);
+
+        m_combat_grid_ids.push_back(grid_id);
+
+        CombatGridEntry &entry = m_combat_grid[grid_id];
+
+        entry.count++;
+        CombatCellListId old_list_head = entry.list_heads.at(comp.team_id);
+        entry.list_heads.at(comp.team_id) = comp_id;
+        if (old_list_head != NULL_COMBAT_CELL_LIST_ID)
+        {
+            combat_components[old_list_head].comp.next = old_list_head;
+        }
+    }
+
+    //! check if my target is still visible
+    for (uint32_t comp_id = 0; comp_id < combat_components.size(); ++comp_id)
+    {
+        auto &[comp, entity_id] = combat_components[comp_id];
+        if (comp.target == NULL_ENTITY)
+        {
+            continue;
+        }
+        Vec2 target_pos = entities.at(entity_id).pos;
+        RayCastResultDirect cast = rayCastDirect(g_map, comp.pos, target_pos);
+        float target_dist = utils::dist(target_pos, comp.pos);
+        if (cast.reached_target && target_dist < comp.vision_range)
+        {
+            comp.combat_state.setBit<CombatState::TargetVisible>(true);
+        }
+        else
+        {
+            comp.combat_state.setBit<CombatState::TargetVisible>(false);
+            comp.target = NULL_ENTITY;
+        }
+    }
+
+    //! find combat targets by searching the combat grid for the most threatening enemy
+    //! searches all oponents within attack range to know who to attack
+    //! selects the closest one?
+    for (uint32_t comp_id = 0; comp_id < combat_components.size(); ++comp_id)
+    {
+        auto &[comp, entity_id] = combat_components[comp_id];
+        if (comp.target != NULL_ENTITY)
+        {
+            continue;
+        }
+
+        GridId center_grid_id = gridIdAt<COMBAT_GRID_CELL_DIM, COMBAT_GRID_DIM>(comp.pos, grid_ll);
+
+        float max_threat = 0.f;
+        float min_dist = std::numeric_limits<float>::infinity();
+
+        std::array neighbour_offsets = {
+            center_grid_id,
+            center_grid_id + 1,
+            center_grid_id - 1,
+            center_grid_id + COMBAT_GRID_SIZE - 1,
+            center_grid_id + COMBAT_GRID_SIZE,
+            center_grid_id + COMBAT_GRID_SIZE + 1,
+            center_grid_id - COMBAT_GRID_SIZE - 1,
+            center_grid_id - COMBAT_GRID_SIZE,
+            center_grid_id - COMBAT_GRID_SIZE + 1,
+        };
+        for (GridId grid_id : neighbour_offsets)
+        {
+            CombatCellListId curr_comp_id = m_combat_grid.at(grid_id).list_heads.at(1 - comp.team_id);
+            while (curr_comp_id != NULL_COMBAT_CELL_LIST_ID)
+            {
+                if (curr_comp_id == comp_id)
+                {
+                    continue;
+                }
+                CombatComponent &neighbour_comp = combat_components[curr_comp_id].comp;
+                float dist = utils::dist(neighbour_comp.pos, comp.pos);
+                if (dist < comp.vision_range)
+                {
+                }
+
+                curr_comp_id = neighbour_comp.next;
+            }
+        }
     }
 
     //! update ability timers
@@ -95,8 +187,8 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
         auto &[enemy_comp, entity_id] = m_components[comp_id];
 
         float threat = 0.f;
-        float min_dist = std::numeric_limits<float>::infinity();
-        EntityId most_threatening_building_id = NULL_ENTITY;
+        float min_dist = utils::dist(enemy_comp.pos, entities.at(0).pos);
+        EntityId most_threatening_building_id = 0;
 
         //! find closest building with free attack spots
         for (auto &[building, entity_id] : m_buildings.getSpan())
@@ -111,7 +203,7 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
         }
 
         if (!enemy_comp.getStateBit<CombatState::TargetingBuilding>() &&
-            most_threatening_building_id != NULL_ENTITY)
+            most_threatening_building_id != 0)
         {
             enemy_comp.target = most_threatening_building_id;
             enemy_comp.setStateBit<CombatState::TargetVisible>(false);
@@ -119,7 +211,7 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
             enemy_comp.next_nav_pos = m_buildings.get(most_threatening_building_id).worldPosition();
         }
         else if (enemy_comp.getStateBit<CombatState::TargetingBuilding>() &&
-                 most_threatening_building_id == NULL_ENTITY)
+                 most_threatening_building_id == 0)
         {
             enemy_comp.target = EntityId{0}; //! target player?
             enemy_comp.setStateBit<CombatState::TargetVisible>(false);
@@ -133,17 +225,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
     std::span<Item> m_components = {begin(m_components_array), begin(m_components_array) + m_component_count};
 
     auto grid_ll = m_grid_center - Vec2{ENEMY_GRID_DIM / 2.f};
-    auto gridIdAt = [grid_ll](Vec2 pos) -> GridId
-    {
-        uint32_t ix = (uint32_t)std::floor((pos.x - grid_ll.x) / ENEMY_GRID_CELL_DIM);
-        uint32_t iy = (uint32_t)std::floor((pos.y - grid_ll.y) / ENEMY_GRID_CELL_DIM);
-        if (pos.x - grid_ll.x < 0.f || pos.x - grid_ll.x > ENEMY_GRID_DIM ||
-            pos.y - grid_ll.y < 0.f || pos.y - grid_ll.y > ENEMY_GRID_DIM)
-        {
-            return ENEMY_GRID_SIZE * ENEMY_GRID_SIZE;
-        };
-        return ix + iy * ENEMY_GRID_SIZE;
-    };
+
     auto target_visitor = [&](auto &&target) -> Vec2
     {
         using T = std::decay_t<decltype(target)>;
@@ -233,7 +315,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
             continue;
         }
 
-        GridId grid_id = gridIdAt(comp.pos);
+        GridId grid_id = gridIdAt<ENEMY_GRID_CELL_DIM, ENEMY_GRID_DIM>(comp.pos, grid_ll);
 
         Vec2 target = std::visit(target_visitor, comp.target);
         //! check if we can see the target
@@ -291,7 +373,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
         auto &[comp, entity_id] = m_components[comp_id];
         Entity &entity = entities.at(entity_id);
 
-        GridId grid_id = gridIdAt(comp.pos);
+        GridId grid_id = gridIdAt<ENEMY_GRID_CELL_DIM, ENEMY_GRID_DIM>(comp.pos, grid_ll);
         grid_id = std::min(grid_id, ENEMY_GRID_SIZE * ENEMY_GRID_SIZE);
         if (grid_id == ENEMY_GRID_SIZE)
         {
@@ -570,17 +652,6 @@ void EnemySystem::postUpdate(float dt, EntityArray &entities)
     std::span<Item> m_components = {begin(m_components_array), begin(m_components_array) + m_component_count};
 
     auto grid_ll = m_grid_center - Vec2{ENEMY_GRID_DIM / 2.f};
-    auto gridIdAt = [grid_ll](Vec2 pos) -> GridId
-    {
-        uint32_t ix = (uint32_t)std::floor((pos.x - grid_ll.x) / ENEMY_GRID_CELL_DIM);
-        uint32_t iy = (uint32_t)std::floor((pos.y - grid_ll.y) / ENEMY_GRID_CELL_DIM);
-        if (pos.x - grid_ll.x < 0.f || pos.x - grid_ll.x > ENEMY_GRID_DIM ||
-            pos.y - grid_ll.y < 0.f || pos.y - grid_ll.y > ENEMY_GRID_DIM)
-        {
-            return ENEMY_GRID_SIZE * ENEMY_GRID_SIZE;
-        };
-        return ix + iy * ENEMY_GRID_SIZE;
-    };
 
     //! integrate acc and decay velocity
     for (std::size_t comp_id = 0; comp_id < m_component_count; ++comp_id)
@@ -608,7 +679,7 @@ void EnemySystem::postUpdate(float dt, EntityArray &entities)
             continue;
         }
 
-        GridId grid_id = gridIdAt(comp.pos);
+        GridId grid_id = gridIdAt<ENEMY_GRID_CELL_DIM, ENEMY_GRID_DIM>(comp.pos, grid_ll);
 
         std::array<GridId, 9> neighbour_offsets = {
             grid_id,
@@ -694,12 +765,18 @@ void EnemySystem::postUpdate(float dt, EntityArray &entities)
     auto comps = m_components;
     std::size_t comp_count = comps.size();
     //! zero neighbour grid
-    for (uint32_t grid_id : grid_ids)
+    for (uint32_t grid_id : m_enemy_grid_ids)
     {
         m_neighbour_grid[grid_id].count = 0;
     }
-
-    grid_ids.clear();
+    m_enemy_grid_ids.clear();
+    //! zero combat grid
+    for (uint32_t grid_id : m_combat_grid_ids)
+    {
+        m_combat_grid[grid_id].count = 0;
+        m_combat_grid[grid_id].list_heads.fill(NULL_COMBAT_CELL_LIST_ID);
+    }
+    m_combat_grid_ids.clear();
 }
 
 bool EnemySystem::contains(EntityId id) const
@@ -740,6 +817,10 @@ void EnemySystem::insert(EntityId id, EnemyComponent comp)
     m_entity_nav_data.at(id) = {.next = comp.next_nav_pos,
                                 .next_next = comp.next_nav_pos,
                                 .needs_next = true};
+
+    CombatComponent c_comp;
+    c_comp.team_id = 1;
+    m_combat_components.insert(c_comp, id);
 }
 
 void EnemySystem::erase(EntityId id)
@@ -759,6 +840,8 @@ void EnemySystem::erase(EntityId id)
 
     m_abilities.erase(id);
     m_component_count--;
+
+    m_combat_components.erase(id);
 }
 
 void EnemySystem::draw(Renderer &canvas, Assets &assets)
@@ -923,57 +1006,12 @@ void EnemySystem::insertBuilding(EntityId id, BuildingComponent comp)
 
     m_buildings.insert(comp, id);
     m_world.get(id).pos = comp.worldPosition();
+    CombatComponent c_comp;
+    c_comp.team_id = 0;
+    m_combat_components.insert(c_comp, id);
 }
 bool EnemySystem::eraseBuilding(EntityId id)
 {
+    m_combat_components.erase(id);
     return m_buildings.erase(id);
 }
-
-// BuildingSystem::BuildingSystem(GameWorld &world)
-// {
-//     m_entity_building_id.fill(NULL_BUILDING_ID);
-// }
-
-// void BuildingSystem::initialize(PostOffice &messenger, Game &game)
-// {
-// }
-// void BuildingSystem::preUpdate(float dt, EntityArray &entities)
-// {
-// }
-// void BuildingSystem::postUpdate(float dt, EntityArray &entities)
-// {
-// }
-// void BuildingSystem::update(float dt, EntityArray &entities)
-// {
-// }
-
-// void BuildingSystem::draw(Renderer &canvas, Assets &assets)
-// {
-// }
-
-// bool BuildingSystem::contains(EntityId id) const
-// {
-//     return m_entity_building_id.at(id) != NULL_BUILDING_ID;
-// }
-// BuildingComponent &BuildingSystem::get(EntityId id)
-// {
-//     return m_buildings.at(m_entity_building_id.at(id));
-// }
-// void BuildingSystem::insert(EntityId id, BuildingComponent comp)
-// {
-//     for (size_t iy = comp.pos.y; iy < comp.pos.y + comp.size.y; ++iy)
-//     {
-//         for (size_t ix = comp.pos.x; ix < comp.pos.x + comp.size.x; ++ix)
-//         {
-//             TileCoord map_coord = {ix, iy};
-//             g_map.tileAt(map_coord).type = TileType::Building;
-//         }
-//     }
-
-//     BuildingId building_id = m_buildings.insert(comp);
-//     m_entity_building_id.at(id) = building_id;
-// }
-// bool BuildingSystem::erase(EntityId id)
-// {
-//     return m_buildings.erase(m_entity_building_id.at(id));
-// }

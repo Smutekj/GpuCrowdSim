@@ -174,26 +174,6 @@ struct CombatEvent
     EntityId target;
 };
 
-struct CombatComponent
-{
-    inline static constexpr std::size_t COUNT = MAX_ENTITY_COUNT / 2;
-
-    bool in_combat = false;
-    EntityId target = NULL_ENTITY;
-
-    float health = 100;
-    float max_health = 100;
-
-    float speed_change = 0.f;
-    float speed_modifier = 1.f;
-
-    float shield = 0.f;
-
-    float electric_resistance = 0.f;
-    float fire_resistance = 0.f;
-    float radiation_resistance = 0.f;
-    float physical_resistance = 0.f;
-};
 
 struct LifetimeComponent
 {
