@@ -18,7 +18,6 @@
 #include "Chunk.h"
 #include "Screens/GameDevUI.h"
 #include "SpriteSystem.h"
-#include "CombatSystem.h"
 #include "TargetSystem.h"
 #include "TimedEventSystem.h"
 #include "CollisionSystem.h"
@@ -175,7 +174,6 @@ public:
         AnimationSystem,
         NavigationSystem,
         BoidSystem,
-        CombatSystem,
         IntegrationSystem,
         TimedEventSystem>
         m_systems;

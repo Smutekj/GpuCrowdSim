@@ -34,7 +34,8 @@ struct CombatEventInstance
     uint32_t event_id;
 };
 
-enum class EnemyState : uint8_t
+//! determines how the agent gets it's next_nav_point
+enum class MotionState : uint8_t
 {
     Fighting,   //! standing still
     Chasing,    //! moving directly towards target
@@ -46,7 +47,8 @@ enum class EnemyState : uint8_t
     Searching,  //! ???
 };
 
-enum class CombatState : uint16_t
+//! determines what enemies do (motion + attack)
+enum class AgentAiState : uint16_t
 {
     TargetVisible = 0,
     Attacking = 1,
@@ -61,7 +63,22 @@ enum class CombatState : uint16_t
     PhasedMove = 8,
 
     TargetingBuilding = 9,
+};
 
+//! determines status effects + combat status of a attackable entity
+enum class CombatState : uint16_t
+{
+    TargetAttackable = 0, //! in range + visible
+    PerformingAction = 1,
+    Chasing = 2,
+    Turning = 4,
+    Casting = 5,
+    Burning = 6,
+    Stunned = 7,
+    Silenced = 8,
+    PhasedMove = 9,
+    TargetingBuilding = 10,
+    InCombat = 11,
 };
 
 enum class EnemyType : uint8_t
@@ -84,11 +101,12 @@ enum class AbilityId : uint8_t
 };
 
 using Target = std::variant<EntityId, utils::Vector2f>;
-struct EnemyComponent;
+struct AgentComponent;
+struct CombatComponent;
 
 struct AbilityTemplate
 {
-    std::function<void(EntityId, EnemyComponent &)> on_use;
+    std::function<void(EntityId, CombatComponent &)> on_use;
 
     float cast_time;
     float cooldown;
@@ -113,18 +131,32 @@ struct AbilityInstance
     float cooldown_timer = 0.f;
 };
 
+//! data for fighting ??
+struct CombatTemplate
+{
+    float vision_range;
+    float attack_range;
+    float attack_speed;
+    
+    float max_health;
+    float max_shield;
+    
+    float resistance;
+    
+    std::vector<AbilityId> abilities;
+};
+
 struct EnemyAI
 {
     std::function<void(EntityId)> on_death;
     std::function<void(EntityId)> on_low_hp;
-    std::function<void(EntityId, EnemyComponent &)> on_target_visible = [](auto, auto &) {};
-    std::function<void(EntityId, EnemyComponent &)> on_target_invisible = [](auto, auto &) {};
-    std::function<void(EntityId, EnemyComponent &)> on_target_appearance = [](auto, auto &) {};
-    std::function<void(EntityId, EnemyComponent &)> on_nav_target_reached = [](auto, auto &) {};
-    std::function<void(EntityId, EnemyComponent &)> on_target_disappearance = [](auto, auto &) {};
+    std::function<void(EntityId, AgentComponent &, CombatComponent &)> on_target_appearance = [](auto, auto &, auto &) {};
+    std::function<void(EntityId, AgentComponent &, CombatComponent &)> on_target_disappearance = [](auto, auto &, auto &) {};
+    std::function<void(EntityId, AgentComponent &, CombatComponent &)> on_nav_target_reached = [](auto, auto &, auto &) {};
 };
 
-struct EnemyTemplate
+//! contains data for agent motion + ai
+struct AgentTemplate
 {
     float boid_repulsion_strength = 0.1f;
     float boid_align_strength = 1.f;
@@ -142,7 +174,7 @@ struct EnemyTemplate
 
     float max_speed;
 
-    std::function<EntityId(EntityId, EnemyComponent &)> on_attack = [](auto, auto &)
+    std::function<EntityId(EntityId, CombatComponent& comp)> on_attack = [](auto, auto &)
     { return NULL_ENTITY; };
 
     EnemyAI ai;
@@ -171,6 +203,11 @@ struct BitField
         value |= ((ValueT)1u << ((ValueT)bit_pos));
     }
     template <T bit_pos>
+    void unsetBit()
+    {
+        value &= ~((ValueT)1u << ((ValueT)bit_pos));
+    }
+    template <T bit_pos>
     void setBit(bool bit_value)
     {
         if (bit_value)
@@ -192,7 +229,8 @@ private:
     ValueT value;
 };
 
-
+using AbilityIndex = uint8_t;
+static inline constexpr AbilityIndex NULL_ABILITY_INDEX = std::numeric_limits<AbilityIndex>::max();
 using CombatCellListId = uint16_t;
 static inline constexpr CombatCellListId NULL_COMBAT_CELL_LIST_ID = std::numeric_limits<CombatCellListId>::max();
 struct CombatComponent
@@ -200,8 +238,9 @@ struct CombatComponent
     inline static constexpr std::size_t COUNT = MAX_ENTITY_COUNT / 2;
 
     Vec2 pos;
+    float radius = TILE_DIM * 0.25f;
 
-    EntityId target = NULL_ENTITY;
+    EntityId attack_target = NULL_ENTITY;
 
     uint8_t team_id = 0;
 
@@ -213,24 +252,26 @@ struct CombatComponent
 
     float attack_range = 5.f * TILE_DIM;
     float vision_range = 6.f * TILE_DIM;
+    float attack_rate = 1.f;
 
     float action_timer = 0.f;
 
     float shield = 0.f;
-
+    
     float electric_resistance = 0.f;
     float fire_resistance = 0.f;
     float radiation_resistance = 0.f;
     float physical_resistance = 0.f;
 
     CombatCellListId next = NULL_COMBAT_CELL_LIST_ID;
+    EntityId targeted_list_head = NULL_ENTITY; //! head of list of all entities targetting this combat component (their targetes will be reset when this entity dies)
 
     BitField<CombatState> combat_state;
-    
-    std::vector<uint16_t> neighbour_enemy_ids_list;
+    uint8_t selected_ability_index = NULL_ABILITY_INDEX;
+    uint8_t type = 0;
 };
 
-struct EnemyComponent
+struct AgentComponent
 {
     inline static constexpr std::size_t COUNT = 1500;
 
@@ -241,24 +282,23 @@ struct EnemyComponent
     float vision_range = 10.f * TILE_DIM;
     float attack_range = 1.f * TILE_DIM;
 
-    utils::Vector2f next_nav_pos;
-    Target target;
+    Vec2 goal_pos; //! final move target (where I want to ultimately get)
+    Vec2 next_nav_pos; //! next move target (where I am moving right now)
+
+    EnemyType type;
+    MotionState state = MotionState::Idle;
 
     float action_timer = 0.f;
     float max_speed = TILE_DIM * 4.f;
 
-    float hp = 100;
-
-    EnemyType type;
-    EnemyState state = EnemyState::Idle;
-    std::underlying_type_t<CombatState> combat_state = 0;
+    std::underlying_type_t<AgentAiState> combat_state = 0;
     // BitField<CombatState> combat_state;
     uint8_t selected_ability_index = 255;
 
-    template <CombatState bit>
+    template <AgentAiState bit>
     void setStateBit(bool value)
     {
-        using BitType = std::underlying_type_t<CombatState>;
+        using BitType = std::underlying_type_t<AgentAiState>;
         if (value)
         {
             combat_state |= (1u << (BitType)bit);
@@ -268,10 +308,10 @@ struct EnemyComponent
             combat_state &= ~(1u << (BitType)bit);
         }
     }
-    template <CombatState bit>
+    template <AgentAiState bit>
     bool getStateBit() const
     {
-        using BitType = std::underlying_type_t<CombatState>;
+        using BitType = std::underlying_type_t<AgentAiState>;
         return (combat_state & (1u << (BitType)bit)) != 0;
     }
 };
@@ -342,12 +382,18 @@ public:
     void draw(Renderer &canvas, Assets &assets);
 
     bool contains(EntityId id) const;
-    EnemyComponent &get(EntityId id);
-    void insert(EntityId id, EnemyComponent comp);
+    AgentComponent &get(EntityId id);
+    void insert(EntityId id, AgentComponent comp, CombatComponent comb_comp);
     void erase(EntityId id);
 
     void insertBuilding(EntityId id, BuildingComponent comp);
     bool eraseBuilding(EntityId id);
+
+    bool hasCombat(EntityId id) const;
+    CombatComponent &getCombat(EntityId id);
+    void insertCombat(EntityId id, CombatComponent comp);
+    
+    EntityId findMostThreateningTarget(EntityId attacker, CombatComponent&)const;
 
     GameWorld &m_world;
     collisions::CollisionSystem &m_collisions;
@@ -379,14 +425,14 @@ public:
 
     utils::Vector2f m_grid_center;
 
-    std::array<EnemyTemplate, (int)EnemyType::Count> m_enemy_templates;
+    std::array<AgentTemplate, (int)EnemyType::Count> m_enemy_templates;
 
     struct Item
     {
-        EnemyComponent datum;
+        AgentComponent datum;
         EntityId id;
     };
-    std::array<Item, EnemyComponent::COUNT> m_components_array;
+    std::array<Item, AgentComponent::COUNT> m_components_array;
     std::array<uint32_t, MAX_ENTITY_COUNT> m_entity_component_id;
     std::size_t m_component_count = 0;
 
@@ -453,33 +499,13 @@ public:
 
     Components<CombatComponent, 1000> m_combat_components;
 
+    PostBox<CombatEvent> m_combat_event_listener;
+    std::deque<CombatEvent> m_combat_events;
+
     struct CombatGridEntry
     {
         size_t count = 0;
         std::array<CombatCellListId, MAX_PARTIES_COUNT> list_heads;
     };
     std::array<CombatGridEntry, COMBAT_GRID_SIZE * COMBAT_GRID_SIZE + 2> m_combat_grid;
-};
-
-class BuildingSystem
-{
-public:
-    BuildingSystem(GameWorld &world);
-
-    void initialize(PostOffice &messenger, Game &game);
-
-    void preUpdate(float dt, EntityArray &entities);
-    void postUpdate(float dt, EntityArray &entities);
-    void update(float dt, EntityArray &entities);
-
-    void draw(Renderer &canvas, Assets &assets);
-
-    bool contains(EntityId id) const;
-    BuildingComponent &get(EntityId id);
-    void insert(EntityId id, BuildingComponent comp);
-    bool erase(EntityId id);
-
-    std::vector<BuildingComponent> getBuildingsNear();
-
-private:
 };

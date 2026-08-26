@@ -122,7 +122,6 @@ private:
         CompsHolder<CollisionComponent>,
         CompsHolder<LifetimeComponent>,
         CompsHolder<NavigationComponent>,
-        CompsHolder<CombatComponent>,
         CompsHolder<IntegrationComponent>,
         CompsHolder<BoidComponent>,
         CompsHolder<PhysicsComponent>>

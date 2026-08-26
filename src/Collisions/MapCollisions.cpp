@@ -61,7 +61,7 @@ void collideWithMap(Map &map,
 
             Vec2 tile_center = centerPos(tile_coord);
 
-            auto [sdf, normal] = sdgRoundedBox(pos - tile_center, Vec2{TILE_DIM/2.f}, TILE_DIM/8.f);
+            auto [sdf, normal] = sdgRoundedBox(pos - tile_center, Vec2{TILE_DIM / 2.f}, TILE_DIM / 8.f);
             float vel_in_normal = utils::dot(vel, normal);
             if (sdf < size.x / 2.f)
             {
@@ -71,10 +71,11 @@ void collideWithMap(Map &map,
                     //! going into tile
                     vel -= vel_in_normal * normal;
                 }
-                pos += (size.x / 2.f - sdf) * normal;                    
-            }if(sdf < 1.5*size.x / 2.f)
+                pos += (size.x / 2.f - sdf) * normal;
+            }
+            if (sdf < 1.5 * size.x / 2.f)
             {
-                vel += 3*(1.5*size.x / 2.f - sdf) * normal * std::abs(vel_in_normal);
+                vel += 3 * (1.5 * size.x / 2.f - sdf) * normal * std::abs(vel_in_normal);
             }
             // float dx = tile_center.x - pos.x;
             // float overlap_x = (TILE_DIM + size.x) * 0.5f - std::abs(dx);

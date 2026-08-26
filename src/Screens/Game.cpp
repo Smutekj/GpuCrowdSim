@@ -72,7 +72,6 @@ Game::Game(Renderer &window,
           AnimationSystem{m_layers, m_assets},
           NavigationSystem{},
           BoidSystem{m_world},
-          CombatSystem{m_messenger, m_world},
           IntegrationSystem{},
           TimedEventSystem{messenger, m_scheduler}),
       m_collision_system(m_messenger,
@@ -157,21 +156,14 @@ Game::Game(Renderer &window,
     //! initialize player
     CollisionComponent c_comp(ResolverType::Player, {{-1, -1}, {-0.2, -1}, {1, -0.3}, {1, +0.3}, {-0.2, 1}, {-1, 1}});
     c_comp.collides_with_walls = false;
-    HealthComponent h_comp = {10000, 10000, 0};
     PhysicsComponent p_comp = {.mass = 1, .moment_of_inertia = std::numeric_limits<float>::infinity(), .angle_vel = 0};
     CombatComponent comb_comp = {.health = 20000, .max_health = 20000};
 
     m_player_id = m_world.insertEntity();
     m_world.get(m_player_id).scale *= 0.5;
     m_player.scale *= 0.5;
-    m_world.insertComponent(m_player_id, c_comp, h_comp, p_comp, comb_comp);
-    EnemyComponent comp;
-    comp.state = EnemyState::Fighting;
-    comp.target = m_player_id;
-    comp.type = EnemyType::Player;
-    comp.hp = 50000;
-
-    // m_enemy_system.insert(m_player_id, comp);
+    m_world.insertComponent(m_player_id, c_comp, p_comp);
+    m_enemy_system.insertCombat(m_player_id, comb_comp);
 
     GPUParticleEmitter emitter;
     emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
@@ -1160,8 +1152,8 @@ void Game::draw(Renderer &window)
     health_bar.corner_radius = 0.2;
     health_bar.outline_width = health_bar.scale.x * 0.05;
     health_bar.depth = 0;
-    float hp = m_world.get<CombatComponent>(m_player_id).health;
-    float max_hp = m_world.get<CombatComponent>(m_player_id).max_health;
+    float hp = m_enemy_system.getCombat(m_player_id).health;
+    float max_hp = m_enemy_system.getCombat(m_player_id).max_health;
     //! background
     m_layers.getCanvas("UnitTop").drawBatched(health_bar, {}, nullptr);
     health_bar.fill_color = {0, 1, 0, 1.0};
@@ -1283,17 +1275,13 @@ void Game::registerSystems()
     auto die_second = [this](EntityId id1, EntityId id2, CollisionData c_data)
     {
         m_world.eraseEnqueue(id2);
-        if (m_world.contains<CombatComponent>(id1))
+        if (m_enemy_system.hasCombat(id1))
         {
             m_messenger.send(CombatEvent{
                 .damage = 10,
                 .source = id2,
                 .target = id1,
             });
-        }
-        if (m_enemy_system.contains(id1))
-        {
-            m_enemy_system.m_components_array[m_enemy_system.m_entity_component_id[id1]].datum.hp -= 25;
         }
     };
     m_collision_system.registerResolver(ResolverType::Player, ResolverType::Pickup, die_second);
@@ -1437,13 +1425,12 @@ EntityId Game::createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent)
     c_comp.collides_with_walls = false;
 
     CombatComponent comb_comp;
-    comb_comp.target = m_player_id;
+    comb_comp.type = std::underlying_type_t<EnemyType>(type);
 
-    EnemyComponent e_comp;
+    AgentComponent e_comp;
     e_comp.type = type;
-    e_comp.target = m_player_id;
+    e_comp.goal_pos = m_player.pos;
     e_comp.next_nav_pos = m_player.pos;
-    e_comp.hp = type == EnemyType::Blob ? 20 : 100;
 
     auto on_death = [this](EntityId id)
     {
@@ -1452,7 +1439,7 @@ EntityId Game::createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent)
     m_world.insertOnDeathCallback(new_id, on_death);
 
     m_world.insertComponent(new_id, c_comp);
-    m_enemy_system.insert(new_id, e_comp);
+    m_enemy_system.insert(new_id, e_comp, comb_comp);
 
     if (type == EnemyType::Magi)
     {
@@ -1514,9 +1501,6 @@ EntityId Game::createEnemy(GameObjectSpec spec)
     CollisionComponent c_comp;
     c_comp.resolver = ResolverType::Enemy;
 
-    CombatComponent comb_comp;
-    comb_comp.target = m_player_id;
-
     BoidComponent b_comp;
     b_comp.target_pos = m_player.pos;
     b_comp.align_radius = m_boid_align_radius;
@@ -1567,7 +1551,7 @@ EntityId Game::createEnemy(GameObjectSpec spec)
     };
     nav_comp.active = true;
 
-    m_world.insertComponent(new_id, time_comp, comb_comp, b_comp, s_comp, c_comp, m_comp, nav_comp, IntegrationComponent{});
+    m_world.insertComponent(new_id, time_comp, b_comp, s_comp, c_comp, m_comp, nav_comp, IntegrationComponent{});
 
     createShield(new_id, 10.f);
 
@@ -1590,15 +1574,12 @@ EntityId Game::createSuicideEnemy(GameObjectSpec spec)
     CollisionComponent c_comp;
     c_comp.resolver = ResolverType::Enemy;
 
-    CombatComponent comb_comp;
-    comb_comp.target = m_player_id;
-
     TimedEventComponent time_comp;
-    m_world.insertComponent(new_id, time_comp, comb_comp, s_comp, c_comp);
-    EnemyComponent e_comp;
+    m_world.insertComponent(new_id, time_comp, s_comp, c_comp);
+    AgentComponent e_comp;
     e_comp.type = EnemyType::Suicide;
-    e_comp.target = m_player_id;
-    m_enemy_system.insert(new_id, e_comp);
+    e_comp.goal_pos = m_world.get(m_player_id).pos;
+    m_enemy_system.insert(new_id, e_comp, {});
 
     createShield(new_id, 10.f);
 
@@ -2182,12 +2163,12 @@ void Game::initializeEnemySuicide()
         createExplosionEffect(pos, TILE_DIM * 5.f, TILE_DIM * 0.1f, 0.5f, 60);
     };
 
-    EnemyTemplate enemy_def;
-    enemy_def.ai.on_target_appearance = [this, suicide_explode](EntityId id, EnemyComponent &comp)
+    AgentTemplate enemy_def;
+    enemy_def.ai.on_target_appearance = [this, suicide_explode](EntityId id, AgentComponent &comp, CombatComponent &combat_comp)
     {
         auto start_suicide = [this, suicide_explode, id]()
         {
-            EnemyComponent &comp = m_enemy_system.get(id);
+            AgentComponent &comp = m_enemy_system.get(id);
 
             Entity &enemy = m_world.get(id);
             enemy.acc *= 3.f;
@@ -2198,14 +2179,14 @@ void Game::initializeEnemySuicide()
             t_comp.targetting_strength = 10.f;
             t_comp.on_reaching_target = suicide_explode;
             m_world.insertComponent(id, t_comp);
-            comp.setStateBit<CombatState::Casting>(false);
-            comp.setStateBit<CombatState::PhasedMove>(true);
+            comp.setStateBit<AgentAiState::Casting>(false);
+            comp.setStateBit<AgentAiState::PhasedMove>(true);
             return true;
         };
         auto &time_comp = m_world.get<TimedEventComponent>(id);
         time_comp.event_id = std::get<TimedEventSystem>(m_systems).getScheduler().runDelayed(start_suicide, 1.0f).getId();
 
-        comp.setStateBit<CombatState::Casting>(true);
+        comp.setStateBit<AgentAiState::Casting>(true);
     };
     enemy_def.vision_range = TILE_DIM * 10.f;
     enemy_def.attack_range = TILE_DIM / 2.f;
@@ -2221,12 +2202,12 @@ void Game::initializeEnemySuicide()
 
     enemy_def.vision_range = TILE_DIM * 5.f;
     enemy_def.max_speed = TILE_DIM * 6.f;
-    enemy_def.ai.on_target_appearance = [this](EntityId id, EnemyComponent &comp)
+    enemy_def.ai.on_target_appearance = [this](EntityId id, AgentComponent &comp, CombatComponent &combat_comp)
     {
         Entity &enemy = m_world.get(id);
         comp.max_speed = TILE_DIM * 10.f;
     };
-    enemy_def.ai.on_target_disappearance = [this](EntityId id, EnemyComponent &comp)
+    enemy_def.ai.on_target_disappearance = [this](EntityId id, AgentComponent &comp, CombatComponent &combat_comp)
     {
         comp.max_speed = TILE_DIM * 7.f;
     };
@@ -2238,16 +2219,16 @@ void Game::initializeEnemyTemplates()
     initializeEnemySuicide();
 
     //! initialize blobs
-    EnemyTemplate shooter;
+    AgentTemplate shooter;
     shooter.attack_rate = 1.0f;
     shooter.attack_range = 8.f * TILE_DIM;
     shooter.vision_range = 8.f * TILE_DIM;
     shooter.max_speed = TILE_DIM * 5.f;
-    shooter.on_attack = [&, this](EntityId attacker, EnemyComponent &comp)
+    shooter.on_attack = [&, this](EntityId attacker, CombatComponent &comp)
     {
         GameObjectSpec spec;
         spec.pos = comp.pos;
-        Vec2 dr = comp.next_nav_pos - comp.pos;
+        Vec2 dr = m_world.get(comp.attack_target).pos - comp.pos;
         dr /= utils::norm(dr);
         spec.vel = dr * TILE_DIM * 8.f;
         spec.size = {TILE_DIM / 4.f, TILE_DIM / 16.f};
@@ -2255,10 +2236,10 @@ void Game::initializeEnemyTemplates()
 
         return createBullet(spec, ResolverType::EnemyProjectile, attacker);
     };
-    shooter.ai.on_target_appearance = [&, this](EntityId attacker_id, EnemyComponent &comp)
+    shooter.ai.on_target_appearance = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
     {
         Entity &attacker = m_world.get(attacker_id);
-        Entity &target_entity = m_world.get(std::get<EntityId>(comp.target));
+        Entity &target_entity = m_world.get(combat_comp.attack_target);
         //! generate flanking position
         Vec2 attack_dir = attacker.pos - target_entity.pos; //! points towards attacker
         attack_dir /= utils::norm(attack_dir);
@@ -2271,39 +2252,65 @@ void Game::initializeEnemyTemplates()
         if (cast.reached_target)
         {
             comp.next_nav_pos = flanking_pos;
-            comp.state = EnemyState::Flanking;
+            comp.state = MotionState::Flanking;
         }
         else
         {
-            comp.state = EnemyState::Fighting;
-            comp.setStateBit<CombatState::Attacking>(true);
+            comp.state = MotionState::Chasing;
+            comp.setStateBit<AgentAiState::Attacking>(true);
+            comp.setStateBit<AgentAiState::Attacking>(true);
+            combat_comp.combat_state.setBit<CombatState::PerformingAction>();
         }
     };
-    shooter.ai.on_nav_target_reached = [&, this](EntityId attacker, EnemyComponent &comp)
+    shooter.ai.on_target_disappearance = [this](EntityId id, AgentComponent &comp, CombatComponent &combat_comp)
     {
-        if (comp.state == EnemyState::Flanking)
+        //! find new target if in combat
+        if (combat_comp.combat_state.isSet<CombatState::InCombat>())
         {
-            comp.setStateBit<CombatState::Attacking>(true);
-            comp.state = EnemyState::Fighting;
+            combat_comp.combat_state.unsetBit<CombatState::PerformingAction>();
+            EntityId new_target_id = m_enemy_system.findMostThreateningTarget(id, combat_comp);
+            if (new_target_id == NULL_ENTITY)
+            {
+                combat_comp.combat_state.unsetBit<CombatState::InCombat>();
+                comp.state = MotionState::Navigating;
+            }
+            else if (new_target_id == combat_comp.attack_target)
+            {
+                comp.state = MotionState::Navigating;
+                combat_comp.combat_state.unsetBit<CombatState::InCombat>();
+            }
+            else
+            {
+                combat_comp.attack_target = new_target_id;
+            }
+        }
+    };
+    shooter.ai.on_nav_target_reached = [&, this](EntityId attacker, AgentComponent &comp, CombatComponent &combat_comp)
+    {
+        if (comp.state == MotionState::Flanking)
+        {
+            comp.setStateBit<AgentAiState::Attacking>(true);
+            comp.state = MotionState::Chasing;
+            combat_comp.combat_state.setBit<CombatState::PerformingAction>();
         }
     };
     m_enemy_system.m_enemy_templates[(int)EnemyType::Shooter] = shooter;
 
     //! initialize blobs
-    EnemyTemplate magi;
+    AgentTemplate magi;
     magi.radius = TILE_DIM * 0.45f;
     magi.attack_rate = 1.0f;
     magi.attack_range = 8.f * TILE_DIM;
     magi.vision_range = 8.f * TILE_DIM;
     magi.max_speed = TILE_DIM * 5.f;
-    magi.on_attack = [&, this](EntityId attacker, EnemyComponent &comp)
+    magi.on_attack = [&, this](EntityId attacker, auto &comp)
     {
         return NULL_ENTITY;
     };
-    magi.ai.on_target_appearance = [&, this](EntityId attacker_id, EnemyComponent &comp)
+    magi.ai.on_target_appearance = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
     {
         Entity &attacker = m_world.get(attacker_id);
-        Entity &target_entity = m_world.get(std::get<EntityId>(comp.target));
+        Entity &target_entity = m_world.get(combat_comp.attack_target);
         //! generate flanking position
         Vec2 attack_dir = attacker.pos - target_entity.pos; //! points towards attacker
         attack_dir /= utils::norm(attack_dir);
@@ -2316,32 +2323,32 @@ void Game::initializeEnemyTemplates()
         if (cast.reached_target)
         {
             comp.next_nav_pos = flanking_pos;
-            comp.state = EnemyState::Flanking;
+            comp.state = MotionState::Flanking;
         }
         else
         {
-            comp.state = EnemyState::Fighting;
-            comp.setStateBit<CombatState::Casting>(true);
+            comp.state = MotionState::Chasing;
+            comp.setStateBit<AgentAiState::Casting>(true);
             //! activate particles
             m_particles_manager.getEmitter(attacker.child).active = true;
             m_particles_manager.getEmitter(m_world.get(attacker.child).next).active = true;
             comp.action_timer = 0.f;
         }
     };
-    magi.ai.on_target_disappearance = [&, this](EntityId attacker_id, EnemyComponent &comp)
+    magi.ai.on_target_disappearance = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
     {
         Entity &attacker = m_world.get(attacker_id);
-        comp.setStateBit<CombatState::Casting>(false);
+        comp.setStateBit<AgentAiState::Casting>(false);
         m_particles_manager.getEmitter(attacker.child).active = false;
         m_particles_manager.getEmitter(m_world.get(attacker.child).next).active = false;
         return NULL_ENTITY;
     };
-    magi.ai.on_nav_target_reached = [&, this](EntityId attacker_id, EnemyComponent &comp)
+    magi.ai.on_nav_target_reached = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
     {
-        if (comp.state == EnemyState::Flanking)
+        if (comp.state == MotionState::Flanking)
         {
-            comp.setStateBit<CombatState::Casting>(true);
-            comp.state = EnemyState::Fighting;
+            comp.setStateBit<AgentAiState::Casting>(true);
+            comp.state = MotionState::Chasing;
             comp.action_timer = 0.f;
             //! activate particles
             Entity &attacker = m_world.get(attacker_id);
@@ -2352,42 +2359,31 @@ void Game::initializeEnemyTemplates()
     magi.abilities.push_back(AbilityId::Fireball);
     m_enemy_system.m_enemy_templates[(int)EnemyType::Magi] = magi;
 
-    EnemyTemplate blob;
+    AgentTemplate blob;
     blob.attack_rate = 0.5f;
     blob.attack_range = TILE_DIM / 2.f;
     blob.vision_range = TILE_DIM / 2.f;
     blob.radius = TILE_DIM / 8.f;
     blob.max_speed = TILE_DIM * 6.f;
-    blob.on_attack = [&, this](EntityId attacker, EnemyComponent &comp)
+    blob.on_attack = [&, this](EntityId attacker, CombatComponent &combat_comp)
     {
-        m_messenger.send(CombatEvent{.damage = 10, .source = attacker, .target = std::get<EntityId>(comp.target)});
+        m_messenger.send(CombatEvent{.damage = 10, .source = attacker, .target = combat_comp.attack_target});
         return NULL_ENTITY;
     };
     m_enemy_system.m_enemy_templates[(int)EnemyType::Blob] = blob;
 
-    EnemyTemplate big_blob;
+    AgentTemplate big_blob;
     big_blob.attack_rate = 1.0f;
     big_blob.attack_range = TILE_DIM / 2.f;
     big_blob.vision_range = TILE_DIM / 2.f;
     big_blob.radius = TILE_DIM / 3.f;
     big_blob.max_speed = TILE_DIM * 5.f;
-    big_blob.on_attack = [&, this](EntityId attacker, EnemyComponent &comp)
+    big_blob.on_attack = [&, this](EntityId attacker, CombatComponent &comp)
     {
-        m_messenger.send(CombatEvent{.damage = 30, .source = attacker, .target = std::get<EntityId>(comp.target)});
+        m_messenger.send(CombatEvent{.damage = 30, .source = attacker, .target = comp.attack_target});
         return NULL_ENTITY;
     };
     m_enemy_system.m_enemy_templates[(int)EnemyType::BigBlob] = big_blob;
-
-    EnemyTemplate player;
-    player.attack_range = TILE_DIM / 2.f;
-    player.vision_range = TILE_DIM / 2.f;
-    player.max_speed = std::numeric_limits<float>::infinity();
-    player.on_attack = [&, this](EntityId attacker, EnemyComponent &comp)
-    {
-        comp.state = EnemyState::Fighting;
-        return NULL_ENTITY;
-    };
-    m_enemy_system.m_enemy_templates[(int)EnemyType::Player] = player;
 }
 
 void Game::initializeAbilities()
@@ -2486,10 +2482,10 @@ void Game::initializeAbilities()
         return new_id;
     };
 
-    auto cast_fireball = [=, this](EntityId id, EnemyComponent &comp)
+    auto cast_fireball = [=, this](EntityId id, CombatComponent &comp)
     {
         Entity &entity = m_world.get(id);
-        create_fireball(id, comp.next_nav_pos, TILE_DIM * 0.15f);
+        create_fireball(id, m_world.get(comp.attack_target).pos, TILE_DIM * 0.15f);
 
         create_fireball(id, comp.pos + TILE_DIM * utils::rotate(entity.orient, std::numbers::pi_v<float> / 8.f), TILE_DIM * 0.15f);
         create_fireball(id, comp.pos + TILE_DIM * utils::rotate(entity.orient, -std::numbers::pi_v<float> / 8.f), TILE_DIM * 0.15f);

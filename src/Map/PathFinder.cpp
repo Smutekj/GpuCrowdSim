@@ -398,7 +398,7 @@ RayCastResultDirect rayCastDirect(const Map &map, utils::Vector2f start, utils::
     float distance = 0.f;
     while (distance < max_distance)
     {
-        if (tile != TileType::None)
+        if (tile != TileType::None && tile != TileType::Building)
         {
             result.reached_target = false;
             result.hit_point = pos;
@@ -428,7 +428,7 @@ RayCastResultDirect rayCastDirect(const Map &map, utils::Vector2f start, utils::
     result.distance = max_distance;
     result.hit_point = target;
     result.reached_target = true;
-    result.tile = TileType::None;
+    result.tile = tile;
     return result;
 }
 

@@ -88,6 +88,10 @@ struct Components
     {
         return {m_components.begin(), m_components.begin() + m_count};
     }
+    const std::span<const Component> getSpan() const
+    {
+        return {m_components.begin(), m_components.begin() + m_count};
+    }
 
     std::array<Component, CAPACITY + 1> &getAll()
     {
