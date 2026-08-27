@@ -2179,14 +2179,12 @@ void Game::initializeEnemySuicide()
             t_comp.targetting_strength = 10.f;
             t_comp.on_reaching_target = suicide_explode;
             m_world.insertComponent(id, t_comp);
-            comp.setStateBit<AgentAiState::Casting>(false);
             comp.setStateBit<AgentAiState::PhasedMove>(true);
             return true;
         };
         auto &time_comp = m_world.get<TimedEventComponent>(id);
         time_comp.event_id = std::get<TimedEventSystem>(m_systems).getScheduler().runDelayed(start_suicide, 1.0f).getId();
 
-        comp.setStateBit<AgentAiState::Casting>(true);
     };
     enemy_def.vision_range = TILE_DIM * 10.f;
     enemy_def.attack_range = TILE_DIM / 2.f;
@@ -2239,6 +2237,10 @@ void Game::initializeEnemyTemplates()
     shooter.ai.on_target_appearance = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
     {
         Entity &attacker = m_world.get(attacker_id);
+        if (combat_comp.attack_target == NULL_ENTITY)
+        {
+            combat_comp.attack_target = 0;
+        }
         Entity &target_entity = m_world.get(combat_comp.attack_target);
         //! generate flanking position
         Vec2 attack_dir = attacker.pos - target_entity.pos; //! points towards attacker
@@ -2252,14 +2254,12 @@ void Game::initializeEnemyTemplates()
         if (cast.reached_target)
         {
             comp.next_nav_pos = flanking_pos;
-            comp.state = MotionState::Flanking;
+            comp.motion_state = MotionState::Flanking;
         }
         else
         {
-            comp.state = MotionState::Chasing;
-            comp.setStateBit<AgentAiState::Attacking>(true);
-            comp.setStateBit<AgentAiState::Attacking>(true);
-            combat_comp.combat_state.setBit<CombatState::PerformingAction>();
+            comp.motion_state = MotionState::Chasing;
+            combat_comp.combat_state.setBit<CombatState::InCombat>();
         }
     };
     shooter.ai.on_target_disappearance = [this](EntityId id, AgentComponent &comp, CombatComponent &combat_comp)
@@ -2272,11 +2272,11 @@ void Game::initializeEnemyTemplates()
             if (new_target_id == NULL_ENTITY)
             {
                 combat_comp.combat_state.unsetBit<CombatState::InCombat>();
-                comp.state = MotionState::Navigating;
+                comp.motion_state = MotionState::Navigating;
             }
             else if (new_target_id == combat_comp.attack_target)
             {
-                comp.state = MotionState::Navigating;
+                comp.motion_state = MotionState::Navigating;
                 combat_comp.combat_state.unsetBit<CombatState::InCombat>();
             }
             else
@@ -2287,11 +2287,10 @@ void Game::initializeEnemyTemplates()
     };
     shooter.ai.on_nav_target_reached = [&, this](EntityId attacker, AgentComponent &comp, CombatComponent &combat_comp)
     {
-        if (comp.state == MotionState::Flanking)
+        if (comp.motion_state == MotionState::Flanking)
         {
-            comp.setStateBit<AgentAiState::Attacking>(true);
-            comp.state = MotionState::Chasing;
-            combat_comp.combat_state.setBit<CombatState::PerformingAction>();
+            comp.motion_state = MotionState::Chasing;
+            combat_comp.combat_state.setBit<CombatState::InCombat>();
         }
     };
     m_enemy_system.m_enemy_templates[(int)EnemyType::Shooter] = shooter;
@@ -2323,37 +2322,35 @@ void Game::initializeEnemyTemplates()
         if (cast.reached_target)
         {
             comp.next_nav_pos = flanking_pos;
-            comp.state = MotionState::Flanking;
+            comp.motion_state = MotionState::Flanking;
         }
         else
         {
-            comp.state = MotionState::Chasing;
-            comp.setStateBit<AgentAiState::Casting>(true);
+            comp.motion_state = MotionState::Chasing;
             //! activate particles
             m_particles_manager.getEmitter(attacker.child).active = true;
             m_particles_manager.getEmitter(m_world.get(attacker.child).next).active = true;
-            comp.action_timer = 0.f;
+            combat_comp.combat_state.setBit<CombatState::InCombat>();
         }
     };
     magi.ai.on_target_disappearance = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
     {
         Entity &attacker = m_world.get(attacker_id);
-        comp.setStateBit<AgentAiState::Casting>(false);
         m_particles_manager.getEmitter(attacker.child).active = false;
         m_particles_manager.getEmitter(m_world.get(attacker.child).next).active = false;
+        combat_comp.combat_state.unsetBit<CombatState::InCombat>();
         return NULL_ENTITY;
     };
     magi.ai.on_nav_target_reached = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
     {
-        if (comp.state == MotionState::Flanking)
+        if (comp.motion_state == MotionState::Flanking)
         {
-            comp.setStateBit<AgentAiState::Casting>(true);
-            comp.state = MotionState::Chasing;
-            comp.action_timer = 0.f;
+            comp.motion_state = MotionState::Chasing;
             //! activate particles
             Entity &attacker = m_world.get(attacker_id);
             m_particles_manager.getEmitter(attacker.child).active = true;
             m_particles_manager.getEmitter(m_world.get(attacker.child).next).active = true;
+            combat_comp.combat_state.setBit<CombatState::InCombat>();
         }
     };
     magi.abilities.push_back(AbilityId::Fireball);
@@ -2361,10 +2358,18 @@ void Game::initializeEnemyTemplates()
 
     AgentTemplate blob;
     blob.attack_rate = 0.5f;
-    blob.attack_range = TILE_DIM / 2.f;
-    blob.vision_range = TILE_DIM / 2.f;
+    blob.attack_range = TILE_DIM / 10.f;
+    blob.vision_range = 8.f * TILE_DIM;
     blob.radius = TILE_DIM / 8.f;
     blob.max_speed = TILE_DIM * 6.f;
+    blob.ai.on_target_appearance = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
+    {
+        combat_comp.combat_state.setBit<CombatState::InCombat>();
+    };
+    blob.ai.on_target_disappearance = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
+    {
+        combat_comp.combat_state.unsetBit<CombatState::InCombat>();
+    };
     blob.on_attack = [&, this](EntityId attacker, CombatComponent &combat_comp)
     {
         m_messenger.send(CombatEvent{.damage = 10, .source = attacker, .target = combat_comp.attack_target});

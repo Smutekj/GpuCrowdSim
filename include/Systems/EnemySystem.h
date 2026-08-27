@@ -48,21 +48,19 @@ enum class MotionState : uint8_t
 };
 
 //! determines what enemies do (motion + attack)
-enum class AgentAiState : uint16_t
+enum class AgentAiState : uint8_t
 {
     TargetVisible = 0,
-    Attacking = 1,
-    Chasing = 2,
-    NeedsNextNavPoint = 3,
-    Turning = 4,
-    Casting = 5,
+    NeedsNextNavPoint = 1,
+    Turning = 2,
 
-    AvoidingStationary = 6,
-    AvoidingStationaryRight = 7,
+    AvoidingStationary = 3,
+    AvoidingStationaryRight = 4,
 
-    PhasedMove = 8,
+    PhasedMove = 5,
 
-    TargetingBuilding = 9,
+    PerformingAction = 6,
+    InCombat = 7,
 };
 
 //! determines status effects + combat status of a attackable entity
@@ -226,7 +224,7 @@ struct BitField
     }
 
 private:
-    ValueT value;
+    ValueT value = 0; //! by default all buts are unset
 };
 
 using AbilityIndex = uint8_t;
@@ -255,6 +253,7 @@ struct CombatComponent
     float attack_rate = 1.f;
 
     float action_timer = 0.f;
+    float action_time = 1.f;
 
     float shield = 0.f;
     
@@ -278,6 +277,7 @@ struct AgentComponent
     utils::Vector2f pos;
     utils::Vector2f vel;
     float radius;
+    float target_dist;
 
     float vision_range = 10.f * TILE_DIM;
     float attack_range = 1.f * TILE_DIM;
@@ -285,35 +285,31 @@ struct AgentComponent
     Vec2 goal_pos; //! final move target (where I want to ultimately get)
     Vec2 next_nav_pos; //! next move target (where I am moving right now)
 
-    EnemyType type;
-    MotionState state = MotionState::Idle;
-
-    float action_timer = 0.f;
     float max_speed = TILE_DIM * 4.f;
 
-    std::underlying_type_t<AgentAiState> combat_state = 0;
-    // BitField<CombatState> combat_state;
-    uint8_t selected_ability_index = 255;
+    EnemyType type;
+    MotionState motion_state = MotionState::Idle;
+    BitField<AgentAiState> combat_state;
+    bool blocks = false;
 
     template <AgentAiState bit>
     void setStateBit(bool value)
     {
-        using BitType = std::underlying_type_t<AgentAiState>;
-        if (value)
-        {
-            combat_state |= (1u << (BitType)bit);
-        }
-        else
-        {
-            combat_state &= ~(1u << (BitType)bit);
-        }
+        combat_state.setBit<bit>(value);
     }
+
     template <AgentAiState bit>
     bool getStateBit() const
     {
-        using BitType = std::underlying_type_t<AgentAiState>;
-        return (combat_state & (1u << (BitType)bit)) != 0;
+        return combat_state.isSet<bit>();
     }
+};
+
+
+//! responsible for selecting combat actions
+struct CombatActionComponent
+{
+   std::vector<AbilityId> abilities; 
 };
 
 enum class BuildingType : uint8_t

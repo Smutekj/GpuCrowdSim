@@ -23,7 +23,7 @@ struct QueueEntry
 };
 
 constexpr float SQRT2 = 1.4142135623730950488016887242097f;
-constexpr int PATHFINDING_CHUNK_SIZE = 1.5*CHUNK_SIZE;
+constexpr int PATHFINDING_CHUNK_SIZE = 1.5 * CHUNK_SIZE;
 std::array<TilePathPoint, PATHFINDING_CHUNK_SIZE * PATHFINDING_CHUNK_SIZE> g_tile_g_values;
 
 double g_pathfinding_init_time = 0.f;
@@ -168,10 +168,13 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
                coord.y >= lower_left_tile.y + PATHFINDING_CHUNK_SIZE;
     };
 
-    if (isOutisdeChunk(start_tile) ||
-        g_tile_g_values.at(tileId(start_tile)).g_value == std::numeric_limits<float>::infinity())
+    if (isOutisdeChunk(start_tile))
     {
         return {start_pos};
+    }
+    if (g_tile_g_values.at(tileId(start_tile)).g_value == std::numeric_limits<float>::infinity())
+    {
+        return {start_pos, end_pos};
     }
 
     //! smooth the path (we go from agents start towards its goal)
@@ -190,7 +193,7 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
         if (!cast.reached_target)
         {
             path.push_back(prev_path_point);
-            if(next == TileCoord{0,0})
+            if (next == TileCoord{0, 0})
             {
                 path.push_back(end_pos);
                 return path;
@@ -198,6 +201,10 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
         }
 
         prev_path_point = path_point;
+        if (current == next)
+        {
+            break;
+        }
         current = next;
     }
     path.push_back(end_pos);

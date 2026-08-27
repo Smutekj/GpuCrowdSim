@@ -20,10 +20,22 @@ static Vec2 abs(const Vec2 &v1)
     return {std::abs(v1.x), std::abs(v1.y)};
 }
 
+static float calcDistance(Vec2 p, Vec2 size, float corner_radius)
+{
+    //! distances are calculated via rounded box functions
+    Vec2 q = abs(p) - size + Vec2{corner_radius};
+    return std::min(std::max(q.x, q.y), 0.0f) + utils::norm(max(q, Vec2{0.0f})) - corner_radius;
+};
+
 EnemySystem::EnemySystem(GameWorld &world, collisions::CollisionSystem &collisions)
     : m_world(world),
       m_collisions(collisions)
 {
+    for (auto &cell : m_combat_grid)
+    {
+        cell.count = 0;
+        cell.list_heads.fill(NULL_COMBAT_CELL_LIST_ID);
+    }
 }
 
 void EnemySystem::initialize(PostOffice &messenger, Game &game)
@@ -107,7 +119,7 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
         NeighbourGridEntry &entry = m_neighbour_grid[grid_id];
 
         uint8_t slot_id = entry.count;
-        entry.enemy_data[slot_id] = {comp.pos, comp.vel, comp_id, comp.radius, comp.state == MotionState::Fighting};
+        entry.enemy_data[slot_id] = {comp.pos, comp.vel, comp_id, comp.radius, comp.blocks};
         entry.count++;
         entry.count = std::min(entry.count, ENEMY_GRID_MAX_ENTRY_COUNT);
     }
@@ -128,6 +140,8 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
         CombatCellListId old_list_head = entry.list_heads.at(combat_comp.team_id);
         entry.list_heads.at(combat_comp.team_id) = comp_id;
         combat_components[comp_id].comp.next = old_list_head;
+        assert(combat_components[comp_id].comp.next == NULL_COMBAT_CELL_LIST_ID ||
+               combat_components[comp_id].comp.next < combat_components.size());
     }
 
     //! check if my target is still visible
@@ -149,7 +163,6 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
         else
         {
             combat_comp.combat_state.unsetBit<CombatState::TargetAttackable>();
-            combat_comp.attack_target = NULL_ENTITY;
         }
     }
 
@@ -199,25 +212,14 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
                 {
                     min_dist = dist;
                     combat_comp.attack_target = neighbour_id;
+                    assert(combat_comp.attack_target != NULL_ENTITY);
+                    assert(m_combat_components.contains(combat_comp.attack_target));
                 }
             }
-        }
-
-        //! update goal position if an attack target one was found
-        if (combat_comp.attack_target != NULL_ENTITY)
-        {
-
-            bool is_building = m_buildings.contains(combat_comp.attack_target);
-            comp.setStateBit<AgentAiState::TargetingBuilding>(is_building);
         }
     }
 
     //! update ability timers
-    for (uint32_t comp_id = 0; comp_id < comp_count; ++comp_id)
-    {
-        const auto &[comp, entity_id] = enemy_components[comp_id];
-    }
-
     auto update_ability = [this, dt](AbilityInstance &ability, EntityId id)
     {
         const AbilityTemplate &ability_def = m_ability_registry.at((int)(ability.id));
@@ -275,6 +277,8 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
                 {
                     dist = min_dist;
                     combat_comp.attack_target = neighbour_id;
+                    assert(neighbour_id != NULL_ENTITY);
+                    assert(m_combat_components.contains(combat_comp.attack_target));
                 }
             }
         }
@@ -283,7 +287,8 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
 
 void EnemySystem::update(float dt, EntityArray &entities)
 {
-    std::span<Item> m_components = {begin(m_components_array), begin(m_components_array) + m_component_count};
+    std::span<Item> agent_components = {begin(m_components_array), begin(m_components_array) + m_component_count};
+    std::span combat_comps = m_combat_components.getSpan();
 
     auto grid_ll = m_grid_center - Vec2{ENEMY_GRID_DIM / 2.f};
 
@@ -300,11 +305,37 @@ void EnemySystem::update(float dt, EntityArray &entities)
         }
     };
 
+    //! calculate target distances based on whether they are a building or an agent
+    for (std::size_t comp_id = 0; comp_id < combat_comps.size(); ++comp_id)
+    {
+        auto &[combat_comp, entity_id] = combat_comps[comp_id];
+        if (combat_comp.attack_target == NULL_ENTITY)
+        {
+            continue;
+        }
+
+        Vec2 target = entities.at(combat_comp.attack_target).pos;
+        Vec2 target_scale = entities.at(combat_comp.attack_target).scale;
+        bool is_building = m_buildings.contains(combat_comp.attack_target);
+        float target_dist = calcDistance(combat_comp.pos - target, target_scale, is_building ? 0.f : target_scale.x);
+        bool target_in_range = target_dist - combat_comp.radius < combat_comp.attack_range;
+
+        if (target_in_range &&
+            combat_comp.combat_state.isSet<CombatState::InCombat>() &&
+            !combat_comp.combat_state.isSet<CombatState::PerformingAction>())
+        {
+            //! start performing action if in range
+            combat_comp.combat_state.setBit<CombatState::PerformingAction>();
+            combat_comp.action_timer = 0.f;
+            agent_components[m_entity_component_id.at(entity_id)].datum.blocks = true;
+        }
+    }
+
     //! target vision
-    uint32_t comp_count = (uint32_t)m_components.size();
+    uint32_t comp_count = (uint32_t)agent_components.size();
     for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
     {
-        auto &[enemy_comp, entity_id] = m_components[comp_id];
+        auto &[enemy_comp, entity_id] = agent_components[comp_id];
 
         //! check if we can see the target
         Vec2 dr_to_target = enemy_comp.goal_pos - enemy_comp.pos;
@@ -321,17 +352,14 @@ void EnemySystem::update(float dt, EntityArray &entities)
 
         if (!target_was_visible && target_is_visible)
         {
-            enemy_comp.state = MotionState::Chasing;
+            enemy_comp.motion_state = MotionState::Chasing;
 
             enemy_template.ai.on_target_appearance(entity_id, enemy_comp, m_combat_components.get(entity_id));
-            m_combat_components.get(entity_id).combat_state.setBit<CombatState::InCombat>();
         }
         else if (target_was_visible && !target_is_visible)
         {
-            enemy_comp.state = MotionState::Navigating;
+            enemy_comp.motion_state = MotionState::Navigating;
 
-            enemy_comp.setStateBit<AgentAiState::Attacking>(false);
-            enemy_comp.setStateBit<AgentAiState::Casting>(false);
             enemy_template.ai.on_target_disappearance(entity_id, enemy_comp, m_combat_components.get(entity_id));
             m_entity_nav_data.at(entity_id).needs_next = true;
             // m_combat_components.get(entity_id).combat_state.unsetBit<CombatState::TargetVisible>();
@@ -340,17 +368,12 @@ void EnemySystem::update(float dt, EntityArray &entities)
 
         if (target_is_visible)
         {
-            if (dist_to_target < enemy_template.attack_range && enemy_comp.state != MotionState::Flanking)
-            {
-                enemy_comp.state = MotionState::Chasing;
-                m_combat_components.get(entity_id).combat_state.setBit<CombatState::PerformingAction>();
-            }
             m_entity_nav_data.at(entity_id).needs_next = false;
             m_entity_nav_data.at(entity_id).next = enemy_comp.goal_pos;
         }
         else
         {
-            enemy_comp.state = MotionState::Navigating;
+            enemy_comp.motion_state = MotionState::Navigating;
             m_entity_nav_data.at(entity_id).needs_next = true;
         }
         enemy_comp.setStateBit<AgentAiState::TargetVisible>(target_is_visible);
@@ -360,14 +383,14 @@ void EnemySystem::update(float dt, EntityArray &entities)
     //! navigation (we find where the agent wants to move next)
     for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
     {
-        auto &[comp, entity_id] = m_components[comp_id];
-        if (comp.state == MotionState::Chasing || comp.state == MotionState::Fighting)
+        auto &[comp, entity_id] = agent_components[comp_id];
+        if (comp.motion_state == MotionState::Chasing || comp.motion_state == MotionState::Fighting)
         {
             //! take move position from attack target
             comp.next_nav_pos = entities.at(m_combat_components.get(entity_id).attack_target).pos;
             continue;
         }
-        else if (comp.state != MotionState::Navigating)
+        else if (comp.motion_state != MotionState::Navigating)
         {
             continue;
         }
@@ -405,7 +428,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
             {
                 //! was unable to find path
                 nav_data.needs_next = false;
-                comp.state = MotionState::Idle;
+                comp.motion_state = MotionState::Idle;
                 continue;
             }
             else if (path.size() == 2)
@@ -426,7 +449,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
     //! flock simulation
     for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
     {
-        auto &[comp, entity_id] = m_components[comp_id];
+        auto &[comp, entity_id] = agent_components[comp_id];
         Entity &entity = entities.at(entity_id);
 
         GridId grid_id = gridIdAt<ENEMY_GRID_CELL_DIM, ENEMY_GRID_SIZE>(comp.pos, grid_ll);
@@ -495,7 +518,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
                 //! avoid stationary enemies
                 float closest_point_to_obstacle_dist = std::abs(utils::cross(dr, move_dir));
                 bool on_collision_course = closest_point_to_obstacle_dist < size + slot.size;
-                if (comp.state != MotionState::Fighting && slot.is_stationary && on_collision_course)
+                if (comp.blocks && slot.is_stationary && on_collision_course)
                 {
                     bool avoiding_right = utils::cross(move_dir, dr) > TILE_DIM / 10.f;
                     Vec2 avoid_stationary_dir = dr / smooth_dist;
@@ -517,36 +540,11 @@ void EnemySystem::update(float dt, EntityArray &entities)
             }
         }
 
-        //! avoid stationary agents
-        for (GridId neighbour_id : neighbour_offsets)
-        {
-            const NeighbourGridEntry &entry = m_neighbour_grid[neighbour_id];
-
-            for (uint8_t entry_slot = 0; entry_slot < entry.count; ++entry_slot)
-            {
-                const EnemyGridData &slot = entry.enemy_data[entry_slot];
-                if (slot.comp_id == comp_id)
-                {
-                    continue;
-                }
-
-                Vec2 dr = slot.pos - comp.pos;
-                float dist = utils::dist(slot.pos, comp.pos);
-                float smooth_dist = dist + 0.01 * TILE_DIM;
-                //! avoid stationary enemies
-                float closest_point_to_obstacle_dist = std::abs(utils::cross(dr, move_dir));
-                bool on_collision_course = closest_point_to_obstacle_dist < size + slot.size;
-                if (comp.state != MotionState::Fighting && slot.is_stationary && on_collision_course)
-                {
-                }
-            }
-        }
-
         Vec2 move_pos = comp.next_nav_pos;
         float move_pos_dist = utils::dist(move_pos, comp.pos);
 
-        bool follows_target = comp.state == MotionState::Chasing || comp.state == MotionState::Navigating;
-        bool flanks = comp.state == MotionState::Flanking;
+        bool follows_target = comp.motion_state == MotionState::Chasing || comp.motion_state == MotionState::Navigating;
+        bool flanks = comp.motion_state == MotionState::Flanking;
 
         avg_vel /= std::max(align_count, 1);
         avg_dr /= std::max(scatter_count, 1);
@@ -559,17 +557,17 @@ void EnemySystem::update(float dt, EntityArray &entities)
         //! check if we reached target move position
         if (move_pos_dist < TILE_DIM * 0.3f)
         {
-            if (comp.state == MotionState::Flanking)
+            if (comp.motion_state == MotionState::Flanking)
             {
                 bool target_visible = comp.getStateBit<AgentAiState::TargetVisible>();
                 bool target_in_attack_range = utils::dist(comp.goal_pos, comp.pos) < comp.attack_range;
                 if (!target_in_attack_range && target_visible)
                 {
-                    comp.state = MotionState::Chasing;
+                    comp.motion_state = MotionState::Chasing;
                 }
                 else
                 {
-                    comp.state == MotionState::Navigating;
+                    comp.motion_state == MotionState::Navigating;
                 }
             }
             enemy_def.ai.on_nav_target_reached(entity_id, comp, m_combat_components.get(entity_id));
@@ -582,7 +580,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
     //! move away from walls
     for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
     {
-        auto &[comp, entity_id] = m_components[comp_id];
+        auto &[comp, entity_id] = agent_components[comp_id];
         Entity &entity = entities[entity_id];
 
         Vec2 dr = comp.next_nav_pos - comp.pos;
@@ -604,7 +602,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
     //! turn towards objective
     for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
     {
-        auto &[comp, entity_id] = m_components[comp_id];
+        auto &[comp, entity_id] = agent_components[comp_id];
         Entity &entity = entities[entity_id];
 
         Vec2 target_orient = comp.next_nav_pos - comp.pos;
@@ -616,15 +614,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
         comp.setStateBit<AgentAiState::Turning>(utils::angleBetween(target_orient, entity.orient) < 0.05f);
     }
 
-    auto calcDistance = [&](Vec2 p, Vec2 size, float corner_radius)
-    {
-        //! distances are calculated via rounded box functions
-        Vec2 q = abs(p) - size + Vec2{corner_radius};
-        return std::min(std::max(q.x, q.y), 0.0f) + utils::norm(max(q, Vec2{0.0f})) - corner_radius;
-    };
-
     //! perform combat action (attack or cast ability) if in combat
-    std::span combat_comps = m_combat_components.getSpan();
     for (std::size_t comp_id = 0; comp_id < combat_comps.size(); ++comp_id)
     {
         auto &[combat_comp, entity_id] = combat_comps[comp_id];
@@ -636,15 +626,6 @@ void EnemySystem::update(float dt, EntityArray &entities)
         //! when in combat, will work towards performing a selected ability (attack/cast spell etc.)
         //! entity can't move during action
         entities.at(entity_id).acc = {0.f};
-
-        Vec2 target = entities.at(combat_comp.attack_target).pos;
-        Vec2 target_scale = entities.at(combat_comp.attack_target).scale;
-        bool is_building = m_buildings.contains(combat_comp.attack_target);
-        float target_dist = calcDistance(combat_comp.pos - target, 2.f * target_scale, is_building ? 0.f : target_scale.x);
-        float target_radius = entities.at(combat_comp.attack_target).scale.x;
-
-        bool target_in_range = target_dist - target_radius - combat_comp.radius < combat_comp.attack_range;
-        bool target_visible = combat_comp.combat_state.isSet<CombatState::TargetAttackable>();
         combat_comp.action_timer += dt;
 
         if (combat_comp.selected_ability_index != NULL_ABILITY_INDEX)
@@ -654,32 +635,26 @@ void EnemySystem::update(float dt, EntityArray &entities)
             assert(p_ability);
             const AbilityTemplate &ability_def = m_ability_registry.at((int)p_ability->id);
 
-            if (combat_comp.action_timer >= ability_def.cast_time &&
-                p_ability->cooldown_timer <= 0.f &&
-                target_dist <= ability_def.range)
+            if (combat_comp.action_timer >= ability_def.cast_time)
             {
                 ability_def.on_use(entity_id, combat_comp);
                 p_ability->cooldown_timer = ability_def.cooldown;
+
                 combat_comp.action_timer = 0.f;
                 combat_comp.combat_state.unsetBit<CombatState::PerformingAction>();
+                agent_components[m_entity_component_id.at(entity_id)].datum.blocks = false;
             }
         }
-        else if (combat_comp.action_timer >= combat_comp.attack_rate)
+        else if (combat_comp.action_timer >= combat_comp.action_time)
         {
             //! perform basic attack
-            combat_comp.action_timer = 0.f;
             const AgentTemplate &enemy_def = m_enemy_templates.at(combat_comp.type);
             enemy_def.on_attack(entity_id, combat_comp);
-            if (target_dist > combat_comp.attack_range)
-            {
-                combat_comp.combat_state.unsetBit<CombatState::PerformingAction>();
-            }   
-        }
-    }
 
-    //! select ability if available
-    for (auto &[combat_comp, entity_id] : combat_comps)
-    {
+            combat_comp.action_timer = 0.f;
+            combat_comp.combat_state.unsetBit<CombatState::PerformingAction>();
+            agent_components[m_entity_component_id.at(entity_id)].datum.blocks = false;
+        }
     }
 
     //! kill dead entities
@@ -723,14 +698,12 @@ void EnemySystem::postUpdate(float dt, EntityArray &entities)
         auto &[comp, entity_id] = enemy_components[comp_id];
         Entity &entity = entities.at(entity_id);
 
-        bool attacking = comp.getStateBit<AgentAiState::Attacking>();
-        bool casting = comp.getStateBit<AgentAiState::Casting>();
         bool turning = comp.getStateBit<AgentAiState::Turning>();
         bool performing_action = m_combat_components.get(entity_id).combat_state.isSet<CombatState::PerformingAction>();
 
         entity.vel += (entity.acc - entity.vel * m_slow_factor) * dt;
 
-        utils::truncate(entity.vel, (!performing_action) * comp.max_speed);
+        utils::truncate(entity.vel, comp.max_speed);
     }
 
     //! prevent overlap
@@ -873,7 +846,7 @@ void EnemySystem::insert(EntityId id, AgentComponent comp, CombatComponent comb_
 
     if (m_abilities.contains(id))
     {
-        get(id).selected_ability_index = 0;
+        comb_comp.selected_ability_index = 0;
     }
 
     m_entity_nav_data.at(id) = {.next = comp.next_nav_pos,
@@ -883,6 +856,7 @@ void EnemySystem::insert(EntityId id, AgentComponent comp, CombatComponent comb_
     comb_comp.team_id = 1;
     comb_comp.vision_range = comp.vision_range;
     comb_comp.attack_range = comp.attack_range;
+    comb_comp.attack_target = 0;
     m_combat_components.insert(comb_comp, id);
 }
 
@@ -926,17 +900,17 @@ void EnemySystem::draw(Renderer &canvas, Assets &assets)
             rect.fill_color = {1.05, 0.05, 0.55, 0.67};
             rect.outline_color = {1.0, 0.6, 0.0, 1.0};
             rect.outline_width = 0.05;
-            rect.fill_color = comp.state == MotionState::Fighting ? Color{1.2f, 0.1f, 0.f, 0.5f} : Color{0, 1, 0, 1};
+            rect.fill_color = comp.motion_state == MotionState::Fighting ? Color{1.2f, 0.1f, 0.f, 0.5f} : Color{0, 1, 0, 1};
             rect.outline_color = comp.getStateBit<AgentAiState::AvoidingStationary>() ? Color{0, 1, 0, 1} : Color{1, 1, 1, 1};
 
             const AgentTemplate &enemy_def = m_enemy_templates.at((int)comp.type);
-            if (comp.state == MotionState::Fighting)
+            if (comp.motion_state == MotionState::Fighting)
             {
-                float x = comp.action_timer / enemy_def.attack_rate;
-                x = std::clamp(x, 0.f, 1.f);
+                // float x = comp.action_timer / enemy_def.attack_rate;
+                // x = std::clamp(x, 0.f, 1.f);
 
-                Vec2 attack_offset = x < 0.5 ? (x) * (entity.orient * entity.scale.x / 2.f) : (1. - x) * entity.orient * entity.scale.x / 2.f;
-                rect.pos += attack_offset;
+                // Vec2 attack_offset = x < 0.5 ? (x) * (entity.orient * entity.scale.x / 2.f) : (1. - x) * entity.orient * entity.scale.x / 2.f;
+                // rect.pos += attack_offset;
             }
 
             canvas.drawBatched(rect, {}, &assets.shaders.getShader(ShaderId::Blob));
@@ -951,17 +925,17 @@ void EnemySystem::draw(Renderer &canvas, Assets &assets)
             rect.fill_color = {0.15, 0.95, 0.65, 0.67};
             rect.outline_color = {0.8, 0.3, 1.0, 1.0};
             rect.outline_width = 0.35;
-            rect.fill_color = comp.state == MotionState::Fighting ? Color{1.2f, 0.1f, 0.f, 0.5f} : Color{0, 1, 0, 1};
+            rect.fill_color = comp.motion_state == MotionState::Fighting ? Color{1.2f, 0.1f, 0.f, 0.5f} : Color{0, 1, 0, 1};
             rect.outline_color = comp.getStateBit<AgentAiState::AvoidingStationary>() ? Color{0, 1, 0, 1} : Color{1, 1, 1, 1};
 
             const AgentTemplate &enemy_def = m_enemy_templates.at((int)comp.type);
-            if (comp.state == MotionState::Fighting)
+            if (comp.motion_state == MotionState::Fighting)
             {
-                float x = comp.action_timer / enemy_def.attack_rate;
-                x = std::clamp(x, 0.f, 1.f);
+                // float x = comp.action_timer / enemy_def.attack_rate;
+                // x = std::clamp(x, 0.f, 1.f);
 
-                Vec2 attack_offset = x < 0.5 ? (x) * (entity.orient * entity.scale.x / 2.f) : (1. - x) * entity.orient * entity.scale.x / 2.f;
-                rect.pos += attack_offset;
+                // Vec2 attack_offset = x < 0.5 ? (x) * (entity.orient * entity.scale.x / 2.f) : (1. - x) * entity.orient * entity.scale.x / 2.f;
+                // rect.pos += attack_offset;
             }
 
             canvas.drawBatched(rect, {}, &assets.shaders.getShader(ShaderId::Blob));
@@ -991,12 +965,12 @@ void EnemySystem::draw(Renderer &canvas, Assets &assets)
             rect.outline_width = 0.10;
 
             const AgentTemplate &enemy_def = m_enemy_templates.at((int)comp.type);
-            if (comp.state == MotionState::Fighting && comp.getStateBit<AgentAiState::Casting>())
+            if (comp.motion_state == MotionState::Fighting && comp.getStateBit<AgentAiState::PerformingAction>())
             {
-                float x = comp.action_timer / enemy_def.attack_rate;
-                x = std::clamp(x, 0.f, 1.f);
+                // float x = comp.action_timer / enemy_def.attack_rate;
+                // x = std::clamp(x, 0.f, 1.f);
 
-                Vec2 attack_offset = x < 0.5 ? (x) * (entity.orient * entity.scale.x / 2.f) : (1. - x) * entity.orient * entity.scale.x / 2.f;
+                // Vec2 attack_offset = x < 0.5 ? (x) * (entity.orient * entity.scale.x / 2.f) : (1. - x) * entity.orient * entity.scale.x / 2.f;
                 // rect.pos += attack_offset;
             }
 
