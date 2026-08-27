@@ -2361,7 +2361,7 @@ void Game::initializeEnemyTemplates()
     blob.attack_range = TILE_DIM / 10.f;
     blob.vision_range = 8.f * TILE_DIM;
     blob.radius = TILE_DIM / 8.f;
-    blob.max_speed = TILE_DIM * 6.f;
+    blob.max_speed = TILE_DIM * 2.f;
     blob.ai.on_target_appearance = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
     {
         combat_comp.combat_state.setBit<CombatState::InCombat>();

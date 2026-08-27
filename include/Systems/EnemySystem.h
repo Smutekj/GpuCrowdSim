@@ -66,7 +66,7 @@ enum class AgentAiState : uint8_t
 //! determines status effects + combat status of a attackable entity
 enum class CombatState : uint16_t
 {
-    TargetAttackable = 0, //! in range + visible
+    TargetVisible = 0,
     PerformingAction = 1,
     Chasing = 2,
     Turning = 4,
@@ -135,12 +135,12 @@ struct CombatTemplate
     float vision_range;
     float attack_range;
     float attack_speed;
-    
+
     float max_health;
     float max_shield;
-    
+
     float resistance;
-    
+
     std::vector<AbilityId> abilities;
 };
 
@@ -172,7 +172,7 @@ struct AgentTemplate
 
     float max_speed;
 
-    std::function<EntityId(EntityId, CombatComponent& comp)> on_attack = [](auto, auto &)
+    std::function<EntityId(EntityId, CombatComponent &comp)> on_attack = [](auto, auto &)
     { return NULL_ENTITY; };
 
     EnemyAI ai;
@@ -256,7 +256,7 @@ struct CombatComponent
     float action_time = 1.f;
 
     float shield = 0.f;
-    
+
     float electric_resistance = 0.f;
     float fire_resistance = 0.f;
     float radiation_resistance = 0.f;
@@ -282,13 +282,13 @@ struct AgentComponent
     float vision_range = 10.f * TILE_DIM;
     float attack_range = 1.f * TILE_DIM;
 
-    Vec2 goal_pos; //! final move target (where I want to ultimately get)
+    Vec2 goal_pos;     //! final move target (where I want to ultimately get)
     Vec2 next_nav_pos; //! next move target (where I am moving right now)
 
     float max_speed = TILE_DIM * 4.f;
 
     EnemyType type;
-    MotionState motion_state = MotionState::Idle;
+    MotionState motion_state = MotionState::Navigating;
     BitField<AgentAiState> combat_state;
     bool blocks = false;
 
@@ -305,11 +305,58 @@ struct AgentComponent
     }
 };
 
+enum class GoalType
+{
+    KillEntity,
+    ReachSpot,
+    FollowLeader,
+};
+struct KillEntityGoal
+{
+    EntityId target;
+};
+struct ReachSpotGoal
+{
+    Vec2 spot_position;
+};
+
+struct Goal
+{
+    GoalType type;
+    union
+    {
+        KillEntityGoal kill;
+        ReachSpotGoal reach;
+    };
+
+    std::unordered_set<EntityId> subscribers; //! agents fullfilling this goal
+
+    std::function<void(const Goal &, EntityId)> on_completion = nullptr;
+};
 
 //! responsible for selecting combat actions
 struct CombatActionComponent
 {
-   std::vector<AbilityId> abilities; 
+    Vec2 pos;
+    float radius = 0.f;
+
+    EnemyAI ai;
+    EntityId attack_target = NULL_ENTITY;
+    float attack_range = 10.f * TILE_DIM;
+    float vision_range = 10.f * TILE_DIM;
+
+    float action_timer;
+    float action_animation_duration = 1.f;
+
+    BitField<CombatState> combat_state;
+    std::vector<AbilityId> abilities;
+
+    uint16_t goal_id = 0;
+
+    uint8_t selected_ability_index = NULL_ABILITY_INDEX;
+    uint8_t type = 0;
+
+    std::function<void(EntityId, CombatActionComponent &, CombatComponent &)> on_action_finish = [](auto, auto &, auto &) {};
 };
 
 enum class BuildingType : uint8_t
@@ -353,7 +400,7 @@ struct TowerComponent
 };
 
 using GridId = uint32_t;
-inline static constexpr uint8_t ENEMY_GRID_MAX_ENTRY_COUNT = 8;
+inline static constexpr uint8_t ENEMY_GRID_MAX_ENTRY_COUNT = 16;
 inline static constexpr GridId ENEMY_GRID_SIZE = CHUNK_SIZE * 2;
 inline static constexpr float ENEMY_GRID_CELL_DIM = TILE_DIM;
 inline static constexpr float ENEMY_GRID_DIM = TILE_DIM * ENEMY_GRID_SIZE;
@@ -388,8 +435,10 @@ public:
     bool hasCombat(EntityId id) const;
     CombatComponent &getCombat(EntityId id);
     void insertCombat(EntityId id, CombatComponent comp);
-    
-    EntityId findMostThreateningTarget(EntityId attacker, CombatComponent&)const;
+
+    EntityId findMostThreateningTarget(EntityId attacker, CombatComponent &) const;
+    void updateAgents(float dt, EntityArray &entities);
+    void preventAgentsOverlap(float dt, EntityArray &entities);
 
     GameWorld &m_world;
     collisions::CollisionSystem &m_collisions;
@@ -494,6 +543,7 @@ public:
     std::array<ThreatTable, MAX_ENTITY_COUNT> m_threat_tables;
 
     Components<CombatComponent, 1000> m_combat_components;
+    Components<CombatActionComponent, 1000> m_action_components;
 
     PostBox<CombatEvent> m_combat_event_listener;
     std::deque<CombatEvent> m_combat_events;
