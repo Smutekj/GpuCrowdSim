@@ -201,7 +201,8 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
         }
 
         prev_path_point = path_point;
-        if (current == next)
+        if (current == next ||
+            isOutisdeChunk(next))
         {
             break;
         }

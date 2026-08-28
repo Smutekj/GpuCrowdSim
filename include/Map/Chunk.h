@@ -6,10 +6,10 @@
 #include "Rect.h"
 #include "Settings.h"
 
-#define CONFIG_TILE_DIM 0.1f
-#define CONFIG_CHUNK_SIZE 64
-#define CONFIG_CHUNKS_IN_MAP_COUNT 8
-#define CONFIG_WORLD_CHUNK_COUNT 100
+#define CONFIG_TILE_DIM 0.0625f
+#define CONFIG_CHUNK_SIZE 64 
+#define CONFIG_CHUNKS_IN_MAP_COUNT 16
+#define CONFIG_WORLD_CHUNK_COUNT 200
 
 inline constexpr float TILE_DIM = CONFIG_TILE_DIM;
 inline constexpr int CHUNK_SIZE = CONFIG_CHUNK_SIZE;

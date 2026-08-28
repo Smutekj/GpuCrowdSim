@@ -88,12 +88,14 @@ enum class EnemyType : uint8_t
     SuicideBlob,
     Shooter,
     Magi,
+    Tower,
     Count
 };
 
 enum class AbilityId : uint8_t
 {
     Fireball = 0,
+    SuicideBoom,
 
     Count
 };
@@ -153,6 +155,15 @@ struct EnemyAI
     std::function<void(EntityId, AgentComponent &, CombatComponent &)> on_nav_target_reached = [](auto, auto &, auto &) {};
 };
 
+struct ActionComponent;
+struct CombatAI
+{
+    std::function<void(EntityId)> on_death;
+    std::function<void(EntityId)> on_low_hp;
+    std::function<void(EntityId, CombatComponent &)> on_target_appearance = [](auto, auto &) {};
+    std::function<void(EntityId, CombatComponent &)> on_target_disappearance = [](auto, auto &) {};
+};
+
 //! contains data for agent motion + ai
 struct AgentTemplate
 {
@@ -167,6 +178,8 @@ struct AgentTemplate
     float attack_range;
     float attack_rate;
     float turn_speed = 8.f;
+
+    float health = 100.f;
 
     float radius = TILE_DIM / 4.f;
 
@@ -252,9 +265,6 @@ struct CombatComponent
     float vision_range = 6.f * TILE_DIM;
     float attack_rate = 1.f;
 
-    float action_timer = 0.f;
-    float action_time = 1.f;
-
     float shield = 0.f;
 
     float electric_resistance = 0.f;
@@ -266,8 +276,10 @@ struct CombatComponent
     EntityId targeted_list_head = NULL_ENTITY; //! head of list of all entities targetting this combat component (their targetes will be reset when this entity dies)
 
     BitField<CombatState> combat_state;
-    uint8_t selected_ability_index = NULL_ABILITY_INDEX;
     uint8_t type = 0;
+
+    std::function<void(EntityId, CombatComponent &)> on_target_appeared = [](auto, auto &) {};
+    std::function<void(EntityId, CombatComponent &)> on_target_disappeared = [](auto, auto &) {};
 };
 
 struct AgentComponent
@@ -335,28 +347,19 @@ struct Goal
 };
 
 //! responsible for selecting combat actions
-struct CombatActionComponent
+struct ActionComponent
 {
-    Vec2 pos;
-    float radius = 0.f;
-
-    EnemyAI ai;
-    EntityId attack_target = NULL_ENTITY;
-    float attack_range = 10.f * TILE_DIM;
-    float vision_range = 10.f * TILE_DIM;
-
     float action_timer;
     float action_animation_duration = 1.f;
 
-    BitField<CombatState> combat_state;
     std::vector<AbilityId> abilities;
 
-    uint16_t goal_id = 0;
+    bool performing_action = false;
 
     uint8_t selected_ability_index = NULL_ABILITY_INDEX;
     uint8_t type = 0;
 
-    std::function<void(EntityId, CombatActionComponent &, CombatComponent &)> on_action_finish = [](auto, auto &, auto &) {};
+    std::function<void(EntityId, ActionComponent &, CombatComponent &)> on_action_finish = [](auto, auto &, auto &) {};
 };
 
 enum class BuildingType : uint8_t
@@ -429,7 +432,7 @@ public:
     void insert(EntityId id, AgentComponent comp, CombatComponent comb_comp);
     void erase(EntityId id);
 
-    void insertBuilding(EntityId id, BuildingComponent comp);
+    void insertBuilding(EntityId id, BuildingComponent comp, CombatComponent comb_comp);
     bool eraseBuilding(EntityId id);
 
     bool hasCombat(EntityId id) const;
@@ -471,6 +474,7 @@ public:
     utils::Vector2f m_grid_center;
 
     std::array<AgentTemplate, (int)EnemyType::Count> m_enemy_templates;
+    std::array<CombatAI, (int)EnemyType::Count> m_combat_templates;
 
     struct Item
     {
@@ -543,7 +547,7 @@ public:
     std::array<ThreatTable, MAX_ENTITY_COUNT> m_threat_tables;
 
     Components<CombatComponent, 1000> m_combat_components;
-    Components<CombatActionComponent, 1000> m_action_components;
+    Components<ActionComponent, 1000> m_action_components;
 
     PostBox<CombatEvent> m_combat_event_listener;
     std::deque<CombatEvent> m_combat_events;

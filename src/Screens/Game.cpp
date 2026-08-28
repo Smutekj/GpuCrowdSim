@@ -548,7 +548,16 @@ void Game::handleEvent(const SDL_Event &event)
             BuildingComponent b_comp;
             b_comp.pos = tileCoordAt(mouse_pos);
             b_comp.size = {1, 1};
-            m_enemy_system.insertBuilding(new_id, b_comp);
+            CombatComponent a_comp;
+            a_comp.type = (uint8_t)EnemyType::Tower;
+            a_comp.vision_range = TILE_DIM * 5.f;
+            a_comp.attack_range = TILE_DIM * 5.f;
+            m_enemy_system.insertBuilding(new_id, b_comp, a_comp);
+            SpriteComponent s_comp;
+            s_comp.p_canvas = m_layers.getCanvasP("UnitTop");
+            s_comp.sprite = m_assets.atlases.getSpriteDrawable(spriteId("LaserGun"));
+            s_comp.textures = m_assets.atlases.getTextures("LaserGun");
+            m_world.insertComponent(new_id, s_comp);
         }
         // if (key_sym == SDLK_b)
         // {
@@ -660,13 +669,37 @@ void Game::handleEvent(const SDL_Event &event)
                 createEnemy(spec, utils::randi(0, 0) == 0 ? EnemyType::Blob : EnemyType::SuicideBlob);
             }
         }
+        if (key_sym == SDLK_u)
+        {
+            for (int i = 0; i < 1; ++i)
+            {
+                GameObjectSpec spec;
+                spec.pos = mouse_pos;
+                createEnemy(spec, EnemyType::Shooter);
+            }
+        }
         if (key_sym == SDLK_p)
         {
             for (int i = 0; i < 1; ++i)
             {
                 GameObjectSpec spec;
                 spec.pos = mouse_pos + 3.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
-                createEnemy(spec, utils::randi(0, 0) == 0 ? EnemyType::Shooter : EnemyType::SuicideBlob);
+                createEnemy(spec, EnemyType::SuicideBlob);
+            }
+        }
+        if (key_sym == SDLK_0)
+        {
+            float radius = TILE_DIM * 30.f;
+            float agent_size = TILE_DIM / 4.f;
+            int agent_count = radius / agent_size;
+            for (int i = 0; i < agent_count; ++i)
+            {
+                GameObjectSpec spec;
+                spec.pos = mouse_pos + radius * utils::angle2dir((i * 6.28f) / agent_count);
+                if (tileAt(spec.pos).type == TileType::None)
+                {
+                    createEnemy(spec, utils::randi(0, 5) == 0 ? EnemyType::Shooter : EnemyType::Blob);
+                }
             }
         }
         if (key_sym == SDLK_h)
@@ -1278,7 +1311,7 @@ void Game::registerSystems()
         if (m_enemy_system.hasCombat(id1))
         {
             m_messenger.send(CombatEvent{
-                .damage = 10,
+                .damage = 20,
                 .source = id2,
                 .target = id1,
             });
@@ -1607,8 +1640,12 @@ EntityId Game::createBullet(GameObjectSpec spec, ResolverType type, EntityId par
     };
     CollisionComponent c_comp;
     c_comp.resolver = type;
-    c_comp.on_wall_collision = [this, new_id](Tile &tile)
+    c_comp.on_wall_collision = [this, new_id, type](Tile &tile)
     {
+        if (tile.type == TileType::Building && type == ResolverType::Projectile)
+        {
+            return;
+        }
         m_world.eraseEnqueue(new_id);
     };
     c_comp.on_collision = [this, new_id](EntityId id)
@@ -2113,101 +2150,48 @@ InventoryItemId Game::insertToInventory(Inventory &inventory, InventoryItem item
 
 void Game::initializeEnemySuicide()
 {
-    auto suicide_explode = [&, this](EntityId new_id)
-    {
-        m_world.eraseEnqueue(new_id);
-
-        //! explode cells around the enemy
-        Vec2 pos = m_world.get(new_id).pos;
-        TileCoord center_coord = tileCoordAt(pos);
-        for (int diy = -5; diy <= 5; ++diy)
-        {
-            for (int dix = -5; dix <= 5; ++dix)
-            {
-                TileCoord tile_coord = TileCoord{center_coord.x + dix, center_coord.y + diy};
-                Vec2 center = centerPos(tile_coord);
-                if (utils::norm2(center - pos) > (TILE_DIM * 5.f) * (TILE_DIM * 5.f))
-                {
-                    continue;
-                }
-                TileType &tile = g_map.tileAt(tile_coord).type;
-
-                if (tile != TileType::None)
-                {
-                    tile = TileType::None;
-                    //! make some particle explosion?
-                }
-            }
-        }
-        ConvexPolygon collision_body{8u};
-        collision_body.setPosition(pos);
-        collision_body.setScale(Vec2{TILE_DIM * 5.f});
-        auto nearest_entities = m_collision_system.findIntersectionsEntities({ResolverType::Enemy}, collision_body);
-        for (int entity_id : nearest_entities)
-        {
-            if ((m_world.contains<MotionComponent>(entity_id) || m_enemy_system.contains(entity_id)) &&
-                entity_id != new_id)
-            {
-                Vec2 dr = m_world.get(entity_id).pos - pos;
-                dr /= utils::norm2(dr);
-                utils::truncate(dr, 1.f);
-                m_world.get(entity_id).vel += dr * 10.f * TILE_DIM;
-            }
-        }
-        if (utils::dist(m_player.pos, pos) < TILE_DIM * 5.f)
-        {
-            Vec2 dr = m_player.pos - pos;
-            dr /= utils::norm2(dr);
-            m_player.vel += dr * TILE_DIM * 5.f;
-        }
-        createExplosionEffect(pos, TILE_DIM * 5.f, TILE_DIM * 0.1f, 0.5f, 60);
-    };
 
     AgentTemplate enemy_def;
-    enemy_def.ai.on_target_appearance = [this, suicide_explode](EntityId id, AgentComponent &comp, CombatComponent &combat_comp)
+    enemy_def.ai.on_target_appearance = [this](EntityId id, AgentComponent &comp, CombatComponent &combat_comp)
     {
-        auto start_suicide = [this, suicide_explode, id]()
+        Entity &enemy = m_world.get(id);
+        enemy.acc *= 3.f;
+        enemy.vel *= 5.f;
+
+        comp.max_speed = TILE_DIM * 10.f;
+        TargetComponent t_comp;
+        t_comp.target_pos = m_enemy_system.get(id).next_nav_pos;
+        t_comp.targetting_strength = 20.f;
+        t_comp.on_reaching_target = [&, this](EntityId id)
         {
-            AgentComponent &comp = m_enemy_system.get(id);
-
-            Entity &enemy = m_world.get(id);
-            enemy.acc *= 3.f;
-            enemy.vel *= 5.f;
-
-            TargetComponent t_comp;
-            t_comp.target_pos = m_enemy_system.get(id).next_nav_pos;
-            t_comp.targetting_strength = 10.f;
-            t_comp.on_reaching_target = suicide_explode;
-            m_world.insertComponent(id, t_comp);
-            comp.setStateBit<AgentAiState::PhasedMove>(true);
-            return true;
+            //! activate BOOM!
+            m_enemy_system.m_action_components.get(id).performing_action = true;
+            m_enemy_system.m_action_components.get(id).selected_ability_index = 0;
         };
-        auto &time_comp = m_world.get<TimedEventComponent>(id);
-        time_comp.event_id = std::get<TimedEventSystem>(m_systems).getScheduler().runDelayed(start_suicide, 1.0f).getId();
+        m_world.insertComponent(id, t_comp);
+        comp.setStateBit<AgentAiState::PhasedMove>(true);
+        combat_comp.combat_state.setBit<CombatState::InCombat>();
 
     };
     enemy_def.vision_range = TILE_DIM * 10.f;
     enemy_def.attack_range = TILE_DIM / 2.f;
     enemy_def.attack_rate = 0.f;
     enemy_def.max_speed = TILE_DIM * 7.f;
-    auto on_attack = [suicide_explode](EntityId attacker, auto &)
-    {
-        suicide_explode(attacker);
-        return NULL_ENTITY;
-    };
-    enemy_def.on_attack = on_attack;
+    enemy_def.abilities = {AbilityId::SuicideBoom};
     m_enemy_system.m_enemy_templates.at((int)EnemyType::Suicide) = enemy_def;
 
     enemy_def.vision_range = TILE_DIM * 5.f;
-    enemy_def.max_speed = TILE_DIM * 6.f;
+    enemy_def.attack_range = TILE_DIM * 0.1f;
+    enemy_def.max_speed = TILE_DIM * 4.f;
     enemy_def.ai.on_target_appearance = [this](EntityId id, AgentComponent &comp, CombatComponent &combat_comp)
     {
-        Entity &enemy = m_world.get(id);
+        combat_comp.combat_state.setBit<CombatState::InCombat>();
+        m_enemy_system.m_action_components.get(id).action_animation_duration = 0.f;
         comp.max_speed = TILE_DIM * 10.f;
     };
-    enemy_def.ai.on_target_disappearance = [this](EntityId id, AgentComponent &comp, CombatComponent &combat_comp)
+    enemy_def.ai.on_target_disappearance = [=, this](EntityId id, AgentComponent &comp, CombatComponent &combat_comp)
     {
-        comp.max_speed = TILE_DIM * 7.f;
+        comp.max_speed = enemy_def.max_speed;
     };
     m_enemy_system.m_enemy_templates.at((int)EnemyType::SuicideBlob) = enemy_def;
 }
@@ -2226,6 +2210,10 @@ void Game::initializeEnemyTemplates()
     {
         GameObjectSpec spec;
         spec.pos = comp.pos;
+        if (comp.attack_target == NULL_ENTITY)
+        {
+            return NULL_ENTITY;
+        }
         Vec2 dr = m_world.get(comp.attack_target).pos - comp.pos;
         dr /= utils::norm(dr);
         spec.vel = dr * TILE_DIM * 8.f;
@@ -2356,12 +2344,52 @@ void Game::initializeEnemyTemplates()
     magi.abilities.push_back(AbilityId::Fireball);
     m_enemy_system.m_enemy_templates[(int)EnemyType::Magi] = magi;
 
+    CombatAI tower;
+    tower.on_target_appearance = [&, this](EntityId attacker_id, CombatComponent &combat_comp)
+    {
+        combat_comp.combat_state.setBit<CombatState::InCombat>();
+
+        ActionComponent &action_comp = m_enemy_system.m_action_components.get(attacker_id);
+    };
+    tower.on_target_disappearance = [&, this](EntityId attacker_id, CombatComponent &combat_comp)
+    {
+        combat_comp.combat_state.unsetBit<CombatState::InCombat>();
+
+        ActionComponent &action_comp = m_enemy_system.m_action_components.get(attacker_id);
+        action_comp.performing_action = false;
+        action_comp.action_timer = 0.f;
+    };
+    m_enemy_system.m_combat_templates[(int)EnemyType::Tower] = tower;
+    AgentTemplate tower2;
+    tower2.attack_rate = 0.2;
+    tower2.vision_range = TILE_DIM * 10.f;
+    tower2.attack_range = TILE_DIM * 10.f;
+    // tower2.abilities.push_back(AbilityId::Fireball);
+    tower2.on_attack = [&, this](EntityId attacker, CombatComponent &comp)
+    {
+        if (comp.attack_target == NULL_ENTITY)
+        {
+            return NULL_ENTITY;
+        }
+        GameObjectSpec spec;
+        spec.pos = comp.pos;
+        spec.size = {TILE_DIM / 6.f, TILE_DIM / 6.f};
+        Vec2 dir = m_world.get(comp.attack_target).pos - comp.pos;
+        dir /= utils::norm(dir);
+        spec.vel = dir * TILE_DIM * 20.f;
+        spec.orient = dir;
+        createBullet(spec, ResolverType::Projectile, attacker);
+        return NULL_ENTITY;
+    };
+    m_enemy_system.m_enemy_templates[(int)EnemyType::Tower] = tower2;
+
     AgentTemplate blob;
     blob.attack_rate = 0.5f;
     blob.attack_range = TILE_DIM / 10.f;
     blob.vision_range = 8.f * TILE_DIM;
     blob.radius = TILE_DIM / 8.f;
-    blob.max_speed = TILE_DIM * 2.f;
+    blob.max_speed = TILE_DIM * 3.f;
+    blob.health = 10.f;
     blob.ai.on_target_appearance = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
     {
         combat_comp.combat_state.setBit<CombatState::InCombat>();
@@ -2372,7 +2400,10 @@ void Game::initializeEnemyTemplates()
     };
     blob.on_attack = [&, this](EntityId attacker, CombatComponent &combat_comp)
     {
-        m_messenger.send(CombatEvent{.damage = 10, .source = attacker, .target = combat_comp.attack_target});
+        if (combat_comp.attack_target != NULL_ENTITY)
+        {
+            m_messenger.send(CombatEvent{.damage = 10, .source = attacker, .target = combat_comp.attack_target});
+        }
         return NULL_ENTITY;
     };
     m_enemy_system.m_enemy_templates[(int)EnemyType::Blob] = blob;
@@ -2395,7 +2426,7 @@ void Game::initializeAbilities()
 {
     AbilityTemplate ability_def;
 
-    auto create_fireball = [this](EntityId caster_id, Vec2 target, float size)
+    auto create_fireball = [this](EntityId caster_id, Vec2 target, float size, bool is_enemy)
     {
         EntityId new_id = m_world.insertEntity(caster_id);
         Entity &bullet = m_world.get(new_id);
@@ -2408,25 +2439,7 @@ void Game::initializeAbilities()
             //! explode cells around the enemy
             Vec2 pos = m_world.get(new_id).pos;
             TileCoord center_coord = tileCoordAt(pos);
-            for (int diy = -5; diy <= 5; ++diy)
-            {
-                for (int dix = -5; dix <= 5; ++dix)
-                {
-                    TileCoord tile_coord = TileCoord{center_coord.x + dix, center_coord.y + diy};
-                    Vec2 center = centerPos(tile_coord);
-                    if (utils::norm2(center - pos) > (TILE_DIM * 5.f) * (TILE_DIM * 5.f))
-                    {
-                        continue;
-                    }
-                    TileType &tile = g_map.tileAt(tile_coord).type;
 
-                    if (tile != TileType::None)
-                    {
-                        // tile = TileType::None;
-                        //! make some particle explosion?
-                    }
-                }
-            }
             ConvexPolygon collision_body{8u};
             collision_body.setPosition(pos);
             collision_body.setScale(Vec2{TILE_DIM * 5.f});
@@ -2446,7 +2459,7 @@ void Game::initializeAbilities()
             {
                 Vec2 dr = m_player.pos - pos;
                 dr /= utils::norm2(dr);
-                m_player.vel += dr * TILE_DIM * 1.f;
+                m_player.vel += dr * TILE_DIM * 0.5f;
             }
             createExplosionEffect(pos, TILE_DIM * 3.f, TILE_DIM / 20.f, 0.6f, 20);
         };
@@ -2466,10 +2479,17 @@ void Game::initializeAbilities()
             .outline_width = TILE_DIM * 0.3f,
         };
         CollisionComponent c_comp;
-        c_comp.resolver = ResolverType::EnemyProjectile;
-        c_comp.on_wall_collision = [this, new_id, explode](Tile &tile)
+        c_comp.resolver = is_enemy ? ResolverType::EnemyProjectile : ResolverType::Projectile;
+        c_comp.on_wall_collision = [this, new_id, explode, is_enemy](Tile &tile)
         {
-            explode();
+            if (is_enemy && tile.type == TileType::Building)
+            {
+                explode();
+            }
+            else if (!is_enemy && tile.type != TileType::Building)
+            {
+                explode();
+            }
         };
         c_comp.on_collision = [this, new_id, explode](EntityId id)
         {
@@ -2490,10 +2510,11 @@ void Game::initializeAbilities()
     auto cast_fireball = [=, this](EntityId id, CombatComponent &comp)
     {
         Entity &entity = m_world.get(id);
-        create_fireball(id, m_world.get(comp.attack_target).pos, TILE_DIM * 0.15f);
+        bool is_enemy = comp.team_id == 1;
 
-        create_fireball(id, comp.pos + TILE_DIM * utils::rotate(entity.orient, std::numbers::pi_v<float> / 8.f), TILE_DIM * 0.15f);
-        create_fireball(id, comp.pos + TILE_DIM * utils::rotate(entity.orient, -std::numbers::pi_v<float> / 8.f), TILE_DIM * 0.15f);
+        create_fireball(id, m_world.get(comp.attack_target).pos, TILE_DIM * 0.15f, is_enemy);
+        create_fireball(id, comp.pos + TILE_DIM * utils::rotate(entity.orient, std::numbers::pi_v<float> / 8.f), TILE_DIM * 0.15f, is_enemy);
+        create_fireball(id, comp.pos + TILE_DIM * utils::rotate(entity.orient, -std::numbers::pi_v<float> / 8.f), TILE_DIM * 0.15f, is_enemy);
     };
 
     ability_def.cast_time = 1.f;
@@ -2504,6 +2525,46 @@ void Game::initializeAbilities()
     ability_def.range = TILE_DIM * 10.f;
 
     m_enemy_system.m_ability_registry.at((int)(AbilityId::Fireball)) = ability_def;
+
+    auto suicide_boom = [this](EntityId id, CombatComponent &comp)
+    {
+        Entity &entity = m_world.get(id);
+
+        m_world.eraseEnqueue(id);
+
+        //! explode cells around the enemy
+        Vec2 pos = comp.pos;
+        TileCoord center_coord = tileCoordAt(pos);
+
+        ConvexPolygon collision_body{8u};
+        collision_body.setPosition(pos);
+        collision_body.setScale(Vec2{TILE_DIM * 5.f});
+        auto nearest_entities = m_collision_system.findIntersectionsEntities({ResolverType::Enemy}, collision_body);
+        for (int entity_id : nearest_entities)
+        {
+            if ((m_world.contains<MotionComponent>(entity_id) || m_enemy_system.contains(entity_id)) &&
+                entity_id != id)
+            {
+                Vec2 dr = m_world.get(entity_id).pos - pos;
+                dr /= utils::norm2(dr);
+                utils::truncate(dr, 1.f);
+                m_world.get(entity_id).vel += dr * 5.f * TILE_DIM;
+            }
+        }
+        float player_dist = utils::dist(m_player.pos, pos);
+        if (player_dist < TILE_DIM * 5.f)
+        {
+            Vec2 dr = m_player.pos - pos;
+            dr /= player_dist;
+            m_player.vel += dr * TILE_DIM * 3.f * std::lerp(1.f, 0.f, player_dist / TILE_DIM * 3.f);
+        }
+        createExplosionEffect(pos, TILE_DIM * 5.f, TILE_DIM * 0.1f, 0.5f, 60);
+    };
+    ability_def.range = TILE_DIM * 0.2f;
+    ability_def.cast_time = 0.2f;
+    ability_def.area_radius = TILE_DIM * 4.f;
+    ability_def.on_use = suicide_boom;
+    m_enemy_system.m_ability_registry.at((int)(AbilityId::SuicideBoom)) = ability_def;
 }
 
 void Game::initializeInventory()

@@ -23,9 +23,6 @@ static std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord,
                                                    float planet_radius,
                                                    float cave_dimension)
 {
-
-    open_simplex_noise(utils::randi(10000), &ctx);
-
     Vec2 chunk_center = CHUNK_DIM * Vec2{coord} + TILE_DIM * Vec2{CHUNK_SIZE / 2 + 0.5f, CHUNK_SIZE / 2 + 0.5f};
     MapChunk chunk;
     ChunkInfo info;
@@ -34,7 +31,7 @@ static std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord,
 
     float threshold = 0.1;
 
-    float cave_size = cave_dimension * (1.1 - utils::dist(chunk_center, planet_center) / planet_radius);
+    float cave_size = cave_dimension;
     info.coords = coord;
     for (int xi = 0; xi < CHUNK_SIZE; ++xi)
     {
@@ -44,6 +41,7 @@ static std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord,
             float dist_to_center = utils::dist(center, planet_center);
 
             float value = open_simplex_noise2(ctx, (double)center.x / (cave_size), (double)center.y / (cave_size));
+            value *= open_simplex_noise2(ctx, (double)center.x / (cave_size) + 0.2f, (double)center.y / (cave_size) + 0.1f);
 
             TileType &tile_type = chunk.tiles.at(yi * CHUNK_SIZE + xi).type;
             if (tile_type == TileType::None &&
@@ -155,6 +153,8 @@ void generateWorld()
     utils::Vector2f planet_center = WORLD_CENTER;
     float planet_radius = TILE_DIM * 300;
 
+    open_simplex_noise(utils::randi(10000), &ctx);
+    
     for (int ix = -CHUNK_COUNT / 2; ix <= CHUNK_COUNT / 2; ++ix)
     {
         for (int iy = -CHUNK_COUNT / 2; iy <= CHUNK_COUNT / 2; ++iy)
