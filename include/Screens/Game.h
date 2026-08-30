@@ -192,9 +192,9 @@ public:
 
     std::vector<render::LightSource> m_lights;
 
-    float absorptivity = 40000.f;
-    float player_light_radius = TILE_DIM * 2.f;
-    float light_cutoff = 0.1f;
+    float absorptivity = 400000.f;
+    float player_light_radius = TILE_DIM * 0.5f;
+    float light_cutoff = 0.2f;
     float light_hardness = 0.10f;
     Color ambient_light = Color{0.1, 0.1, 0.1, 1.};
 

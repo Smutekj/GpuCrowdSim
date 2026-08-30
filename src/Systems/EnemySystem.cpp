@@ -5,6 +5,7 @@
 
 #include "PathFinder.h"
 #include "Game.h"
+#include "RandomTools.h"
 #include "CollisionSystem.h"
 
 static Vec2 min(const Vec2 &v1, const Vec2 &v2)
@@ -488,11 +489,11 @@ void EnemySystem::erase(EntityId id)
     }
     m_entity_component_id.at(id) = NULL_ENTITY;
 
-    if(m_action_components.contains(id))
+    if (m_action_components.contains(id))
     {
         m_action_components.erase(id);
     }
-    if(m_buildings.contains(id))
+    if (m_buildings.contains(id))
     {
         eraseBuilding(id);
     }
@@ -786,8 +787,6 @@ void EnemySystem::updateAgents(float dt, EntityArray &entities)
             continue;
         }
 
-        GridId grid_id = gridIdAt<ENEMY_GRID_CELL_DIM, ENEMY_GRID_SIZE>(comp.pos, grid_ll);
-
         //! check if we can see the goal
         Vec2 dr_to_target = comp.goal_pos - comp.pos;
         float dist_to_target = utils::norm(dr_to_target);
@@ -818,6 +817,7 @@ void EnemySystem::updateAgents(float dt, EntityArray &entities)
                 //! was unable to find path
                 nav_data.needs_next = false;
                 comp.motion_state = MotionState::Idle;
+                comp.next_nav_pos = comp.pos;
                 continue;
             }
             else if (path.size() == 2)
@@ -932,7 +932,11 @@ void EnemySystem::updateAgents(float dt, EntityArray &entities)
         Vec2 move_pos = comp.next_nav_pos;
         float move_pos_dist = utils::dist(move_pos, comp.pos);
 
-        bool follows_target = comp.motion_state == MotionState::Chasing || comp.motion_state == MotionState::Navigating;
+        bool follows_target = comp.motion_state == MotionState::Chasing ||
+                              comp.motion_state == MotionState::Navigating ||
+                              comp.motion_state == MotionState::Idle;
+        bool idle = comp.motion_state == MotionState::Idle;
+        float idle_slow_factor = 0.3f;
         bool flanks = comp.motion_state == MotionState::Flanking;
 
         avg_vel /= std::max(align_count, 1);
@@ -942,9 +946,10 @@ void EnemySystem::updateAgents(float dt, EntityArray &entities)
         acc += enemy_def.boid_cohesion_strength * (avg_dr - comp.pos) * (scatter_count != 0) +
                enemy_def.boid_align_strength * (avg_vel - comp.vel) +
                (comp.max_speed * m_slow_factor) * dir * (follows_target || flanks);
+        acc *= idle * idle_slow_factor + (!idle) * 1.f;
 
         //! check if we reached target move position
-        if (move_pos_dist < TILE_DIM * 0.3f)
+        if (move_pos_dist < 2.f * comp.radius)
         {
             if (comp.motion_state == MotionState::Flanking)
             {
@@ -958,6 +963,17 @@ void EnemySystem::updateAgents(float dt, EntityArray &entities)
                 {
                     comp.motion_state == MotionState::Navigating;
                 }
+            }
+            if (comp.motion_state == MotionState::Idle)
+            {
+                Vec2 next_target_pos = comp.pos + utils::randf(0.f, TILE_DIM * 4.f) * utils::angle2dir(utils::randf(0, 6.28f));
+                RayCastResultDirect cast = rayCastDirect(g_map, comp.pos, next_target_pos);
+                if (!cast.reached_target)
+                {
+                    //! reduce the distacne a bit to prevent going into walls
+                    cast.hit_point = comp.pos + 0.75f * (cast.hit_point - comp.pos);
+                }
+                comp.next_nav_pos = cast.hit_point;
             }
             enemy_def.ai.on_nav_target_reached(entity_id, comp, m_combat_components.get(entity_id));
         }

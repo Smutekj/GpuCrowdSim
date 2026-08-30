@@ -174,7 +174,7 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
     }
     if (g_tile_g_values.at(tileId(start_tile)).g_value == std::numeric_limits<float>::infinity())
     {
-        return {start_pos, end_pos};
+        return {start_pos};
     }
 
     //! smooth the path (we go from agents start towards its goal)

@@ -27,6 +27,9 @@ static std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord,
     MapChunk chunk;
     ChunkInfo info;
     info.coords = coord;
+
+    chunk.tiles.fill({.type = TileType::Rock});
+
     addNodes(chunk, info, chunk_center, CHUNK_DIM);
 
     float threshold = 0.1;
@@ -44,13 +47,17 @@ static std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord,
             value *= open_simplex_noise2(ctx, (double)center.x / (cave_size) + 0.2f, (double)center.y / (cave_size) + 0.1f);
 
             TileType &tile_type = chunk.tiles.at(yi * CHUNK_SIZE + xi).type;
-            if (tile_type == TileType::None &&
-                value > threshold &&
-                dist_to_center < planet_radius)
+            if (tile_type == TileType::Rock &&
+                value > threshold)
+                
+            {
+                tile_type = TileType::None;
+            }
+            else if (tile_type != TileType::Rock && value < threshold)
             {
                 tile_type = TileType::Rock;
             }
-            else if (tile_type != TileType::None && value < threshold)
+            if (dist_to_center > planet_radius)
             {
                 tile_type = TileType::None;
             }
@@ -62,7 +69,6 @@ static std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord,
 
 void addNodes(MapChunk &chunk, ChunkInfo info, utils::Vector2f planet_center, float planet_radius)
 {
-
     Vec2 chunk_ll = CHUNK_DIM * Vec2{info.coords.x, info.coords.y};
     Vec2 chunk_center = chunk_ll + Vec2{CHUNK_DIM / 2.f};
 
@@ -80,6 +86,7 @@ void addNodes(MapChunk &chunk, ChunkInfo info, utils::Vector2f planet_center, fl
         float min_distance = TILE_DIM * 10;
         TileType type;
     };
+
     std::vector<BlopNode> nodes;
     nodes.push_back(BlopNode{
         .center = planet_center,
@@ -91,7 +98,7 @@ void addNodes(MapChunk &chunk, ChunkInfo info, utils::Vector2f planet_center, fl
             float perturb = 2.f * TILE_DIM * open_simplex_noise2(ctx, pos.x / (0.3 * node_size), pos.y / (0.3 * node_size));
             return distance + perturb < node_size;
         },
-        .total_count = 10,
+        .total_count = 20,
         .type = TileType::Gold});
     nodes.push_back(BlopNode{
         .center = planet_center,
@@ -112,7 +119,7 @@ void addNodes(MapChunk &chunk, ChunkInfo info, utils::Vector2f planet_center, fl
         for (int i = 0; i < node.total_count; ++i)
         {
             Vec2 node_pos = node.pos_generator(i);
-            float node_size = utils::randf(TILE_DIM * 0.5, TILE_DIM * 2.f);
+            float node_size = utils::randf(TILE_DIM * 1.f, TILE_DIM * 3.f);
 
             utils::Vector2i node_tile_coord = tileCoordAt(node_pos - WORLD_CENTER);
             utils::Vector2i chunk_tile_coord = CHUNK_SIZE * info.coords;
@@ -154,7 +161,7 @@ void generateWorld()
     float planet_radius = TILE_DIM * 300;
 
     open_simplex_noise(utils::randi(10000), &ctx);
-    
+
     for (int ix = -CHUNK_COUNT / 2; ix <= CHUNK_COUNT / 2; ++ix)
     {
         for (int iy = -CHUNK_COUNT / 2; iy <= CHUNK_COUNT / 2; ++iy)

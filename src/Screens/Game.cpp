@@ -134,7 +134,7 @@ Game::Game(Renderer &window,
         render::LightSource{
             .pos = m_player.pos,
             .radius = TILE_DIM * 12.f,
-            .color = Color{30000, 30000, 30000, 1}},
+            .color = Color{3000, 3000, 3000, 1}},
         render::LightSource{
             .pos = m_window.getMouseInWorld(),
             .radius = TILE_DIM * 3.f,

@@ -207,7 +207,7 @@ namespace render
         canvas.drawAll();
 
         //! simulate light evolution
-        for (int i = 0; i < 5; ++i)
+        for (int i = 0; i < 1; ++i)
         {
             s_screen_sprite->draw(*s_light_buffer2, *s_light_simulation_shader, s_light_buffer1->getTexture(), s_environment_buffer->getTexture());
             s_screen_sprite->draw(*s_light_buffer1, *s_light_simulation_shader, s_light_buffer2->getTexture(), s_environment_buffer->getTexture());
