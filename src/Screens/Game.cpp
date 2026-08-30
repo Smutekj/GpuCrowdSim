@@ -550,14 +550,19 @@ void Game::handleEvent(const SDL_Event &event)
             b_comp.size = {1, 1};
             CombatComponent a_comp;
             a_comp.type = (uint8_t)EnemyType::Tower;
-            a_comp.vision_range = TILE_DIM * 5.f;
-            a_comp.attack_range = TILE_DIM * 5.f;
+            a_comp.vision_range = TILE_DIM * 8.f;
+            a_comp.attack_range = TILE_DIM * 8.f;
+            a_comp.team_id = 0;
             m_enemy_system.insertBuilding(new_id, b_comp, a_comp);
+            EntityId gun_id = m_world.insertEntity(new_id);
+            ParentOffsetComponent offset_comp;
+            offset_comp.turns_with_parent = true;
             SpriteComponent s_comp;
             s_comp.p_canvas = m_layers.getCanvasP("UnitTop");
             s_comp.sprite = m_assets.atlases.getSpriteDrawable(spriteId("LaserGun"));
             s_comp.textures = m_assets.atlases.getTextures("LaserGun");
-            m_world.insertComponent(new_id, s_comp);
+            m_world.get(gun_id).scale = {b_comp.size.x * TILE_DIM, b_comp.size.y * TILE_DIM * s_comp.sprite.getAspect()};
+            m_world.insertComponent(gun_id, s_comp, offset_comp);
         }
         // if (key_sym == SDLK_b)
         // {
@@ -2171,7 +2176,6 @@ void Game::initializeEnemySuicide()
         m_world.insertComponent(id, t_comp);
         comp.setStateBit<AgentAiState::PhasedMove>(true);
         combat_comp.combat_state.setBit<CombatState::InCombat>();
-
     };
     enemy_def.vision_range = TILE_DIM * 10.f;
     enemy_def.attack_range = TILE_DIM / 2.f;

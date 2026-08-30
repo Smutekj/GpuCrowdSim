@@ -173,6 +173,8 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
             center_grid_id - COMBAT_GRID_SIZE,
             center_grid_id - COMBAT_GRID_SIZE + 1,
         };
+
+        EntityId new_target_id = NULL_ENTITY;
         for (GridId grid_id : neighbour_offsets)
         {
             CombatCellListId curr_comp_id = m_combat_grid.at(grid_id).list_heads.at(1 - combat_comp.team_id);
@@ -189,12 +191,12 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
                 if (dist < combat_comp.vision_range && dist < min_dist)
                 {
                     min_dist = dist;
-                    combat_comp.attack_target = neighbour_id;
-                    assert(combat_comp.attack_target != NULL_ENTITY);
-                    assert(m_combat_components.contains(combat_comp.attack_target));
+                    new_target_id = neighbour_id;
+                    assert(m_combat_components.contains(new_target_id));
                 }
             }
         }
+        setTarget(entity_id, new_target_id);
     }
 
     //! update ability timers
@@ -501,6 +503,15 @@ void EnemySystem::erase(EntityId id)
     m_abilities.erase(id);
     m_component_count--;
 
+    //! remove targets of anyone who targeted the dying entity
+    EntityId curr_id = m_combat_components.get(id).targeted_by_list_head;
+    while (curr_id != NULL_ENTITY)
+    {
+        m_combat_components.get(curr_id).attack_target = NULL_ENTITY;
+        curr_id = m_target_data.at(curr_id).next;
+    }
+    eraseFromTargetedByList(id);
+
     m_combat_components.erase(id);
 }
 
@@ -683,7 +694,6 @@ void EnemySystem::insertBuilding(EntityId id, BuildingComponent comp, CombatComp
         action_comp.selected_ability_index = 0;
     }
 
-    comb_comp.team_id = 0;
     comb_comp.attack_target = NULL_ENTITY;
     m_combat_components.insert(comb_comp, id);
 }
@@ -1004,29 +1014,51 @@ void EnemySystem::updateAgents(float dt, EntityArray &entities)
     }
 
     //! turn towards objective
-    std::span combat_components = m_combat_components.getSpan();
-    for (std::size_t comp_id = 0; comp_id < combat_components.size(); ++comp_id)
+    for (std::size_t comp_id = 0; comp_id < agent_components.size(); ++comp_id)
     {
-        auto &[combat_comp, entity_id] = combat_components[comp_id];
+        auto &[agent_comp, entity_id] = agent_components[comp_id];
         Entity &entity = entities[entity_id];
 
-        bool in_combat = combat_comp.combat_state.isSet<CombatState::InCombat>();
+        CombatComponent &combat_comp = m_combat_components.get(entity_id);
+        bool in_combat = m_combat_components.get(entity_id).combat_state.isSet<CombatState::InCombat>();
         Vec2 target_orient = entity.orient;
         if (in_combat && combat_comp.attack_target != NULL_ENTITY)
         {
             target_orient = entities.at(combat_comp.attack_target).pos - combat_comp.pos;
         }
-        else if (contains(entity_id) && !in_combat)
+        else if (!in_combat)
         {
-            AgentComponent &comp = get(entity_id);
-            target_orient = comp.next_nav_pos - comp.pos;
-            comp.setStateBit<AgentAiState::Turning>(utils::angleBetween(target_orient, entity.orient) < 0.05f);
+            target_orient = agent_comp.next_nav_pos - agent_comp.pos;
+            agent_comp.setStateBit<AgentAiState::Turning>(utils::angleBetween(target_orient, entity.orient) < 0.05f);
         }
         float dir = 2.f * (utils::cross(target_orient, entity.orient) > 0.f) - 1.f;
         float turn_speed = m_enemy_templates[(int)combat_comp.type].turn_speed;
         entity.orient += ((turn_speed * target_orient / (utils::norm(target_orient) + 0.001f * TILE_DIM)) - entity.orient) * dt;
         entity.orient /= utils::norm(entity.orient);
         // entity.orient = utils::rotate(entity.orient, dir * 2.*3.1456 * dt);
+    }
+
+    std::span building_comps = m_buildings.getSpan();
+    for (std::size_t comp_id = 0; comp_id < building_comps.size(); ++comp_id)
+    {
+        auto &[building_comp, entity_id] = building_comps[comp_id];
+        Entity &entity = entities[entity_id];
+
+        CombatComponent &combat_comp = m_combat_components.get(entity_id);
+        bool in_combat = m_combat_components.get(entity_id).combat_state.isSet<CombatState::InCombat>();
+        Vec2 target_orient = entity.orient;
+        if (in_combat && combat_comp.attack_target != NULL_ENTITY)
+        {
+            target_orient = entities.at(combat_comp.attack_target).pos - combat_comp.pos;
+        }
+        else if (!in_combat)
+        {
+            target_orient = {1, 0};
+        }
+        float dir = 2.f * (utils::cross(target_orient, entity.orient) > 0.f) - 1.f;
+        float turn_speed = m_enemy_templates[(int)combat_comp.type].turn_speed;
+        entity.orient += ((turn_speed * target_orient / (utils::norm(target_orient) + 0.001f * TILE_DIM)) - entity.orient) * dt;
+        entity.orient /= utils::norm(entity.orient);
     }
 }
 
@@ -1118,5 +1150,42 @@ void EnemySystem::preventAgentsOverlap(float dt, EntityArray &entities)
         }
 
         collideWithMap(g_map, entity.pos, entity.vel, entity.scale * 2.f);
+    }
+}
+
+void EnemySystem::setTarget(EntityId id, EntityId target)
+{
+    eraseFromTargetedByList(id);
+
+    if (target != NULL_ENTITY)
+    {
+        EntityId old_targeted_by_list_head = m_combat_components.get(target).targeted_by_list_head;
+        m_combat_components.get(target).targeted_by_list_head = id;
+        m_target_data.at(target).prev = NULL_ENTITY;
+        m_target_data.at(target).next = old_targeted_by_list_head;
+    }
+    m_combat_components.get(id).attack_target = target;
+}
+void EnemySystem::eraseFromTargetedByList(EntityId id)
+{
+    EntityId old_target_id = m_combat_components.get(id).attack_target;
+    if (old_target_id != NULL_ENTITY)
+    {
+        EntityId prev_list_id = m_target_data.at(old_target_id).prev;
+        EntityId next_list_id = m_target_data.at(old_target_id).next;
+        //! id was targeting someone
+        if (prev_list_id != NULL_ENTITY)
+        {
+            m_target_data.at(prev_list_id).next = next_list_id;
+        }
+        else
+        {
+            m_combat_components.get(old_target_id).targeted_by_list_head = next_list_id;
+        }
+
+        if (next_list_id != NULL_ENTITY)
+        {
+            m_target_data.at(next_list_id).prev = prev_list_id;
+        }
     }
 }

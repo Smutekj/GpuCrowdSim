@@ -273,7 +273,7 @@ struct CombatComponent
     float physical_resistance = 0.f;
 
     CombatCellListId next = NULL_COMBAT_CELL_LIST_ID;
-    EntityId targeted_list_head = NULL_ENTITY; //! head of list of all entities targetting this combat component (their targetes will be reset when this entity dies)
+    EntityId targeted_by_list_head = NULL_ENTITY; //! head of list of all entities targetting this combat component (their targetes will be reset when this entity dies)
 
     BitField<CombatState> combat_state;
     uint8_t type = 0;
@@ -538,16 +538,24 @@ public:
         float threat_value = 0.f;
         EntityId target = NULL_ENTITY;
     };
-    struct ThreatTable
+    struct TargetingData
     {
         float last_update_time = 0.f;
         std::array<ThreatTableEntry, 5> m_entries;
         uint8_t entry_count = 0;
+
+        //! pointers in the targeted-by list
+        EntityId prev = NULL_ENTITY;
+        EntityId next = NULL_ENTITY;
     };
-    std::array<ThreatTable, MAX_ENTITY_COUNT> m_threat_tables;
 
     Components<CombatComponent, 1000> m_combat_components;
     Components<ActionComponent, 1000> m_action_components;
+    std::array<TargetingData, 1000> m_target_data;
+
+    void setTarget(EntityId id, EntityId target);
+    void eraseFromTargetedByList(EntityId id);
+    
 
     PostBox<CombatEvent> m_combat_event_listener;
     std::deque<CombatEvent> m_combat_events;

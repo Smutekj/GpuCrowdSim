@@ -66,6 +66,7 @@ struct ParentOffsetComponent
 
     utils::Vector2f offset = {0.f};
     bool is_absolute = false;
+    bool turns_with_parent = true;
 };
 
 struct IntegrationComponent
