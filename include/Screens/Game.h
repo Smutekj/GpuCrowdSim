@@ -92,6 +92,7 @@ public:
     EntityId createHook(GameObjectSpec spec);
     EntityId createSuicideEnemy(GameObjectSpec spec);
     EntityId createBullet(GameObjectSpec spec, ResolverType type, EntityId parent = ROOT_ENTITY);
+    EntityId createFireBall(GameObjectSpec spec, ResolverType type, EntityId parent = ROOT_ENTITY);
     EntityId createRocket(GameObjectSpec spec, ResolverType type, EntityId parent = ROOT_ENTITY);
     EntityId createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent = ROOT_ENTITY);
     EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
@@ -141,7 +142,7 @@ public:
     std::vector<Tile> m_tiles;
 
     bool m_building = false;
-    bool m_mining = true;
+    bool m_player_mining = true;
     bool m_shooting_hook = false;
     bool m_pulling_hook = false;
     bool m_hook_hit = false;
@@ -158,7 +159,7 @@ public:
     TileType m_mined_tile = TileType::None;
     double m_mine_start_time = 0.f;
     float m_shoot_timer = 0.2f;
-    float m_shoot_cooldown = 0.1f;
+    float m_shoot_cooldown = 0.5f;
     int m_right_move = 0;
     int m_left_move = 0;
     int m_up_move = 0;
@@ -179,7 +180,7 @@ public:
         m_systems;
 
     collisions::CollisionSystem m_collision_system;
-    
+
     EnemySystem m_enemy_system;
     friend EnemySystem;
 
