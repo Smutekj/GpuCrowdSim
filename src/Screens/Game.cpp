@@ -506,11 +506,6 @@ void Game::handleEvent(const SDL_Event &event)
         {
             m_left_move = 1;
         }
-        if (key_sym == SDLK_r)
-        {
-            m_mining = true;
-            m_building = false;
-        }
         if (key_sym == SDLK_q)
         {
             if (!m_shooting_hook)
@@ -537,6 +532,12 @@ void Game::handleEvent(const SDL_Event &event)
         if (key_sym == SDLK_1)
         {
             m_player_shooting = true;
+            m_player_mining = false;
+        }
+        if (key_sym == SDLK_2)
+        {
+            m_player_shooting = false;
+            m_player_mining = true;
         }
         if (key_sym == SDLK_i)
         {
@@ -633,10 +634,6 @@ void Game::handleEvent(const SDL_Event &event)
         if (key_sym == SDLK_e)
         {
             m_player.m_strafing_right = false;
-        }
-        if (key_sym == SDLK_1)
-        {
-            m_player_shooting = false;
         }
         if (key_sym == SDLK_t)
         {
@@ -873,7 +870,6 @@ void Game::update(float dt)
         }
     }
 
-    m_player_shooting = m_player_holds_left;
     if (m_building && m_player_holds_left)
     {
         m_changing_wire_time += dt;
@@ -956,7 +952,7 @@ void Game::update(float dt)
     // m_player.vel = m_player.m_max_thrust_speed * (m_up_move - m_down_move) * (m_player.orient);
     utils::truncate(m_player.vel, m_player.m_max_thrust_speed * 0.8);
     m_player.vel += (m_player.acc - m_player.vel * m_player.m_slow_factor) * dt;
-    Vec2 vel = (1.f - 0.5f * m_player_shooting) * m_player.vel;
+    Vec2 vel = m_player.vel; //(1.f - 0.5f * m_player_shooting) * m_player.vel;
     collideWithMap(g_map, m_player.pos, vel, m_player.scale * 2.f,
                    [this](Tile &tile)
                    { m_pulling_hook = false; });
@@ -1025,7 +1021,7 @@ void Game::update(float dt)
     m_world.checkEntities();
 
     //! mining (or some other action)
-    if (m_mining && m_player_holds_left)
+    if (m_player_mining && m_player_holds_left)
     {
         RayCastResultTile cast = rayCastMap(g_map, m_player.pos, m_window.getMouseInWorld() - m_player.pos, 1);
         m_mining_particles.setSpawnPos(cast.pos);
@@ -1050,20 +1046,20 @@ void Game::update(float dt)
         m_mining_particles.m_active = false;
     }
 
-    if (m_player_shooting)
+    m_shoot_timer -= dt;
+    if (m_player_shooting && m_player_holds_left)
     {
-        m_shoot_timer += dt;
-        if (m_shoot_timer >= m_shoot_cooldown)
+        if (m_shoot_timer < 0.f)
         {
-            m_shoot_timer = 0.f;
+            m_shoot_timer = m_shoot_cooldown;
             GameObjectSpec spec;
             spec.pos = m_player.pos;
-            spec.size = {TILE_DIM / 4.f, TILE_DIM / 16.f};
+            spec.size = {TILE_DIM / 5.f, TILE_DIM / 5.f};
             Vec2 dir = m_window.getMouseInWorld() - m_player.pos;
             dir /= utils::norm(dir);
-            spec.vel = dir * TILE_DIM * 20.f;
+            spec.vel = dir * TILE_DIM * 8.f;
             spec.orient = dir;
-            createBullet(spec, ResolverType::Projectile, m_player_id);
+            createFireBall(spec, ResolverType::Projectile, m_player_id);
         }
     }
 
@@ -1140,6 +1136,20 @@ void Game::draw(Renderer &window)
     m_particles.forEach(draw_particles);
 
     m_mining_particles.draw(m_layers.getCanvas("UnitTop"));
+    if (m_player_mining && m_player_holds_left)
+    {
+        Vec2 mining_dir = m_window.getMouseInWorld() - m_player.pos;
+        RayCastResultTile cast = rayCastMap(g_map, m_player.pos, mining_dir, 1);
+        BlurredRect laser;
+        laser.pos = (cast.pos + m_player.pos) / 2.f;
+        laser.scale = {cast.distance/2.f, TILE_DIM * 0.38f};
+        laser.angle = utils::dir2angle(mining_dir);
+        laser.fill_color = {4, 6, 0.5, 0.5};
+        laser.outline_color = {10, 5, 0, 1.};
+        laser.outline_width = TILE_DIM * 0.4f;
+        laser.corner_radius = 0.2f;
+        m_layers.getCanvas("UnitTop").drawBatched(laser, {}, &m_assets.shaders.getShader(ShaderId::MiningLaser));
+    }
 
     m_layers.setView(m_camera.getView());
     m_player.draw(m_layers, m_assets);
@@ -1147,10 +1157,10 @@ void Game::draw(Renderer &window)
     drawAnimatedBones(m_layers.getCanvas("UnitTop"), m_assets);
 
     Vec2 mouse_pos = m_window.getMouseInWorld();
-    RayCastResultTile cast = rayCastMap(g_map, m_player.pos, mouse_pos - m_player.pos, 1.f);
-    if (cast.tile != TileType::None && m_mining)
+    if (m_player_mining)
     {
-        // m_layers.getCanvas("UnitTop").drawLineBatched(m_player.pos, cast.pos, TILE_DIM / 20.f, Color{0, 1, 0, 1});
+        RayCastResultTile cast = rayCastMap(g_map, m_player.pos, mouse_pos - m_player.pos, 1.f);
+        // m_layers.getCanvas("UnitTop").drawLineBatched(m_player.pos, cast.pos, TILE_DIM / 40.f, Color{0, 1, 0, 1});
     }
 
     if (m_shooting_hook || m_pulling_hook)
@@ -1665,6 +1675,51 @@ EntityId Game::createBullet(GameObjectSpec spec, ResolverType type, EntityId par
     // MotionComponent m_comp;
     // m_comp.max_vel = TILE_DIM * 20.f;
     // m_comp.break_factor = 0.f;
+    LifetimeComponent l_comp = {.life_time = 10.f};
+
+    m_world.insertComponent(new_id, s_comp, c_comp, l_comp, IntegrationComponent{});
+
+    return new_id;
+}
+
+EntityId Game::createFireBall(GameObjectSpec spec, ResolverType type, EntityId parent)
+{
+    EntityId new_id = m_world.insertEntity(parent);
+    Entity &bullet = m_world.get(new_id);
+
+    bullet.pos = spec.pos;
+    bullet.acc = spec.vel;
+    bullet.vel = spec.vel;
+    bullet.orient = spec.orient;
+    bullet.scale = spec.size / 2.f;
+
+    RectComponent s_comp;
+    s_comp.p_canvas = m_layers.getCanvasP("Bloom");
+    s_comp.rect = BlurredRect{
+        .fill_color = {0.7, 1.7, 0.1, 1.},
+        .outline_color = {0.0, 3.7, 1.9, 1.},
+        .corner_radius = 0.45,
+        .outline_width = spec.size.y / 2.f,
+    };
+    CollisionComponent c_comp;
+    c_comp.resolver = type;
+    c_comp.on_wall_collision = [this, new_id, type](Tile &tile)
+    {
+        if (tile.type == TileType::Building && type == ResolverType::Projectile)
+        {
+            return;
+        }
+        m_world.eraseEnqueue(new_id);
+    };
+    c_comp.on_collision = [this, new_id](EntityId id)
+    {
+        Entity &collided = m_world.get(id);
+        Entity bullet = m_world.get(new_id);
+        Vec2 dr = collided.pos - bullet.pos;
+        dr /= utils::norm(dr);
+        collided.vel += dr * TILE_DIM * 8.f;
+    };
+
     LifetimeComponent l_comp = {.life_time = 10.f};
 
     m_world.insertComponent(new_id, s_comp, c_comp, l_comp, IntegrationComponent{});

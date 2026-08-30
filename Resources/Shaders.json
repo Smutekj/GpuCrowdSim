@@ -27,5 +27,6 @@
   { "id": "LightningBolt", "pipeline": ["basicinstanced.vert", "projectiles/lightningBolt.frag"] },
   { "id": "LightCircle", "pipeline": ["basicinstanced.vert", "circleSprite.frag"] },
   {"id": "LaserAim", "pipeline": ["basicinstanced.vert", "laserAim.frag"]},
+  {"id": "MiningLaser", "pipeline": ["blurredRect.vert", "miningLaser.frag"]},
   {"id": "BlurredRect", "pipeline": ["blurredRect.vert", "blurredRect2.frag"]}
 ]

@@ -270,10 +270,6 @@ void GPUParticlesManager::update(float dt, EntityArray &entities)
         }
     }
 
-    static int i = 0;
-    i += m_emitted_particles_count;
-    std::cout << i << std::endl;
-
     constexpr int LOCAL_SIZE = 1;
 
     //! update particles

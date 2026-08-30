@@ -445,6 +445,10 @@ void Application::loadAssets()
         {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"circleSprite.frag"}},
     };
+    pipelines[(int)ShaderId::MiningLaser] = {
+        {ShaderType::Vertex, std::filesystem::path{"blurredRect.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"miningLaser.frag"}},
+    };
     pipelines[(int)ShaderId::LaserAim] = {
         {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"laserAim.frag"}},

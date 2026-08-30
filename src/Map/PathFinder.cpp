@@ -143,7 +143,6 @@ void initPathFindingWithSameTarget(Vec2 target_pos)
     }
 
     g_pathfinding_init_time = utils::getDt(utils::timeNow(), tic);
-    LOGI("Pathfinding init took: %f", g_pathfinding_init_time);
 }
 
 std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f end_pos)
