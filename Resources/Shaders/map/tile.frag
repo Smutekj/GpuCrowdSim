@@ -61,7 +61,7 @@ void main() {
     float border_sdf = max(- shape_small_sdf, shape_sdf);
     float border = (1.0 - shape_small) * shape;
     
-    float non_empty_tile = float(v_tile != 0);
+    float non_empty_tile = float(v_tile != 0 && v_tile != 5);
     float alpha = non_empty_tile * shape * tile_color.a;
     float border_region = right * right_pos + up * up_pos + left * left_pos + down * down_pos -
     (up * up_pos * right * right_pos +

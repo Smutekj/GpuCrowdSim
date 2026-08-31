@@ -67,15 +67,15 @@ void main() {
     int down_right_id = mapIdFromTileCoord(down_right_coord);
     
     Neighbours neig;
-    neig.up = int(chunks[up_id].id != 0);
-    neig.right = int(chunks[right_id].id != 0);
-    neig.down = int(chunks[down_id].id != 0);
-    neig.left = int(chunks[left_id].id != 0);
+    neig.up = int(chunks[up_id].id != 0 && chunks[up_id].id != 5);
+    neig.right = int(chunks[right_id].id != 0&& chunks[right_id].id != 5);
+    neig.down = int(chunks[down_id].id != 0 && chunks[down_id].id != 5);
+    neig.left = int(chunks[left_id].id != 0 && chunks[left_id].id != 5);
     
-    neig.up_right = int(chunks[up_right_id].id != 0);
-    neig.up_left = int(chunks[up_left_id].id != 0);
-    neig.down_left = int(chunks[down_left_id].id != 0);
-    neig.down_right = int(chunks[down_right_id].id != 0);
+    neig.up_right = int(chunks[up_right_id].id != 0 && chunks[up_right_id].id != 5);
+    neig.up_left = int(chunks[up_left_id].id != 0 && chunks[up_left_id].id != 5);
+    neig.down_left = int(chunks[down_left_id].id != 0 && chunks[down_left_id].id != 5);
+    neig.down_right = int(chunks[down_right_id].id != 0 && chunks[down_right_id].id != 5);
     v_neighbours = neig;
     
     int id = mapIdFromTileCoord(tile_coord);

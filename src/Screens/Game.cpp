@@ -1417,10 +1417,17 @@ EntityId Game::createMagnetTower(GameObjectSpec spec)
     s_comp.p_canvas = m_layers.getCanvasP("Unit");
     s_comp.sprite = m_assets.atlases.getSpriteDrawable("MagnetTower");
     s_comp.textures = m_assets.atlases.getTextures("MagnetTower");
-    CollisionComponent c_comp;
-    c_comp.resolver = ResolverType::Player;
 
-    m_world.insertComponent(new_id, s_comp, c_comp);
+    m_world.insertComponent(new_id, s_comp);
+    BuildingComponent b_comp;
+    b_comp.offensive = false;
+    b_comp.pos = tileCoordAt(spec.pos);
+    b_comp.size = {1, 2};
+    b_comp.type = BuildingType::LightTower;
+    CombatComponent c_comp;
+    c_comp.team_id = 0;
+    c_comp.health = 100.f;
+    m_enemy_system.insertBuilding(new_id, b_comp, c_comp );
 
     //! create field effect
     EntityId effect_id = m_world.insertEntity(new_id);
@@ -1439,7 +1446,7 @@ EntityId Game::createMagnetTower(GameObjectSpec spec)
 
     m_lights.push_back(render::LightSource{
         .pos = spec.pos,
-        .radius = spec.size.y * 8.f,
+        .radius = spec.size.x * 8.f,
         .color = Color{50.f, 50.f, 50.f, 1.f},
     });
 
@@ -2509,7 +2516,7 @@ void Game::initializeAbilities()
                 .shooter = proj.shooter,
                 .hit = hit,
             }});
-        m_world.get(hit).vel += proj.vel/2.f;
+        m_world.get(hit).vel += proj.vel / 2.f;
         proj.hit_points--;
     };
     projectile_def.on_wall_hit = [this](EntityId id, TileCoord tile_coord,

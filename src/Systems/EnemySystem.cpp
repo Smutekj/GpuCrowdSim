@@ -265,7 +265,9 @@ void EnemySystem::update(float dt, EntityArray &entities)
         if (combat_comp.attack_target != NULL_ENTITY)
         {
             goal_pos = entities.at(combat_comp.attack_target).pos;
-        }else{
+        }
+        else
+        {
             continue;
         }
         //! check if we can see the target
@@ -358,7 +360,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
             action_comp.on_action_finish(entity_id, action_comp, m_combat_components.get(entity_id));
         }
     }
-    
+
     updateProjectiles(dt, entities);
 
     //! kill dead entities
@@ -656,7 +658,7 @@ void EnemySystem::draw(Renderer &canvas, Assets &assets)
         rect.scale = Vec2{building.size} * TILE_DIM / 2.f;
         rect.outline_width = TILE_DIM / 10.f;
         rect.corner_radius = 0.25f;
-        canvas.drawBatched(rect, TextureArray{});
+        // canvas.drawBatched(rect, TextureArray{});
     }
 }
 
@@ -706,7 +708,10 @@ void EnemySystem::insertBuilding(EntityId id, BuildingComponent comp, CombatComp
 
     comb_comp.attack_target = NULL_ENTITY;
     m_combat_components.insert(comb_comp, id);
-    m_action_components.insert(action_comp, id);
+    if (comp.offensive)
+    {
+        m_action_components.insert(action_comp, id);
+    }
 }
 bool EnemySystem::eraseBuilding(EntityId id)
 {
@@ -1264,9 +1269,10 @@ void EnemySystem::updateProjectiles(float dt, EntityArray &entities)
             }
         };
         forEachCombatNeighbour(projectile.pos, projectile.team_id, collideWithCombatGrid);
-        
-        auto on_wall_hit = [&](TileCoord coord, Tile& tile){
-            if(tile.type != TileType::Building)
+
+        auto on_wall_hit = [&](TileCoord coord, Tile &tile)
+        {
+            if (tile.type != TileType::Building)
             {
                 projectile_def.on_wall_hit(entity_id, coord, tile.type, projectile);
             }

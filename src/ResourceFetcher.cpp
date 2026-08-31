@@ -143,8 +143,9 @@ void TextureFetcher::initializeImpl(const unsigned char *data, std::size_t num_b
     std::string id = m_meta_data["id"];
     std::size_t tex_id = (std::size_t)stringToEnum<TextureId>(id);
     Texture texture{data, num_bytes, options};
+    Vec2 tex_size = texture.getSize();
     m_assets_holder.atlases.addTexture(tex_id, std::move(texture));
-    m_assets_holder.atlases.addSprite(tex_id, spriteId(id.c_str()), Rectf{0,0,1,1}, id);
+    m_assets_holder.atlases.addSprite(tex_id, spriteId(id.c_str()), Rectf{0, 0, tex_size.x, tex_size.y}, id);
 }
 
 JsonFetcher::JsonFetcher(nlohmann::json meta_data, Assets &assets, bool local)

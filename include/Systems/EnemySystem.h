@@ -368,6 +368,7 @@ enum class BuildingType : uint8_t
     SlowTower,
     ExplosiveTower,
     MiningHub,
+    LightTower,
     Heart,
 };
 
