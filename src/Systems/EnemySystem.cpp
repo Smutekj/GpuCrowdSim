@@ -265,6 +265,8 @@ void EnemySystem::update(float dt, EntityArray &entities)
         if (combat_comp.attack_target != NULL_ENTITY)
         {
             goal_pos = entities.at(combat_comp.attack_target).pos;
+        }else{
+            continue;
         }
         //! check if we can see the target
         Vec2 dr_to_target = goal_pos - combat_comp.pos;
@@ -356,6 +358,8 @@ void EnemySystem::update(float dt, EntityArray &entities)
             action_comp.on_action_finish(entity_id, action_comp, m_combat_components.get(entity_id));
         }
     }
+    
+    updateProjectiles(dt, entities);
 
     //! kill dead entities
     for (auto &[combat_comp, entity_id] : combat_comps)
@@ -372,7 +376,10 @@ void EnemySystem::postUpdate(float dt, EntityArray &entities)
     //! deal with combat events
     for (CombatEvent &event : m_combat_events)
     {
-        m_combat_components.get(event.target).health -= event.damage;
+        if (event.type == CombatEventType::ProjectileHit)
+        {
+            m_combat_components.get(event.projectile.hit).health -= m_projectile_templates.at(event.projectile.type).damage;
+        }
     }
     m_combat_events.clear();
 
@@ -508,6 +515,8 @@ void EnemySystem::erase(EntityId id)
     while (curr_id != NULL_ENTITY)
     {
         m_combat_components.get(curr_id).attack_target = NULL_ENTITY;
+        m_combat_components.get(curr_id).combat_state.unsetBit<CombatState::InCombat>();
+        m_combat_components.get(curr_id).combat_state.unsetBit<CombatState::TargetVisible>();
         curr_id = m_target_data.at(curr_id).next;
     }
     eraseFromTargetedByList(id);
@@ -689,6 +698,7 @@ void EnemySystem::insertBuilding(EntityId id, BuildingComponent comp, CombatComp
     }
 
     ActionComponent action_comp;
+    action_comp.type = comb_comp.type;
     if (m_abilities.contains(id))
     {
         action_comp.selected_ability_index = 0;
@@ -696,6 +706,7 @@ void EnemySystem::insertBuilding(EntityId id, BuildingComponent comp, CombatComp
 
     comb_comp.attack_target = NULL_ENTITY;
     m_combat_components.insert(comb_comp, id);
+    m_action_components.insert(action_comp, id);
 }
 bool EnemySystem::eraseBuilding(EntityId id)
 {
@@ -1145,7 +1156,7 @@ void EnemySystem::preventAgentsOverlap(float dt, EntityArray &entities)
             if (overlap > 0.f && approaching)
             {
                 entity.vel -= (norm * utils::dot(entity.vel - player.vel, norm) + player.vel) * std::clamp(overlap / (0.3f * (collision_radius)), 0.0f, 1.f);
-                entity.pos += norm * overlap * dt * m_overlap_constraint_factor;
+                // entity.pos += norm * overlap * dt * m_overlap_constraint_factor;
             }
         }
 
@@ -1186,6 +1197,134 @@ void EnemySystem::eraseFromTargetedByList(EntityId id)
         if (next_list_id != NULL_ENTITY)
         {
             m_target_data.at(next_list_id).prev = prev_list_id;
+        }
+    }
+}
+
+void EnemySystem::insertProjecitle(EntityId id, Projectile proj)
+{
+    const ProjectileTemplate &proj_def = m_projectile_templates.at(proj.type);
+    proj.radius = proj_def.radius;
+    proj.hit_points = proj_def.start_hit_ponits;
+    proj.max_speed = proj_def.max_speed;
+    m_projectiles.insert(proj, id);
+}
+
+void EnemySystem::eraseProjecitle(EntityId id)
+{
+    m_projectiles.erase(id);
+}
+
+void EnemySystem::updateProjectiles(float dt, EntityArray &entities)
+{
+
+    std::span projectiles = m_projectiles.getSpan();
+    for (std::size_t comp_id = 0; comp_id < projectiles.size(); ++comp_id)
+    {
+        auto &[projectile, entity_id] = projectiles[comp_id];
+
+        if (projectile.status.isSet<ProjectileStatus::Homing>())
+        {
+            Vec2 dr = entities.at(projectile.target).pos - projectile.pos;
+            projectile.vel = projectile.max_speed * dr / (utils::norm(dr) + TILE_DIM * 0.0001f);
+        }
+
+        utils::truncate(projectile.vel, projectile.max_speed);
+        projectile.pos += projectile.vel * dt;
+        entities.at(entity_id).orient = projectile.vel / (utils::norm(projectile.vel) + TILE_DIM * 0.0001f);
+        entities.at(entity_id).pos = projectile.pos;
+    }
+
+    std::span combat_components = m_combat_components.getSpan();
+    for (std::size_t comp_id = 0; comp_id < projectiles.size(); ++comp_id)
+    {
+        auto &[projectile, entity_id] = projectiles[comp_id];
+        if (projectile.hit_points == 0)
+        {
+            continue;
+        }
+
+        const ProjectileTemplate &projectile_def = m_projectile_templates.at((int)projectile.type);
+
+        auto collideWithCombatGrid = [&](EntityId neighbour_id, CombatComponent &neighbour_comp)
+        {
+            assert(entity_id != neighbour_id);
+
+            float dist2 = utils::norm2(neighbour_comp.pos - projectile.pos);
+            float collision_radius = projectile.radius + neighbour_comp.radius;
+            if (dist2 < collision_radius * collision_radius)
+            {
+                if (projectile.hit_points > 0)
+                {
+                    projectile_def.on_hit(neighbour_id, projectile, neighbour_comp);
+
+                    m_combat_events.push_back(CombatEvent{
+                        .type = CombatEventType::ProjectileHit,
+                        .projectile = {
+                            .shooter = projectile.shooter,
+                            .hit = neighbour_id,
+                            .type = projectile.type}});
+                }
+            }
+        };
+        forEachCombatNeighbour(projectile.pos, projectile.team_id, collideWithCombatGrid);
+        
+        auto on_wall_hit = [&](TileCoord coord, Tile& tile){
+            if(tile.type != TileType::Building)
+            {
+                projectile_def.on_wall_hit(entity_id, coord, tile.type, projectile);
+            }
+        };
+        collideWithMap(g_map, projectile.pos, projectile.vel, {projectile.radius, projectile.radius}, on_wall_hit);
+
+        if (projectile.hit_points == 0)
+        {
+            m_world.eraseEnqueue(entity_id);
+        }
+    }
+}
+
+template <class Callable>
+void EnemySystem::forEachCombatNeighbour(Vec2 pos, uint8_t team_id, Callable &&callable)
+{
+    Vec2 grid_ll = m_grid_center - Vec2{COMBAT_GRID_DIM / 2.f};
+    std::span combat_components = m_combat_components.getSpan();
+
+    GridId center_grid_id = gridIdAt<COMBAT_GRID_CELL_DIM, COMBAT_GRID_SIZE>(pos, grid_ll);
+    GridId center_grid_x = center_grid_id % COMBAT_GRID_SIZE;
+    GridId center_grid_y = center_grid_id / COMBAT_GRID_SIZE;
+    //! avoid boundary region because it should be far enough from the player and we don't really care about that
+    if (center_grid_x == 0 || center_grid_x == COMBAT_GRID_SIZE - 1 ||
+        center_grid_y == 0 || center_grid_y == COMBAT_GRID_SIZE - 1)
+    {
+        return;
+    }
+
+    //! check for collisions with combat components
+    std::array neighbour_offsets = {
+        center_grid_id + 0,
+        center_grid_id + 1,
+        center_grid_id - 1,
+        center_grid_id + COMBAT_GRID_SIZE - 1,
+        center_grid_id + COMBAT_GRID_SIZE,
+        center_grid_id + COMBAT_GRID_SIZE + 1,
+        center_grid_id - COMBAT_GRID_SIZE - 1,
+        center_grid_id - COMBAT_GRID_SIZE,
+        center_grid_id - COMBAT_GRID_SIZE + 1,
+    };
+
+    EntityId new_target_id = NULL_ENTITY;
+    for (GridId grid_id : neighbour_offsets)
+    {
+        CombatCellListId curr_comp_id = m_combat_grid.at(grid_id).list_heads.at(1 - team_id);
+
+        while (curr_comp_id != NULL_COMBAT_CELL_LIST_ID)
+        {
+            EntityId neighbour_id = combat_components[curr_comp_id].entity_id;
+            CombatComponent &neighbour_comp = combat_components[curr_comp_id].comp;
+            curr_comp_id = neighbour_comp.next;
+
+            callable(neighbour_id, neighbour_comp);
         }
     }
 }

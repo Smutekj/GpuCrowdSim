@@ -6,6 +6,7 @@
 #include "ObjectRegistry.h"
 #include "Shape.h"
 #include "Entity.h"
+#include "Chunk.h"
 
 enum class ResolverType : uint32_t
 {
@@ -51,7 +52,7 @@ struct CollisionComponent
     AABB bounding_rect_bvh;
 
     std::function<void(EntityId)> on_collision = [](EntityId) {};
-    std::function<void(Tile& tile)> on_wall_collision = [](Tile& tile) {};
+    std::function<void(TileCoord, Tile& tile)> on_wall_collision = [](TileCoord, Tile& tile) {};
 };
 
 struct CollisionData

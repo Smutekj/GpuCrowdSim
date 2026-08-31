@@ -168,13 +168,6 @@ struct NavigationComponent
     bool target_reached = false;
 };
 
-struct CombatEvent
-{
-    float damage;
-    EntityId source;
-    EntityId target;
-};
-
 
 struct LifetimeComponent
 {

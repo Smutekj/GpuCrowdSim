@@ -402,6 +402,89 @@ struct TowerComponent
     float range = TILE_DIM * 6.f;
 };
 
+enum class ProjectileType : uint8_t
+{
+    BluePlasmaBall = 0,
+    Rocket,
+    FireBall,
+    Count
+};
+struct Projectile;
+struct ProjectileTemplate
+{
+    std::function<void(EntityId, Projectile &, CombatComponent &)> on_hit = [](auto, auto &, auto &) {};
+    std::function<void(EntityId, TileCoord, TileType, Projectile &)> on_wall_hit = [](auto, auto, auto, Projectile &) {};
+
+    float damage = 10.f;
+    float radius = TILE_DIM / 4.f;
+    uint8_t start_hit_ponits = 1;
+    float max_speed = TILE_DIM * 5.f;
+};
+
+enum class ProjectileStatus : uint8_t
+{
+    Homing = 0, //! will steer towards the target
+    Targeted,  //! will hit only the target
+};
+struct Projectile
+{
+    Vec2 pos;
+    Vec2 vel;
+    float radius = TILE_DIM / 4.f;
+    float max_speed = TILE_DIM * 5.f;
+
+    EntityId shooter = NULL_ENTITY;
+    EntityId target = NULL_ENTITY;
+
+    uint8_t hit_points = 1; //! number of enemies this projectile can still hit
+    uint8_t team_id = 0;
+    std::underlying_type_t<ProjectileType> type;
+    BitField<ProjectileStatus> status;
+};
+struct RayAttack
+{
+    Vec2 pos;
+    Vec2 scale;
+    Vec2 scale_change_rate;
+    float angle;
+};
+struct ConeAttack
+{
+    Vec2 pos;
+    float radius;
+    float angle_spread;
+};
+using Attack = std::variant<Projectile, RayAttack, ConeAttack>;
+enum class CombatEventType
+{
+    ProjectileHit,
+    CombatEntityDied,
+    BuildingDestroyed,
+    StatusAdded,
+    StatusEnded,
+};
+struct ProjectileHit
+{
+    EntityId shooter;
+    EntityId hit;
+    uint8_t type;
+};
+struct CombatEntityDied
+{
+    EntityId killer;
+    EntityId id;
+};
+
+struct CombatEvent
+{
+    CombatEventType type;
+    union
+    {
+        ProjectileHit projectile;
+        CombatEntityDied death;
+    };
+};
+
 using GridId = uint32_t;
 inline static constexpr uint8_t ENEMY_GRID_MAX_ENTRY_COUNT = 16;
 inline static constexpr GridId ENEMY_GRID_SIZE = CHUNK_SIZE * 2;
@@ -555,7 +638,13 @@ public:
 
     void setTarget(EntityId id, EntityId target);
     void eraseFromTargetedByList(EntityId id);
-    
+
+    std::array<ProjectileTemplate, (int)ProjectileType::Count> m_projectile_templates;
+    Components<Projectile, 1000> m_projectiles;
+
+    void updateProjectiles(float dt, EntityArray &entities);
+    void insertProjecitle(EntityId id, Projectile proj);
+    void eraseProjecitle(EntityId id);
 
     PostBox<CombatEvent> m_combat_event_listener;
     std::deque<CombatEvent> m_combat_events;
@@ -566,4 +655,6 @@ public:
         std::array<CombatCellListId, MAX_PARTIES_COUNT> list_heads;
     };
     std::array<CombatGridEntry, COMBAT_GRID_SIZE * COMBAT_GRID_SIZE + 2> m_combat_grid;
+    template <class Callable>
+    void forEachCombatNeighbour(Vec2 pos, uint8_t team_id, Callable&& callable);
 };

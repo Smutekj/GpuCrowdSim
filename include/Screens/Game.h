@@ -92,7 +92,7 @@ public:
     EntityId createHook(GameObjectSpec spec);
     EntityId createSuicideEnemy(GameObjectSpec spec);
     EntityId createBullet(GameObjectSpec spec, ResolverType type, EntityId parent = ROOT_ENTITY);
-    EntityId createFireBall(GameObjectSpec spec, ResolverType type, EntityId parent = ROOT_ENTITY);
+    EntityId shootPlasmaBall(GameObjectSpec spec, uint8_t team_id, EntityId parent = ROOT_ENTITY);
     EntityId createRocket(GameObjectSpec spec, ResolverType type, EntityId parent = ROOT_ENTITY);
     EntityId createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent = ROOT_ENTITY);
     EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
@@ -193,8 +193,8 @@ public:
 
     std::vector<render::LightSource> m_lights;
 
-    float absorptivity = 400000.f;
-    float player_light_radius = TILE_DIM * 0.5f;
+    float absorptivity = 200000.f;
+    float player_light_radius = TILE_DIM * 1.5f;
     float light_cutoff = 0.2f;
     float light_hardness = 0.10f;
     Color ambient_light = Color{0.1, 0.1, 0.1, 1.};

@@ -133,8 +133,8 @@ Game::Game(Renderer &window,
     m_lights = {
         render::LightSource{
             .pos = m_player.pos,
-            .radius = TILE_DIM * 12.f,
-            .color = Color{3000, 3000, 3000, 1}},
+            .radius = player_light_radius,
+            .color = Color{30000, 30000, 30000, 1}},
         render::LightSource{
             .pos = m_window.getMouseInWorld(),
             .radius = TILE_DIM * 3.f,
@@ -954,7 +954,7 @@ void Game::update(float dt)
     m_player.vel += (m_player.acc - m_player.vel * m_player.m_slow_factor) * dt;
     Vec2 vel = m_player.vel; //(1.f - 0.5f * m_player_shooting) * m_player.vel;
     collideWithMap(g_map, m_player.pos, vel, m_player.scale * 2.f,
-                   [this](Tile &tile)
+                   [this](TileCoord coord, Tile &tile)
                    { m_pulling_hook = false; });
     m_player.pos += vel * dt;
     collideWithMap(g_map, m_player.pos, vel, m_player.scale * 2.f);
@@ -1059,7 +1059,7 @@ void Game::update(float dt)
             dir /= utils::norm(dir);
             spec.vel = dir * TILE_DIM * 8.f;
             spec.orient = dir;
-            createFireBall(spec, ResolverType::Projectile, m_player_id);
+            shootPlasmaBall(spec, 0, m_player_id);
         }
     }
 
@@ -1142,7 +1142,7 @@ void Game::draw(Renderer &window)
         RayCastResultTile cast = rayCastMap(g_map, m_player.pos, mining_dir, 1);
         BlurredRect laser;
         laser.pos = (cast.pos + m_player.pos) / 2.f;
-        laser.scale = {cast.distance/2.f, TILE_DIM * 0.38f};
+        laser.scale = {cast.distance / 2.f, TILE_DIM * 0.38f};
         laser.angle = utils::dir2angle(mining_dir);
         laser.fill_color = {4, 6, 0.5, 0.5};
         laser.outline_color = {10, 5, 0, 1.};
@@ -1326,10 +1326,11 @@ void Game::registerSystems()
         if (m_enemy_system.hasCombat(id1))
         {
             m_messenger.send(CombatEvent{
-                .damage = 20,
-                .source = id2,
-                .target = id1,
-            });
+                .type = CombatEventType::ProjectileHit,
+                .projectile = ProjectileHit{
+                    .shooter = id2,
+                    .hit = id1,
+                }});
         }
     };
     m_collision_system.registerResolver(ResolverType::Player, ResolverType::Pickup, die_second);
@@ -1655,7 +1656,7 @@ EntityId Game::createBullet(GameObjectSpec spec, ResolverType type, EntityId par
     };
     CollisionComponent c_comp;
     c_comp.resolver = type;
-    c_comp.on_wall_collision = [this, new_id, type](Tile &tile)
+    c_comp.on_wall_collision = [this, new_id, type](TileCoord, Tile &tile)
     {
         if (tile.type == TileType::Building && type == ResolverType::Projectile)
         {
@@ -1682,7 +1683,7 @@ EntityId Game::createBullet(GameObjectSpec spec, ResolverType type, EntityId par
     return new_id;
 }
 
-EntityId Game::createFireBall(GameObjectSpec spec, ResolverType type, EntityId parent)
+EntityId Game::shootPlasmaBall(GameObjectSpec spec, uint8_t team_id, EntityId parent)
 {
     EntityId new_id = m_world.insertEntity(parent);
     Entity &bullet = m_world.get(new_id);
@@ -1701,28 +1702,19 @@ EntityId Game::createFireBall(GameObjectSpec spec, ResolverType type, EntityId p
         .corner_radius = 0.45,
         .outline_width = spec.size.y / 2.f,
     };
-    CollisionComponent c_comp;
-    c_comp.resolver = type;
-    c_comp.on_wall_collision = [this, new_id, type](Tile &tile)
-    {
-        if (tile.type == TileType::Building && type == ResolverType::Projectile)
-        {
-            return;
-        }
-        m_world.eraseEnqueue(new_id);
-    };
-    c_comp.on_collision = [this, new_id](EntityId id)
-    {
-        Entity &collided = m_world.get(id);
-        Entity bullet = m_world.get(new_id);
-        Vec2 dr = collided.pos - bullet.pos;
-        dr /= utils::norm(dr);
-        collided.vel += dr * TILE_DIM * 8.f;
-    };
 
     LifetimeComponent l_comp = {.life_time = 10.f};
+    Projectile proj;
+    proj.type = (uint8_t)ProjectileType::BluePlasmaBall;
+    proj.pos = spec.pos;
+    proj.vel = spec.vel;
+    proj.team_id = team_id;
+    proj.shooter = parent;
+    m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
+                                  { m_enemy_system.eraseProjecitle(id); });
+    m_enemy_system.insertProjecitle(new_id, proj);
 
-    m_world.insertComponent(new_id, s_comp, c_comp, l_comp, IntegrationComponent{});
+    m_world.insertComponent(new_id, s_comp, l_comp);
 
     return new_id;
 }
@@ -1743,7 +1735,7 @@ EntityId Game::createRocket(GameObjectSpec spec, ResolverType type, EntityId par
     s_comp.textures = m_assets.atlases.getTextures("Rocket");
     CollisionComponent c_comp;
     c_comp.resolver = type;
-    c_comp.on_wall_collision = [this, new_id](Tile &tile)
+    c_comp.on_wall_collision = [this, new_id](TileCoord, Tile &tile)
     {
         m_world.eraseEnqueue(new_id);
     };
@@ -2437,8 +2429,7 @@ void Game::initializeEnemyTemplates()
         dir /= utils::norm(dir);
         spec.vel = dir * TILE_DIM * 20.f;
         spec.orient = dir;
-        createBullet(spec, ResolverType::Projectile, attacker);
-        return NULL_ENTITY;
+        return shootPlasmaBall(spec, comp.team_id, attacker);
     };
     m_enemy_system.m_enemy_templates[(int)EnemyType::Tower] = tower2;
 
@@ -2446,7 +2437,7 @@ void Game::initializeEnemyTemplates()
     blob.attack_rate = 0.5f;
     blob.attack_range = TILE_DIM / 10.f;
     blob.vision_range = 8.f * TILE_DIM;
-    blob.radius = TILE_DIM / 8.f;
+    blob.radius = TILE_DIM / 5.f;
     blob.max_speed = TILE_DIM * 3.f;
     blob.health = 10.f;
     blob.ai.on_target_appearance = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
@@ -2461,7 +2452,7 @@ void Game::initializeEnemyTemplates()
     {
         if (combat_comp.attack_target != NULL_ENTITY)
         {
-            m_messenger.send(CombatEvent{.damage = 10, .source = attacker, .target = combat_comp.attack_target});
+            // m_messenger.send(CombatEvent{.damage = 10, .source = attacker, .target = combat_comp.attack_target});
         }
         return NULL_ENTITY;
     };
@@ -2475,7 +2466,7 @@ void Game::initializeEnemyTemplates()
     big_blob.max_speed = TILE_DIM * 5.f;
     big_blob.on_attack = [&, this](EntityId attacker, CombatComponent &comp)
     {
-        m_messenger.send(CombatEvent{.damage = 30, .source = attacker, .target = comp.attack_target});
+        // m_messenger.send(CombatEvent{.damage = 30, .source = attacker, .target = comp.attack_target});
         return NULL_ENTITY;
     };
     m_enemy_system.m_enemy_templates[(int)EnemyType::BigBlob] = big_blob;
@@ -2539,7 +2530,7 @@ void Game::initializeAbilities()
         };
         CollisionComponent c_comp;
         c_comp.resolver = is_enemy ? ResolverType::EnemyProjectile : ResolverType::Projectile;
-        c_comp.on_wall_collision = [this, new_id, explode, is_enemy](Tile &tile)
+        c_comp.on_wall_collision = [this, new_id, explode, is_enemy](TileCoord, Tile &tile)
         {
             if (is_enemy && tile.type == TileType::Building)
             {
@@ -2555,7 +2546,7 @@ void Game::initializeAbilities()
             explode();
         };
 
-        LifetimeComponent l_comp = {.life_time = 10.f};
+        LifetimeComponent l_comp = {.life_time = 4.f};
         l_comp.on_death = [this, new_id, explode](EntityId id)
         {
             explode();
@@ -2624,6 +2615,26 @@ void Game::initializeAbilities()
     ability_def.area_radius = TILE_DIM * 4.f;
     ability_def.on_use = suicide_boom;
     m_enemy_system.m_ability_registry.at((int)(AbilityId::SuicideBoom)) = ability_def;
+
+    ProjectileTemplate projectile_def;
+    projectile_def.damage = 20.f;
+    projectile_def.on_hit = [this](EntityId hit, Projectile &proj, CombatComponent &comp)
+    {
+        m_messenger.send(CombatEvent{
+            .type = CombatEventType::ProjectileHit,
+            .projectile = ProjectileHit{
+                .shooter = proj.shooter,
+                .hit = hit,
+            }});
+        proj.hit_points--;
+    };
+    projectile_def.on_wall_hit = [this](EntityId id, TileCoord tile_coord,
+                                        TileType type, Projectile &proj)
+    {
+        //! kill the projectile
+        proj.hit_points = 0;
+    };
+    m_enemy_system.m_projectile_templates.at((int)ProjectileType::BluePlasmaBall) = projectile_def;
 }
 
 void Game::initializeInventory()
