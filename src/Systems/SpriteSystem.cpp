@@ -415,6 +415,7 @@ bool GPUParticlesManager::erase(EntityId owner_id)
     GPUDataId gpu_id = m_entity_gpu_data_ids.at(owner_id);
     m_free_gpu_data_ids.push_back(gpu_id);
     m_entity_gpu_data_ids.erase(owner_id);
+    m_emitters.erase(owner_id) ;
     return true;
 }
 

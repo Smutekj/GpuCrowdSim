@@ -1083,10 +1083,6 @@ void EnemySystem::preventAgentsOverlap(float dt, EntityArray &entities)
     {
         auto &[comp, entity_id] = enemy_components[comp_id];
         Entity &entity = entities.at(entity_id);
-        if (comp.getStateBit<AgentAiState::PhasedMove>())
-        {
-            continue;
-        }
 
         GridId grid_id = gridIdAt<ENEMY_GRID_CELL_DIM, ENEMY_GRID_SIZE>(comp.pos, grid_ll);
 
@@ -1140,10 +1136,10 @@ void EnemySystem::preventAgentsOverlap(float dt, EntityArray &entities)
             Entity &entity = entities.at(entity_id);
             Entity &player = entities.at(0);
 
-            if (comp.getStateBit<AgentAiState::PhasedMove>())
-            {
-                continue;
-            }
+            // if (comp.getStateBit<AgentAiState::PhasedMove>())
+            // {
+            //     continue;
+            // }
 
             Vec2 dr = player.pos - comp.pos;
             Vec2 dv_rel = player.vel - entity.vel;

@@ -125,11 +125,11 @@ EntityId GameWorld::insertEntity(EntityId parent_id)
 void GameWorld::eraseEnqueue(EntityId id)
 {
     m_to_erase.push_back(id);
-    if(m_on_death_callbacks.at(id))
-    {
-        m_on_death_callbacks.at(id)(id);
-        m_on_death_callbacks.at(id) = nullptr;
-    }
+    // if (m_on_death_callbacks.at(id))
+    // {
+    //     m_on_death_callbacks.at(id)(id);
+    //     m_on_death_callbacks.at(id) = nullptr;
+    // }
 }
 
 void GameWorld::erase(EntityId id)
@@ -183,6 +183,12 @@ void GameWorld::erase(EntityId id)
                 to_remove.push_back(curr);
                 curr = m_entities.at(curr).next;
             } while (curr != first_child);
+        }
+
+        if (m_on_death_callbacks.at(removed))
+        {
+            m_on_death_callbacks.at(removed)(removed);
+            m_on_death_callbacks.at(removed) = nullptr;
         }
         putOnFreeList(removed);
         m_messenger.sendNow(EntityDiedEvent{.id = id});
@@ -279,8 +285,8 @@ void GameWorld::eraseQueuedEntities()
 
 size_t GameWorld::insertOnDeathCallback(EntityId id, OnDeathCallbackFn callback)
 {
-        m_on_death_callbacks.at(id) = callback;
-        return 0;
+    m_on_death_callbacks.at(id) = callback;
+    return 0;
 }
 
 bool GameWorld::removeOnDeathCallbacks(EntityId id)
