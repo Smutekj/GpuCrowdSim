@@ -421,11 +421,10 @@ struct ProjectileTemplate
     uint8_t start_hit_ponits = 1;
     float max_speed = TILE_DIM * 5.f;
 };
-
 enum class ProjectileStatus : uint8_t
 {
     Homing = 0, //! will steer towards the target
-    Targeted,  //! will hit only the target
+    Targeted,   //! will hit only the target
 };
 struct Projectile
 {
@@ -442,12 +441,34 @@ struct Projectile
     std::underlying_type_t<ProjectileType> type;
     BitField<ProjectileStatus> status;
 };
+struct RayAttack;
+
+enum class RayType : uint8_t
+{
+    FirePath = 0,
+    SlowCircle,
+    Count
+};
+struct RayTemplate
+{
+    std::function<void(EntityId, RayAttack&, CombatComponent &)> on_hit = [](auto, auto &, auto &) {};
+    std::function<void(EntityId, RayAttack&, CombatComponent &)> on_tick = [](auto, auto &, auto &) {};
+    std::function<void(EntityId, TileCoord, TileType, RayAttack&)> on_wall_hit = [](auto, auto, auto, RayAttack&) {};
+
+    Vec2 start_scale;
+    float tick_time = 1.f;
+    Vec2 scale_change_speed = {0.f};
+    float angle_change_speed = 0.f;
+};
 struct RayAttack
 {
     Vec2 pos;
     Vec2 scale;
-    Vec2 scale_change_rate;
-    float angle;
+    Vec2 orient;
+    EntityId shooter;
+    float timer = 0.f;
+    uint8_t team_id = 0;
+    uint8_t type = 0;
 };
 struct ConeAttack
 {
@@ -523,7 +544,7 @@ public:
     CombatComponent &getCombat(EntityId id);
     void insertCombat(EntityId id, CombatComponent comp);
 
-    EntityId findMostThreateningTarget(EntityId attacker, CombatComponent &) const;
+    EntityId findMostThreateningTarget(EntityId attacker, CombatComponent &);
     void updateAgents(float dt, EntityArray &entities);
     void preventAgentsOverlap(float dt, EntityArray &entities);
 
@@ -642,10 +663,13 @@ public:
 
     std::array<ProjectileTemplate, (int)ProjectileType::Count> m_projectile_templates;
     Components<Projectile, 1000> m_projectiles;
+    std::array<RayTemplate, (int)RayType::Count> m_ray_templates;
+    Components<RayAttack, 300> m_rays;
 
     void updateProjectiles(float dt, EntityArray &entities);
     void insertProjecitle(EntityId id, Projectile proj);
     void eraseProjecitle(EntityId id);
+    void insertRay(EntityId id, RayAttack ray);
 
     PostBox<CombatEvent> m_combat_event_listener;
     std::deque<CombatEvent> m_combat_events;
@@ -657,5 +681,5 @@ public:
     };
     std::array<CombatGridEntry, COMBAT_GRID_SIZE * COMBAT_GRID_SIZE + 2> m_combat_grid;
     template <class Callable>
-    void forEachCombatNeighbour(Vec2 pos, uint8_t team_id, Callable&& callable);
+    void forEachCombatNeighbour(Vec2 pos, uint8_t team_id, Callable &&callable);
 };

@@ -1046,6 +1046,7 @@ void Game::update(float dt)
             spec.vel = dir * TILE_DIM * 8.f;
             spec.orient = dir;
             shootPlasmaBall(spec, 0, m_player_id);
+            // shootLaserRay(spec, 0, m_player_id);
         }
     }
 
@@ -1357,7 +1358,7 @@ void Game::drawUI()
     fps.setText("Update: " + std::to_string(s_update_time) + " ms");
     m_window.drawText2(fps);
     fps.setPosition(fps.getPosition().x, fps.getPosition().y - line_height);
-    fps.setText("Raycast: " + std::to_string(s_raycast_time) + " ms");
+    fps.setText("Entity Count: " + std::to_string(m_enemy_system.m_component_count));
     m_window.drawText2(fps);
     fps.setPosition(fps.getPosition().x, fps.getPosition().y - line_height);
     fps.setText("Tx: " + std::to_string(t_coord.x) + " Ty: " + std::to_string(t_coord.y));
@@ -1427,7 +1428,7 @@ EntityId Game::createMagnetTower(GameObjectSpec spec)
     CombatComponent c_comp;
     c_comp.team_id = 0;
     c_comp.health = 100.f;
-    m_enemy_system.insertBuilding(new_id, b_comp, c_comp );
+    m_enemy_system.insertBuilding(new_id, b_comp, c_comp);
 
     //! create field effect
     EntityId effect_id = m_world.insertEntity(new_id);
@@ -1607,11 +1608,105 @@ EntityId Game::shootPlasmaBall(GameObjectSpec spec, uint8_t team_id, EntityId pa
     proj.vel = spec.vel;
     proj.team_id = team_id;
     proj.shooter = parent;
-    m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
-                                  { m_enemy_system.eraseProjecitle(id); });
     m_enemy_system.insertProjecitle(new_id, proj);
 
     m_world.insertComponent(new_id, s_comp, l_comp);
+
+    GPUParticleEmitter emitter;
+    emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
+    {
+        GPUParticle particle;
+        const Entity &entity = m_world.get(owner_id);
+
+        particle.pos = pos - entity.orient * 1.3f * entity.scale.x;
+        particle.acc = {0.f};
+        particle.color1 = Color{0.0f, 1.4f, 2.1f, 0.1f};
+        particle.color2 = Color{0.0f, 0.3f, 0.1f, 0.0f};
+        particle.size = {TILE_DIM * 0.10f};
+        particle.angle = utils::randf(0, 6.f);
+        particle.vel = 0.5f * entity.vel + utils::randf(1 * TILE_DIM, TILE_DIM * 2.f) * utils::rotate(-entity.vel, utils::randf(-3.14f / 4.f, 3.14f / 4.f));
+        particle.v1 = 0.5;
+        particle.v2 = particle.size.x * 0.1f;
+        particle.life_time = 0.2f;
+        return particle;
+    };
+    emitter.spawn_period = 0.01f;
+    GPUParticleUpdateData gpu_data;
+    gpu_data.sprite_id = m_assets.atlases.getSpriteAtlasIndex(spriteId("circle_02"));
+    gpu_data.angle_vel = 10.f;
+    gpu_data.alpha_change_speed1 = 0.1f / 0.2f;
+    emitter.spawn_period = 0.005;
+
+    m_particles_manager.insert(new_id, emitter, gpu_data);
+
+    m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
+                                  {
+                                     m_enemy_system.eraseProjecitle(id);
+                                     m_particles_manager.erase(id); });
+
+    return new_id;
+}
+
+EntityId Game::shootLaserRay(GameObjectSpec spec, uint8_t team_id, EntityId parent)
+{
+    EntityId new_id = m_world.insertEntity(parent);
+    Entity &bullet = m_world.get(new_id);
+
+    bullet.pos = spec.pos;
+    bullet.acc = spec.vel;
+    bullet.vel = spec.vel;
+    bullet.orient = spec.orient;
+    bullet.scale = spec.size / 2.f;
+
+    RectComponent s_comp;
+    s_comp.p_canvas = m_layers.getCanvasP("Unit");
+    s_comp.rect = BlurredRect{
+        .fill_color = {0, 0, 0.6, 0.3},
+        .outline_color = {0.0, 1.0, 0.7, 1.},
+        .corner_radius = 0.10,
+        .outline_width = spec.size.y / 2.f,
+    };
+
+    ParentOffsetComponent offset_comp;
+    offset_comp.turns_with_parent = false;
+
+    LifetimeComponent l_comp = {.life_time = 2.f};
+    RayAttack ray;
+    ray.type = (uint8_t)RayType::FirePath;
+    ray.pos = spec.pos;
+    ray.team_id = team_id;
+    ray.orient = spec.orient;
+    ray.shooter = parent;
+    m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
+                                  { m_enemy_system.m_rays.erase(id); });
+    m_enemy_system.insertRay(new_id, ray);
+
+    m_world.insertComponent(new_id, s_comp, l_comp);
+
+    GPUParticleEmitter emitter;
+    emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
+    {
+        GPUParticle particle;
+        const Entity &entity = m_world.get(owner_id);
+
+        particle.pos = pos - entity.orient * 1.3f * entity.scale.x;
+        particle.acc = {0.f};
+        particle.color1 = Color{1.0f, 0.4f, 0.1l, 0.1f};
+        particle.color2 = Color{1.0f, 0.3f, 0.1f, 0.0f};
+        particle.size = {TILE_DIM * 0.20f};
+        particle.angle = utils::randf(0, 6.f);
+        particle.vel = 0.8f * entity.vel + utils::randf(1 * TILE_DIM, TILE_DIM * 2.f) * utils::rotate(-entity.orient, utils::randf(-3.14f / 4.f, 3.14f / 4.f));
+        particle.v1 = 0.5;
+        particle.v2 = particle.size.x * 0.1f;
+        particle.life_time = 0.4f;
+        return particle;
+    };
+    emitter.spawn_period = 0.01f;
+    GPUParticleUpdateData gpu_data;
+    gpu_data.sprite_id = m_assets.atlases.getSpriteAtlasIndex(spriteId("fire_01"));
+    gpu_data.angle_vel = 10.f;
+    emitter.spawn_period = 0.002;
+    // m_particles_manager.insert(m_player_id, emitter, gpu_data);
 
     return new_id;
 }
@@ -2526,6 +2621,15 @@ void Game::initializeAbilities()
         proj.hit_points = 0;
     };
     m_enemy_system.m_projectile_templates.at((int)ProjectileType::BluePlasmaBall) = projectile_def;
+
+    RayTemplate ray_def;
+    ray_def.scale_change_speed = {TILE_DIM * 4.f, 0.f};
+    ray_def.start_scale = {0.f, TILE_DIM * 0.2f};
+    ray_def.on_tick = [this](EntityId ray_id, RayAttack &ray, CombatComponent &combat_comp)
+    {
+        combat_comp.health -= 10.f;
+    };
+    m_enemy_system.m_ray_templates.at((int)RayType::FirePath) = ray_def;
 }
 
 void Game::initializeInventory()
