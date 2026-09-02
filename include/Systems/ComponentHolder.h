@@ -102,6 +102,10 @@ struct Components
     {
         return m_components.at(m_component_ids.at(id)).comp;
     }
+    const T &get(EntityId id) const
+    {
+        return m_components.at(m_component_ids.at(id)).comp;
+    }
 
     std::size_t size() const
     {

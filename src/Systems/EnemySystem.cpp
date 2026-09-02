@@ -189,7 +189,7 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
         float min_dist = std::numeric_limits<float>::infinity();
         EntityId new_target_id = NULL_ENTITY;
 
-        auto findClosestEnemy = [&, this](EntityId neighbour_id, CombatComponent &neighbour_comp)
+        auto findClosestVisibleEnemy = [&, this](EntityId neighbour_id, CombatComponent &neighbour_comp)
         {
             if (entity_id == neighbour_id)
             {
@@ -198,11 +198,15 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
             float dist = utils::dist(neighbour_comp.pos, combat_comp.pos);
             if (dist < combat_comp.vision_range && dist < min_dist)
             {
-                min_dist = dist;
-                new_target_id = neighbour_id;
+                RayCastResultDirect cast = rayCastDirect(g_map, combat_comp.pos, neighbour_comp.pos);
+                if (cast.reached_target)
+                {
+                    min_dist = dist;
+                    new_target_id = neighbour_id;
+                }
             }
         };
-        forEachCombatNeighbour(combat_comp.pos, combat_comp.team_id, findClosestEnemy);
+        forEachCombatNeighbour(combat_comp.pos, combat_comp.team_id, findClosestVisibleEnemy);
 
         setTarget(entity_id, new_target_id);
     }
@@ -489,7 +493,6 @@ void EnemySystem::insert(EntityId id, AgentComponent comp, CombatComponent comb_
     comb_comp.team_id = 1;
     comb_comp.vision_range = comp.vision_range;
     comb_comp.attack_range = comp.attack_range;
-    comb_comp.attack_target = 0;
     comb_comp.health = enemy_def.health;
     m_combat_components.insert(comb_comp, id);
 }
@@ -524,6 +527,7 @@ void EnemySystem::erase(EntityId id)
     EntityId curr_id = m_combat_components.get(id).targeted_by_list_head;
     while (curr_id != NULL_ENTITY)
     {
+        assert(m_combat_components.get(curr_id).attack_target == id);
         m_combat_components.get(curr_id).attack_target = NULL_ENTITY;
         m_combat_components.get(curr_id).combat_state.unsetBit<CombatState::InCombat>();
         m_combat_components.get(curr_id).combat_state.unsetBit<CombatState::TargetVisible>();
@@ -532,6 +536,8 @@ void EnemySystem::erase(EntityId id)
     eraseFromTargetedByList(id);
 
     m_combat_components.erase(id);
+
+    checkTargetedByListConsistency();
 }
 
 void EnemySystem::draw(Renderer &canvas, Assets &assets)
@@ -651,6 +657,20 @@ void EnemySystem::draw(Renderer &canvas, Assets &assets)
             auto &[comp, entity_id] = m_components[comp_id];
 
             canvas.drawLineBatched(comp.pos, comp.next_nav_pos, TILE_DIM / 10.f, {0, 1, 0, 0.5});
+        }
+    }
+    if (m_show_attack_targets)
+    {
+        std::span combat_components = m_combat_components.getSpan();
+        for (std::size_t comp_id = 0; comp_id < combat_components.size(); ++comp_id)
+        {
+            auto &[combat_comp, entity_id] = combat_components[comp_id];
+
+            if (combat_comp.attack_target != NULL_ENTITY)
+            {
+                Vec2 attack_target_pos = m_world.get(combat_comp.attack_target).pos;
+                canvas.drawLineBatched(combat_comp.pos, attack_target_pos, TILE_DIM / 20.f, {1, 0.2, 0, 0.3});
+            }
         }
     }
 
@@ -1098,7 +1118,6 @@ void EnemySystem::preventAgentsOverlap(float dt, EntityArray &entities)
             grid_id - ENEMY_GRID_SIZE + 1,
         };
 
-        float size = entity.scale.x;
         for (GridId neighbour_id : neighbour_offsets)
         {
             const NeighbourGridEntry &entry = m_neighbour_grid.at(neighbour_id);
@@ -1112,51 +1131,51 @@ void EnemySystem::preventAgentsOverlap(float dt, EntityArray &entities)
                 }
 
                 Vec2 dr = slot.pos - comp.pos;
-                Vec2 dv = slot.vel - entity.vel;
+                Vec2 dv = slot.vel - comp.vel;
                 float dist = utils::dist(slot.pos, comp.pos);
                 float dist_sq = utils::dot(dr, dr);
 
-                float overlap = (slot.size + size) - dist;
+                float overlap = (slot.size + comp.radius) - dist;
                 Vec2 norm = dr / dist;
                 float normal_vel = utils::dot(dv, norm);
                 bool approaching = normal_vel < 0.f;
                 if (overlap > 0.f && approaching)
                 {
                     //! constraint is modulated by overlap
-                    entity.vel -= norm * utils::dot(comp.vel, norm) * std::clamp(overlap / (0.3f * (size + slot.size)), 0.0f, 1.f);
+                    entity.vel -= norm * utils::dot(comp.vel, norm) * std::clamp(overlap / (0.3f * (comp.radius + slot.size)), 0.0f, 1.f);
                     entity.pos += norm * overlap * dt * m_overlap_constraint_factor;
                 }
             }
         }
 
-        //! collide with player
-        for (std::size_t comp_id = 0; comp_id < m_component_count; ++comp_id)
-        {
-            auto &[comp, entity_id] = enemy_components[comp_id];
-            Entity &entity = entities.at(entity_id);
-            Entity &player = entities.at(0);
-
-            // if (comp.getStateBit<AgentAiState::PhasedMove>())
-            // {
-            //     continue;
-            // }
-
-            Vec2 dr = player.pos - comp.pos;
-            Vec2 dv_rel = player.vel - entity.vel;
-            float dist = utils::norm(dr);
-            Vec2 norm = dr / (dist + 0.001f * TILE_DIM);
-            float collision_radius = comp.radius + player.scale.x;
-            float overlap = (collision_radius)-dist;
-            float normal_vel = utils::dot(dv_rel, norm);
-            bool approaching = normal_vel < 0.f;
-            if (overlap > 0.f && approaching)
-            {
-                entity.vel -= (norm * utils::dot(entity.vel - player.vel, norm) + player.vel) * std::clamp(overlap / (0.3f * (collision_radius)), 0.0f, 1.f);
-                // entity.pos += norm * overlap * dt * m_overlap_constraint_factor;
-            }
-        }
-
         collideWithMap(g_map, entity.pos, entity.vel, entity.scale * 2.f);
+    }
+
+    //! collide with player
+    for (std::size_t comp_id = 0; comp_id < m_component_count; ++comp_id)
+    {
+        auto &[comp, entity_id] = enemy_components[comp_id];
+        Entity &entity = entities.at(entity_id);
+        Entity &player = entities.at(0);
+
+        // if (comp.getStateBit<AgentAiState::PhasedMove>())
+        // {
+        //     continue;
+        // }
+
+        Vec2 dr = player.pos - comp.pos;
+        Vec2 dv_rel = player.vel - entity.vel;
+        float dist = utils::norm(dr);
+        Vec2 norm = dr / (dist + 0.001f * TILE_DIM);
+        float collision_radius = comp.radius + player.scale.x;
+        float overlap = (collision_radius)-dist;
+        float normal_vel = utils::dot(dv_rel, norm);
+        bool approaching = normal_vel < 0.f;
+        if (overlap > 0.f && approaching)
+        {
+            entity.vel -= (norm * utils::dot(entity.vel - player.vel, norm) + player.vel) * std::clamp(overlap / (0.3f * (collision_radius)), 0.0f, 1.f);
+            // entity.pos += norm * overlap * dt * m_overlap_constraint_factor;
+        }
     }
 }
 
@@ -1168,25 +1187,75 @@ void EnemySystem::setTarget(EntityId id, EntityId target)
     {
         EntityId old_targeted_by_list_head = m_combat_components.get(target).targeted_by_list_head;
         m_combat_components.get(target).targeted_by_list_head = id;
-        m_target_data.at(target).prev = NULL_ENTITY;
-        m_target_data.at(target).next = old_targeted_by_list_head;
+        m_target_data.at(id).prev = NULL_ENTITY;
+        m_target_data.at(id).next = old_targeted_by_list_head;
+        if (old_targeted_by_list_head != NULL_ENTITY)
+        {
+            m_target_data.at(old_targeted_by_list_head).prev = id;
+        }
     }
     m_combat_components.get(id).attack_target = target;
+
+    checkTargetedByListConsistency();
+}
+
+void EnemySystem::checkTargetedByListConsistency() const
+{
+    std::span combat_comps = m_combat_components.getSpan();
+    for (std::size_t comp_id = 0; comp_id < combat_comps.size(); ++comp_id)
+    {
+        auto &[combat_comp, entity_id] = combat_comps[comp_id];
+
+        if (combat_comp.attack_target == NULL_ENTITY)
+        {
+            continue;
+        }
+
+        //! check that I am targeted by everyne on my targeted-by list
+        EntityId curr_id = combat_comp.targeted_by_list_head;
+        while (curr_id != NULL_ENTITY)
+        {
+            assert(m_combat_components.contains(curr_id));
+            assert(m_combat_components.get(curr_id).attack_target == entity_id);
+            curr_id = m_target_data.at(curr_id).next;
+        }
+
+        //! check that I am in targeted-by list of my attack-target
+        curr_id = m_combat_components.get(combat_comp.attack_target).targeted_by_list_head;
+        bool contained_in_list = false;
+        while (curr_id != NULL_ENTITY)
+        {
+            contained_in_list |= (curr_id == entity_id);
+            curr_id = m_target_data.at(curr_id).next;
+        }
+        assert(contained_in_list);
+    }
 }
 void EnemySystem::eraseFromTargetedByList(EntityId id)
 {
     EntityId old_target_id = m_combat_components.get(id).attack_target;
     if (old_target_id != NULL_ENTITY)
     {
-        EntityId prev_list_id = m_target_data.at(old_target_id).prev;
-        EntityId next_list_id = m_target_data.at(old_target_id).next;
-        //! id was targeting someone
+        //! id is targeting someone --> therefore id is in target list of old_target_id
+        EntityId curr = m_combat_components.get(old_target_id).targeted_by_list_head;
+        bool id_contained = false;
+        while (curr != NULL_ENTITY)
+        {
+            id_contained |= (curr == id);
+            assert(m_combat_components.get(curr).attack_target == old_target_id);
+            curr = m_target_data.at(curr).next;
+        }
+        assert(id_contained);
+
+        EntityId prev_list_id = m_target_data.at(id).prev;
+        EntityId next_list_id = m_target_data.at(id).next;
         if (prev_list_id != NULL_ENTITY)
         {
             m_target_data.at(prev_list_id).next = next_list_id;
         }
         else
         {
+            assert(id == m_combat_components.get(old_target_id).targeted_by_list_head);
             m_combat_components.get(old_target_id).targeted_by_list_head = next_list_id;
         }
 
@@ -1313,7 +1382,7 @@ void EnemySystem::updateProjectiles(float dt, EntityArray &entities)
         if (!cast.reached_target)
         {
             //! stop growing when hitting a wall
-            ray.scale.x = cast.distance/2.f;
+            ray.scale.x = cast.distance / 2.f;
             cast = rayCastDirect(g_map, ray.pos, ur);
         }
         ray.scale += ray_def.scale_change_speed * dt;

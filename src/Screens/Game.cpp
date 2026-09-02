@@ -2306,7 +2306,7 @@ void Game::initializeEnemyTemplates()
         Entity &attacker = m_world.get(attacker_id);
         if (combat_comp.attack_target == NULL_ENTITY)
         {
-            combat_comp.attack_target = 0;
+            m_enemy_system.setTarget(attacker_id, 0);
         }
         Entity &target_entity = m_world.get(combat_comp.attack_target);
         //! generate flanking position
@@ -2348,7 +2348,7 @@ void Game::initializeEnemyTemplates()
             }
             else
             {
-                combat_comp.attack_target = new_target_id;
+                m_enemy_system.setTarget(id, new_target_id);
             }
         }
     };

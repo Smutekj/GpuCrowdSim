@@ -284,7 +284,7 @@ struct CombatComponent
 
 struct AgentComponent
 {
-    inline static constexpr std::size_t COUNT = 1500;
+    inline static constexpr std::size_t COUNT = 3500;
 
     utils::Vector2f pos;
     utils::Vector2f vel;
@@ -612,19 +612,19 @@ public:
     };
     std::array<NavData, MAX_ENTITY_COUNT> m_entity_nav_data;
 
-    std::vector<uint32_t> m_enemy_grid_ids;
+    //! remember which grids were touched so that we can reset them (this can probably be done more efficiently)
+    std::vector<uint32_t> m_enemy_grid_ids; 
     std::vector<uint32_t> m_combat_grid_ids;
 
-    PostOffice *m_messenger;
+    PostOffice *m_messenger = nullptr;
 
     bool m_show_navpoints = false;
+    bool m_show_attack_targets = false;
 
     //! buildings
     using BuildingId = uint16_t;
     static inline constexpr BuildingId NULL_BUILDING_ID = std::numeric_limits<BuildingId>::max();
-    // utils::ArrayList<BuildingComponent, EntityId, 1000> m_buildings;
     Components<BuildingComponent, 1000> m_buildings;
-    std::array<BuildingId, MAX_ENTITY_COUNT> m_entity_building_id;
 
     enum class GoalType
     {
@@ -654,15 +654,16 @@ public:
         EntityId next = NULL_ENTITY;
     };
 
-    Components<CombatComponent, 1000> m_combat_components;
-    Components<ActionComponent, 1000> m_action_components;
-    std::array<TargetingData, 1000> m_target_data;
+    Components<CombatComponent, 4000> m_combat_components;
+    Components<ActionComponent, 4000> m_action_components;
+    std::array<TargetingData, 4000> m_target_data;
 
     void setTarget(EntityId id, EntityId target);
+    void checkTargetedByListConsistency()const;
     void eraseFromTargetedByList(EntityId id);
 
     std::array<ProjectileTemplate, (int)ProjectileType::Count> m_projectile_templates;
-    Components<Projectile, 1000> m_projectiles;
+    Components<Projectile, 4000> m_projectiles;
     std::array<RayTemplate, (int)RayType::Count> m_ray_templates;
     Components<RayAttack, 300> m_rays;
 
@@ -682,4 +683,6 @@ public:
     std::array<CombatGridEntry, COMBAT_GRID_SIZE * COMBAT_GRID_SIZE + 2> m_combat_grid;
     template <class Callable>
     void forEachCombatNeighbour(Vec2 pos, uint8_t team_id, Callable &&callable);
+    
+    
 };

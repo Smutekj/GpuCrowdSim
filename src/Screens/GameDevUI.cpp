@@ -77,14 +77,13 @@ namespace devui
         ImGui::InputFloat("u_water_range ", &m_game.m_water_range);
         ImGui::Checkbox("Use CPU", &m_game.m_cpu_particle_update);
     }
-    
+
     static void drawLayersUI(Game &m_game)
     {
-        auto p_bloom = static_cast<BloomPhysical*>(m_game.m_layers.getLayer("Bloom")->getEffect(0));
+        auto p_bloom = static_cast<BloomPhysical *>(m_game.m_layers.getLayer("Bloom")->getEffect(0));
 
         ImGui::InputFloat("Source Weight", &p_bloom->source_weight);
         ImGui::InputFloat("Modulation", &p_bloom->color_modulation);
-        
     }
 
     static void drawPlayerUI(Game &m_game)
@@ -110,6 +109,7 @@ namespace devui
         ImGui::Text("Combat");
         bool value_changed = false;
         ImGui::Checkbox("Show Nav Points", &m_game.m_enemy_system.m_show_navpoints);
+        ImGui::Checkbox("Show Attack Targets", &m_game.m_enemy_system.m_show_attack_targets);
         value_changed |= ImGui::InputFloat("Repulsion Radius", &m_game.m_boid_repulsion_radius);
         value_changed |= ImGui::InputFloat("Align Radius", &m_game.m_boid_align_radius);
         value_changed |= ImGui::InputFloat("Repulsion Strength", &m_game.m_boid_repulsion_strength);
@@ -176,7 +176,8 @@ namespace devui
             },
             UIWindowState{
                 .name = "Shaders",
-                .on_click = [](Game& game){
+                .on_click = [](Game &game)
+                {
                     game.m_messenger.send(StateChangeEvent{.type = StateChangeEventType::Shaders});
                 },
             },
@@ -215,7 +216,9 @@ namespace devui
                     if (!window_state.on_click)
                     {
                         window_state.is_open = !window_state.is_open;
-                    }else{
+                    }
+                    else
+                    {
                         window_state.on_click(m_game);
                     }
                 }
