@@ -89,6 +89,11 @@ namespace devui
     static void drawPlayerUI(Game &m_game)
     {
         ImGui::Text("Player Motion");
+
+        ImGui::InputFloat("Tentacle Freq", (float *)&m_game.m_tentacle_freq);
+        ImGui::InputFloat("Tentacle Damp", (float *)&m_game.m_tentacle_damp);
+        ImGui::InputFloat("Tentacle R factor", (float *)&m_game.m_tentacle_r_factor);
+
         ImGui::InputFloat("Turn Speed", (float *)&m_game.turn_speed_factor);
         ImGui::InputFloat("Turn Reactivity", (float *)&m_game.turn_responsivity_factor);
         ImGui::InputFloat("Mining Time", (float *)&m_game.mining_time);

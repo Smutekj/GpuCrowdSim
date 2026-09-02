@@ -137,6 +137,5 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 
     target_link_libraries(${PROJECT_NAME} PRIVATE
             renderer
-            CDT
             SDL2_net
             nlohmann_json::nlohmann_json)

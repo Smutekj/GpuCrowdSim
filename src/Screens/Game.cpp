@@ -1,6 +1,7 @@
 #include "Game.h"
 
 #include <algorithm>
+#include <numbers>
 
 #include <imgui_impl_sdl2.h>
 
@@ -83,6 +84,13 @@ Game::Game(Renderer &window,
       m_particles_manager(m_assets),
       m_shiny_particles_manager(m_assets)
 {
+    for (int i = 0; i < 20; ++i)
+    {
+        m_tentacle.push_back(LinkCoords{
+            .pos = Vec2{0.f} + Vec2{TILE_DIM / 10.f * i, 0.f},
+            .vel = {0.f},
+        });
+    }
 
     // SoundSystem::setMasterVolume(0.f);
     LOGD("WINDOW SIZE %d : %d", window.getTargetSize().x, window.getTargetSize().y);
@@ -831,6 +839,8 @@ void Game::update(float dt)
     // m_bone_nodes.at(g_tail_bone_head).vel = m_world.get(g_bone_head_id).vel;
     // updateBones(dt);
 
+    animateTentacle(m_world.get(0), m_tentacle, m_player.pos, m_player.vel, dt);
+
     m_window.m_view = m_camera.getView();
     Vec2 mouse_pos = m_window.getMouseInWorld();
     glm::mat3 world = glm::mat3(1);
@@ -1142,6 +1152,7 @@ void Game::draw(Renderer &window)
     m_player.draw(m_layers, m_assets);
     drawBones(m_layers, m_assets);
     drawAnimatedBones(m_layers.getCanvas("UnitTop"), m_assets);
+    drawTentacle(m_tentacle, m_layers.getCanvas("Unit"));
 
     Vec2 mouse_pos = m_window.getMouseInWorld();
     if (m_player_mining)
@@ -3127,5 +3138,55 @@ void drawAnimatedBones(Renderer &canvas, Assets &assets)
         rect.corner_radius = 0.2;
         rect.fill_color = bone.data.color;
         canvas.drawBatched(rect, {}, &assets.shaders.getShader(ShaderId::RoundedRect));
+    }
+}
+
+struct LegTwoJoints
+{
+    Vec2 pivot; //! fixed point
+    Vec2 thigh;
+    Vec2 shin;
+
+    float rest_knee_angle = utils::radians(30.f);
+};
+//!  dy = dt * v0
+//!  dv = dt * (y_target + k3 * v_target - y1 - k1 * v0) / k2
+void Game::animateTentacle(const Entity &parent, std::vector<LinkCoords> &links, Vec2 target_foot_pos, Vec2 target_foot_vel, float dt)
+{
+    constexpr float pi = std::numbers::pi_v<float>;
+    float k1 = m_tentacle_damp / (pi * m_tentacle_freq);
+    float k2 = 1.f / ((2.f * pi * m_tentacle_freq) * (2.f * pi * m_tentacle_freq));
+    float k3 = m_tentacle_r_factor * m_tentacle_damp / (2.f * pi * m_tentacle_freq);
+
+    links[0].pos += dt * links[0].vel;
+    links[0].vel += dt / k2 * (target_foot_pos + k3 * target_foot_vel - links[0].pos - k1 * links[0].vel);
+
+    for (std::size_t i = 1; i < links.size(); ++i)
+    {
+        Vec2 prev_link_pos = links[i - 1].pos;
+        Vec2 prev_link_vel = links[i - 1].vel;
+
+        Vec2 dr = (links[i].pos - prev_link_pos);
+        Vec2 target_pos = prev_link_pos + dr * (links[i].distance) / (utils::norm(dr) + 0.0000001f);
+        links[i].pos += dt * links[i].vel;
+        links[i].vel += dt / k2 * (target_pos + +k3 * prev_link_vel - links[i].pos - k1 * links[i].vel);
+        
+        collideWithMap(g_map, links[i].pos, links[i].vel, TILE_DIM/8.f);
+    }
+}
+
+void Game::drawTentacle(const std::vector<LinkCoords> &links, Renderer &canvas)
+{
+    for (std::size_t i = 0; i < links.size(); ++i)
+    {
+        BlurredRect r;
+        r.pos = links[i].pos;
+        r.scale = {TILE_DIM / 8.f};
+        r.corner_radius = 0.5;
+        r.fill_color = {0.4, 0.0, 0.4, 0.5};
+        r.outline_color = {1., 0., 0.7, 1.};
+        r.outline_width = TILE_DIM / 10.f;
+        r.depth = -i;
+        canvas.drawBatched(r, {}, nullptr);
     }
 }

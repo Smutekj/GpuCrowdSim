@@ -13,12 +13,12 @@ FetchContent_Declare(json URL https://github.com/nlohmann/json/releases/download
 FetchContent_MakeAvailable(json)
 
 ### CONSTRAINED DELAUNAY TRIANGULATION
-FetchContent_Declare(
-  CDT
-  GIT_REPOSITORY https://github.com/Smutekj/CDT
-  GIT_TAG main 
-  )
-FetchContent_MakeAvailable(CDT)
+# FetchContent_Declare(
+#   CDT
+#   GIT_REPOSITORY https://github.com/Smutekj/CDT
+#   GIT_TAG main 
+#   )
+# FetchContent_MakeAvailable(CDT)
 
 # # Fetch SDL_net_
 #   set(SDL2NET_INSTALL OFF CACHE BOOL "" FORCE)
