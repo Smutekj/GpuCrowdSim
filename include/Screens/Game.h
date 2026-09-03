@@ -90,6 +90,7 @@ public:
     EntityId createMagnetTower(GameObjectSpec spec);
     EntityId createBullet(GameObjectSpec spec, ResolverType type, EntityId parent = ROOT_ENTITY);
     EntityId shootPlasmaBall(GameObjectSpec spec, uint8_t team_id, EntityId parent = ROOT_ENTITY);
+    EntityId shootRedPlasmaBall(GameObjectSpec spec, uint8_t team_id, EntityId parent = ROOT_ENTITY);
     EntityId shootLaserRay(GameObjectSpec spec, uint8_t team_id, EntityId parent = ROOT_ENTITY);
     EntityId shootFireBall(GameObjectSpec spec, uint8_t team_id, EntityId parent = ROOT_ENTITY);
     EntityId createRocket(GameObjectSpec spec, ResolverType type, EntityId parent = ROOT_ENTITY);

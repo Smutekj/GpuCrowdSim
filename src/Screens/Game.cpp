@@ -559,7 +559,7 @@ void Game::handleEvent(const SDL_Event &event)
             s_comp.p_canvas = m_layers.getCanvasP("UnitTop");
             s_comp.sprite = m_assets.atlases.getSpriteDrawable(spriteId("LaserGun"));
             s_comp.textures = m_assets.atlases.getTextures("LaserGun");
-            m_world.get(gun_id).scale = {b_comp.size.x * TILE_DIM, b_comp.size.y * TILE_DIM * s_comp.sprite.getAspect()};
+            m_world.get(gun_id).scale = {b_comp.size.x * TILE_DIM / 2.f, b_comp.size.y * TILE_DIM * s_comp.sprite.getAspect() / 2.f};
             m_world.insertComponent(gun_id, s_comp, offset_comp);
         }
         // if (key_sym == SDLK_b)
@@ -688,7 +688,7 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_0)
         {
-            float radius = TILE_DIM * 30.f;
+            float radius = TILE_DIM * 50.f;
             float agent_size = TILE_DIM / 4.f;
             int agent_count = radius / agent_size;
             for (int i = 0; i < agent_count; ++i)
@@ -711,6 +711,31 @@ void Game::handleEvent(const SDL_Event &event)
                     {
 
                         type = EnemyType::Magi;
+                    }
+                    createEnemy(spec, type);
+                }
+            }
+        }
+        if (key_sym == SDLK_9)
+        {
+            float radius = TILE_DIM * 20.f;
+            float agent_size = TILE_DIM / 4.f;
+            int agent_count = radius / agent_size;
+            for (int i = 0; i < agent_count; ++i)
+            {
+                GameObjectSpec spec;
+                spec.pos = mouse_pos + utils::randf(radius / 4.f, radius) * utils::angle2dir((i * 6.28f) / agent_count);
+                if (tileAt(spec.pos).type == TileType::None)
+                {
+                    int dice = utils::randi(0, 10);
+                    EnemyType type = EnemyType::Blob;
+                    if (dice <= 9)
+                    {
+                        type = EnemyType::Blob;
+                    }
+                    else
+                    {
+                        type = EnemyType::Shooter;
                     }
                     createEnemy(spec, type);
                 }
@@ -1607,6 +1632,73 @@ EntityId Game::createBullet(GameObjectSpec spec, ResolverType type, EntityId par
     LifetimeComponent l_comp = {.life_time = 10.f};
 
     m_world.insertComponent(new_id, s_comp, c_comp, l_comp, IntegrationComponent{});
+
+    return new_id;
+}
+
+EntityId Game::shootRedPlasmaBall(GameObjectSpec spec, uint8_t team_id, EntityId parent)
+{
+    EntityId new_id = m_world.insertEntity(parent);
+    Entity &bullet = m_world.get(new_id);
+
+    bullet.pos = spec.pos;
+    bullet.acc = spec.vel;
+    bullet.vel = spec.vel;
+    bullet.orient = spec.orient;
+    bullet.scale = spec.size / 2.f;
+
+    RectComponent s_comp;
+    s_comp.p_canvas = m_layers.getCanvasP("Bloom");
+    s_comp.rect = BlurredRect{
+        .fill_color = team_id == 0 ? Color{3.f, 0.9f, 0.1f, 1.f} : Color{3.2f, 1.3f, 0.1f, 1.f},
+        .outline_color = Color{0.8, 0.0, 0.3, 0.8},
+        .corner_radius = 0.45,
+        .outline_width = spec.size.y / 2.f,
+    };
+
+    LifetimeComponent l_comp = {.life_time = 10.f};
+    Projectile proj;
+    proj.type = (uint8_t)ProjectileType::RedPlasmaBall;
+    proj.pos = spec.pos;
+    proj.vel = spec.vel;
+    proj.team_id = team_id;
+    proj.shooter = parent;
+    proj.status.setBit<ProjectileStatus::Indestructible>();
+    m_enemy_system.insertProjecitle(new_id, proj);
+
+    m_world.insertComponent(new_id, s_comp, l_comp);
+
+    GPUParticleEmitter emitter;
+    emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
+    {
+        GPUParticle particle;
+        const Entity &entity = m_world.get(owner_id);
+
+        particle.pos = pos - entity.orient * 1.3f * entity.scale.x;
+        particle.acc = {0.f};
+        particle.color1 = Color{2.0f, 0.4f, 0.1f, 0.1f};
+        particle.color2 = Color{0.0f, 0.3f, 4.1f, 0.0f};
+        particle.size = {TILE_DIM * 0.10f};
+        particle.angle = utils::randf(0, 6.f);
+        particle.vel = 0.5f * entity.vel + utils::randf(1 * TILE_DIM, TILE_DIM * 2.f) * utils::rotate(-entity.vel, utils::randf(-3.14f / 4.f, 3.14f / 4.f));
+        particle.v1 = 0.5;
+        particle.v2 = particle.size.x * 0.1f;
+        particle.life_time = 0.2f;
+        return particle;
+    };
+    emitter.spawn_period = 0.01f;
+    GPUParticleUpdateData gpu_data;
+    gpu_data.sprite_id = m_assets.atlases.getSpriteAtlasIndex(spriteId("fire_01"));
+    gpu_data.angle_vel = 10.f;
+    gpu_data.alpha_change_speed1 = 0.1f / 0.2f;
+    emitter.spawn_period = 0.005;
+
+    m_particles_manager.insert(new_id, emitter, gpu_data);
+
+    m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
+                                  {
+                                     m_enemy_system.eraseProjecitle(id);
+                                     m_particles_manager.erase(id); });
 
     return new_id;
 }
@@ -2651,6 +2743,24 @@ void Game::initializeAbilities()
         proj.hit_points = 0;
     };
     m_enemy_system.m_projectile_templates.at((int)ProjectileType::BluePlasmaBall) = projectile_def;
+
+    projectile_def.damage = 40.f;
+    projectile_def.on_hit = [this](EntityId hit, Projectile &proj, CombatComponent &comp)
+    {
+        m_messenger.send(CombatEvent{
+            .type = CombatEventType::ProjectileHit,
+            .projectile = ProjectileHit{
+                .shooter = proj.shooter,
+                .hit = hit,
+            }});
+    };
+    projectile_def.on_wall_hit = [this](EntityId id, TileCoord tile_coord,
+                                        TileType type, Projectile &proj)
+    {
+        //! kill the projectile
+        proj.hit_points = 0;
+    };
+    m_enemy_system.m_projectile_templates.at((int)ProjectileType::RedPlasmaBall) = projectile_def;
 
     RayTemplate ray_def;
     ray_def.scale_change_speed = {TILE_DIM * 4.f, 0.f};

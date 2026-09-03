@@ -537,7 +537,9 @@ void EnemySystem::erase(EntityId id)
 
     m_combat_components.erase(id);
 
+#ifdef DEBUG
     checkTargetedByListConsistency();
+#endif
 }
 
 void EnemySystem::draw(Renderer &canvas, Assets &assets)
@@ -1196,7 +1198,9 @@ void EnemySystem::setTarget(EntityId id, EntityId target)
     }
     m_combat_components.get(id).attack_target = target;
 
+#ifdef DEBUG
     checkTargetedByListConsistency();
+#endif
 }
 
 void EnemySystem::checkTargetedByListConsistency() const
@@ -1289,7 +1293,6 @@ void EnemySystem::eraseProjecitle(EntityId id)
 
 void EnemySystem::updateProjectiles(float dt, EntityArray &entities)
 {
-
     std::span projectiles = m_projectiles.getSpan();
     for (std::size_t comp_id = 0; comp_id < projectiles.size(); ++comp_id)
     {
@@ -1326,9 +1329,12 @@ void EnemySystem::updateProjectiles(float dt, EntityArray &entities)
             float collision_radius = projectile.radius + neighbour_comp.radius;
             if (dist2 < collision_radius * collision_radius)
             {
-                if (projectile.hit_points > 0)
+                bool projectile_is_alive = projectile.hit_points > 0 || projectile.status.isSet<ProjectileStatus::Indestructible>();
+                bool projectile_hit_new_target = projectile.last_hit != neighbour_id;
+                if (projectile_hit_new_target && projectile_is_alive)
                 {
                     projectile_def.on_hit(neighbour_id, projectile, neighbour_comp);
+                    projectile.last_hit = neighbour_id;
 
                     m_combat_events.push_back(CombatEvent{
                         .type = CombatEventType::ProjectileHit,

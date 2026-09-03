@@ -237,7 +237,7 @@ struct BitField
     }
 
 private:
-    ValueT value = 0; //! by default all buts are unset
+    ValueT value = 0; //! by default all bits are unset
 };
 
 using AbilityIndex = uint8_t;
@@ -406,6 +406,7 @@ struct TowerComponent
 enum class ProjectileType : uint8_t
 {
     BluePlasmaBall = 0,
+    RedPlasmaBall = 0,
     Rocket,
     FireBall,
     Count
@@ -425,6 +426,9 @@ enum class ProjectileStatus : uint8_t
 {
     Homing = 0, //! will steer towards the target
     Targeted,   //! will hit only the target
+    Indestructible,
+    BouncesFromWall,
+    DiesFromWall,
 };
 struct Projectile
 {
@@ -435,6 +439,8 @@ struct Projectile
 
     EntityId shooter = NULL_ENTITY;
     EntityId target = NULL_ENTITY;
+    
+    EntityId last_hit = NULL_ENTITY;
 
     uint8_t hit_points = 1; //! number of enemies this projectile can still hit
     uint8_t team_id = 0;
