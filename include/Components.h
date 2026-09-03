@@ -93,7 +93,6 @@ struct RectComponent
     BlurredRect rect;
 };
 
-
 struct DeathCallbackComponent
 {
     std::function<void(EntityId)> on_death;
@@ -168,7 +167,6 @@ struct NavigationComponent
     bool target_reached = false;
 };
 
-
 struct LifetimeComponent
 {
     inline static constexpr std::size_t COUNT = MAX_ENTITY_COUNT / 2;
@@ -189,4 +187,28 @@ struct ComponentInsertedEvent
 {
     CompT data;
     EntityId id;
+};
+
+struct TentacleLink
+{
+    float distance = 0.01025;
+    float max_angle = 2.f * M_PIf;
+    float collision_radius = 0.01f;
+
+    Vec2 pos;
+    Vec2 vel;
+};
+
+struct TentaclesComponent
+{
+    inline static constexpr std::size_t COUNT = 1000;
+
+    float freq = 2.5f;
+    float damp = 1.f;
+    float r_factor = 0.5f;
+
+    float wiggle_amplitude = 0.01;
+    float wiggle_freq = 4.f;
+
+    std::vector<TentacleLink> tentacles;
 };

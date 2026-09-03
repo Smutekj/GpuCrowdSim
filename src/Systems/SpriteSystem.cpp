@@ -8,6 +8,7 @@
 
 #include "Entity.h"
 #include "Assets.h"
+#include "MapCollisions.h"
 
 #ifndef DEBUG
 #define DEBUG 1
@@ -415,7 +416,7 @@ bool GPUParticlesManager::erase(EntityId owner_id)
     GPUDataId gpu_id = m_entity_gpu_data_ids.at(owner_id);
     m_free_gpu_data_ids.push_back(gpu_id);
     m_entity_gpu_data_ids.erase(owner_id);
-    m_emitters.erase(owner_id) ;
+    m_emitters.erase(owner_id);
     return true;
 }
 
@@ -441,4 +442,78 @@ GPUParticleUpdateData *GPUParticlesManager::getGPUParticlesDataP(EntityId owner_
 
     assert(m_entity_gpu_data_ids.contains(owner_id));
     return &m_gpu_data.at(m_entity_gpu_data_ids.at(owner_id));
+}
+
+TentaclesSystem::TentaclesSystem(LayersHolder &layers, Assets &assets)
+    : m_layers(layers),
+      m_assets(assets)
+{
+}
+
+void TentaclesSystem::update(float dt, EntityArray &entities)
+{
+    m_time += dt;
+    for (std::size_t i = 0; i < m_components.size(); ++i)
+    {
+        auto &[comp, entity_id] = m_components[i];
+        animateTentacle(entities.at(entity_id), comp, dt, m_time);
+    }
+}
+
+void TentaclesSystem::postUpdate(float dt, EntityArray &entities)
+{
+    for (std::size_t i = 0; i < m_components.size(); ++i)
+    {
+        auto &[comp, entity_id] = m_components[i];
+        drawTentacle(comp, entities.at(entity_id), m_layers.getCanvas("Unit"));
+    }
+}
+
+//!  dy = dt * v0
+//!  dv = dt * (y_target + k3 * v_target - y1 - k1 * v0) / k2
+void TentaclesSystem::animateTentacle(const Entity &parent, TentaclesComponent &comp, float dt, float t)
+{
+    constexpr float pi = std::numbers::pi_v<float>;
+    float k1 = comp.damp / (pi * comp.freq);
+    float k2 = 1.f / ((2.f * pi * comp.freq) * (2.f * pi * comp.freq));
+    float k3 = comp.r_factor * comp.damp / (2.f * pi * comp.freq);
+
+    std::vector<TentacleLink> &links = comp.tentacles;
+
+    Vec2 right = {parent.orient.y, -parent.orient.x};
+    Vec2 target_foot_pos = parent.pos + comp.wiggle_amplitude * right * sin(2.f * pi * comp.wiggle_freq * t);
+    Vec2 target_foot_vel = parent.vel;
+    links[0].pos += dt * links[0].vel;
+    links[0].vel += dt / k2 * (target_foot_pos + k3 * target_foot_vel - links[0].pos - k1 * links[0].vel);
+
+    for (std::size_t i = 1; i < links.size(); ++i)
+    {
+        Vec2 prev_link_pos = links[i - 1].pos;
+        Vec2 prev_link_vel = links[i - 1].vel;
+
+        Vec2 dr = (links[i].pos - prev_link_pos);
+        Vec2 target_pos = prev_link_pos + dr * (links[i].distance) / (utils::norm(dr) + 0.0000001f);
+        links[i].pos += dt * links[i].vel;
+        links[i].vel += dt / k2 * (target_pos + +k3 * prev_link_vel - links[i].pos - k1 * links[i].vel);
+
+        collideWithMap(g_map, links[i].pos, links[i].vel, {links[i].collision_radius});
+    }
+}
+
+void TentaclesSystem::drawTentacle(const TentaclesComponent &comp, const Entity &entity, Renderer &canvas)
+{
+    const std::vector<TentacleLink> &links = comp.tentacles;
+    for (std::size_t i = 0; i < links.size(); ++i)
+    {
+        BlurredRect r;
+        r.pos = links[i].pos;
+        r.scale = {TILE_DIM / 12.f, TILE_DIM / 12.f};
+        r.angle = utils::dir2angle(entity.orient);
+        r.corner_radius = 0.3;
+        r.fill_color = {0.4, 0.0, 0.8, ((float)i) / links.size()};
+        r.outline_color = {1., 0., 0.7, 1.};
+        r.outline_width = TILE_DIM / 10.f;
+        r.depth = -i;
+        canvas.drawBatched(r, {}, nullptr);
+    }
 }

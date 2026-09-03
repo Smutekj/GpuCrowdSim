@@ -124,6 +124,7 @@ private:
         CompsHolder<NavigationComponent>,
         CompsHolder<IntegrationComponent>,
         CompsHolder<BoidComponent>,
+        CompsHolder<TentaclesComponent>,
         CompsHolder<PhysicsComponent>>
         m_components;
 

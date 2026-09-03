@@ -116,8 +116,8 @@ public:
     Assets &m_assets;
     LayersHolder m_layers;
 
-    ScreenSprite m_background;
-    std::shared_ptr<Texture> m_background_tex;
+    bool m_draw_background = true;
+    float m_background_size_factor = 500.f;
     utils::Vector2f m_background_rect_pos;
     utils::Vector2f m_background_rect_size;
 
@@ -175,6 +175,7 @@ public:
         NavigationSystem,
         BoidSystem,
         IntegrationSystem,
+        TentaclesSystem,
         TimedEventSystem>
         m_systems;
 
@@ -1176,19 +1177,4 @@ public:
 
     GPUParticlesManager m_particles_manager;
     GPUParticlesManager m_shiny_particles_manager;
-
-    struct LinkCoords
-    {
-        float distance = TILE_DIM * 0.1f;
-
-        Vec2 pos;
-        Vec2 vel;
-    };
-
-    float m_tentacle_freq = 2.f;
-    float m_tentacle_damp = 0.5f;
-    float m_tentacle_r_factor  = 0.f;
-    std::vector<LinkCoords> m_tentacle;
-    void animateTentacle(const Entity &parent, std::vector<LinkCoords> &links, Vec2 target_foot_pos, Vec2 target_foot_vel, float dt);
-    void drawTentacle(const std::vector<LinkCoords> &links, Renderer &canvas);
 };

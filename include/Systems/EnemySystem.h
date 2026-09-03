@@ -451,9 +451,9 @@ enum class RayType : uint8_t
 };
 struct RayTemplate
 {
-    std::function<void(EntityId, RayAttack&, CombatComponent &)> on_hit = [](auto, auto &, auto &) {};
-    std::function<void(EntityId, RayAttack&, CombatComponent &)> on_tick = [](auto, auto &, auto &) {};
-    std::function<void(EntityId, TileCoord, TileType, RayAttack&)> on_wall_hit = [](auto, auto, auto, RayAttack&) {};
+    std::function<void(EntityId, RayAttack &, CombatComponent &)> on_hit = [](auto, auto &, auto &) {};
+    std::function<void(EntityId, RayAttack &, CombatComponent &)> on_tick = [](auto, auto &, auto &) {};
+    std::function<void(EntityId, TileCoord, TileType, RayAttack &)> on_wall_hit = [](auto, auto, auto, RayAttack &) {};
 
     Vec2 start_scale;
     float tick_time = 1.f;
@@ -520,6 +520,57 @@ static inline constexpr int MAX_PARTIES_COUNT = 2;
 
 class EnemySystem
 {
+public:
+    struct Item
+    {
+        AgentComponent datum;
+        EntityId id;
+    };
+    
+    //! buildings
+    using BuildingId = uint16_t;
+    static inline constexpr BuildingId NULL_BUILDING_ID = std::numeric_limits<BuildingId>::max();
+
+    struct NavData
+    {
+        Vec2 next;
+        Vec2 next_next;
+        Vec2 target;
+        bool needs_next = true;
+    };
+    enum class GoalType
+    {
+        ReachSpot,
+        DestroyBuilding,
+        KillEntity,
+        None,
+    };
+    struct EnemyGoal
+    {
+        float time_since_start = 0.f;
+    };
+
+    struct ThreatTableEntry
+    {
+        float threat_value = 0.f;
+        EntityId target = NULL_ENTITY;
+    };
+    struct TargetingData
+    {
+        float last_update_time = 0.f;
+        std::array<ThreatTableEntry, 5> m_entries;
+        uint8_t entry_count = 0;
+
+        //! pointers in the targeted-by list
+        EntityId prev = NULL_ENTITY;
+        EntityId next = NULL_ENTITY;
+    };
+
+    struct CombatGridEntry
+    {
+        size_t count = 0;
+        std::array<CombatCellListId, MAX_PARTIES_COUNT> list_heads;
+    };
 
 public:
     EnemySystem(GameWorld &world, collisions::CollisionSystem &collisions);
@@ -548,6 +599,19 @@ public:
     void updateAgents(float dt, EntityArray &entities);
     void preventAgentsOverlap(float dt, EntityArray &entities);
 
+    void setTarget(EntityId id, EntityId target);
+    void checkTargetedByListConsistency() const;
+    void eraseFromTargetedByList(EntityId id);
+
+    void updateProjectiles(float dt, EntityArray &entities);
+    void insertProjecitle(EntityId id, Projectile proj);
+    void eraseProjecitle(EntityId id);
+    void insertRay(EntityId id, RayAttack ray);
+
+    template <class Callable>
+    void forEachCombatNeighbour(Vec2 pos, uint8_t team_id, Callable &&callable);
+
+public:
     GameWorld &m_world;
     collisions::CollisionSystem &m_collisions;
 
@@ -581,11 +645,6 @@ public:
     std::array<AgentTemplate, (int)EnemyType::Count> m_enemy_templates;
     std::array<CombatAI, (int)EnemyType::Count> m_combat_templates;
 
-    struct Item
-    {
-        AgentComponent datum;
-        EntityId id;
-    };
     std::array<Item, AgentComponent::COUNT> m_components_array;
     std::array<uint32_t, MAX_ENTITY_COUNT> m_entity_component_id;
     std::size_t m_component_count = 0;
@@ -603,17 +662,10 @@ public:
 
     float m_slow_factor = 6.f;
 
-    struct NavData
-    {
-        Vec2 next;
-        Vec2 next_next;
-        Vec2 target;
-        bool needs_next = true;
-    };
     std::array<NavData, MAX_ENTITY_COUNT> m_entity_nav_data;
 
     //! remember which grids were touched so that we can reset them (this can probably be done more efficiently)
-    std::vector<uint32_t> m_enemy_grid_ids; 
+    std::vector<uint32_t> m_enemy_grid_ids;
     std::vector<uint32_t> m_combat_grid_ids;
 
     PostOffice *m_messenger = nullptr;
@@ -621,68 +673,19 @@ public:
     bool m_show_navpoints = false;
     bool m_show_attack_targets = false;
 
-    //! buildings
-    using BuildingId = uint16_t;
-    static inline constexpr BuildingId NULL_BUILDING_ID = std::numeric_limits<BuildingId>::max();
     Components<BuildingComponent, 1000> m_buildings;
-
-    enum class GoalType
-    {
-        ReachSpot,
-        DestroyBuilding,
-        KillEntity,
-        None,
-    };
-    struct EnemyGoal
-    {
-        float time_since_start = 0.f;
-    };
-
-    struct ThreatTableEntry
-    {
-        float threat_value = 0.f;
-        EntityId target = NULL_ENTITY;
-    };
-    struct TargetingData
-    {
-        float last_update_time = 0.f;
-        std::array<ThreatTableEntry, 5> m_entries;
-        uint8_t entry_count = 0;
-
-        //! pointers in the targeted-by list
-        EntityId prev = NULL_ENTITY;
-        EntityId next = NULL_ENTITY;
-    };
 
     Components<CombatComponent, 4000> m_combat_components;
     Components<ActionComponent, 4000> m_action_components;
     std::array<TargetingData, 4000> m_target_data;
-
-    void setTarget(EntityId id, EntityId target);
-    void checkTargetedByListConsistency()const;
-    void eraseFromTargetedByList(EntityId id);
 
     std::array<ProjectileTemplate, (int)ProjectileType::Count> m_projectile_templates;
     Components<Projectile, 4000> m_projectiles;
     std::array<RayTemplate, (int)RayType::Count> m_ray_templates;
     Components<RayAttack, 300> m_rays;
 
-    void updateProjectiles(float dt, EntityArray &entities);
-    void insertProjecitle(EntityId id, Projectile proj);
-    void eraseProjecitle(EntityId id);
-    void insertRay(EntityId id, RayAttack ray);
-
     PostBox<CombatEvent> m_combat_event_listener;
     std::deque<CombatEvent> m_combat_events;
 
-    struct CombatGridEntry
-    {
-        size_t count = 0;
-        std::array<CombatCellListId, MAX_PARTIES_COUNT> list_heads;
-    };
     std::array<CombatGridEntry, COMBAT_GRID_SIZE * COMBAT_GRID_SIZE + 2> m_combat_grid;
-    template <class Callable>
-    void forEachCombatNeighbour(Vec2 pos, uint8_t team_id, Callable &&callable);
-    
-    
 };

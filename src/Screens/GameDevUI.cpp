@@ -86,13 +86,39 @@ namespace devui
         ImGui::InputFloat("Modulation", &p_bloom->color_modulation);
     }
 
+    static void drawGraphicsUI(Game &m_game)
+    {
+        ImGui::Text("Graphics");
+        ImGui::Checkbox("Draw Background", &m_game.m_draw_background);
+        ImGui::InputFloat("Background Size Factor", &m_game.m_background_size_factor);
+    }
     static void drawPlayerUI(Game &m_game)
     {
         ImGui::Text("Player Motion");
 
-        ImGui::InputFloat("Tentacle Freq", (float *)&m_game.m_tentacle_freq);
-        ImGui::InputFloat("Tentacle Damp", (float *)&m_game.m_tentacle_damp);
-        ImGui::InputFloat("Tentacle R factor", (float *)&m_game.m_tentacle_r_factor);
+        bool tentacles_changed = false;
+        static float tentacles_freq = 2.5f;
+        static float tentacles_damp = 1.3f;
+        static float tentacles_r_factor = 0.8f;
+        static float tentacles_wiggle_freq = 1.f;
+        static float tentacles_wiggle_amp = TILE_DIM;
+        tentacles_changed |= ImGui::InputFloat("Tentacle Freq", &tentacles_freq);
+        tentacles_changed |= ImGui::InputFloat("Tentacle Damp", &tentacles_damp);
+        tentacles_changed |= ImGui::InputFloat("Tentacle R factor", &tentacles_r_factor);
+        tentacles_changed |= ImGui::InputFloat("Tentacle Wiggle Freq", &tentacles_wiggle_freq);
+        tentacles_changed |= ImGui::InputFloat("Tentacle Wiggle Amp", &tentacles_wiggle_amp);
+        if (tentacles_changed)
+        {
+            auto comps = m_game.m_world.getComponents<TentaclesComponent>().getSpan();
+            for (auto &[comp, id] : comps)
+            {
+                comp.wiggle_amplitude = tentacles_wiggle_amp;
+                comp.wiggle_freq = tentacles_wiggle_freq;
+                comp.damp = tentacles_damp;
+                comp.freq = tentacles_freq;
+                comp.r_factor = tentacles_r_factor;
+            }
+        }
 
         ImGui::InputFloat("Turn Speed", (float *)&m_game.turn_speed_factor);
         ImGui::InputFloat("Turn Reactivity", (float *)&m_game.turn_responsivity_factor);
@@ -191,7 +217,8 @@ namespace devui
                 .draw = drawCombatUI,
             },
             UIWindowState{
-                .name = "Physics",
+                .name = "Background",
+                .draw = drawGraphicsUI,
             },
             UIWindowState{
                 .name = "Player",

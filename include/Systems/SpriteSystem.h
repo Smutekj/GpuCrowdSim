@@ -11,7 +11,6 @@
 class LayersHolder;
 class Assets;
 
-
 class SpriteSystem : public SystemI<SpriteSystem, SpriteComponent>
 {
 public:
@@ -144,21 +143,21 @@ public:
     void update(float dt, EntityArray &entities);
     void draw(Renderer &canvas, View view, Assets &assets);
 
-    GPUParticleEmitter* getEmitterP(EntityId owner_id);
-    GPUParticleEmitter& getEmitter(EntityId owner_id);
-    
-    GPUParticleUpdateData* getGPUParticlesDataP(EntityId owner_id);
+    GPUParticleEmitter *getEmitterP(EntityId owner_id);
+    GPUParticleEmitter &getEmitter(EntityId owner_id);
+
+    GPUParticleUpdateData *getGPUParticlesDataP(EntityId owner_id);
     void setParticlesData(EntityId owner_id, GPUParticleUpdateData new_particles_data);
 
 private:
     uint32_t m_emitted_particles_count = 0;
     alignas(8) std::array<GPUParticle, PARTICLES_EMITTED_PER_FRAME_MAX_COUNT> m_new_particles_buffer;
 
-    Components<GPUParticleEmitter, 1000> m_emitters;                //! emitters are owned by the CPU
-    
+    Components<GPUParticleEmitter, 1000> m_emitters; //! emitters are owned by the CPU
+
     GPUDataId m_max_gpu_data_count = 0;
     std::unordered_map<EntityId, GPUDataId> m_entity_gpu_data_ids;
-    std::vector<GPUDataId>  m_free_gpu_data_ids;
+    std::vector<GPUDataId> m_free_gpu_data_ids;
     alignas(16) std::array<GPUParticleUpdateData, 1000> m_gpu_data; //!< this data is sent to GPU, it is owned by the entity contains data to update and draw particles
 
     //! shaders
@@ -176,6 +175,27 @@ private:
 
     GLuint m_particles_vao;
     GLuint m_particles_vbo;
-    
+
     TextureArray m_textures = {};
+};
+
+class TentaclesSystem : public SystemI<TentaclesSystem, TentaclesComponent>
+{
+
+public:
+    TentaclesSystem(LayersHolder &layers, Assets &assets);
+
+    void preUpdate(float dt, EntityArray &entities) {}
+    void update(float dt, EntityArray &entities);
+    void postUpdate(float dt, EntityArray &entities);
+
+    //!  dy = dt * v0
+    //!  dv = dt * (y_target + k3 * v_target - y1 - k1 * v0) / k2
+    void animateTentacle(const Entity &parent, TentaclesComponent &comp, float dt, float t);
+    void drawTentacle(const TentaclesComponent &tentacle, const Entity &entity, Renderer &canvas);
+
+private:
+    double m_time = 0.;
+    LayersHolder &m_layers;
+    Assets &m_assets;
 };
