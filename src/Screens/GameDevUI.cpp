@@ -22,11 +22,13 @@ namespace devui
         ImGui::Checkbox("Lights", &m_game.m_render_lights);
         ImGui::InputFloat4("Player Light Color", (float *)&m_game.m_lights.at(0).color);
         ImGui::InputFloat4("Mouse Light Color", (float *)&m_game.m_lights.at(1).color);
-        ImGui::InputFloat("Absorptivity", (float *)&m_game.absorptivity);
-        ImGui::InputFloat("Light Hardness", (float *)&m_game.light_hardness);
-        ImGui::InputFloat3("Ambient Light", (float *)&m_game.ambient_light);
-        ImGui::InputFloat("Cutoff", (float *)&m_game.light_cutoff);
-        ImGui::InputFloat("Player Light Radius", (float *)&m_game.player_light_radius);
+        ImGui::InputFloat("Absorptivity", &render::s_light_properties.absorptivity);
+        ImGui::InputFloat("Diffusivity", &render::s_light_properties.diffusivity);
+        ImGui::InputInt("Iterations", &render::s_light_properties.simulation_iterations);
+        ImGui::InputFloat("Light Hardness", &render::s_light_properties.hardness);
+        ImGui::InputFloat("Cutoff", &render::s_light_properties.cutoff);
+        ImGui::InputFloat("Player Light Radius", &m_game.m_player_light_radius);
+        ImGui::InputFloat4("Ambient Light", (float *)&render::s_light_properties.ambient_light);
 
         if (ImGui::Button("Clear Light"))
         {
@@ -127,11 +129,11 @@ namespace devui
         static float mining_anim_speed = 10.f;
         if (ImGui::InputFloat("Mining Anim Amplitude", &mining_anim_amplitude))
         {
-            render::s_chunk_shader->setUniform("u_mining_displacement_amplitude", mining_anim_amplitude);
+            render::getShader(render::MapShaderId::Tiles).setUniform("u_mining_displacement_amplitude", mining_anim_amplitude);
         }
         if (ImGui::InputFloat("Mining Anim Speed", &mining_anim_speed))
         {
-            render::s_chunk_shader->setUniform("u_mining_displacement_speed", mining_anim_speed);
+            render::getShader(render::MapShaderId::Tiles).setUniform("u_mining_displacement_speed", mining_anim_speed);
         }
     }
 
@@ -140,7 +142,9 @@ namespace devui
         ImGui::Text("Combat");
         bool value_changed = false;
         ImGui::Checkbox("Show Nav Points", &m_game.m_enemy_system.m_show_navpoints);
+        ImGui::Checkbox("Show Health Bars", &m_game.m_enemy_system.m_show_health_bars);
         ImGui::Checkbox("Show Attack Targets", &m_game.m_enemy_system.m_show_attack_targets);
+
         value_changed |= ImGui::InputFloat("Repulsion Radius", &m_game.m_boid_repulsion_radius);
         value_changed |= ImGui::InputFloat("Align Radius", &m_game.m_boid_align_radius);
         value_changed |= ImGui::InputFloat("Repulsion Strength", &m_game.m_boid_repulsion_strength);

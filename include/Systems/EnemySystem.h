@@ -11,6 +11,7 @@
 #include "GameEvents.h"
 
 class Renderer;
+class LayersHolder;
 class Assets;
 class GameWorld;
 class Game;
@@ -406,7 +407,7 @@ struct TowerComponent
 enum class ProjectileType : uint8_t
 {
     BluePlasmaBall = 0,
-    RedPlasmaBall = 0,
+    RedPlasmaBall,
     Rocket,
     FireBall,
     Count
@@ -587,7 +588,7 @@ public:
     void postUpdate(float dt, EntityArray &entities);
     void update(float dt, EntityArray &entities);
 
-    void draw(Renderer &canvas, Assets &assets);
+    void draw(LayersHolder& layers, Assets &assets);
 
     bool contains(EntityId id) const;
     AgentComponent &get(EntityId id);
@@ -677,6 +678,7 @@ public:
     PostOffice *m_messenger = nullptr;
 
     bool m_show_navpoints = false;
+    bool m_show_health_bars = false;
     bool m_show_attack_targets = false;
 
     Components<BuildingComponent, 1000> m_buildings;

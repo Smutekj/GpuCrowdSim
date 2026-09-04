@@ -1,14 +1,15 @@
 #pragma once
 
 #include <array>
+#include <vector>
 
 #include "Utils/Vector2.h"
 #include "Rect.h"
 #include "Settings.h"
 
 #define CONFIG_TILE_DIM 0.0625f
-#define CONFIG_CHUNK_SIZE 64 
-#define CONFIG_CHUNKS_IN_MAP_COUNT 8 
+#define CONFIG_CHUNK_SIZE 64
+#define CONFIG_CHUNKS_IN_MAP_COUNT 16
 #define CONFIG_WORLD_CHUNK_COUNT 100
 
 inline constexpr float TILE_DIM = CONFIG_TILE_DIM;
@@ -106,14 +107,29 @@ struct Map
     std::array<ChunkInfo, CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT> chunks_info;
     ChunkCoord lower_left_coord;
 
+    std::vector<ChunkId> changed_chunk_ids; //! holds ids of chunks that have changes
+
     Tile &tileAt(TileCoord coord)
     {
-        int chunk_id = chunkIdAt(coord);
+        ChunkId chunk_id = chunkIdAt(coord);
         MapChunk &chunk = chunks.at(chunk_id);
         ChunkInfo info = chunks_info[chunk_id];
         int x = coord.x - info.coords.x * CHUNK_SIZE;
         int y = coord.y - info.coords.y * CHUNK_SIZE;
         return chunk.tiles.at(x + y * CHUNK_SIZE);
+    }
+
+    void setTileAt(TileCoord coord, TileType type)
+    {
+        ChunkId chunk_id = chunkIdAt(coord);
+
+        MapChunk &chunk = chunks.at(chunk_id);
+        ChunkInfo info = chunks_info[chunk_id];
+        int x = coord.x - info.coords.x * CHUNK_SIZE;
+        int y = coord.y - info.coords.y * CHUNK_SIZE;
+        chunk.tiles.at(x + y * CHUNK_SIZE).type = type;
+
+        changed_chunk_ids.push_back(chunk_id);
     }
 
     ChunkId chunkIdAt(TileCoord coord)
@@ -174,7 +190,7 @@ inline ChunkCoord chunkFromTile(TileCoord coord)
         coord.y / CHUNK_SIZE};
 }
 
-inline Tile& getTileAt(utils::Vector2f pos)
+inline Tile &getTileAt(utils::Vector2f pos)
 {
 
     ChunkId id = g_map.chunkIdAt(tileCoordAt(pos));
@@ -189,7 +205,7 @@ inline Tile& getTileAt(utils::Vector2f pos)
     return g_map.chunks.at(id).tiles.at(tile_ind);
 }
 
-inline Tile& getTileAt(TileCoord coord)
+inline Tile &getTileAt(TileCoord coord)
 {
     return g_map.tileAt(coord);
 }
@@ -235,16 +251,16 @@ enum class SnapMode
 inline utils::Vector2f snapToGrid(utils::Vector2f pos, SnapMode mode_x, SnapMode mode_y)
 {
     return {
-        (std::floor(pos.x / TILE_DIM) + 0.5*(mode_x == SnapMode::Center)) * TILE_DIM,         
-        (std::floor(pos.y / TILE_DIM) + 0.5*(mode_y == SnapMode::Center)) * TILE_DIM,
+        (std::floor(pos.x / TILE_DIM) + 0.5 * (mode_x == SnapMode::Center)) * TILE_DIM,
+        (std::floor(pos.y / TILE_DIM) + 0.5 * (mode_y == SnapMode::Center)) * TILE_DIM,
     };
 }
 
 inline utils::Vector2f cornerPos(TileCoord coord)
 {
-    return utils::Vector2f{coord}*TILE_DIM - WORLD_CENTER;
+    return utils::Vector2f{coord} * TILE_DIM - WORLD_CENTER;
 }
 inline utils::Vector2f centerPos(TileCoord coord)
 {
-    return utils::Vector2f{coord}*TILE_DIM + utils::Vector2f{TILE_DIM/2.f} - WORLD_CENTER;
+    return utils::Vector2f{coord} * TILE_DIM + utils::Vector2f{TILE_DIM / 2.f} - WORLD_CENTER;
 }

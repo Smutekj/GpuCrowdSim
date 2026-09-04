@@ -1,6 +1,7 @@
 #include "EnemySystem.h"
 
 #include "Renderer.h"
+#include "DrawLayer.h"
 #include "Assets.h"
 
 #include "PathFinder.h"
@@ -494,6 +495,7 @@ void EnemySystem::insert(EntityId id, AgentComponent comp, CombatComponent comb_
     comb_comp.vision_range = comp.vision_range;
     comb_comp.attack_range = comp.attack_range;
     comb_comp.health = enemy_def.health;
+    comb_comp.max_health = enemy_def.health;
     m_combat_components.insert(comb_comp, id);
 }
 
@@ -542,8 +544,9 @@ void EnemySystem::erase(EntityId id)
 #endif
 }
 
-void EnemySystem::draw(Renderer &canvas, Assets &assets)
+void EnemySystem::draw(LayersHolder& layers,  Assets &assets)
 {
+    Renderer& canvas = layers.getCanvas("Unit");
     std::span<Item> m_components = {begin(m_components_array), begin(m_components_array) + m_component_count};
     for (std::size_t comp_id = 0; comp_id < m_component_count; ++comp_id)
     {
@@ -673,6 +676,36 @@ void EnemySystem::draw(Renderer &canvas, Assets &assets)
                 Vec2 attack_target_pos = m_world.get(combat_comp.attack_target).pos;
                 canvas.drawLineBatched(combat_comp.pos, attack_target_pos, TILE_DIM / 20.f, {1, 0.2, 0, 0.3});
             }
+        }
+    }
+    if (m_show_health_bars)
+    {
+        std::span combat_components = m_combat_components.getSpan();
+        for (std::size_t comp_id = 0; comp_id < combat_components.size(); ++comp_id)
+        {
+            auto &[combat_comp, entity_id] = combat_components[comp_id];
+
+            BlurredRect health_bar;
+            health_bar.pos = combat_comp.pos + Vec2{0.f, combat_comp.radius};
+            health_bar.scale = {combat_comp.radius * 1.5, combat_comp.radius * 1.5f / 8.f};
+            health_bar.fill_color = {1, 0, 0, 0.8};
+            health_bar.outline_color = {1.0, 0.5, 0.1, 1};
+            health_bar.corner_radius = 0.2;
+            health_bar.outline_width = health_bar.scale.x * 0.05;
+            health_bar.depth = 0;
+            float hp = combat_comp.health;
+            float max_hp = combat_comp.max_health;
+            layers.getCanvas("UnitTop").drawBatched(health_bar, {}, nullptr);
+            health_bar.fill_color = {0, 1, 0, 1.0};
+            health_bar.outline_color = {0.0, 0.0, 0.0, 0};
+            health_bar.depth = 1;
+            float scale = health_bar.scale.x * 0.95f;
+            float diff = health_bar.scale.x * 0.05f;
+            health_bar.scale.x = scale * (hp / max_hp);
+            health_bar.scale.y = health_bar.scale.y - diff / 2.f;
+            float left_pos = health_bar.pos.x - scale;
+            health_bar.pos.x = left_pos + health_bar.scale.x;
+            layers.getCanvas("UnitTop").drawBatched(health_bar, {}, nullptr);
         }
     }
 

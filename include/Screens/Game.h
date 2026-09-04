@@ -98,6 +98,7 @@ public:
     EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
     EntityId createStorage(TileCoord tile_coord, int rows, int cols);
     EntityId createExplosionEffect(Vec2 pos, float radius, float part_size, float duration, std::size_t max_count);
+    EntityId createTower(Vec2 pos, BuildingType type);
 
     // void createEnemyWave(Vec2 pos);
 
@@ -193,12 +194,7 @@ public:
     bool m_player_holds_left = false;
 
     std::vector<render::LightSource> m_lights;
-
-    float absorptivity = 200000.f;
-    float player_light_radius = TILE_DIM * 1.5f;
-    float light_cutoff = 0.2f;
-    float light_hardness = 0.10f;
-    Color ambient_light = Color{0.1, 0.1, 0.1, 1.};
+    float m_player_light_radius = TILE_DIM;
 
     float turn_responsivity_factor = 1.5f;
     float turn_speed_factor = 8.5f;

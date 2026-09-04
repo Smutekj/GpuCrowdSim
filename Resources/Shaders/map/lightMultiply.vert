@@ -8,6 +8,7 @@ layout(location = 1) in vec2 a_tex_pos;
 out vec2 v_tex_coord;
 out vec2 v_uv;
 
+//! position of camera w.r.t. light-buffer coordinates
 uniform vec2 u_camera_ll;
 uniform vec2 u_camera_size;
 

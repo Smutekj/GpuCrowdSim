@@ -11,9 +11,20 @@
 class Renderer;
 class Assets;
 class Shader;
+class ShaderProgram;
 
 namespace render
 {
+   DESCRIBED_ENUM(
+       MapShaderId,
+       int,
+       Tiles,
+       TilesShiny,
+       LightEnvironment,
+       LightSimulation,
+       LightAdd,
+       Count);
+
    struct LightSource
    {
       utils::Vector2f pos;
@@ -21,8 +32,20 @@ namespace render
       Color color;
    };
 
+   struct LightProperties
+   {
+      LightProperties();
+
+      float absorptivity;
+      float diffusivity;
+      Color ambient_light;
+      float cutoff;
+      float hardness;
+      int simulation_iterations;
+   };
+
    void init(Assets &assets, int width, int height);
-   void initParticles(Assets &assets);
+   void updateTileMapOnGpu();
    void deinit();
 
    void clearLight(Color color);
@@ -30,15 +53,15 @@ namespace render
                   Renderer &canvas,
                   Renderer &shiny_canvas,
                   Assets &assets);
-   void renderLights(Rectf bounds,
+   void renderLights(Vec2 player_pos,
                      Renderer &canvas,
                      Assets &assets,
                      const std::vector<LightSource> &lights);
 
-   extern std::unique_ptr<Shader> s_light_add_shader;
-   extern std::unique_ptr<Shader> s_light_simulation_shader;
-   extern std::unique_ptr<Shader> s_chunk_shader;
-   
+   ShaderProgram &getShader(MapShaderId id);
+
+   extern LightProperties s_light_properties;
+
    extern GLuint s_map_ssbo;
 
-} // namespace render
+}; // namespace render

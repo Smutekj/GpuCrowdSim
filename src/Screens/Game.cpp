@@ -85,21 +85,20 @@ Game::Game(Renderer &window,
       m_particles_manager(m_assets),
       m_shiny_particles_manager(m_assets)
 {
-
     // SoundSystem::setMasterVolume(0.f);
     LOGD("WINDOW SIZE %d : %d", window.getTargetSize().x, window.getTargetSize().y);
     auto seed = time(NULL);
     LOGI("Seed: %ld", seed);
     srand(seed);
     utils::seed(seed);
+    
+    loadChunksAroundPlayer(m_player.pos, utils::Vector2f{50, 50});
 
     initializeLayers();
     registerSystems();
 
     initializeGameListeners();
     restartGame();
-
-    loadChunksAroundPlayer(m_player.pos, utils::Vector2f{50, 50});
 
     auto basic_updater = [this](Particle &part, float dt)
     {
@@ -133,7 +132,7 @@ Game::Game(Renderer &window,
     m_lights = {
         render::LightSource{
             .pos = m_player.pos,
-            .radius = player_light_radius,
+            .radius = m_player_light_radius,
             .color = Color{30000, 30000, 30000, 1}},
         render::LightSource{
             .pos = m_window.getMouseInWorld(),
@@ -325,6 +324,7 @@ void Game::initializeLayers()
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, s_particle_in_ssbo);
     glBufferData(GL_SHADER_STORAGE_BUFFER, MAX_PARTICLE_COUNT * sizeof(WaterParticle), nullptr, GL_DYNAMIC_DRAW);
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+
 }
 
 void Game::initializeGameListeners()
@@ -542,25 +542,7 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_b)
         {
-            EntityId new_id = m_world.insertEntity();
-            BuildingComponent b_comp;
-            b_comp.pos = tileCoordAt(mouse_pos);
-            b_comp.size = {1, 1};
-            CombatComponent a_comp;
-            a_comp.type = (uint8_t)EnemyType::Tower;
-            a_comp.vision_range = TILE_DIM * 8.f;
-            a_comp.attack_range = TILE_DIM * 8.f;
-            a_comp.team_id = 0;
-            m_enemy_system.insertBuilding(new_id, b_comp, a_comp);
-            EntityId gun_id = m_world.insertEntity(new_id);
-            ParentOffsetComponent offset_comp;
-            offset_comp.turns_with_parent = true;
-            SpriteComponent s_comp;
-            s_comp.p_canvas = m_layers.getCanvasP("UnitTop");
-            s_comp.sprite = m_assets.atlases.getSpriteDrawable(spriteId("LaserGun"));
-            s_comp.textures = m_assets.atlases.getTextures("LaserGun");
-            m_world.get(gun_id).scale = {b_comp.size.x * TILE_DIM / 2.f, b_comp.size.y * TILE_DIM * s_comp.sprite.getAspect() / 2.f};
-            m_world.insertComponent(gun_id, s_comp, offset_comp);
+            createTower(mouse_pos, BuildingType::GunTower);
         }
         // if (key_sym == SDLK_b)
         // {
@@ -1061,7 +1043,7 @@ void Game::update(float dt)
         if (m_time - m_mine_start_time > mining_time &&
             m_mined_tile != TileType::None)
         {
-            g_map.tileAt(m_mined_tile_coord).type = TileType::None;
+            g_map.setTileAt(m_mined_tile_coord, TileType::None);
             m_mining_particles.m_active = false;
         }
     }
@@ -1124,8 +1106,8 @@ void Game::draw(Renderer &window)
     }
     m_window.m_view = m_camera.getView();
 
-    render::s_chunk_shader->setUniform("u_mined_tile_coord", utils::Vector2i{m_mined_tile_coord});
-    render::s_chunk_shader->setUniform("u_mining_time", (float)(m_time - m_mine_start_time));
+    render::getShader(render::MapShaderId::Tiles).setUniform("u_mined_tile_coord", utils::Vector2i{m_mined_tile_coord});
+    render::getShader(render::MapShaderId::Tiles).setUniform("u_mining_time", (float)(m_time - m_mine_start_time));
     render::renderMap(Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
                             m_camera.getPostition().y - m_camera.getView().getScale().y,
                             m_camera.getView().getSize().x,
@@ -1242,7 +1224,7 @@ void Game::draw(Renderer &window)
 
     // std::get<NavigationSystem>(m_systems).draw(m_layers.getCanvas("UnitTop"), m_world.getEntities());
     // m_particles_manager.draw(m_layers.getCanvas("Bloom"), m_camera.getView(), m_assets);
-    m_enemy_system.draw(m_layers.getCanvas("UnitTop"), m_assets);
+    m_enemy_system.draw(m_layers, m_assets);
     // drawPathfinder(m_player.pos, m_layers.getCanvas("UnitTop"), m_assets);
 
     // m_shiny_particles_manager.draw(m_layers.getCanvas("Bloom"), m_camera.getView(), m_assets);
@@ -1304,22 +1286,15 @@ void Game::draw(Renderer &window)
     if (m_render_lights)
     {
         m_lights[0].pos = m_player.pos;
-        m_lights[0].radius = player_light_radius;
+        m_lights[0].radius = m_player_light_radius;
         m_lights[1].pos = mouse_pos;
 
-        render::s_light_add_shader->setUniform("u_light_hardness", light_hardness);
-        render::s_light_add_shader->setUniform("u_ambient_light", ambient_light);
-        render::s_light_simulation_shader->setUniform("u_absorptivity", absorptivity);
-        render::s_light_simulation_shader->setUniform("u_cutoff", light_cutoff);
-
-        render::renderLights(Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
-                                   m_camera.getPostition().y - m_camera.getView().getScale().y,
-                                   m_camera.getView().getSize().x,
-                                   m_camera.getView().getSize().y},
+        render::renderLights(m_player.pos,
                              m_window,
                              m_assets,
                              m_lights);
     }
+    g_map.changed_chunk_ids.clear();
 
     devui::draw(m_window.getTargetSize(), *this);
 
@@ -2003,7 +1978,7 @@ void Game::drawParticles()
 
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, s_particle_in_ssbo);
     m_water_particles.fill(WaterParticle{});
-    // glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, m_particles_count * sizeof(WaterParticle), m_water_particles.data());
+    glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, m_particles_count * sizeof(WaterParticle), m_water_particles.data());
 
     std::swap(s_particle_in_ssbo, s_particle_out_ssbo);
 
@@ -3264,4 +3239,34 @@ void drawAnimatedBones(Renderer &canvas, Assets &assets)
         rect.fill_color = bone.data.color;
         canvas.drawBatched(rect, {}, &assets.shaders.getShader(ShaderId::RoundedRect));
     }
+}
+
+EntityId Game::createTower(Vec2 pos, BuildingType type)
+{
+    EntityId new_id = m_world.insertEntity();
+
+    BuildingComponent b_comp;
+    b_comp.pos = tileCoordAt(pos);
+    b_comp.size = {1, 1};
+
+    CombatComponent a_comp;
+    a_comp.type = (uint8_t)EnemyType::Tower;
+    a_comp.vision_range = TILE_DIM * 8.f;
+    a_comp.attack_range = TILE_DIM * 8.f;
+    a_comp.team_id = 0;
+    m_enemy_system.insertBuilding(new_id, b_comp, a_comp);
+
+    EntityId gun_id = m_world.insertEntity(new_id);
+
+    ParentOffsetComponent offset_comp;
+    offset_comp.turns_with_parent = true;
+
+    SpriteComponent s_comp;
+    s_comp.p_canvas = m_layers.getCanvasP("UnitTop");
+    s_comp.sprite = m_assets.atlases.getSpriteDrawable(spriteId("LaserGun"));
+    s_comp.textures = m_assets.atlases.getTextures("LaserGun");
+    m_world.get(gun_id).scale = {b_comp.size.x * TILE_DIM / 2.f, b_comp.size.y * TILE_DIM * s_comp.sprite.getAspect() / 2.f};
+    m_world.insertComponent(gun_id, s_comp, offset_comp);
+
+    return new_id;
 }
