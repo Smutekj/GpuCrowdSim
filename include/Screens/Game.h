@@ -188,13 +188,14 @@ public:
 
     std::deque<utils::Vector2f> m_path;
 
-    bool m_render_lights = true;
     bool m_testing_raycast_speed = false;
     bool m_player_turns_with_mouse = false;
     bool m_player_holds_left = false;
 
+    bool m_render_lights = true;
     std::vector<render::LightSource> m_lights;
     float m_player_light_radius = TILE_DIM;
+    Color m_light_mask_color = {0.1, 0.1, 0.1, 0.1};
 
     float turn_responsivity_factor = 1.5f;
     float turn_speed_factor = 8.5f;

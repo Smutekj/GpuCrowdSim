@@ -31,9 +31,4 @@ void main() {
     int tile_set_id = chunks[tile_id].id;
     v_tile = tile_set_id;
     v_uv = a_position;
-    // v_uv = vec2(
-    //     float(tile_id),
-    //     float(tile_set_id)
-    // );
-    
 }

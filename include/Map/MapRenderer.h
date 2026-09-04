@@ -21,6 +21,7 @@ namespace render
        Tiles,
        TilesShiny,
        LightEnvironment,
+       LightEnvironmentShiny,
        LightSimulation,
        LightAdd,
        Count);
@@ -42,6 +43,8 @@ namespace render
       float cutoff;
       float hardness;
       int simulation_iterations;
+      
+      float shininess;
    };
 
    void init(Assets &assets, int width, int height);

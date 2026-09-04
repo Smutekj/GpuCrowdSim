@@ -133,7 +133,7 @@ Game::Game(Renderer &window,
         render::LightSource{
             .pos = m_player.pos,
             .radius = m_player_light_radius,
-            .color = Color{30000, 30000, 30000, 1}},
+            .color = Color{1000, 1000, 1000, 1}},
         render::LightSource{
             .pos = m_window.getMouseInWorld(),
             .radius = TILE_DIM * 3.f,
@@ -1289,6 +1289,12 @@ void Game::draw(Renderer &window)
         m_lights[0].radius = m_player_light_radius;
         m_lights[1].pos = mouse_pos;
 
+        RectangleSimple r;
+        r.setPosition( m_window.m_view.getCenter());
+        r.setScale(2.f*m_window.m_view.getScale());
+        r.m_color = m_light_mask_color;
+        m_window.drawRectangle(r);
+        m_window.drawAll();
         render::renderLights(m_player.pos,
                              m_window,
                              m_assets,

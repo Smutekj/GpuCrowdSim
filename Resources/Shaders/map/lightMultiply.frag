@@ -8,6 +8,7 @@ uniform sampler2D u_light;
 
 uniform vec4 u_ambient_light = vec4(0.01, 0.05, 0.05, 1.);
 uniform float u_light_hardness = 0.02;
+uniform float u_light_shininess = 1.05;
 
 out vec4 FragColor;
 
@@ -20,5 +21,5 @@ void main() {
 
     light = 1.f - exp(-u_light_hardness * (light + u_ambient_light));
     // light = clamp(light + u_ambient_light, vec4(0.), vec4(1.));
-    FragColor = vec4(light.rgb, 1.);
+    FragColor = vec4(light.rgb, u_light_shininess * light.r);
 }

@@ -27,8 +27,9 @@ namespace devui
         ImGui::InputInt("Iterations", &render::s_light_properties.simulation_iterations);
         ImGui::InputFloat("Light Hardness", &render::s_light_properties.hardness);
         ImGui::InputFloat("Cutoff", &render::s_light_properties.cutoff);
+        ImGui::InputFloat("Shininess", &render::s_light_properties.shininess);
         ImGui::InputFloat("Player Light Radius", &m_game.m_player_light_radius);
-        ImGui::InputFloat4("Ambient Light", (float *)&render::s_light_properties.ambient_light);
+        ImGui::InputFloat4("Ambient Light", (float *)&m_game.m_light_mask_color);
 
         if (ImGui::Button("Clear Light"))
         {
