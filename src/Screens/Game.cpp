@@ -1438,6 +1438,7 @@ EntityId Game::createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent)
         emitter.spawn_period = 0.002;
 
         ParentOffsetComponent offset_comp;
+        offset_comp.turns_with_parent = true;
         EntityId particles_left_id = m_world.insertEntity(new_id);
         offset_comp.offset = {enemy.scale.x * 0.7, enemy.scale.y * 0.7};
         m_world.insertComponent(particles_left_id, offset_comp);
@@ -1584,9 +1585,7 @@ EntityId Game::shootRedPlasmaBall(GameObjectSpec spec, uint8_t team_id, EntityId
     m_particles_manager.insert(new_id, emitter, gpu_data);
 
     m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
-                                  {
-                                     m_enemy_system.eraseProjecitle(id);
-                                     m_particles_manager.erase(id); });
+                                  { m_particles_manager.erase(id); });
 
     return new_id;
 }
@@ -1650,9 +1649,7 @@ EntityId Game::shootPlasmaBall(GameObjectSpec spec, uint8_t team_id, EntityId pa
     m_particles_manager.insert(new_id, emitter, gpu_data);
 
     m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
-                                  {
-                                     m_enemy_system.eraseProjecitle(id);
-                                     m_particles_manager.erase(id); });
+                                  { m_particles_manager.erase(id); });
 
     return new_id;
 }
@@ -1749,7 +1746,7 @@ EntityId Game::shootFireBall(GameObjectSpec spec, uint8_t team_id, EntityId pare
     proj.team_id = team_id;
     proj.shooter = parent;
     m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
-                                  { m_enemy_system.eraseProjecitle(id); });
+                                  {  });
     m_enemy_system.insertProjecitle(new_id, proj);
 
     m_world.insertComponent(new_id, s_comp, l_comp);
@@ -2461,7 +2458,7 @@ void Game::initializeEnemyTemplates()
             return NULL_ENTITY;
         }
         GameObjectSpec spec;
-        spec.pos = comp.pos;
+        spec.pos = comp.pos + m_world.get(attacker).orient * comp.radius / 2.f;
         spec.size = {TILE_DIM / 6.f, TILE_DIM / 6.f};
         Vec2 dir = m_world.get(comp.attack_target).pos - comp.pos;
         dir /= utils::norm(dir);
@@ -3272,6 +3269,8 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
     s_comp.textures = m_assets.atlases.getTextures("LaserGun");
     m_world.get(gun_id).scale = {b_comp.size.x * TILE_DIM / 2.f, b_comp.size.y * TILE_DIM * s_comp.sprite.getAspect() / 2.f};
     m_world.insertComponent(gun_id, s_comp, offset_comp);
+    m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
+                                  { m_enemy_system.erase(id); });
 
     return new_id;
 }

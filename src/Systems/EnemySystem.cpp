@@ -57,6 +57,7 @@ EnemySystem::EnemySystem(GameWorld &world, collisions::CollisionSystem &collisio
         cell.count = 0;
         cell.list_heads.fill(NULL_COMBAT_CELL_LIST_ID);
     }
+    m_entity_component_id.fill(NULL_ENTITY);
 }
 
 void EnemySystem::initialize(PostOffice &messenger, Game &game)
@@ -67,17 +68,10 @@ void EnemySystem::initialize(PostOffice &messenger, Game &game)
 
     auto on_death = [this](const EntityDiedEvent &event)
     {
-        if (contains(event.id))
+        erase(event.id);
+        if(m_projectiles.contains(event.id))
         {
-            erase(event.id);
-        }
-        if (m_combat_components.contains(event.id))
-        {
-            m_combat_components.erase(event.id);
-        }
-        if (m_buildings.contains(event.id))
-        {
-            m_buildings.erase(event.id);
+            eraseProjecitle(event.id);
         }
     };
     m_entity_death_listener.subscribe(messenger, on_death);
@@ -501,17 +495,20 @@ void EnemySystem::insert(EntityId id, AgentComponent comp, CombatComponent comb_
 
 void EnemySystem::erase(EntityId id)
 {
-    assert(contains(id));
-
-    size_t comp_id = m_entity_component_id.at(id);
-    size_t last_comp_id = m_component_count - 1;
-
-    if (last_comp_id != comp_id)
+    if (contains(id))
     {
-        m_components_array.at(comp_id) = std::move(m_components_array.at(last_comp_id));
-        m_entity_component_id.at(m_components_array.at(last_comp_id).id) = comp_id;
+        size_t comp_id = m_entity_component_id.at(id);
+        size_t last_comp_id = m_component_count - 1;
+
+        if (last_comp_id != comp_id)
+        {
+            m_components_array.at(comp_id) = std::move(m_components_array.at(last_comp_id));
+            m_entity_component_id.at(m_components_array.at(last_comp_id).id) = comp_id;
+        }
+        m_entity_component_id.at(id) = NULL_ENTITY;
+
+        m_component_count--;
     }
-    m_entity_component_id.at(id) = NULL_ENTITY;
 
     if (m_action_components.contains(id))
     {
@@ -521,32 +518,36 @@ void EnemySystem::erase(EntityId id)
     {
         eraseBuilding(id);
     }
-
-    m_abilities.erase(id);
-    m_component_count--;
-
-    //! remove targets of anyone who targeted the dying entity
-    EntityId curr_id = m_combat_components.get(id).targeted_by_list_head;
-    while (curr_id != NULL_ENTITY)
+    if (m_abilities.contains(id))
     {
-        assert(m_combat_components.get(curr_id).attack_target == id);
-        m_combat_components.get(curr_id).attack_target = NULL_ENTITY;
-        m_combat_components.get(curr_id).combat_state.unsetBit<CombatState::InCombat>();
-        m_combat_components.get(curr_id).combat_state.unsetBit<CombatState::TargetVisible>();
-        curr_id = m_target_data.at(curr_id).next;
+        m_abilities.erase(id);
     }
-    eraseFromTargetedByList(id);
 
-    m_combat_components.erase(id);
+    if (m_combat_components.contains(id))
+    {
+        //! remove targets of anyone who targeted the dying entity
+        EntityId curr_id = m_combat_components.get(id).targeted_by_list_head;
+        while (curr_id != NULL_ENTITY)
+        {
+            assert(m_combat_components.get(curr_id).attack_target == id);
+            m_combat_components.get(curr_id).attack_target = NULL_ENTITY;
+            m_combat_components.get(curr_id).combat_state.unsetBit<CombatState::InCombat>();
+            m_combat_components.get(curr_id).combat_state.unsetBit<CombatState::TargetVisible>();
+            curr_id = m_target_data.at(curr_id).next;
+        }
+        eraseFromTargetedByList(id);
+
+        m_combat_components.erase(id);
+    }
 
 #ifdef DEBUG
     checkTargetedByListConsistency();
 #endif
 }
 
-void EnemySystem::draw(LayersHolder& layers,  Assets &assets)
+void EnemySystem::draw(LayersHolder &layers, Assets &assets)
 {
-    Renderer& canvas = layers.getCanvas("Unit");
+    Renderer &canvas = layers.getCanvas("Unit");
     std::span<Item> m_components = {begin(m_components_array), begin(m_components_array) + m_component_count};
     for (std::size_t comp_id = 0; comp_id < m_component_count; ++comp_id)
     {
@@ -706,6 +707,7 @@ void EnemySystem::draw(LayersHolder& layers,  Assets &assets)
             float left_pos = health_bar.pos.x - scale;
             health_bar.pos.x = left_pos + health_bar.scale.x;
             layers.getCanvas("UnitTop").drawBatched(health_bar, {}, nullptr);
+            layers.getCanvas("UnitTop").drawCricleBatched(combat_comp.pos, TILE_DIM / 8.f, {1, 1, 0, 1});
         }
     }
 
@@ -778,7 +780,15 @@ void EnemySystem::insertBuilding(EntityId id, BuildingComponent comp, CombatComp
 }
 bool EnemySystem::eraseBuilding(EntityId id)
 {
-    m_combat_components.erase(id);
+    BuildingComponent comp = m_buildings.get(id);
+    for (size_t iy = comp.pos.y; iy < comp.pos.y + comp.size.y; ++iy)
+    {
+        for (size_t ix = comp.pos.x; ix < comp.pos.x + comp.size.x; ++ix)
+        {
+            TileCoord map_coord = {ix, iy};
+            g_map.tileAt(map_coord).type = TileType::None;
+        }
+    }
     return m_buildings.erase(id);
 }
 
@@ -851,7 +861,12 @@ void EnemySystem::updateAgents(float dt, EntityArray &entities)
         {
             //! take move position from attack target
             EntityId attack_target_id = m_combat_components.get(entity_id).attack_target;
-            comp.next_nav_pos = entities.at(attack_target_id).pos;
+            if(attack_target_id != NULL_ENTITY)
+            {
+                comp.next_nav_pos = entities.at(attack_target_id).pos;
+            }else{
+                comp.motion_state = MotionState::Idle;
+            }
             continue;
         }
         else if (comp.motion_state != MotionState::Navigating)
@@ -1093,11 +1108,13 @@ void EnemySystem::updateAgents(float dt, EntityArray &entities)
             target_orient = agent_comp.next_nav_pos - agent_comp.pos;
             agent_comp.setStateBit<AgentAiState::Turning>(utils::angleBetween(target_orient, entity.orient) < 0.05f);
         }
-        float dir = 2.f * (utils::cross(target_orient, entity.orient) > 0.f) - 1.f;
+        float delta_angle = utils::angleBetween(target_orient, entity.orient);
+        float dir = 2.f * (utils::cross(target_orient, entity.orient) < 0.f) - 1.f;
         float turn_speed = m_enemy_templates[(int)combat_comp.type].turn_speed;
-        entity.orient += ((turn_speed * target_orient / (utils::norm(target_orient) + 0.001f * TILE_DIM)) - entity.orient) * dt;
-        entity.orient /= utils::norm(entity.orient);
-        // entity.orient = utils::rotate(entity.orient, dir * 2.*3.1456 * dt);
+        // entity.orient += ((turn_speed * target_orient / (utils::norm(target_orient) + 0.001f * TILE_DIM)) - entity.orient) * dt;
+        // entity.orient /= utils::norm(entity.orient);
+        delta_angle = std::min(turn_speed * dt, std::abs(delta_angle));
+        entity.orient = utils::rotate(entity.orient, dir * delta_angle);
     }
 
     std::span building_comps = m_buildings.getSpan();
@@ -1117,8 +1134,11 @@ void EnemySystem::updateAgents(float dt, EntityArray &entities)
         {
             target_orient = {1, 0};
         }
-        float dir = 2.f * (utils::cross(target_orient, entity.orient) > 0.f) - 1.f;
         float turn_speed = m_enemy_templates[(int)combat_comp.type].turn_speed;
+        // float delta_angle = utils::angleBetween(target_orient, entity.orient);
+        // float dir = 2.f * (utils::cross(target_orient, entity.orient) > 0.f) - 1.f;
+        // delta_angle = std::min(turn_speed * dt, delta_angle);
+        // entity.orient = utils::rotate(entity.orient, dir * delta_angle);
         entity.orient += ((turn_speed * target_orient / (utils::norm(target_orient) + 0.001f * TILE_DIM)) - entity.orient) * dt;
         entity.orient /= utils::norm(entity.orient);
     }
@@ -1358,7 +1378,9 @@ void EnemySystem::updateProjectiles(float dt, EntityArray &entities)
         {
             assert(entity_id != neighbour_id);
 
-            float dist2 = utils::norm2(neighbour_comp.pos - projectile.pos);
+            bool is_building = m_buildings.contains(neighbour_id);
+            float target_dist = calcDistance(projectile.pos - neighbour_comp.pos, Vec2{neighbour_comp.radius}, is_building ? 0.f : neighbour_comp.radius);
+            float dist2 = target_dist * target_dist; // utils::norm2(neighbour_comp.pos - projectile.pos);
             float collision_radius = projectile.radius + neighbour_comp.radius;
             if (dist2 < collision_radius * collision_radius)
             {
@@ -1393,6 +1415,7 @@ void EnemySystem::updateProjectiles(float dt, EntityArray &entities)
         {
             m_world.eraseEnqueue(entity_id);
         }
+        //! collide with building
     }
 
     Vec2 combat_grid_ll = m_grid_center - Vec2{COMBAT_GRID_DIM / 2.f};
