@@ -30,7 +30,6 @@ static std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord,
 
     chunk.tiles.fill({.type = TileType::Rock});
 
-    addNodes(chunk, info, chunk_center, CHUNK_DIM);
 
     float threshold = 0.1;
 
@@ -44,12 +43,12 @@ static std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord,
             float dist_to_center = utils::dist(center, planet_center);
 
             float value = open_simplex_noise2(ctx, (double)center.x / (cave_size), (double)center.y / (cave_size));
-            value *= open_simplex_noise2(ctx, (double)center.x / (cave_size) + 0.2f, (double)center.y / (cave_size) + 0.1f);
+            value += 0.3 * open_simplex_noise2(ctx, 1.9 * (double)center.x / (cave_size) + 0.5f, 2. * (double)center.y / (cave_size) + 0.1f);
 
             TileType &tile_type = chunk.tiles.at(yi * CHUNK_SIZE + xi).type;
             if (tile_type == TileType::Rock &&
                 value > threshold)
-                
+
             {
                 tile_type = TileType::None;
             }
@@ -63,6 +62,8 @@ static std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord,
             }
         }
     }
+    
+    addNodes(chunk, info, chunk_center, CHUNK_DIM);
 
     return {chunk, info};
 }
@@ -140,10 +141,12 @@ void addNodes(MapChunk &chunk, ChunkInfo info, utils::Vector2f planet_center, fl
                     {
                         continue;
                     }
-                    if (node.shape_generator(tile_pos, node_pos, node_size))
+                    tile_coord -= chunk_tile_coord;
+                    std::size_t tile_id = tile_coord.x + tile_coord.y * CHUNK_SIZE;
+                    if (node.shape_generator(tile_pos, node_pos, node_size) &&
+                        chunk.tiles.at(tile_id).type == TileType::Rock)
                     {
-                        tile_coord -= chunk_tile_coord;
-                        chunk.tiles.at(tile_coord.x + tile_coord.y * CHUNK_SIZE).type = node.type;
+                        chunk.tiles.at(tile_id).type = node.type;
                     }
                 }
             }
@@ -158,7 +161,7 @@ void generateWorld()
     constexpr int CENTER_CHUNK = chunkCoordAt({0.f, 0.f}).x;
 
     utils::Vector2f planet_center = WORLD_CENTER;
-    float planet_radius = CHUNKS_IN_MAP_COUNT * CHUNK_DIM * 0.48f; 
+    float planet_radius = CHUNKS_IN_MAP_COUNT * CHUNK_DIM * 0.48f;
 
     open_simplex_noise(utils::randi(10000), &ctx);
 
@@ -169,7 +172,7 @@ void generateWorld()
             MapChunk chunk;
             ChunkInfo info;
             ChunkCoord coords = {ix + CENTER_CHUNK, iy + CENTER_CHUNK};
-            chunk = generateCave(coords, planet_center, planet_radius, 0.46f).first;
+            chunk = generateCave(coords, planet_center, planet_radius, 0.44f).first;
 
             saveChunk(chunk, coords);
         }

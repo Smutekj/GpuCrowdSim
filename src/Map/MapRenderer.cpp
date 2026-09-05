@@ -177,24 +177,22 @@ namespace render
             std::min(light_buffer_size.y, light_buffer_size.y - dr_tiles.y),
             GL_COLOR_BUFFER_BIT,
             GL_NEAREST);
-        glCheckError();
         std::swap(s_light_buffer1, s_light_buffer2);
+        glCheckError();
     }
 
     static ChunkCoord s_ll_lightgrid_chunk_coord;
 
     void renderLights(Vec2 player_pos,
                       Renderer &canvas,
-                      Assets &assets
-                      )
+                      Assets &assets)
     {
 
-        auto *p_window_target = &canvas.getTarget();
-        auto old_view = canvas.m_view;
+        RenderTarget *p_window_target = &canvas.getTarget();
+        View old_view = canvas.m_view;
+        BlendParams old_blend = canvas.m_blend_factors;
 
         //! draw enivornment data into framebuffer
-        s_environment_buffer->clear({0, 0, 0, 0});
-        s_environment_buffer->bind();
         glViewport(0,
                    0,
                    s_environment_buffer->getSize().x,
@@ -217,6 +215,8 @@ namespace render
             s_ll_lightgrid_chunk_coord = ll_chunk_coord;
         }
         //! draw light environment data for each chunk covering the light buffer
+        s_environment_buffer->clear({0, 0, 0, 0});
+        s_environment_buffer->bind();
         for (std::size_t diy = 0; diy < LIGHT_CHUNK_COUNT; ++diy)
         {
             for (std::size_t dix = 0; dix < LIGHT_CHUNK_COUNT; ++dix)
@@ -262,31 +262,14 @@ namespace render
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, 0);
 
         //! draw light sources
-        BlendParams old_blend = canvas.m_blend_factors;
-        canvas.setTarget(*s_light_buffer1);
-        s_light_buffer1->bind();
-        canvas.m_view = canvas.getDefaultView();
-        BlendParams blend = {BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha, BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha};
-        canvas.m_blend_factors = blend;
-        setBlendParams(blend);
-        Vec2 buffer_size = s_light_buffer1->getSize();
-        ChunkCoord coord = {s_ll_lightgrid_chunk_coord.x - g_map.lower_left_coord.x,
-                            s_ll_lightgrid_chunk_coord.y - g_map.lower_left_coord.y};
-        ChunkId chunk_id = coord.x + coord.y * CHUNKS_IN_MAP_COUNT;
-        Vec2 light_buffer_offset = g_map.chunks_info.at(chunk_id).lowerLeft(); // lower left light buffer coordinate in world
-        // for (const auto &light : lights)
-        // {
-        //     // canvas.drawCricleBatched((light.pos - light_buffer_offset) / LIGHT_GRID_TILE_DIM, light.radius / LIGHT_GRID_TILE_DIM, light.color);
-        //     // canvas.drawCricleBatched(light.pos, light.radius, light.color);
-        // }
-        // canvas.m_view = getLightBufferView();
-        // canvas.drawAll();
 
         //! simulate light evolution
         auto &light_sim_shader = s_shaders.getShader(MapShaderId::LightSimulation);
         light_sim_shader.setUniform("u_diffusivity", s_light_properties.diffusivity);
         light_sim_shader.setUniform("u_absorptivity", s_light_properties.absorptivity);
         light_sim_shader.setUniform("u_cutoff", s_light_properties.cutoff);
+        BlendParams blend = {BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha, BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha};
+        setBlendParams(blend);
         for (int i = 0; i < s_light_properties.simulation_iterations; ++i)
         {
             s_screen_sprite->draw(*s_light_buffer2, light_sim_shader, TextureArray{s_light_buffer1->getHandle(), s_environment_buffer->getHandle()});
@@ -294,20 +277,18 @@ namespace render
         }
 
         //! multiply scene in window by light values
-        blend = {BlendFactor::SrcAlpha, BlendFactor::SrcColor, BlendFactor::Zero, BlendFactor::Zero};
-        setBlendParams(blend);
-        glCheckError();
-        //! position of camera w.r.t. light_buffer coordinates
+        View light_view = getLightBufferView();
         Vec2 camera_ll = old_view.getCenter() - old_view.getSize() / 2.f;
+        camera_ll = light_view.transformToScreen(camera_ll, {1.f, 1.f});
         Vec2 camera_size = old_view.getSize();
-        camera_ll = (camera_ll - light_buffer_offset) / LIGHT_GRID_TILE_DIM;
-        camera_ll = Vec2{camera_ll.x / buffer_size.x, camera_ll.y / buffer_size.y};
-        camera_size = Vec2{camera_size.x / LIGHT_GRID_TILE_DIM / buffer_size.x, camera_size.y / LIGHT_GRID_TILE_DIM / buffer_size.y};
-
+        camera_size = Vec2{camera_size.x / light_view.getSize().x, camera_size.y / light_view.getSize().y};
+        //! position of camera w.r.t. light_buffer coordinates
         s_shaders.getShader(MapShaderId::LightAdd).setUniform("u_camera_ll", camera_ll);
         s_shaders.getShader(MapShaderId::LightAdd).setUniform("u_camera_size", camera_size);
         s_shaders.getShader(MapShaderId::LightAdd).setUniform("u_light_hardness", s_light_properties.hardness);
         s_shaders.getShader(MapShaderId::LightAdd).setUniform("u_light_shininess", s_light_properties.shininess);
+        blend = {BlendFactor::SrcAlpha, BlendFactor::SrcColor, BlendFactor::Zero, BlendFactor::Zero};
+        setBlendParams(blend);
         s_screen_sprite->draw(*p_window_target, s_shaders.getShader(MapShaderId::LightAdd), s_light_buffer1->getTexture());
 
         canvas.m_blend_factors = old_blend;
@@ -315,27 +296,6 @@ namespace render
         canvas.m_view = old_view;
         setBlendParams(old_blend);
         glCheckError();
-        // for (std::size_t diy = 0; diy < LIGHT_CHUNK_COUNT; ++diy)
-        // {
-        //     for (std::size_t dix = 0; dix < LIGHT_CHUNK_COUNT; ++dix)
-        //     {
-        //         ChunkCoord coord = {s_ll_lightgrid_chunk_coord.x - g_map.lower_left_coord.x + dix,
-        //                             s_ll_lightgrid_chunk_coord.y - g_map.lower_left_coord.y + diy};
-        //         ChunkId chunk_id = coord.x + coord.y * CHUNKS_IN_MAP_COUNT;
-        //         const MapChunk &chunk = g_map.chunks.at(chunk_id);
-        //         const ChunkInfo &info = g_map.chunks_info.at(chunk_id);
-
-        //         BlurredRect r;
-        //         r.pos = info.lowerLeft() + Vec2{CHUNK_DIM / 2.f};
-        //         r.scale = Vec2{CHUNK_DIM / 2.f};
-        //         r.corner_radius = 0.f;
-        //         r.fill_color = {0, 0, 0, 0.0};
-        //         r.outline_color = {0, 1, 0, 1};
-        //         r.outline_width = TILE_DIM / 4.f;
-        //         canvas.drawBatched(r, TextureArray{});
-        //     }
-        // }
-        // canvas.drawAll();
     }
 
     void updateTileMapOnGpu()
@@ -511,21 +471,21 @@ namespace render
     {
         return *s_light_buffer1;
     }
-   
+
     View getLightBufferView()
     {
         Vec2 buffer_size = LIGHT_GRID_TILE_DIM * s_light_buffer1->getSize();
         ChunkCoord coord = {s_ll_lightgrid_chunk_coord.x - g_map.lower_left_coord.x,
                             s_ll_lightgrid_chunk_coord.y - g_map.lower_left_coord.y};
         ChunkId chunk_id = coord.x + coord.y * CHUNKS_IN_MAP_COUNT;
-        if(chunk_id >= g_map.chunks_info.size())
+        if (chunk_id >= g_map.chunks_info.size())
         {
             return {};
         }
         Vec2 light_buffer_offset = g_map.chunks_info.at(chunk_id).lowerLeft(); // lower left light buffer coordinate in world
-    
+
         View view;
-        view.setCenter(light_buffer_offset + buffer_size/2.f);
+        view.setCenter(light_buffer_offset + buffer_size / 2.f);
         view.setSize(buffer_size);
         return view;
     }

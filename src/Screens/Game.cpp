@@ -2583,7 +2583,7 @@ void Game::initializeAbilities()
 
     ProjectileTemplate projectile_def;
     projectile_def.damage = 40.f;
-    projectile_def.start_hit_ponits = 2;
+    projectile_def.start_hit_ponits = 1;
     projectile_def.on_hit = [this](EntityId hit, Projectile &proj, CombatComponent &comp)
     {
         m_messenger.send(CombatEvent{
@@ -2596,7 +2596,7 @@ void Game::initializeAbilities()
 
         Vec2 dr = comp.pos - proj.pos;
         dr /= utils::norm2(dr);
-        m_world.get(hit).vel += dr * TILE_DIM * 0.5f;
+        m_world.get(hit).vel += dr * TILE_DIM * 1.0f;
 
         createExplosionEffect(proj.pos, TILE_DIM * 2.f, TILE_DIM / 30.f, 0.6f, 15);
     };
