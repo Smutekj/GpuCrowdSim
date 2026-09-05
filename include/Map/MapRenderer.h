@@ -5,6 +5,7 @@
 
 #include <Color.h>
 #include <IncludesGl.h>
+#include <View.h>
 
 #include "Chunk.h"
 
@@ -12,6 +13,7 @@ class Renderer;
 class Assets;
 class Shader;
 class ShaderProgram;
+class FrameBuffer;
 
 namespace render
 {
@@ -43,7 +45,7 @@ namespace render
       float cutoff;
       float hardness;
       int simulation_iterations;
-      
+
       float shininess;
    };
 
@@ -58,10 +60,12 @@ namespace render
                   Assets &assets);
    void renderLights(Vec2 player_pos,
                      Renderer &canvas,
-                     Assets &assets,
-                     const std::vector<LightSource> &lights);
+                     Assets &assets
+                     );
 
    ShaderProgram &getShader(MapShaderId id);
+   FrameBuffer &getLightBuffer();
+   View getLightBufferView();
 
    extern LightProperties s_light_properties;
 

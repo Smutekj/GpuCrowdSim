@@ -442,8 +442,8 @@ void Application::loadAssets()
         {ShaderType::Fragment, std::filesystem::path{"projectiles/lightningBolt.frag"}},
     };
     pipelines[(int)ShaderId::LightCircle] = {
-        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
-        {ShaderType::Fragment, std::filesystem::path{"circleSprite.frag"}},
+        {ShaderType::Vertex, std::filesystem::path{"blurredRect.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"lightCircle.frag"}},
     };
     pipelines[(int)ShaderId::MiningLaser] = {
         {ShaderType::Vertex, std::filesystem::path{"blurredRect.vert"}},

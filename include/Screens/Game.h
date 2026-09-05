@@ -86,6 +86,7 @@ public:
 
     void drawParticles();
 
+    EntityId createPlayer();
     EntityId createShield(EntityId parent, float duration);
     EntityId createMagnetTower(GameObjectSpec spec);
     EntityId createBullet(GameObjectSpec spec, ResolverType type, EntityId parent = ROOT_ENTITY);
@@ -178,6 +179,7 @@ public:
         BoidSystem,
         IntegrationSystem,
         TentaclesSystem,
+        LightSourceSystem,
         TimedEventSystem>
         m_systems;
 
@@ -193,8 +195,6 @@ public:
     bool m_player_holds_left = false;
 
     bool m_render_lights = true;
-    std::vector<render::LightSource> m_lights;
-    float m_player_light_radius = TILE_DIM;
     Color m_light_mask_color = {0.1, 0.1, 0.1, 0.1};
 
     float turn_responsivity_factor = 1.5f;

@@ -199,3 +199,21 @@ private:
     LayersHolder &m_layers;
     Assets &m_assets;
 };
+
+class FrameBuffer;
+class LightSourceSystem : public SystemI<LightSourceSystem, LightSourceComponent>
+{
+
+public:
+    LightSourceSystem(Assets &assets);
+
+    void initializeBuffer(FrameBuffer &light_buffer);
+
+    void preUpdate(float dt, EntityArray &entities) {}
+    void update(float dt, EntityArray &entities) {}
+    void postUpdate(float dt, EntityArray &entities);
+
+private:
+    Renderer m_light_canvas;
+    Assets &m_assets;
+};

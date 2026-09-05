@@ -75,6 +75,7 @@ Game::Game(Renderer &window,
           BoidSystem{m_world},
           IntegrationSystem{},
           TentaclesSystem{m_layers, m_assets},
+          LightSourceSystem{m_assets},
           TimedEventSystem{messenger, m_scheduler}),
       m_collision_system(m_messenger,
                          m_world.getComponents<CollisionComponent>(),
@@ -91,7 +92,7 @@ Game::Game(Renderer &window,
     LOGI("Seed: %ld", seed);
     srand(seed);
     utils::seed(seed);
-    
+
     loadChunksAroundPlayer(m_player.pos, utils::Vector2f{50, 50});
 
     initializeLayers();
@@ -99,45 +100,6 @@ Game::Game(Renderer &window,
 
     initializeGameListeners();
     restartGame();
-
-    auto basic_updater = [this](Particle &part, float dt)
-    {
-        float particle_slow_factor = 2.f;
-        part.vel += (part.acc - part.vel * particle_slow_factor) * dt;
-        part.pos = part.pos + part.vel * dt;
-        part.angle += 3.1 * dt;
-
-        float fall_off_time_threshold = part.life_time * 0.3f;
-        float alpha = (part.life_time - part.time) / (part.life_time - fall_off_time_threshold);
-        part.color.a = std::clamp(alpha, 0.5f, 1.f);
-    };
-    auto basic_emitter = [this](utils::Vector2f pos) -> Particle
-    {
-        Particle p;
-        p.life_time = 1.f;
-        p.pos = pos + utils::randf(-TILE_DIM / 8.f, TILE_DIM / 8.f);
-        Vec2 dir = utils::angle2dir(utils::randf(0, 2.f * std::numbers::pi_v<float>));
-        Vec2 perp_dir = {dir.y, -dir.x};
-        p.vel = dir * TILE_DIM * 2.;
-        p.scale = Vec2{TILE_DIM / 10.f};
-        p.acc = Vec2{0.f};
-        float grey = utils::randf(0.3, 0.6);
-        p.color = Color(grey, grey, grey, 1.f);
-        return p;
-    };
-    m_mining_particles.setPeriod(0.02);
-    m_mining_particles.setUpdater(basic_updater);
-    m_mining_particles.setEmitter(basic_emitter);
-
-    m_lights = {
-        render::LightSource{
-            .pos = m_player.pos,
-            .radius = m_player_light_radius,
-            .color = Color{1000, 1000, 1000, 1}},
-        render::LightSource{
-            .pos = m_window.getMouseInWorld(),
-            .radius = TILE_DIM * 3.f,
-            .color = Color{0, 0, 0, 0}}};
 
     m_node_sprites = {
         m_assets.atlases.getSprite("XPart"),
@@ -152,62 +114,10 @@ Game::Game(Renderer &window,
     initializeAbilityBar();
     m_enemy_system.initialize(m_messenger, *this);
 
-    //! initialize player
-    CollisionComponent c_comp(ResolverType::Player, {{-1, -1}, {-0.2, -1}, {1, -0.3}, {1, +0.3}, {-0.2, 1}, {-1, 1}});
-    c_comp.collides_with_walls = false;
-    PhysicsComponent p_comp = {.mass = 1, .moment_of_inertia = std::numeric_limits<float>::infinity(), .angle_vel = 0};
-    CombatComponent comb_comp = {.health = 20000, .max_health = 20000};
-
-    m_player_id = m_world.insertEntity();
-    m_world.get(m_player_id).scale *= 0.5;
-    m_player.scale *= 0.5;
-    m_world.insertComponent(m_player_id, c_comp, p_comp);
-    m_enemy_system.insertCombat(m_player_id, comb_comp);
-
-    GPUParticleEmitter emitter;
-    emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
-    {
-        GPUParticle particle;
-        const Entity &entity = m_world.get(owner_id);
-
-        particle.pos = pos + entity.orient * entity.scale.x / 2.f;
-        particle.acc = {0.f};
-        particle.color1 = Color{2.2f, 0.1f, 0.1f, 1.0f};
-        particle.color2 = Color{2.5f, 1.5f, 0.1f, 1.0f};
-        particle.size = {TILE_DIM * 0.07f};
-        particle.vel = utils::randf(TILE_DIM, TILE_DIM * 2.f) * utils::rotate(entity.orient, utils::randf(-3.14f / 2.f, 3.14f / 2.f));
-        particle.v1 = 0.5;
-        particle.v2 = 0.003;
-        particle.life_time = 0.6f;
-        return particle;
-    };
-    emitter.spawn_period = 0.01f;
-    // m_shiny_particles_manager.insert(m_player_id, emitter);
-    emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
-    {
-        GPUParticle particle;
-        const Entity &entity = m_world.get(owner_id);
-
-        particle.pos = pos - entity.orient * 1.3f * entity.scale.x;
-        particle.acc = {0.f};
-        particle.color1 = Color{1.0f, 0.4f, 0.1l, 0.1f};
-        particle.color2 = Color{1.0f, 0.3f, 0.1f, 0.0f};
-        particle.size = {TILE_DIM * 0.20f};
-        particle.angle = utils::randf(0, 6.f);
-        particle.vel = 0.8f * entity.vel + utils::randf(1 * TILE_DIM, TILE_DIM * 2.f) * utils::rotate(-entity.orient, utils::randf(-3.14f / 4.f, 3.14f / 4.f));
-        particle.v1 = 0.5;
-        particle.v2 = particle.size.x * 0.1f;
-        particle.life_time = 0.4f;
-        return particle;
-    };
-    GPUParticleUpdateData gpu_data;
-    gpu_data.sprite_id = m_assets.atlases.getSpriteAtlasIndex(spriteId("fire_01"));
-    gpu_data.angle_vel = 10.f;
-    emitter.spawn_period = 0.002;
-    m_particles_manager.insert(m_player_id, emitter, gpu_data);
-
     initializeEnemyTemplates();
     initializeAbilities();
+
+    createPlayer();
 }
 
 void Game::initializeLayers()
@@ -216,6 +126,7 @@ void Game::initializeLayers()
     auto height = m_window.getTargetSize().y;
 
     render::init(m_assets, width, height);
+    std::get<LightSourceSystem>(m_systems).initializeBuffer(render::getLightBuffer());
 
     m_layers = {};
 
@@ -324,7 +235,6 @@ void Game::initializeLayers()
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, s_particle_in_ssbo);
     glBufferData(GL_SHADER_STORAGE_BUFFER, MAX_PARTICLE_COUNT * sizeof(WaterParticle), nullptr, GL_DYNAMIC_DRAW);
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
-
 }
 
 void Game::initializeGameListeners()
@@ -643,11 +553,14 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_k)
         {
-            for (int i = 0; i < 1; ++i)
+            for (int i = 0; i < 50; ++i)
             {
                 GameObjectSpec spec;
                 spec.pos = mouse_pos + 3.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
-                createEnemy(spec, utils::randi(0, 0) == 0 ? EnemyType::Blob : EnemyType::SuicideBlob);
+                if (tileAt(spec.pos).type == TileType::None)
+                {
+                    createEnemy(spec, utils::randi(0, 0) == 0 ? EnemyType::Blob : EnemyType::SuicideBlob);
+                }
             }
         }
         if (key_sym == SDLK_u)
@@ -1285,20 +1198,15 @@ void Game::draw(Renderer &window)
 
     if (m_render_lights)
     {
-        m_lights[0].pos = m_player.pos;
-        m_lights[0].radius = m_player_light_radius;
-        m_lights[1].pos = mouse_pos;
-
         RectangleSimple r;
-        r.setPosition( m_window.m_view.getCenter());
-        r.setScale(2.f*m_window.m_view.getScale());
+        r.setPosition(m_window.m_view.getCenter());
+        r.setScale(2.f * m_window.m_view.getScale());
         r.m_color = m_light_mask_color;
         m_window.drawRectangle(r);
         m_window.drawAll();
         render::renderLights(m_player.pos,
                              m_window,
-                             m_assets,
-                             m_lights);
+                             m_assets);
     }
     g_map.changed_chunk_ids.clear();
 
@@ -1462,16 +1370,15 @@ EntityId Game::createMagnetTower(GameObjectSpec spec)
     s_comp2.sprite = m_assets.atlases.getSpriteDrawable("MagnetTower");
     s_comp2.p_shader = &m_assets.shaders.getShader(ShaderId::Field);
 
-    m_world.insertComponent(effect_id, s_comp2);
+    LightSourceComponent light_comp;
+    light_comp.color = Color{50.f, 50.f, 50.f, 1.f};
+    light_comp.radius = spec.size.x * 4.f;
 
-    m_lights.push_back(render::LightSource{
-        .pos = spec.pos,
-        .radius = spec.size.x * 8.f,
-        .color = Color{50.f, 50.f, 50.f, 1.f},
-    });
+    m_world.insertComponent(effect_id, s_comp2, light_comp);
 
     return new_id;
 }
+
 EntityId Game::createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent)
 {
     EntityId new_id = m_world.insertEntity();
@@ -2568,8 +2475,8 @@ void Game::initializeEnemyTemplates()
     blob.attack_rate = 0.5f;
     blob.attack_range = TILE_DIM / 10.f;
     blob.vision_range = 8.f * TILE_DIM;
-    blob.radius = TILE_DIM / 5.f;
-    blob.max_speed = TILE_DIM * 3.f;
+    blob.radius = TILE_DIM / 8.f;
+    blob.max_speed = TILE_DIM * 4.f;
     blob.health = 10.f;
     blob.ai.on_target_appearance = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
     {
@@ -3245,6 +3152,98 @@ void drawAnimatedBones(Renderer &canvas, Assets &assets)
         rect.fill_color = bone.data.color;
         canvas.drawBatched(rect, {}, &assets.shaders.getShader(ShaderId::RoundedRect));
     }
+}
+
+EntityId Game::createPlayer()
+{
+    auto basic_updater = [this](Particle &part, float dt)
+    {
+        float particle_slow_factor = 2.f;
+        part.vel += (part.acc - part.vel * particle_slow_factor) * dt;
+        part.pos = part.pos + part.vel * dt;
+        part.angle += 3.1 * dt;
+
+        float fall_off_time_threshold = part.life_time * 0.3f;
+        float alpha = (part.life_time - part.time) / (part.life_time - fall_off_time_threshold);
+        part.color.a = std::clamp(alpha, 0.5f, 1.f);
+    };
+    auto basic_emitter = [this](utils::Vector2f pos) -> Particle
+    {
+        Particle p;
+        p.life_time = 1.f;
+        p.pos = pos + utils::randf(-TILE_DIM / 8.f, TILE_DIM / 8.f);
+        Vec2 dir = utils::angle2dir(utils::randf(0, 2.f * std::numbers::pi_v<float>));
+        Vec2 perp_dir = {dir.y, -dir.x};
+        p.vel = dir * TILE_DIM * 2.;
+        p.scale = Vec2{TILE_DIM / 10.f};
+        p.acc = Vec2{0.f};
+        float grey = utils::randf(0.3, 0.6);
+        p.color = Color(grey, grey, grey, 1.f);
+        return p;
+    };
+    m_mining_particles.setPeriod(0.02);
+    m_mining_particles.setUpdater(basic_updater);
+    m_mining_particles.setEmitter(basic_emitter);
+
+    //! initialize player
+    CollisionComponent c_comp(ResolverType::Player, {{-1, -1}, {-0.2, -1}, {1, -0.3}, {1, +0.3}, {-0.2, 1}, {-1, 1}});
+    c_comp.collides_with_walls = false;
+    PhysicsComponent p_comp = {.mass = 1, .moment_of_inertia = std::numeric_limits<float>::infinity(), .angle_vel = 0};
+    CombatComponent comb_comp = {.health = 20000, .max_health = 20000};
+
+    LightSourceComponent light_comp;
+    light_comp.radius = TILE_DIM * 0.6f;
+    light_comp.color = Color{10000, 10000, 10000, 1};
+
+    m_player_id = m_world.insertEntity();
+    m_world.get(m_player_id).scale *= 0.5;
+    m_player.scale *= 0.5;
+    m_world.insertComponent(m_player_id, c_comp, p_comp, light_comp);
+    m_enemy_system.insertCombat(m_player_id, comb_comp);
+
+    GPUParticleEmitter emitter;
+    emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
+    {
+        GPUParticle particle;
+        const Entity &entity = m_world.get(owner_id);
+
+        particle.pos = pos + entity.orient * entity.scale.x / 2.f;
+        particle.acc = {0.f};
+        particle.color1 = Color{2.2f, 0.1f, 0.1f, 1.0f};
+        particle.color2 = Color{2.5f, 1.5f, 0.1f, 1.0f};
+        particle.size = {TILE_DIM * 0.07f};
+        particle.vel = utils::randf(TILE_DIM, TILE_DIM * 2.f) * utils::rotate(entity.orient, utils::randf(-3.14f / 2.f, 3.14f / 2.f));
+        particle.v1 = 0.5;
+        particle.v2 = 0.003;
+        particle.life_time = 0.6f;
+        return particle;
+    };
+    emitter.spawn_period = 0.01f;
+    // m_shiny_particles_manager.insert(m_player_id, emitter);
+    emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
+    {
+        GPUParticle particle;
+        const Entity &entity = m_world.get(owner_id);
+
+        particle.pos = pos - entity.orient * 1.3f * entity.scale.x;
+        particle.acc = {0.f};
+        particle.color1 = Color{1.0f, 0.4f, 0.1l, 0.1f};
+        particle.color2 = Color{1.0f, 0.3f, 0.1f, 0.0f};
+        particle.size = {TILE_DIM * 0.20f};
+        particle.angle = utils::randf(0, 6.f);
+        particle.vel = 0.8f * entity.vel + utils::randf(1 * TILE_DIM, TILE_DIM * 2.f) * utils::rotate(-entity.orient, utils::randf(-3.14f / 4.f, 3.14f / 4.f));
+        particle.v1 = 0.5;
+        particle.v2 = particle.size.x * 0.1f;
+        particle.life_time = 0.4f;
+        return particle;
+    };
+    GPUParticleUpdateData gpu_data;
+    gpu_data.sprite_id = m_assets.atlases.getSpriteAtlasIndex(spriteId("fire_01"));
+    gpu_data.angle_vel = 10.f;
+    emitter.spawn_period = 0.002;
+    m_particles_manager.insert(m_player_id, emitter, gpu_data);
+
+    return m_player_id;
 }
 
 EntityId Game::createTower(Vec2 pos, BuildingType type)

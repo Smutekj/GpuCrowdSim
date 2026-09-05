@@ -154,11 +154,11 @@ void addNodes(MapChunk &chunk, ChunkInfo info, utils::Vector2f planet_center, fl
 void generateWorld()
 {
 
-    constexpr int CHUNK_COUNT = 20;
+    constexpr int CHUNK_COUNT = CHUNKS_IN_MAP_COUNT;
     constexpr int CENTER_CHUNK = chunkCoordAt({0.f, 0.f}).x;
 
     utils::Vector2f planet_center = WORLD_CENTER;
-    float planet_radius = TILE_DIM * 300;
+    float planet_radius = CHUNKS_IN_MAP_COUNT * CHUNK_DIM * 0.48f; 
 
     open_simplex_noise(utils::randi(10000), &ctx);
 
@@ -169,7 +169,7 @@ void generateWorld()
             MapChunk chunk;
             ChunkInfo info;
             ChunkCoord coords = {ix + CENTER_CHUNK, iy + CENTER_CHUNK};
-            chunk = generateCave(coords, planet_center, planet_radius, 0.4f).first;
+            chunk = generateCave(coords, planet_center, planet_radius, 0.46f).first;
 
             saveChunk(chunk, coords);
         }

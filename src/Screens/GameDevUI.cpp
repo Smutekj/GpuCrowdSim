@@ -20,15 +20,15 @@ namespace devui
 
         ImGui::Text("Light Properties");
         ImGui::Checkbox("Lights", &m_game.m_render_lights);
-        ImGui::InputFloat4("Player Light Color", (float *)&m_game.m_lights.at(0).color);
-        ImGui::InputFloat4("Mouse Light Color", (float *)&m_game.m_lights.at(1).color);
+        ImGui::InputFloat4("Player Light Color", (float *)&m_game.m_world.get<LightSourceComponent>(0).color);
+        ImGui::InputFloat("Player Light Radius", &m_game.m_world.get<LightSourceComponent>(0).radius);
+        // ImGui::InputFloat4("Mouse Light Color", (float *)&m_game.m_lights.at(1).color);
         ImGui::InputFloat("Absorptivity", &render::s_light_properties.absorptivity);
         ImGui::InputFloat("Diffusivity", &render::s_light_properties.diffusivity);
         ImGui::InputInt("Iterations", &render::s_light_properties.simulation_iterations);
         ImGui::InputFloat("Light Hardness", &render::s_light_properties.hardness);
         ImGui::InputFloat("Cutoff", &render::s_light_properties.cutoff);
         ImGui::InputFloat("Shininess", &render::s_light_properties.shininess);
-        ImGui::InputFloat("Player Light Radius", &m_game.m_player_light_radius);
         ImGui::InputFloat4("Ambient Light", (float *)&m_game.m_light_mask_color);
 
         if (ImGui::Button("Clear Light"))

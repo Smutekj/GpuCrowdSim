@@ -185,8 +185,8 @@ namespace render
 
     void renderLights(Vec2 player_pos,
                       Renderer &canvas,
-                      Assets &assets,
-                      const std::vector<LightSource> &lights)
+                      Assets &assets
+                      )
     {
 
         auto *p_window_target = &canvas.getTarget();
@@ -274,19 +274,19 @@ namespace render
                             s_ll_lightgrid_chunk_coord.y - g_map.lower_left_coord.y};
         ChunkId chunk_id = coord.x + coord.y * CHUNKS_IN_MAP_COUNT;
         Vec2 light_buffer_offset = g_map.chunks_info.at(chunk_id).lowerLeft(); // lower left light buffer coordinate in world
-        for (const auto &light : lights)
-        {
-            canvas.drawCricleBatched((light.pos - light_buffer_offset) / LIGHT_GRID_TILE_DIM, light.radius / LIGHT_GRID_TILE_DIM, light.color);
-        }
-        canvas.drawAll();
+        // for (const auto &light : lights)
+        // {
+        //     // canvas.drawCricleBatched((light.pos - light_buffer_offset) / LIGHT_GRID_TILE_DIM, light.radius / LIGHT_GRID_TILE_DIM, light.color);
+        //     // canvas.drawCricleBatched(light.pos, light.radius, light.color);
+        // }
+        // canvas.m_view = getLightBufferView();
+        // canvas.drawAll();
 
         //! simulate light evolution
         auto &light_sim_shader = s_shaders.getShader(MapShaderId::LightSimulation);
         light_sim_shader.setUniform("u_diffusivity", s_light_properties.diffusivity);
         light_sim_shader.setUniform("u_absorptivity", s_light_properties.absorptivity);
         light_sim_shader.setUniform("u_cutoff", s_light_properties.cutoff);
-        // light_sim_shader.setUniform("u_ambient_light", s_light_properties.ambient_light);
-
         for (int i = 0; i < s_light_properties.simulation_iterations; ++i)
         {
             s_screen_sprite->draw(*s_light_buffer2, light_sim_shader, TextureArray{s_light_buffer1->getHandle(), s_environment_buffer->getHandle()});
@@ -505,6 +505,29 @@ namespace render
     ShaderProgram &getShader(MapShaderId id)
     {
         return s_shaders.getShader(id);
+    }
+
+    FrameBuffer &getLightBuffer()
+    {
+        return *s_light_buffer1;
+    }
+   
+    View getLightBufferView()
+    {
+        Vec2 buffer_size = LIGHT_GRID_TILE_DIM * s_light_buffer1->getSize();
+        ChunkCoord coord = {s_ll_lightgrid_chunk_coord.x - g_map.lower_left_coord.x,
+                            s_ll_lightgrid_chunk_coord.y - g_map.lower_left_coord.y};
+        ChunkId chunk_id = coord.x + coord.y * CHUNKS_IN_MAP_COUNT;
+        if(chunk_id >= g_map.chunks_info.size())
+        {
+            return {};
+        }
+        Vec2 light_buffer_offset = g_map.chunks_info.at(chunk_id).lowerLeft(); // lower left light buffer coordinate in world
+    
+        View view;
+        view.setCenter(light_buffer_offset + buffer_size/2.f);
+        view.setSize(buffer_size);
+        return view;
     }
 
 } // namespace render

@@ -212,3 +212,13 @@ struct TentaclesComponent
 
     std::vector<TentacleLink> tentacles;
 };
+
+struct LightSourceComponent
+{
+    inline static constexpr std::size_t COUNT = 300;
+
+    Color color;
+    float fall_off_distance1 = -0.2;
+    float fall_off_distance2 = 0.;
+    float radius;
+};

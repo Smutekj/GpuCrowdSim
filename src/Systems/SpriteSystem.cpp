@@ -9,6 +9,7 @@
 #include "Entity.h"
 #include "Assets.h"
 #include "MapCollisions.h"
+#include "MapRenderer.h"
 
 #ifndef DEBUG
 #define DEBUG 1
@@ -516,4 +517,37 @@ void TentaclesSystem::drawTentacle(const TentaclesComponent &comp, const Entity 
         r.depth = -i;
         canvas.drawBatched(r, {}, nullptr);
     }
+}
+LightSourceSystem::LightSourceSystem(Assets &assets)
+    : m_assets(assets)
+
+{
+}
+
+void LightSourceSystem::initializeBuffer(FrameBuffer &light_buffer)
+{
+    m_light_canvas.registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
+    BlendParams blend = {BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha, BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha};
+    m_light_canvas.m_blend_factors = blend;
+}
+
+void LightSourceSystem::postUpdate(float dt, EntityArray &entities)
+{
+    m_light_canvas.m_view = render::getLightBufferView();
+    m_light_canvas.setTarget(render::getLightBuffer());
+    for (std::size_t comp_id = 0; comp_id < m_components.size(); ++comp_id)
+    {
+        auto &[comp, entity_id] = m_components[comp_id];
+
+        BlurredRect light;
+        light.pos = entities.at(entity_id).pos;
+        light.corner_radius = 0.5f;
+        light.scale = {comp.radius};
+        light.fill_color = comp.color;
+        light.blur = comp.fall_off_distance1;
+        light.outline_width = comp.fall_off_distance2;
+        m_light_canvas.drawBatched(light, {}, &m_assets.shaders.getShader(ShaderId::LightCircle));
+        // m_light_canvas.drawCricleBatched(light.pos, light.corner_radius, light.fill_color);
+    }
+    m_light_canvas.drawAll();
 }
