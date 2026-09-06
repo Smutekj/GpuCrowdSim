@@ -5,47 +5,27 @@ precision highp float;
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1)in;
 
 #include "../map/mapTiles.glsl"
-
-struct Particle {
-    vec2 pos;
-    vec2 vel;
-    vec2 acc;
-    vec2 new_acc;
-    float size;
-};
-struct ParticleEntry {
-    vec2 pos;
-    float size;
-};
-struct GridNeighbours {
-    int count;
-    ParticleEntry entries[16];
-};
+#include "particle.glsl"
 
 layout(std430, binding = 4)buffer NeighbourGrid {
     GridNeighbours grid[];
 };
 
 layout(std430, binding = 5)buffer ParticlesIn {
+    uint particles_count_in;
     Particle particles_in[];
 };
 
 layout(std430, binding = 6)buffer ParticlesOut {
+    uint particles_count_out;
     Particle particles_out[];
 };
-uniform mat4 u_view_projection;
 
-uniform float u_grid_dim = 2.0;
-uniform ivec2 u_grid_size;
-uniform vec2 u_grid_lower_left;
 uniform int u_particle_count = 0;
+//! simulation parameters
 uniform float u_attraction = 0.000001;
 uniform float u_repulsion = 0.00000001;
 uniform float u_offset = 0.000005;
-uniform float u_drinking_speed = 0.005;
-uniform float u_drinking_player_attraction = 0.005;
-uniform vec2 u_player_pos;
-uniform vec2 u_player_vel;
 uniform float u_force_smooth_distance = 0.05;
 uniform float u_boundary_force = 0.5;
 uniform float u_slow = 0.5;
@@ -54,25 +34,13 @@ uniform float u_max_acc = 0.005;
 uniform float u_gravity = 1.0;
 uniform float u_dt = 0.016;
 
-ivec2 gridCoord(vec2 world_pos) {
-    int ix = int(floor((world_pos.x - u_grid_lower_left.x) / u_grid_dim));
-    int iy = int(floor((world_pos.y - u_grid_lower_left.y) / u_grid_dim));
-    return ivec2(
-        clamp(ix, 0, u_grid_size.x - 1),
-        clamp(iy, 0, u_grid_size.y - 1)
-    );
-}
-int gridId(vec2 world_pos)
-{
-    ivec2 grid_coord = gridCoord(world_pos);
-    return grid_coord.x + grid_coord.y * u_grid_size.x;
-}
+//! player interaction parameters
+uniform float u_drinking_speed = 0.005;
+uniform float u_drinking_player_attraction = 0.005;
+uniform vec2 u_player_pos;
+uniform vec2 u_player_vel;
 
-int coordToId(ivec2 grid_coord)
-{
-    return grid_coord.x + grid_coord.y * u_grid_size.x;
-}
-
+//! map interactions
 int mapTypeAtCoord(ivec2 tile_coord)
 {
     return chunks[mapIdFromTileCoord(tile_coord)].id;
@@ -84,14 +52,6 @@ ivec2 tileCoordAt(vec2 world_pos)
         int(floor((world_pos.x + u_origin.x) / u_tile_dim)),
         int(floor((world_pos.y + u_origin.y) / u_tile_dim))
     );
-}
-int mapTypeAt(vec2 world_pos)
-{
-    ivec2 tile_coord = ivec2(
-        int(floor((world_pos.x + u_origin.x) / u_tile_dim)),
-        int(floor((world_pos.y + u_origin.y) / u_tile_dim))
-    );
-    return chunks[mapIdFromTileCoord(tile_coord)].id;
 }
 
 Particle collideWithTile(ivec2 tile_coord, int tile_type, Particle p)
@@ -140,7 +100,7 @@ Particle collideWithTile(ivec2 tile_coord, int tile_type, Particle p)
 void main() {
     uint part_id = gl_GlobalInvocationID.x;
     
-    if (part_id >= u_particle_count)
+    if (part_id >= particles_count_in)
     {
         return;
     }
@@ -261,5 +221,7 @@ void main() {
             p_out = collideWithTile(tile_coord, tile_id, p_out);
         }
     }
+    
+    particles_count_out = particles_count_in;
     particles_out[part_id] = p_out;
 }

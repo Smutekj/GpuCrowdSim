@@ -413,14 +413,6 @@ void Application::loadAssets()
         {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"ui/uiCooldownButton.frag"}},
     };
-    pipelines[(int)ShaderId::WaterEffect] = {
-        {ShaderType::Vertex, std::filesystem::path{"blurredRect.vert"}},
-        {ShaderType::Fragment, std::filesystem::path{"water/waterEffect.frag"}},
-    };
-    pipelines[(int)ShaderId::WaterEffectGPU] = {
-        {ShaderType::Vertex, std::filesystem::path{"water/particleRect.vert"}},
-        {ShaderType::Fragment, std::filesystem::path{"water/waterEffect.frag"}},
-    };
     pipelines[(int)ShaderId::ElectroWall] = {
         {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"entities/ElectroWall.frag"}},

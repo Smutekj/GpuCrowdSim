@@ -45,10 +45,6 @@ namespace devui
         ImGui::InputFloat("Gravity", &fluids::s_water_properties.m_mass_gravity);
 
         ImGui::Checkbox(("Simulate water"), &m_game.m_simulate_water);
-        if (ImGui::Button("Update Water"))
-        {
-            // m_game.updateWater(m_game.m_water_dt);
-        }
         ImGui::InputFloat("Attraction", &fluids::s_water_properties.m_water_attraction);
         ImGui::InputFloat("Repulsion", &fluids::s_water_properties.m_water_repulsion);
         ImGui::InputFloat("Slow", &fluids::s_water_properties.m_water_slow);

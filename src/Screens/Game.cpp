@@ -29,7 +29,6 @@
 #include "Bones.h"
 #include "FluidSystem.h"
 
-
 static bool s_grabbed_ability = false;
 static ItemLocationId s_grabbed_item_location = {NULL_INVENTORY, NULL_ITEM};
 
@@ -124,6 +123,7 @@ void Game::initializeLayers()
     auto height = m_window.getTargetSize().y;
 
     render::init(m_assets, width, height);
+    fluids::init(width, height);
     std::get<LightSourceSystem>(m_systems).initializeBuffer(render::getLightBuffer());
 
     m_layers = {};
@@ -158,7 +158,6 @@ void Game::initializeLayers()
     unit_layer.m_canvas.registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
     unit_layer.m_canvas.registerDrawable<AnimatedSpritex>();
     unit_layer.m_canvas.addShader("smoothLine", "basictex.vert", "smoothLine.frag");
-    unit_layer.m_canvas.addShader("blurredRect", "blurredRect.vert", "blurredRect2.frag");
     unit_layer.m_canvas.addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
 
     LOGD("width: %d : height: %d", width, height);
@@ -169,7 +168,6 @@ void Game::initializeLayers()
     bloom_layer.m_canvas.setShadersPath(shaders_directory);
     bloom_layer.m_canvas.registerDrawable<AnimatedSpritex>();
     bloom_layer.m_canvas.registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
-    bloom_layer.m_canvas.addShader("laser", "basicinstanced.vert", "laser.frag");
     bloom_layer.m_canvas.addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
     if (g_game_settings.bloom_on)
     {
@@ -180,20 +178,17 @@ void Game::initializeLayers()
     unittop_layer.m_canvas.setShadersPath(shaders_directory);
     unittop_layer.m_canvas.registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
     unittop_layer.m_canvas.addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
-    unittop_layer.m_canvas.addShader("smoothLine", "basictex.vert", "smoothLineMeteor.frag");
     unittop_layer.m_canvas.addShader("field", "basicinstanced.vert", "effects/field.frag");
 
     m_window.setShadersPath(shaders_directory);
     //    m_window.addShader("Shiny", "basicinstanced.vert", "shiny.frag");
     m_window.registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
-    m_window.addShader("uiBackground", "basicinstanced.vert", "uiBackground.frag");
     m_window.addShader("smoothLine", "basictex.vert", "smoothLine.frag");
     m_window.addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
 
     m_layers.getLayer("Unit")->setBackground({0.f, 0.f, 0.f, 0.f});
     m_layers.getLayer("Bloom")->setBackground({0.f, 0.f, 0.f, 0.f});
     m_layers.getLayer("UnitTop")->setBackground({0.f, 0.f, 0.f, 0.f});
-
 }
 
 void Game::initializeGameListeners()
@@ -724,7 +719,6 @@ void Game::update(float dt)
         fluids::update(m_dt, m_player.pos);
         m_player_in_water = fluids::playerInWater(m_player.pos);
     }
-
 
     if (m_building && m_player_holds_left)
     {
@@ -1635,8 +1629,7 @@ EntityId Game::shootFireBall(GameObjectSpec spec, uint8_t team_id, EntityId pare
     proj.vel = spec.vel;
     proj.team_id = team_id;
     proj.shooter = parent;
-    m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
-                                  {  });
+    m_world.insertOnDeathCallback(new_id, [&, this](EntityId id) {});
     m_enemy_system.insertProjecitle(new_id, proj);
 
     m_world.insertComponent(new_id, s_comp, l_comp);
@@ -1703,7 +1696,6 @@ EntityId Game::createShield(EntityId parent_id, float duration)
 
     return new_id;
 }
-
 
 enum class SubstanceId
 {

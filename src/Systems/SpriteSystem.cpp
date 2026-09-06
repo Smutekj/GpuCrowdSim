@@ -313,7 +313,7 @@ void GPUParticlesManager::update(float dt, EntityArray &entities)
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_COMMAND_BARRIER_BIT);
     }
 
-    //! update command buffers
+    //! update command buffers on gpu
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, m_indirect_draw_command_buffer);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 6, m_indirect_dispatch_update_command_buffer);
     m_write_command_shader.use();
@@ -547,7 +547,6 @@ void LightSourceSystem::postUpdate(float dt, EntityArray &entities)
         light.blur = comp.fall_off_distance1;
         light.outline_width = comp.fall_off_distance2;
         m_light_canvas.drawBatched(light, {}, &m_assets.shaders.getShader(ShaderId::LightCircle));
-        // m_light_canvas.drawCricleBatched(light.pos, light.corner_radius, light.fill_color);
     }
     m_light_canvas.drawAll();
 }

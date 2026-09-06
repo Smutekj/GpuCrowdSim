@@ -1,0 +1,42 @@
+
+struct Particle {
+    vec2 pos;
+    vec2 vel;
+    vec2 acc;
+    vec2 new_acc;
+    float size;
+};
+
+
+//! neighbour_grid data
+struct ParticleEntry {
+    vec2 pos;
+    float size;
+};
+struct GridNeighbours {
+    int count;
+    ParticleEntry entries[16];
+};
+
+uniform float u_grid_dim = 2.0;
+uniform ivec2 u_grid_size;
+uniform vec2 u_grid_lower_left;
+
+ivec2 gridCoord(vec2 world_pos) {
+    int ix = int(floor((world_pos.x - u_grid_lower_left.x) / u_grid_dim));
+    int iy = int(floor((world_pos.y - u_grid_lower_left.y) / u_grid_dim));
+    return ivec2(
+        clamp(ix, 0, u_grid_size.x - 1),
+        clamp(iy, 0, u_grid_size.y - 1)
+    );
+}
+int gridId(vec2 world_pos)
+{
+    ivec2 grid_coord = gridCoord(world_pos);
+    return grid_coord.x + grid_coord.y * u_grid_size.x;
+}
+
+int coordToId(ivec2 grid_coord)
+{
+    return grid_coord.x + grid_coord.y * u_grid_size.x;
+}

@@ -1,0 +1,46 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "particle.glsl"
+
+layout(std430, binding = 6)buffer ParticlesOut {
+    uint particles_count_out;
+    Particle particles_out[];
+};
+
+struct DrawArraysIndirectCommand {
+    uint count;
+    uint instance_count;
+    uint first;
+    uint base_instance;
+};
+
+layout(std430, binding = 7)buffer DrawCommandBuffer {
+    DrawArraysIndirectCommand draw_command;
+};
+
+struct ComputeDispatchIndirectCommand {
+    uint num_groups_x;
+    uint num_groups_y;
+    uint num_groups_z;
+};
+
+layout(std430, binding = 8)buffer DispatchCommandBuffer
+{
+    ComputeDispatchIndirectCommand dispatch_command;
+};
+
+void main()
+{
+    draw_command.count = 6;
+    draw_command.instance_count = particles_count_out;
+    draw_command.first = 0;
+    draw_command.base_instance = 0;
+    
+    dispatch_command.num_groups_x = particles_count_out; //(particles_count_out + 63) / 64;
+    dispatch_command.num_groups_y = 1;
+    dispatch_command.num_groups_z = 1;
+}

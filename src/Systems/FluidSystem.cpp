@@ -7,6 +7,7 @@
 #include <Shader.h>
 #include <Rectangle.h>
 #include <BlurredRect.h>
+#include <ViewMatrix.h>
 
 #include "MapRenderer.h"
 #include "serializers.h"
@@ -93,10 +94,15 @@ namespace fluids
     static GLuint s_particle_in_ssbo;
     static GLuint s_particle_out_ssbo;
 
+    static GLuint s_particles_vao;
+    static GLuint s_particles_vbo;
+
+    static GLuint s_indirect_draw_command_buffer;
+    static GLuint s_indirect_dispatch_update_command_buffer;
+
     static std::unique_ptr<Renderer> m_water_canvas;
     static std::unique_ptr<FrameBuffer> m_water_buffer;
-    static std::unique_ptr<Shader> m_water_shader;
-    static ScreenSprite m_screen_sprite;
+    static std::unique_ptr<ScreenSprite> m_screen_sprite;
 
     constexpr int NEIGHBOUR_GRID_SIZE = 128;
     constexpr float NEIGHBOUR_GRID_DIM = TILE_DIM;
@@ -105,7 +111,7 @@ namespace fluids
     static ShaderProgramHolder s_shaders;
 
     inline static constexpr int MAX_PARTICLE_COUNT = 1 << 16;
-    static std::size_t m_particles_count = 0;
+    static uint32_t m_particles_count = 0;
     static std::array<WaterParticle, MAX_PARTICLE_COUNT> m_water_particles;
 
     WaterProperties s_water_properties;
@@ -119,8 +125,6 @@ namespace fluids
         bloom_tex_options.wrap_y = TexWrapParam::ClampEdge;
         bloom_tex_options.internal_format = TextureFormat::RGBA16F;
         bloom_tex_options.format = TextureFormat::RGBA;
-        // bloom_options.internal_format = TextureFormat::R11G11B10F;
-        // bloom_options.format = TextureFormat::RGB;
         bloom_tex_options.data_type = TextureDataTypes::HalfFloat;
         bloom_tex_options.mag_param = TexMappingParam::Linear;
         bloom_tex_options.min_param = TexMappingParam::Linear;
@@ -129,34 +133,95 @@ namespace fluids
         loadShaders();
 
         m_water_buffer = std::make_unique<FrameBuffer>(width, height, bloom_tex_options);
-        m_water_canvas = std::make_unique<Renderer>(*m_water_buffer);
-        m_water_canvas->addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
-        m_water_canvas->addShader("waterEffect", "blurredRect.vert", "water/waterEffect.frag");
-        m_water_canvas->addShader("waterEffectGPU", "water/particleRect.vert", "water/waterEffect.frag");
-        // m_water_canvas->registerDrawable<BlurredRect>(s_shaders.getShader(ShaderId::RoundedRect));
-
-        std::filesystem::path vert_water_path = std::string{RESOURCES_DIR} + "Shaders/water/water.vert";
-        std::filesystem::path frag_water_path = std::string{RESOURCES_DIR} + "Shaders/water/waterShader.frag";
-        m_water_shader = std::make_unique<Shader>(vert_water_path, frag_water_path);
-
-        // std::filesystem::path draw_particles_vert_path = std::string{RESOURCES_DIR} + "Shaders/water/drawParticles.vert";
-        // std::filesystem::path draw_particles_frag_path = std::string{RESOURCES_DIR} + "Shaders/water/drawParticles.frag";
-        // m_draw_particles_shader.pushShader(draw_particles_vert_path, ShaderType::Vertex);
-        // m_draw_particles_shader.pushShader(draw_particles_frag_path, ShaderType::Fragment);
+        m_screen_sprite = std::make_unique<ScreenSprite>();
 
         float neighbour_grid_dim = TILE_DIM / 2.f;
         utils::Vector2i neighbour_grid_size = {128, 128};
 
+        //! initialize VBO/VAOs
+        glCreateBuffers(1, &s_particles_vbo);
+        glCreateVertexArrays(1, &s_particles_vao);
+        static constexpr float VERTEX_RECT[6 * 4] = {
+            -1, -1, 0, 0,
+            -1, +1, 0, 1,
+            +1, -1, 1, 0,
+            +1, +1, 1, 1,
+            +1, -1, 1, 0,
+            -1, +1, 0, 1};
+
+        VAOId layout;
+        layout.vertex_attirbutes = {
+            makeAttribute(utils::Vector2f{}),
+            makeAttribute(utils::Vector2f{})};
+        layout.vertex_size = 2 * 4 + 2 * 4; //! 2 floats for pos, 2 float for tex
+
+        glBindVertexArray(s_particles_vao);
+        glBindBuffer(GL_ARRAY_BUFFER, s_particles_vbo);
+        glBufferData(GL_ARRAY_BUFFER,
+                     sizeof(VERTEX_RECT),
+                     VERTEX_RECT,
+                     GL_STATIC_DRAW);
+        std::size_t offset = 0;
+        std::size_t attrib_id = 0;
+        for (auto attrib : layout.vertex_attirbutes)
+        {
+            glEnableVertexAttribArray(attrib_id);
+
+            glVertexAttribPointer(attrib_id,
+                                  attrib.count,
+                                  attrib.type_id,
+                                  attrib.is_normalized,
+                                  layout.vertex_size, (void *)(offset));
+            glCheckError();
+
+            glVertexAttribDivisor(attrib_id, 0);
+            attrib_id++;
+            offset += attrib.size;
+        }
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glBindVertexArray(0);
+
+        //! initialize SSBOs
         glGenBuffers(1, &s_particle_neighbours_ssbo);
         glGenBuffers(1, &s_particle_in_ssbo);
         glGenBuffers(1, &s_particle_out_ssbo);
         glBindBuffer(GL_SHADER_STORAGE_BUFFER, s_particle_neighbours_ssbo);
         glBufferData(GL_SHADER_STORAGE_BUFFER, neighbour_grid_size.x * neighbour_grid_size.y * sizeof(ParticleNeighbourData), nullptr, GL_DYNAMIC_DRAW);
         glBindBuffer(GL_SHADER_STORAGE_BUFFER, s_particle_out_ssbo);
-        glBufferData(GL_SHADER_STORAGE_BUFFER, MAX_PARTICLE_COUNT * sizeof(WaterParticle), nullptr, GL_DYNAMIC_DRAW);
+        glBufferData(GL_SHADER_STORAGE_BUFFER, 2*sizeof(uint32_t) + MAX_PARTICLE_COUNT * sizeof(WaterParticle), nullptr, GL_DYNAMIC_DRAW);
         glBindBuffer(GL_SHADER_STORAGE_BUFFER, s_particle_in_ssbo);
-        glBufferData(GL_SHADER_STORAGE_BUFFER, MAX_PARTICLE_COUNT * sizeof(WaterParticle), nullptr, GL_DYNAMIC_DRAW);
-        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+        glBufferData(GL_SHADER_STORAGE_BUFFER, 2*sizeof(uint32_t) + MAX_PARTICLE_COUNT * sizeof(WaterParticle), nullptr, GL_DYNAMIC_DRAW);
+
+        //! initialize INDIRECT command buffers
+        struct
+        {
+            GLuint x;
+            GLuint y;
+            GLuint z;
+        } update_dispatch_command_buffer;
+        update_dispatch_command_buffer.x = 0;
+        update_dispatch_command_buffer.y = 0;
+        update_dispatch_command_buffer.z = 0;
+        glGenBuffers(1, &s_indirect_dispatch_update_command_buffer);
+        glBindBuffer(GL_DRAW_INDIRECT_BUFFER, s_indirect_dispatch_update_command_buffer);
+        glBufferData(GL_DRAW_INDIRECT_BUFFER, sizeof(update_dispatch_command_buffer), (const void *)&update_dispatch_command_buffer, GL_STATIC_DRAW);
+        glCheckError();
+
+        struct
+        {
+            GLuint count;
+            GLuint instanceCount;
+            GLuint first;
+            GLuint baseInstance;
+        } draw_arrays_indirect_command;
+        draw_arrays_indirect_command.count = 6;
+        draw_arrays_indirect_command.instanceCount = 0;
+        draw_arrays_indirect_command.first = 0;
+        draw_arrays_indirect_command.baseInstance = 0;
+        glGenBuffers(1, &s_indirect_draw_command_buffer);
+        glBindBuffer(GL_DRAW_INDIRECT_BUFFER, s_indirect_draw_command_buffer);
+        glBufferData(GL_DRAW_INDIRECT_BUFFER, sizeof(draw_arrays_indirect_command), (const void *)&draw_arrays_indirect_command, GL_STATIC_DRAW);
+        glCheckError();
     }
 
     void loadShaders()
@@ -165,17 +230,21 @@ namespace fluids
 
         std::array<std::vector<ShaderRepresentation>, (int)FluidShaderId::Count> pipelines;
         pipelines[(int)FluidShaderId::DistributeOnGrid] = {
-            {ShaderType::Compute, absolute_path / std::filesystem::path{"distributeOnGrid"}},
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"distributeOnGrid.comp"}},
         };
         pipelines[(int)FluidShaderId::UpdateStep] = {
-            {ShaderType::Compute, absolute_path / std::filesystem::path{"simlateParticles"}},
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"simulateParticles.comp"}},
         };
-        pipelines[(int)FluidShaderId::Water] = {
+        pipelines[(int)FluidShaderId::WriteCommand] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"writeCommandBuffers.comp"}},
+        };
+        pipelines[(int)FluidShaderId::DrawWater] = {
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"particleRect.vert"}},
-            {ShaderType::Fragment, absolute_path / std::filesystem::path{"waterEffectGPU"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"waterParticle.frag"}},
         };
         pipelines[(int)FluidShaderId::WaterEffect] = {
-            {ShaderType::Compute, absolute_path / std::filesystem::path{"simlateParticles"}},
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"screenRect.vert"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"waterEffect.frag"}},
         };
 
         int i = 0;
@@ -200,42 +269,26 @@ namespace fluids
 
     void update(float dt, Vec2 grid_center)
     {
-
         //! clear neighbour grid
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 4, s_particle_neighbours_ssbo);
         glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, s_null_neighbours.size() * sizeof(ParticleNeighbourData), s_null_neighbours.data());
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, s_particle_in_ssbo);
-        // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, m_particles_count * sizeof(WaterParticle), m_water_particles.data());
+
         utils::Vector2i grid_size = {NEIGHBOUR_GRID_SIZE, NEIGHBOUR_GRID_SIZE};
         ShaderProgram &distribute_on_grid_shader = s_shaders.getShader(FluidShaderId::DistributeOnGrid);
         distribute_on_grid_shader.setUniform("u_grid_dim", NEIGHBOUR_GRID_DIM);
         distribute_on_grid_shader.setUniform("u_grid_size", grid_size);
-        distribute_on_grid_shader.setUniform("u_particle_count", (int)m_particles_count);
         distribute_on_grid_shader.setUniform("u_grid_lower_left", grid_center - utils::Vector2f{grid_size / 2} * NEIGHBOUR_GRID_DIM);
         distribute_on_grid_shader.use();
 
-        constexpr int LOCAL_SIZE = 64;
+        constexpr int LOCAL_SIZE = 1;
         uint32_t groups = (m_particles_count + LOCAL_SIZE - 1) / LOCAL_SIZE;
-        glDispatchCompute(groups, 1, 1);
-        glCheckError();
-        // glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_ATOMIC_COUNTER_BARRIER_BIT);
-        glCheckError();
-        //
-        // glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 4, s_particle_neighbours_ssbo);
-        // decltype(s_null_neighbours) test;
-        // glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, test.size() * sizeof(ParticleNeighbourData), test.data());
-        // int total_count_on_grid =
-        //     std::accumulate(begin(test), end(test), 0, [](int prev_value, auto &d)
-        //                     { return prev_value + d.count; });
-        // int max_count_in_cell = std::max_element(begin(test), end(test), [](auto &d1, auto &d2)
-        //                                          { return d1.count < d2.count; })
-        //                             ->count;
-        // Vec2 avg_pos = std::accumulate(begin(test), end(test), Vec2{0}, [](Vec2 prev_value, auto &d)
-        //                                { return prev_value + d.neighbours[0].pos; }) /
-        //                m_particles_count;
-        // LOGI("Count: %d", total_count_on_grid);
 
-        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, s_particle_in_ssbo);
+        glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_indirect_dispatch_update_command_buffer);
+        glDispatchComputeIndirect((GLintptr) nullptr);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        glCheckError();
+
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 6, s_particle_out_ssbo);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, render::s_map_ssbo);
         glCheckError();
@@ -244,7 +297,6 @@ namespace fluids
         simulate_particles_shader.setUniform("u_grid_size", grid_size);
         simulate_particles_shader.setUniform("u_grid_lower_left", grid_center - utils::Vector2f{grid_size / 2} * NEIGHBOUR_GRID_DIM);
         //! interractions
-        simulate_particles_shader.setUniform("u_particle_count", (int)m_particles_count);
         simulate_particles_shader.setUniform("u_repulsion", s_water_properties.m_water_repulsion);
         simulate_particles_shader.setUniform("u_attraction", s_water_properties.m_water_attraction);
         simulate_particles_shader.setUniform("u_slow", s_water_properties.m_water_slow);
@@ -258,68 +310,77 @@ namespace fluids
         simulate_particles_shader.setUniform("u_dt", s_water_properties.m_water_dt);
         simulate_particles_shader.setUniform("u_force_smooth_distance", s_water_properties.m_force_smooth_distance);
         simulate_particles_shader.setUniform("u_boundary_force", s_water_properties.m_repulsion_force);
-        //! tiles
+        //! map tiles
         simulate_particles_shader.setUniform("u_tile_dim", (float)TILE_DIM);
         simulate_particles_shader.setUniform("u_chunk_size", (int)CHUNK_SIZE);
         simulate_particles_shader.setUniform("u_chunks_in_map_count", (int)CHUNKS_IN_MAP_COUNT);
         simulate_particles_shader.setUniform("u_lower_left_chunk_coord", utils::Vector2i{g_map.lower_left_coord});
         simulate_particles_shader.setUniform("u_origin", Vec2{WORLD_CENTER});
         simulate_particles_shader.use();
-        glDispatchCompute(groups, 1, 1);
-        // glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_ATOMIC_COUNTER_BARRIER_BIT);
+        glDispatchComputeIndirect((GLintptr) nullptr);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
 
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, s_particle_in_ssbo);
         m_water_particles.fill(WaterParticle{});
-        glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, m_particles_count * sizeof(WaterParticle), m_water_particles.data());
+        glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, 2*sizeof(uint32_t), m_particles_count * sizeof(WaterParticle), m_water_particles.data());
 
         std::swap(s_particle_in_ssbo, s_particle_out_ssbo);
 
-        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 4, 0);
+        //! update command buffers
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 7, s_indirect_draw_command_buffer);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 8, s_indirect_dispatch_update_command_buffer);
+        s_shaders.getShader(FluidShaderId::WriteCommand).use();
+        glDispatchCompute(1, 1, 1);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_COMMAND_BARRIER_BIT);
+        glCheckError();
+
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, 0);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, 0);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 6, 0);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 7, 0);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 8, 0);
     }
 
     void draw(Renderer &window)
     {
-        m_water_canvas->m_blend_factors = {
-            BlendFactor::One,
-            BlendFactor::One,
-            BlendFactor::One,
-            BlendFactor::One,
-        };
+        m_water_buffer->clear(Color{0, 0, 0, 0});
+        m_water_buffer->bind();
 
-        m_water_canvas->clear(Color{0, 0, 0, 0});
-        m_water_canvas->m_view = window.m_view;
-        ShaderProgram &water_particle_shader = s_shaders.getShader(FluidShaderId::Water);
+        ShaderProgram &water_particle_shader = s_shaders.getShader(FluidShaderId::DrawWater);
+        water_particle_shader.setUniform("u_view_projection", getMatrix(window.m_view));
         water_particle_shader.setUniform("u_radius_perturbation", s_water_properties.m_radius_perturbation);
         water_particle_shader.setUniform("u_radius_size_factor", s_water_properties.m_radius_size_factor);
         water_particle_shader.setUniform("u_radius_time_factor", s_water_properties.m_radius_time_factor);
         water_particle_shader.setUniform("u_threshold_value", s_water_properties.m_threshold_value);
+        water_particle_shader.setUniform("u_particle_draw_size_factor", s_water_properties.m_render_particle_size_factor);
         water_particle_shader.setUniform("u_threshold_perturbation", s_water_properties.m_threshold_perturbation);
         water_particle_shader.setUniform("u_threshold_size_factor", s_water_properties.m_threshold_size_factor);
         water_particle_shader.setUniform("u_threshold_time_factor", s_water_properties.m_threshold_time_factor);
+        water_particle_shader.use();
 
-        BlurredRect rect;
-        rect.corner_radius = 0.5;
-        for (auto p_it = begin(m_water_particles); p_it != begin(m_water_particles) + m_particles_count; ++p_it)
-        {
-            rect.fill_color = {0, 1, 1, 1};
-            rect.blur = std::distance(p_it, begin(m_water_particles));
-            rect.pos = p_it->pos;
-            rect.scale = Vec2{p_it->size * s_water_properties.m_render_particle_size_factor};
-            m_water_canvas->drawBatched(rect, {}, &water_particle_shader);
-        }
+        setBlendParams({
+            BlendFactor::One,
+            BlendFactor::One,
+            BlendFactor::One,
+            BlendFactor::One,
+        });
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, s_particle_in_ssbo);
-        // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, m_particles_count * sizeof(WaterParticle), m_water_particles.data());
-        m_water_canvas->drawAll();
+        glBindBuffer(GL_DRAW_INDIRECT_BUFFER, s_indirect_draw_command_buffer);
+        glBindVertexArray(s_particles_vao);
+        glDrawArraysIndirect(GL_TRIANGLES, (void *)nullptr);
+
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, 0);
+        glBindBuffer(GL_DRAW_INDIRECT_BUFFER, 0);
+        glBindVertexArray(0);
+
         BlendParams params = {
-            BlendFactor::SrcAlpha,
+            BlendFactor::One,
             BlendFactor::OneMinusSrcAlpha,
-            BlendFactor::SrcAlpha,
+            BlendFactor::One,
             BlendFactor::OneMinusSrcAlpha,
         };
         setBlendParams(params);
-        m_screen_sprite.draw(window.getTarget(), *m_water_shader, m_water_buffer->getTexture());
+        m_screen_sprite->draw(window.getTarget(), s_shaders.getShader(FluidShaderId::WaterEffect), m_water_buffer->getTexture());
     }
 
     bool playerInWater(Vec2 query)
@@ -352,14 +413,27 @@ namespace fluids
             }
         }
 
+        uint32_t old_particles_count = m_particles_count;
         m_particles_count += count;
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, s_particle_in_ssbo);
-        glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, m_particles_count * sizeof(WaterParticle), m_water_particles.data());
+        //! update count + add new particles to the back of the particles buffer
+        glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(uint32_t), &m_particles_count);
+        glBufferSubData(GL_SHADER_STORAGE_BUFFER,
+                        8 + old_particles_count * sizeof(WaterParticle), //! 8 because WaterParticle is 8 byte aligned (so there is 4 bytes padding)
+                        count * sizeof(WaterParticle),
+                        m_water_particles.data() + old_particles_count*sizeof(WaterParticle));
+        glCheckError();
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, 0);
     }
 
     void clearWaterParticles()
     {
         m_particles_count = 0;
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, s_particle_in_ssbo);
+        glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(uint32_t), &m_particles_count);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 6, s_particle_out_ssbo);
+        glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(uint32_t), &m_particles_count);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, 0);
     }
 
 } //! namespace fluids

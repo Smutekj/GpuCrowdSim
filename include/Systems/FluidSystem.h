@@ -20,8 +20,9 @@ DESCRIBED_ENUM(
     FluidShaderId,
     uint8_t,
     UpdateStep,
+    WriteCommand,
     DistributeOnGrid,
-    Water,
+    DrawWater,
     WaterEffect,
     Count)
 
@@ -56,7 +57,7 @@ struct WaterProperties
 
 namespace fluids
 {
-    void init();
+    void init(int width, int height);
 
     void update(float dt, Vec2 grid_center);
 
