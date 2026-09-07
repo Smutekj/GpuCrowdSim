@@ -400,6 +400,18 @@ void Game::handleEvent(const SDL_Event &event)
             m_player_shooting = false;
             m_player_mining = true;
         }
+        if (key_sym == SDLK_F1)
+        {
+            m_selected_player_ability = AbilityId::BluePlasmaBall;
+        }
+        if (key_sym == SDLK_F2)
+        {
+            m_selected_player_ability = AbilityId::RedPlasmaBall;
+        }
+        if (key_sym == SDLK_F3)
+        {
+            m_selected_player_ability = AbilityId::FrostPath;
+        }
         if (key_sym == SDLK_i)
         {
             inserted.insert(m_world.insertEntity());
@@ -533,11 +545,7 @@ void Game::handleEvent(const SDL_Event &event)
                 {
                     int dice = utils::randi(0, 8);
                     EnemyType type = EnemyType::Blob;
-                    if (dice <= 3)
-                    {
-                        type = EnemyType::Blob;
-                    }
-                    else if (dice <= 7)
+                    if (dice <= 6)
                     {
                         type = EnemyType::Shooter;
                     }
@@ -883,7 +891,7 @@ void Game::update(float dt)
             m_mining_particles.m_active = true;
             // m_mining_particles.setSpawnPos(Vec2{cast.coord}*TILE_DIM - WORLD_CENTER);
         }
-        if (m_time - m_mine_start_time > mining_time &&
+        if (m_time - m_mine_start_time > m_mining_time &&
             m_mined_tile != TileType::None)
         {
             g_map.setTileAt(m_mined_tile_coord, TileType::None);
@@ -901,7 +909,6 @@ void Game::update(float dt)
     {
         if (m_shoot_timer < 0.f)
         {
-            m_shoot_timer = m_shoot_cooldown;
             GameObjectSpec spec;
             spec.pos = m_player.pos;
             spec.size = {TILE_DIM / 5.f, TILE_DIM / 5.f};
@@ -909,8 +916,11 @@ void Game::update(float dt)
             dir /= utils::norm(dir);
             spec.vel = dir * TILE_DIM * 8.f;
             spec.orient = dir;
-            shootPlasmaBall(spec, 0, m_player_id);
-            // shootLaserRay(spec, 0, m_player_id);
+            
+            auto& ability_def = m_enemy_system.m_ability_registry.at((std::size_t)m_selected_player_ability);
+            ability_def.on_use(m_player_id, m_enemy_system.m_combat_components.get(m_player_id));
+            
+            m_shoot_timer = ability_def.cooldown;
         }
     }
 
@@ -1355,7 +1365,7 @@ EntityId Game::createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent)
                 .vel = {0.f},
             });
         }
-        m_world.insertComponent(tentacles_id, o_comp, tentacles_comp);
+        m_world.insertComponent(tentacles_id, o_comp);
     }
 
     return new_id;
@@ -1423,7 +1433,7 @@ EntityId Game::shootRedPlasmaBall(GameObjectSpec spec, uint8_t team_id, EntityId
     RectComponent s_comp;
     s_comp.p_canvas = m_layers.getCanvasP("Bloom");
     s_comp.rect = BlurredRect{
-        .fill_color = team_id == 0 ? Color{3.f, 0.9f, 0.1f, 1.f} : Color{3.2f, 1.3f, 0.1f, 1.f},
+        .fill_color = team_id == 0 ? Color{0.3f, 1.9f, 0.1f, 1.f} : Color{3.2f, 1.3f, 0.1f, 1.f},
         .outline_color = Color{0.8, 0.0, 0.3, 0.8},
         .corner_radius = 0.45,
         .outline_width = spec.size.y / 2.f,
@@ -1488,7 +1498,7 @@ EntityId Game::shootPlasmaBall(GameObjectSpec spec, uint8_t team_id, EntityId pa
     RectComponent s_comp;
     s_comp.p_canvas = m_layers.getCanvasP("Bloom");
     s_comp.rect = BlurredRect{
-        .fill_color = team_id == 0 ? Color{0.7, 1.7, 0.1, 1.} : Color{3.2, 1.3, 0.1, 1.},
+        .fill_color = team_id == 0 ? Color{0.3f, 1.9f, 0.1f, 1.f} : Color{3.2f, 0.3f, 3.1f, 1.f},
         .outline_color = {0.0, 3.7, 1.9, 1.},
         .corner_radius = 0.45,
         .outline_width = spec.size.y / 2.f,
@@ -2238,7 +2248,7 @@ void Game::initializeEnemyTemplates()
         dir /= utils::norm(dir);
         spec.vel = dir * TILE_DIM * 20.f;
         spec.orient = dir;
-        return shootPlasmaBall(spec, comp.team_id, attacker);
+        return shootRedPlasmaBall(spec, comp.team_id, attacker);
     };
     m_enemy_system.m_enemy_templates[(int)EnemyType::Tower] = tower2;
 
@@ -2284,6 +2294,46 @@ void Game::initializeEnemyTemplates()
 void Game::initializeAbilities()
 {
     AbilityTemplate ability_def;
+    
+    auto shoot_frost_ray = [=, this](EntityId id, CombatComponent &comp)
+    {
+        Entity &entity = m_world.get(id);
+
+        const RayTemplate &ray_def = m_enemy_system.m_ray_templates.at((int)RayType::FirePath);
+        GameObjectSpec spec;
+        spec.pos = comp.pos + entity.orient * comp.radius;
+        spec.vel = {0.f};
+        spec.size = ray_def.start_scale;
+        spec.orient = entity.orient;
+        shootLaserRay(spec, comp.team_id, id);
+    };
+
+    ability_def.cast_time = 0.f;
+    ability_def.area_radius = TILE_DIM * 3.f;
+    ability_def.targeted = false;
+    ability_def.cooldown = 2.3f;
+    ability_def.on_use = shoot_frost_ray;
+    ability_def.range = TILE_DIM * 10.f;
+    m_enemy_system.m_ability_registry.at((int)(AbilityId::FrostPath)) = ability_def;
+
+    auto shoot_red_plasma_ball = [=, this](EntityId id, CombatComponent &comp)
+    {
+        Entity &entity = m_world.get(id);
+
+        const ProjectileTemplate &fireball_def = m_enemy_system.m_projectile_templates.at((int)ProjectileType::RedPlasmaBall);
+        GameObjectSpec spec;
+        spec.pos = comp.pos + entity.orient * comp.radius;
+        spec.vel = entity.orient * fireball_def.max_speed;
+        spec.size = {fireball_def.radius};
+        shootRedPlasmaBall(spec, comp.team_id, id);
+    };
+    ability_def.cast_time = 0.f;
+    ability_def.area_radius = TILE_DIM * 3.f;
+    ability_def.targeted = false;
+    ability_def.cooldown = 1.0f;
+    ability_def.on_use = shoot_red_plasma_ball;
+    ability_def.range = TILE_DIM * 20.f;
+    m_enemy_system.m_ability_registry.at((int)(AbilityId::RedPlasmaBall)) = ability_def;
 
     auto cast_fireball = [=, this](EntityId id, CombatComponent &comp)
     {

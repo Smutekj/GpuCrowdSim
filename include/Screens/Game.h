@@ -182,6 +182,8 @@ public:
     bool m_testing_raycast_speed = false;
     bool m_player_turns_with_mouse = false;
     bool m_player_holds_left = false;
+    
+    AbilityId m_selected_player_ability = AbilityId::BluePlasmaBall;
 
     bool m_render_lights = true;
     Color m_light_mask_color = {0.1, 0.1, 0.1, 0.1};
@@ -189,8 +191,7 @@ public:
     float turn_responsivity_factor = 1.5f;
     float turn_speed_factor = 8.5f;
 
-    float mining_time = 1.0;
-
+    float m_mining_time = 1.0;
     Particles m_mining_particles;
 
     using NodeId = uint32_t;

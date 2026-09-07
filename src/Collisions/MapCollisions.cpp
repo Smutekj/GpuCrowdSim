@@ -54,7 +54,7 @@ void collideWithMap(Map &map,
         {
             TileCoord tile_coord = TileCoord{ix, iy};
             Tile &tile = g_map.tileAt(tile_coord);
-            if (tile.type == TileType::None)
+            if (tile.type == TileType::None || tile.type == TileType::Building)
             {
                 continue;
             }

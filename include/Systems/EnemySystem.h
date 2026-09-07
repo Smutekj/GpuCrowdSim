@@ -96,7 +96,10 @@ enum class EnemyType : uint8_t
 enum class AbilityId : uint8_t
 {
     Fireball = 0,
+    RedPlasmaBall,
+    BluePlasmaBall,
     SuicideBoom,
+    FrostPath,
 
     Count
 };
@@ -628,7 +631,7 @@ public:
 
     std::array<CombatEventTemplate, 10> m_attacks;
     std::array<AbilityTemplate, (int)AbilityId::Count> m_ability_registry;
-    utils::MultiComponentHolder<AbilityInstance, EntityId, 2000, 4000> m_abilities;
+    utils::MultiComponentHolder<AbilityInstance, EntityId, MAX_ENTITY_COUNT, 4000> m_abilities;
 
     struct EnemyGridData
     {

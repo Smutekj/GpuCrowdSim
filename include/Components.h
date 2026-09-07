@@ -62,7 +62,7 @@ struct AnimationComponent
 
 struct ParentOffsetComponent
 {
-    inline static constexpr std::size_t COUNT = 3000;
+    inline static constexpr std::size_t COUNT = 8000;
 
     utils::Vector2f offset = {0.f};
     bool is_absolute = false;
@@ -201,7 +201,7 @@ struct TentacleLink
 
 struct TentaclesComponent
 {
-    inline static constexpr std::size_t COUNT = 1000;
+    inline static constexpr std::size_t COUNT = 4000;
 
     float freq = 2.5f;
     float damp = 1.f;
