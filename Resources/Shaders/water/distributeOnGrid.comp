@@ -23,15 +23,21 @@ void main() {
     {
         return;
     }
-    int grid_id = gridId(particles_in[part_id].pos);
+
+    ivec2 grid_coord = gridCoord(particles_in[part_id].pos);
+    if(grid_coord.x >= u_grid_size.x || grid_coord.y >= u_grid_size.y || grid_coord.x < 0 || grid_coord.y < 0)
+    {
+        return;
+    }
     
+    int grid_id = gridId(particles_in[part_id].pos);
     int entry_id = grid[grid_id].count;
-    ivec2 gc = gridCoord(particles_in[part_id].pos);
     atomicAdd(grid[grid_id].count, 1);
-    // // grid[0].entries[0].pos = vec2(gc);
-    if (entry_id < 16)
+    if (entry_id < MAX_ENTRIES_PER_CELL)
     {
         grid[grid_id].entries[entry_id].pos = particles_in[part_id].pos;
         grid[grid_id].entries[entry_id].size = particles_in[part_id].size;
+        grid[grid_id].entries[entry_id].pressure = particles_in[part_id].pressure;
+        grid[grid_id].entries[entry_id].vel = particles_in[part_id].vel;
     }
 }

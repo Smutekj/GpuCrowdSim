@@ -475,11 +475,11 @@ void Game::handleEvent(const SDL_Event &event)
         {
             // m_time_slow_factor = 1.f - m_time_slow_factor;
             generateWorld();
+            loadChunksAroundPlayer(m_player.pos, m_camera.getView().getSize() * 50);
         }
         if (key_sym == SDLK_l)
         {
-            loadChunksAroundPlayer(m_player.pos, m_camera.getView().getSize() * 50);
-            // smoothWorld();
+            m_render_lights = !m_render_lights;
         }
         if (key_sym == SDLK_o)
         {
@@ -577,7 +577,7 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_c)
         {
-            fluids::addWaterParticles(mouse_pos, m_particles_insert_size, m_particles_insert_count);
+            fluids::addWaterParticles(mouse_pos, m_particles_size, m_particles_insert_size, m_particles_insert_count);
         }
     }
 }

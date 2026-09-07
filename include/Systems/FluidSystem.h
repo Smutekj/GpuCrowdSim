@@ -10,10 +10,10 @@ class Renderer;
 struct WaterParticle
 {
     alignas(8) utils::Vector2f pos;
-    utils::Vector2f vel = {0.f};
-    utils::Vector2f acc = {0.f};
-    utils::Vector2f acc_new = {0.f};
+    alignas(8) utils::Vector2f vel = {0.f};
+    alignas(8) utils::Vector2f acc = {0.f};
     float size;
+    float pressure = 0.f;
 };
 
 DESCRIBED_ENUM(
@@ -22,6 +22,8 @@ DESCRIBED_ENUM(
     UpdateStep,
     WriteCommand,
     DistributeOnGrid,
+    ZeroGrid,
+    VerletPosIntegration,
     DrawWater,
     WaterEffect,
     Count)
@@ -30,14 +32,23 @@ struct WaterProperties
 {
     //! water simulation properties
     float m_water_dt = 0.016f;
-    
-    float m_water_slow = 0.5;
-    float m_mass_gravity = 1.f;
-    float m_max_particle_vel = TILE_DIM;
-    float m_max_particle_acc = TILE_DIM / 10.f;
-    float m_render_particle_size_factor = 1.2f;
 
-    float m_radius_perturbation = 0.01;
+    float m_water_slow = 1.5;
+    float m_mass_gravity = 0.09f;
+    float m_max_particle_vel = 100 * TILE_DIM;
+    float m_max_particle_acc = 1000;
+    float m_render_particle_size_factor = 2.0f;
+    float m_force_smooth_distance = TILE_DIM * 0.1;
+    float m_repulsion_force = 0.00005;
+    float m_water_attraction = 0.09;
+    float m_water_repulsion = 0.05;
+
+    float m_viscosity = 1.f;
+    float m_reference_pressure_weight = 2.f;
+    float m_pressure_coeff = 10.f;
+
+    //! graphics properties
+    float m_radius_perturbation = 0.09;
     float m_radius_size_factor = 2.f;
     float m_radius_time_factor = 1.f;
     float m_threshold_value = 0.5;
@@ -49,10 +60,6 @@ struct WaterProperties
     //! player-water interaction params
     float m_drinking_speed = TILE_DIM * TILE_DIM / 2.f;
     float m_drinking_player_attraction = TILE_DIM;
-    float m_water_attraction = 0.0000000001;
-    float m_water_repulsion = 0.0000000005;
-    float m_force_smooth_distance = TILE_DIM * 0.1;
-    float m_repulsion_force = 0.00005;
 };
 
 namespace fluids
@@ -66,7 +73,7 @@ namespace fluids
     bool playerInWater(Vec2 queyr_pos);
 
     void clearWaterParticles();
-    void addWaterParticles(Vec2 pos, float size, int count);
+    void addWaterParticles(Vec2 pos, float size, float region_size, int count);
 
     extern WaterProperties s_water_properties;
 };

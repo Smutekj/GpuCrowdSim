@@ -1,0 +1,28 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1)in;
+
+#include "particle.glsl"
+
+layout(std430, binding = 5)buffer ParticlesIn {
+    uint particle_count_in;
+    Particle particles_in[];
+};
+
+uniform float u_dt = 0.016;
+
+void main() {
+    uint part_id = gl_GlobalInvocationID.x;
+    
+    Particle p_out = particles_in[part_id];
+    ivec2 grid_coord = gridCoord(p_out.pos);
+    if(grid_coord.x >= u_grid_size.x || grid_coord.y >= u_grid_size.y || grid_coord.x < 0 || grid_coord.y < 0)
+    {
+        return;
+    }
+
+    p_out.pos = p_out.pos + p_out.vel * u_dt + 0.5* p_out.acc * u_dt * u_dt;
+    particles_in[part_id] = p_out;
+}

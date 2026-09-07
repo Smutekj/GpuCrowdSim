@@ -106,7 +106,11 @@ void main() {
     }
     Particle p = particles_in[part_id];
     ivec2 grid_coord = gridCoord(p.pos);
-    
+/*     if(grid_coord.x >= u_grid_size.x || grid_coord.y >= u_grid_size.y || grid_coord.x < 0 || grid_coord.y < 0)
+    {
+        return;
+    }
+    */ 
     Particle p_out = p;
     //! calculate force
     vec2 acc = vec2(0.f);
@@ -127,15 +131,13 @@ void main() {
                 float neighbour_size = grid[neighbour_grid_id].entries[pi].size;
                 
                 vec2 dr = neighbour_pos - p.pos;
-                float r = (length(dr) + u_offset) / p.size;
-                r = max(0.0, r);
-                float r3 = r*r * r;
-                float r6 = r3 * r3;
-                vec2 force = +u_attraction * dr / r3 - u_repulsion * dr / r6;
+                float r2 = (dot(dr, dr) + u_offset) / (p.size*p.size);
+                float r4 = r2 * r2;
+                vec2 force = +u_attraction * dr / r2 - u_repulsion * dr / r4;
                 acc += force;
             }
             
-            //! boundary conditions (grid + distances)
+            // ! boundary conditions (grid + distances)
             for(int pi = 0; pi < part_count; ++ pi)
             {
                 vec2 neighbour_pos = grid[neighbour_grid_id].entries[pi].pos;
@@ -149,9 +151,7 @@ void main() {
                     intersection / (p.size + neighbour_size) / ((dist + u_force_smooth_distance) * (dist + u_force_smooth_distance))
                 );
                 p.vel -= boundary_force * region * dr ;
-                // p.vel -= m_repulsion_force * intersection / (p1.size + p2.size) * dr / (distance + m_force_smooth_distance) * (distance + m_force_smooth_distance);
             }
-            
         }
         
     }
@@ -200,16 +200,53 @@ void main() {
         p.vel *= (u_max_vel / vel_change);
     }
     
-    p_out.pos = p.pos + p.vel * u_dt + acc * u_dt * u_dt / 2.f;
-    p_out.vel = p.vel + acc * u_dt;
-    p_out.size = p.size;
-    
-    speed = length(p_out.vel);
-    if (speed > u_max_vel)
+    p_out.vel = p.vel + 0.5 * (p_out.acc + acc) * u_dt;
+    p_out.pressure = p.pressure;
+    p_out.acc = acc;
+
+    //! apply boundary conditions
+    for(int diy = -1; diy <= 1; ++ diy)
     {
-        p_out.vel *= (u_max_vel / speed);
+        for(int dix = -1; dix <= 1; ++ dix)
+        {
+            ivec2 neighbour_grid_coord = ivec2(grid_coord.x + dix, grid_coord.y + diy);
+            int neighbour_grid_id = coordToId(neighbour_grid_coord);
+            neighbour_grid_id = clamp(neighbour_grid_id, 0, u_grid_size.x * u_grid_size.y - 1);
+            int part_count = grid[neighbour_grid_id].count;
+            
+            // ! boundary conditions (grid + distances)
+            for(int pi = 0; pi < part_count; ++ pi)
+            {
+                vec2 neighbour_pos = grid[neighbour_grid_id].entries[pi].pos;
+                float neighbour_size = grid[neighbour_grid_id].entries[pi].size;
+                vec2 neighbour_vel = grid[neighbour_grid_id].entries[pi].vel;
+                
+                // vec2 dr = neighbour_pos - p_out.pos;
+                // vec2 dv = neighbour_vel - p_out.vel;
+                // float dist = length(dr);
+                // float intersection = (p.size + neighbour_size) - dist;
+                // float region = 1.0 - step(p.size + neighbour_size, dist);
+                // float boundary_force = u_boundary_force * (
+                //     intersection / (p.size + neighbour_size) / ((dist + u_force_smooth_distance) * (dist + u_force_smooth_distance))
+                // );
+                vec2 dr = p_out.pos - neighbour_pos;
+                vec2 dv = p_out.vel - neighbour_vel;
+                float dist = length(dr) + u_offset;
+                float diameter = neighbour_size + p_out.size;
+                float overlap = diameter - dist;
+                float overlap_factor = 1. - dist / diameter;
+                float vel_in_neighbour = dot(dv, dr);
+                float approaching = 1. - step(0., vel_in_neighbour);
+                float intersecting = step(0., overlap);
+
+                p_out.vel -= dr * dot(p_out.vel, dr) / (dist * dist) * (approaching * intersecting) * smoothstep(0,diameter/2.,overlap);
+                    // entity.vel -= norm * utils::dot(comp.vel, norm) * std::clamp(overlap / (0.3f * (comp.radius + slot.size)), 0.0f, 1.f);
+                    // entity.pos += norm * overlap * dt * m_overlap_constraint_factor;
+            }
+        }
+        
     }
-    
+
     for(int diy = -1; diy <= 1; ++ diy)
     {
         for(int dix = -1; dix <= 1; ++ dix)
@@ -221,6 +258,7 @@ void main() {
             p_out = collideWithTile(tile_coord, tile_id, p_out);
         }
     }
+
     
     particles_count_out = particles_count_in;
     particles_out[part_id] = p_out;

@@ -35,7 +35,7 @@ void main()
     
     gl_Position = u_view_projection * vec4(transformed_pos + p.pos, 0.0, 1.0);
     
-    v_resolution = vec2(p.size/2.f);
+    v_resolution = vec2(p.size);
     v_uv = a_tex_pos;
     v_fill_color = u_fill_color;
     v_corner_radius = 0.5;

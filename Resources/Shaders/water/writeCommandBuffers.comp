@@ -40,7 +40,7 @@ void main()
     draw_command.first = 0;
     draw_command.base_instance = 0;
     
-    dispatch_command.num_groups_x = particles_count_out; //(particles_count_out + 63) / 64;
+    dispatch_command.num_groups_x = (particles_count_out + 63) / 64;
     dispatch_command.num_groups_y = 1;
     dispatch_command.num_groups_z = 1;
 }

@@ -41,31 +41,36 @@ namespace devui
     }
     static void drawWaterUI(Game &m_game)
     {
+        ImGui::Checkbox(("Simulate water"), &m_game.m_simulate_water);
         ImGui::InputFloat("Water Update dt", &fluids::s_water_properties.m_water_dt);
         ImGui::InputFloat("Gravity", &fluids::s_water_properties.m_mass_gravity);
-
-        ImGui::Checkbox(("Simulate water"), &m_game.m_simulate_water);
         ImGui::InputFloat("Attraction", &fluids::s_water_properties.m_water_attraction);
         ImGui::InputFloat("Repulsion", &fluids::s_water_properties.m_water_repulsion);
+        ImGui::InputFloat("Viscosity", &fluids::s_water_properties.m_viscosity);
+        ImGui::InputFloat("Reference Pressure", &fluids::s_water_properties.m_reference_pressure_weight);
+        ImGui::InputFloat("Pressure Coeff", &fluids::s_water_properties.m_pressure_coeff);
         ImGui::InputFloat("Slow", &fluids::s_water_properties.m_water_slow);
         ImGui::InputFloat("Max Vel", &fluids::s_water_properties.m_max_particle_vel);
         ImGui::InputFloat("Max Acc", &fluids::s_water_properties.m_max_particle_acc);
-        ImGui::InputFloat("Particle Size", &fluids::s_water_properties.m_render_particle_size_factor);
-        ImGui::InputFloat("Insert Size", &m_game.m_particles_insert_size);
+
+        ImGui::Text("Input");
+        ImGui::InputFloat("Particle Render Size", &fluids::s_water_properties.m_render_particle_size_factor);
+        ImGui::InputFloat("Particle Size", &m_game.m_particles_size);
+        ImGui::InputFloat("Insert Region Size", &m_game.m_particles_insert_size);
         ImGui::InputInt("Particles Count", &m_game.m_particles_insert_count);
         if (ImGui::Button("Clear Particles"))
         {
             fluids::clearWaterParticles();
         }
-        ImGui::InputFloat("m_radius_perturbation ", &fluids::s_water_properties.m_radius_perturbation);
-        ImGui::InputFloat("m_radius_size_factor ", &fluids::s_water_properties.m_radius_size_factor);
-        ImGui::InputFloat("m_radius_time_factor ", &fluids::s_water_properties.m_radius_time_factor);
-        ImGui::InputFloat("m_threshold_value ", &fluids::s_water_properties.m_threshold_value);
-        ImGui::InputFloat("Drinking Speed", &fluids::s_water_properties.m_drinking_speed);
-        ImGui::InputFloat("Drinking Attraction", &fluids::s_water_properties.m_drinking_player_attraction);
-        ImGui::InputFloat("m_threshold_perturbation ", &fluids::s_water_properties.m_threshold_perturbation);
-        ImGui::InputFloat("m_threshold_size_factor ", &fluids::s_water_properties.m_threshold_size_factor);
-        ImGui::InputFloat("m_threshold_time_factor ", &fluids::s_water_properties.m_threshold_time_factor);
+        // ImGui::InputFloat("m_radius_perturbation ", &fluids::s_water_properties.m_radius_perturbation);
+        // ImGui::InputFloat("m_radius_size_factor ", &fluids::s_water_properties.m_radius_size_factor);
+        // ImGui::InputFloat("m_radius_time_factor ", &fluids::s_water_properties.m_radius_time_factor);
+        // ImGui::InputFloat("m_threshold_value ", &fluids::s_water_properties.m_threshold_value);
+        // ImGui::InputFloat("Drinking Speed", &fluids::s_water_properties.m_drinking_speed);
+        // ImGui::InputFloat("Drinking Attraction", &fluids::s_water_properties.m_drinking_player_attraction);
+        // ImGui::InputFloat("m_threshold_perturbation ", &fluids::s_water_properties.m_threshold_perturbation);
+        // ImGui::InputFloat("m_threshold_size_factor ", &fluids::s_water_properties.m_threshold_size_factor);
+        // ImGui::InputFloat("m_threshold_time_factor ", &fluids::s_water_properties.m_threshold_time_factor);
         ImGui::InputFloat("Force Smooth Distance ", &fluids::s_water_properties.m_force_smooth_distance);
         ImGui::InputFloat("Repulsion Force", &fluids::s_water_properties.m_repulsion_force);
         ImGui::InputFloat("u_water_range ", &fluids::s_water_properties.m_water_range);
