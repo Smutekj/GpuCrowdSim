@@ -69,7 +69,7 @@ void EnemySystem::initialize(PostOffice &messenger, Game &game)
     auto on_death = [this](const EntityDiedEvent &event)
     {
         erase(event.id);
-        if(m_projectiles.contains(event.id))
+        if (m_projectiles.contains(event.id))
         {
             eraseProjecitle(event.id);
         }
@@ -457,6 +457,7 @@ void EnemySystem::insert(EntityId id, AgentComponent comp, CombatComponent comb_
 {
     assert(!contains(id));
     const AgentTemplate &enemy_def = m_enemy_templates.at((size_t)comp.type);
+    const CombatAI &combat_def = m_combat_templates.at((size_t)comp.type);
     comp.vision_range = enemy_def.vision_range;
     comp.attack_range = enemy_def.attack_range;
     comp.max_speed = enemy_def.max_speed;
@@ -464,7 +465,7 @@ void EnemySystem::insert(EntityId id, AgentComponent comp, CombatComponent comb_
     m_components_array.at(m_component_count) = {comp, id};
     m_component_count++;
 
-    for (auto &ability_id : enemy_def.abilities)
+    for (auto &ability_id : combat_def.abilities)
     {
         AbilityInstance ability;
         ability.id = ability_id;
@@ -753,9 +754,10 @@ void EnemySystem::insertBuilding(EntityId id, BuildingComponent comp, CombatComp
 
     m_buildings.insert(comp, id);
     m_world.get(id).pos = comp.worldPosition();
+    m_world.get(id).vel = {0.f};
     m_world.get(id).scale = Vec2{comp.size} * TILE_DIM / 2.f;
 
-    for (auto &ability_id : m_enemy_templates.at((int)comb_comp.type).abilities)
+    for (auto &ability_id : m_combat_templates.at((int)comb_comp.type).abilities)
     {
         AbilityInstance ability;
         ability.id = ability_id;
@@ -861,10 +863,12 @@ void EnemySystem::updateAgents(float dt, EntityArray &entities)
         {
             //! take move position from attack target
             EntityId attack_target_id = m_combat_components.get(entity_id).attack_target;
-            if(attack_target_id != NULL_ENTITY)
+            if (attack_target_id != NULL_ENTITY)
             {
                 comp.next_nav_pos = entities.at(attack_target_id).pos;
-            }else{
+            }
+            else
+            {
                 comp.motion_state = MotionState::Idle;
             }
             continue;
@@ -1132,7 +1136,8 @@ void EnemySystem::updateAgents(float dt, EntityArray &entities)
         }
         else if (!in_combat)
         {
-            target_orient = {1, 0};
+            entity.orient = utils::rotate(entity.orient, -2.f * dt);
+            continue;
         }
         float turn_speed = m_enemy_templates[(int)combat_comp.type].turn_speed;
         // float delta_angle = utils::angleBetween(target_orient, entity.orient);
@@ -1329,6 +1334,7 @@ void EnemySystem::insertProjecitle(EntityId id, Projectile proj)
     proj.radius = proj_def.radius;
     proj.hit_points = proj_def.start_hit_ponits;
     proj.max_speed = proj_def.max_speed;
+    m_world.get(id).scale = {proj.radius};
     m_projectiles.insert(proj, id);
 }
 
@@ -1361,6 +1367,7 @@ void EnemySystem::updateProjectiles(float dt, EntityArray &entities)
         projectile.pos += projectile.vel * dt;
         entities.at(entity_id).orient = projectile.vel / (utils::norm(projectile.vel) + TILE_DIM * 0.0001f);
         entities.at(entity_id).pos = projectile.pos;
+        entities.at(entity_id).vel = projectile.vel;
     }
 
     std::span combat_components = m_combat_components.getSpan();

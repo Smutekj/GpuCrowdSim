@@ -191,7 +191,7 @@ void GameWorld::erase(EntityId id)
             m_on_death_callbacks.at(removed) = nullptr;
         }
         putOnFreeList(removed);
-        m_messenger.sendNow(EntityDiedEvent{.id = id});
+        m_messenger.sendNow(EntityDiedEvent{.id = removed});
 
         auto erase_component = [removed, this](auto &...comps_holder)
         {

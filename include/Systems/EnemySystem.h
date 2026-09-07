@@ -166,6 +166,8 @@ struct CombatAI
     std::function<void(EntityId)> on_low_hp;
     std::function<void(EntityId, CombatComponent &)> on_target_appearance = [](auto, auto &) {};
     std::function<void(EntityId, CombatComponent &)> on_target_disappearance = [](auto, auto &) {};
+    
+    std::vector<AbilityId> abilities;
 };
 
 //! contains data for agent motion + ai
@@ -193,7 +195,6 @@ struct AgentTemplate
     { return NULL_ENTITY; };
 
     EnemyAI ai;
-    std::vector<AbilityId> abilities;
 };
 
 enum StatusEffect2
@@ -281,7 +282,7 @@ struct CombatComponent
 
     BitField<CombatState> combat_state;
     uint8_t type = 0;
-
+    
     std::function<void(EntityId, CombatComponent &)> on_target_appeared = [](auto, auto &) {};
     std::function<void(EntityId, CombatComponent &)> on_target_disappeared = [](auto, auto &) {};
 };
