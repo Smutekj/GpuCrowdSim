@@ -1202,7 +1202,7 @@ void EnemySystem::preventAgentsOverlap(float dt, EntityArray &entities)
                 if (overlap > 0.f && approaching)
                 {
                     //! constraint is modulated by overlap
-                    entity.vel -= norm * utils::dot(comp.vel, norm) * std::clamp(overlap / (0.3f * (comp.radius + slot.size)), 0.0f, 1.f);
+                    entity.vel -= norm * utils::dot(comp.vel - slot.vel, norm) * std::clamp(overlap / (0.3f * (comp.radius + slot.size)), 0.0f, 1.f);
                     entity.pos += norm * overlap * dt * m_overlap_constraint_factor;
                 }
             }

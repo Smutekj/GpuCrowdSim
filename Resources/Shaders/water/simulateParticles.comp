@@ -239,7 +239,7 @@ void main() {
                 float approaching = 1. - step(0., vel_in_neighbour);
                 float intersecting = step(0., overlap);
 
-                p_out.vel -= dr * dot(p_out.vel, dr) / (dist * dist) * (approaching * intersecting) * smoothstep(0,diameter/2.,overlap);
+                p_out.vel -= dr * dot(dv, dr) / (dist * dist) * (approaching * intersecting) * smoothstep(0,diameter/2.,overlap);
                     // entity.vel -= norm * utils::dot(comp.vel, norm) * std::clamp(overlap / (0.3f * (comp.radius + slot.size)), 0.0f, 1.f);
                     // entity.pos += norm * overlap * dt * m_overlap_constraint_factor;
             }
