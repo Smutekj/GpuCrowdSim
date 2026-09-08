@@ -106,6 +106,23 @@ static GridId gridIdAt(Vec2 pos, const Vec2 &grid_ll)
     return ix + iy * GRID_SIZE;
 };
 
+//! same as above, but we exclude the outer shell so that we don't have to check it later
+template <float GRID_CELL_DIM, GridId GRID_SIZE>
+static GridId neighbourGridIdAt(Vec2 pos, const Vec2 &grid_ll)
+{
+    constexpr float GRID_DIM = GRID_CELL_DIM * GRID_SIZE;
+
+    uint32_t ix = (uint32_t)std::floor((pos.x - grid_ll.x) / GRID_CELL_DIM);
+    uint32_t iy = (uint32_t)std::floor((pos.y - grid_ll.y) / GRID_CELL_DIM);
+    if (pos.x - grid_ll.x < 2 * GRID_CELL_DIM || pos.x - grid_ll.x >= GRID_DIM - 2 * GRID_CELL_DIM ||
+        pos.y - grid_ll.y < 2 * GRID_CELL_DIM || pos.y - grid_ll.y >= GRID_DIM - 2 * GRID_CELL_DIM)
+    {
+        return GRID_SIZE * GRID_SIZE;
+    };
+
+    return ix + iy * GRID_SIZE;
+};
+
 void EnemySystem::preUpdate(float dt, EntityArray &entities)
 {
     std::span enemy_components = {begin(m_components_array), begin(m_components_array) + m_component_count};
@@ -178,7 +195,11 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
             continue;
         }
 
-        GridId center_grid_id = gridIdAt<COMBAT_GRID_CELL_DIM, COMBAT_GRID_SIZE>(combat_comp.pos, combat_grid_ll);
+        GridId center_grid_id = neighbourGridIdAt<COMBAT_GRID_CELL_DIM, COMBAT_GRID_SIZE>(combat_comp.pos, combat_grid_ll);
+        if (center_grid_id == COMBAT_GRID_SIZE * COMBAT_GRID_SIZE)
+        {
+            continue;
+        }
 
         float max_threat = 0.f;
         float min_dist = std::numeric_limits<float>::infinity();
@@ -932,9 +953,9 @@ void EnemySystem::updateAgents(float dt, EntityArray &entities)
         auto &[comp, entity_id] = agent_components[comp_id];
         Entity &entity = entities.at(entity_id);
 
-        GridId grid_id = gridIdAt<ENEMY_GRID_CELL_DIM, ENEMY_GRID_SIZE>(comp.pos, grid_ll);
+        GridId grid_id = neighbourGridIdAt<ENEMY_GRID_CELL_DIM, ENEMY_GRID_SIZE>(comp.pos, grid_ll);
         grid_id = std::min(grid_id, ENEMY_GRID_SIZE * ENEMY_GRID_SIZE);
-        if (grid_id == ENEMY_GRID_SIZE)
+        if (grid_id == ENEMY_GRID_SIZE * ENEMY_GRID_SIZE)
         {
             //! outside of a grid
             continue;
@@ -967,7 +988,7 @@ void EnemySystem::updateAgents(float dt, EntityArray &entities)
 
         for (GridId neighbour_id : neighbour_offsets)
         {
-            const NeighbourGridEntry &entry = m_neighbour_grid[neighbour_id];
+            const NeighbourGridEntry &entry = m_neighbour_grid.at(neighbour_id);
 
             for (uint8_t entry_slot = 0; entry_slot < entry.count; ++entry_slot)
             {
@@ -985,6 +1006,7 @@ void EnemySystem::updateAgents(float dt, EntityArray &entities)
                 {
                     Vec2 dir = (-dr / smooth_dist);
                     acc += m_boid_repulsion_strength * dir / (smooth_dist / size);
+                    assert(!std::isnan(acc.x) && !std::isnan(acc.y));
                     avg_dr += slot.pos;
                     scatter_count++;
                 }
@@ -1016,8 +1038,10 @@ void EnemySystem::updateAgents(float dt, EntityArray &entities)
                     float avoid_stationary_sign = 2.f * (comp.getStateBit<AgentAiState::AvoidingStationaryRight>()) - 1.f;
                     // float avoid_stationary_sign = 2.f * (avoiding_right) - 1.f;
                     acc += avoid_stationary_sign * avoid_stationary_dir * strength; // - comp.vel;
+                    assert(!std::isnan(acc.x) && !std::isnan(acc.y));
                 }
             }
+            assert(!std::isnan(acc.x) && !std::isnan(acc.y));
         }
 
         Vec2 move_pos = comp.next_nav_pos;
@@ -1038,6 +1062,7 @@ void EnemySystem::updateAgents(float dt, EntityArray &entities)
                enemy_def.boid_align_strength * (avg_vel - comp.vel) +
                (comp.max_speed * m_slow_factor) * dir * (follows_target || flanks);
         acc *= idle * idle_slow_factor + (!idle) * 1.f;
+        assert(!std::isnan(acc.x) && !std::isnan(acc.y));
 
         //! check if we reached target move position
         if (move_pos_dist < 2.f * comp.radius)
@@ -1119,6 +1144,7 @@ void EnemySystem::updateAgents(float dt, EntityArray &entities)
         // entity.orient /= utils::norm(entity.orient);
         delta_angle = std::min(turn_speed * dt, std::abs(delta_angle));
         entity.orient = utils::rotate(entity.orient, dir * delta_angle);
+        assert(!std::isnan(entity.orient.x) && !std::isnan(entity.orient.y));
     }
 
     std::span building_comps = m_buildings.getSpan();
@@ -1160,7 +1186,7 @@ void EnemySystem::preventAgentsOverlap(float dt, EntityArray &entities)
         auto &[comp, entity_id] = enemy_components[comp_id];
         Entity &entity = entities.at(entity_id);
 
-        GridId grid_id = gridIdAt<ENEMY_GRID_CELL_DIM, ENEMY_GRID_SIZE>(comp.pos, grid_ll);
+        GridId grid_id = neighbourGridIdAt<ENEMY_GRID_CELL_DIM, ENEMY_GRID_SIZE>(comp.pos, grid_ll);
         if (grid_id == ENEMY_GRID_SIZE * ENEMY_GRID_SIZE)
         {
             continue;
@@ -1196,7 +1222,7 @@ void EnemySystem::preventAgentsOverlap(float dt, EntityArray &entities)
                 float dist_sq = utils::dot(dr, dr);
 
                 float overlap = (slot.size + comp.radius) - dist;
-                Vec2 norm = dr / dist;
+                Vec2 norm = dr / (dist + 0.001f * TILE_DIM);
                 float normal_vel = utils::dot(dv, norm);
                 bool approaching = normal_vel < 0.f;
                 if (overlap > 0.f && approaching)
@@ -1204,11 +1230,15 @@ void EnemySystem::preventAgentsOverlap(float dt, EntityArray &entities)
                     //! constraint is modulated by overlap
                     entity.vel -= norm * utils::dot(comp.vel - slot.vel, norm) * std::clamp(overlap / (0.3f * (comp.radius + slot.size)), 0.0f, 1.f);
                     entity.pos += norm * overlap * dt * m_overlap_constraint_factor;
+                    assert(!std::isnan(entity.pos.x) && !std::isnan(entity.pos.y));
+                    assert(!std::isnan(entity.vel.x) && !std::isnan(entity.vel.y));
                 }
             }
         }
 
         collideWithMap(g_map, entity.pos, entity.vel, entity.scale * 2.f);
+        assert(!std::isnan(entity.pos.x) && !std::isnan(entity.pos.y));
+        assert(!std::isnan(entity.vel.x) && !std::isnan(entity.vel.y));
     }
 
     //! collide with player
@@ -1235,6 +1265,8 @@ void EnemySystem::preventAgentsOverlap(float dt, EntityArray &entities)
         {
             entity.vel -= (norm * utils::dot(entity.vel - player.vel, norm) + player.vel) * std::clamp(overlap / (0.3f * (collision_radius)), 0.0f, 1.f);
             // entity.pos += norm * overlap * dt * m_overlap_constraint_factor;
+            assert(!std::isnan(entity.pos.x) && !std::isnan(entity.pos.y));
+            assert(!std::isnan(entity.vel.x) && !std::isnan(entity.vel.y));
         }
     }
 }

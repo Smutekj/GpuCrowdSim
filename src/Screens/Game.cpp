@@ -858,6 +858,7 @@ void Game::update(float dt)
     };
     std::apply(update_system, m_systems);
     m_enemy_system.update(dt, m_world.getEntities());
+    m_world.checkEntities();
 
     //! post update
     auto postupdate_system = [dt, this](auto &...system)
@@ -865,8 +866,11 @@ void Game::update(float dt)
         ((system.postUpdateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())), ...);
     };
     std::apply(postupdate_system, m_systems);
+    m_world.checkEntities();
     m_enemy_system.postUpdate(dt, m_world.getEntities());
+    m_world.checkEntities();
     m_collision_system.postUpdate(dt, m_world.getEntities());
+    m_world.checkEntities();
     m_world.postUpdate(dt);
     m_world.checkEntities();
 
