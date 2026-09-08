@@ -28,6 +28,7 @@
 #include "Menu/Layout.h"
 #include "Bones.h"
 #include "FluidSystem.h"
+#include "Wires.h"
 
 static bool s_grabbed_ability = false;
 static ItemLocationId s_grabbed_item_location = {NULL_INVENTORY, NULL_ITEM};
@@ -98,14 +99,7 @@ Game::Game(Renderer &window,
     initializeGameListeners();
     restartGame();
 
-    m_node_sprites = {
-        m_assets.atlases.getSprite("XPart"),
-        m_assets.atlases.getSprite("EndPart"),
-        m_assets.atlases.getSprite("IPart"),
-        m_assets.atlases.getSprite("TPart"),
-        m_assets.atlases.getSprite("XPart"),
-        m_assets.atlases.getSprite("LPart"),
-    };
+    wires::init(m_assets);
 
     initializeInventory();
     initializeAbilityBar();
@@ -730,21 +724,21 @@ void Game::update(float dt)
 
     if (m_building && m_player_holds_left)
     {
-        m_changing_wire_time += dt;
+        wires::m_changing_wire_time += dt;
         //! debounce
-        if (m_changing_wire_time > 0.f)
+        if (wires::m_changing_wire_time > 0.f)
         {
-            m_changing_wire_time = 0.f;
+            wires::m_changing_wire_time = 0.f;
 
             TileCoord tile_coord = tileCoordAt(m_window.getMouseInWorld());
-            NodeId node_id = findNodeAt(tile_coord);
-            if (node_id != NULL_NODE && m_player_holds_left_shift)
+            wires::NodeId node_id = wires::findNodeAt(tile_coord);
+            if (node_id != wires::NULL_NODE && m_player_holds_left_shift)
             {
-                eraseWireNode(node_id);
+                wires::eraseWireNode(node_id);
             }
-            if (node_id == NULL_NODE && !m_player_holds_left_shift)
+            if (node_id == wires::NULL_NODE && !m_player_holds_left_shift)
             {
-                insertWireNode(tile_coord);
+                wires::insertWireNode(tile_coord);
             }
         }
     }
@@ -780,6 +774,7 @@ void Game::update(float dt)
     s_frame_time = getDt(tic, s_last_tic);
     s_last_tic = tic;
 
+    
     m_mining_particles.update(dt);
     auto update_particles = [this, dt](ParticleEffectData &data)
     {
@@ -900,6 +895,41 @@ void Game::update(float dt)
         {
             g_map.setTileAt(m_mined_tile_coord, TileType::None);
             m_mining_particles.m_active = false;
+        }
+        
+        //1 spawn enemy wave when mining long enough
+        m_cumulative_mining_time += dt;
+        if(m_cumulative_mining_time > m_enemy_spawn_mining_timer)
+        {
+            m_cumulative_mining_time = 0.f;
+            
+            float radius = TILE_DIM * 10.f;
+            float agent_size = TILE_DIM / 4.f;
+            int agent_count = 40;
+            for (int i = 0; i < agent_count; ++i)
+            {
+                GameObjectSpec spec;
+                spec.pos = mouse_pos +utils::randf(radius, 2.f*radius) * utils::angle2dir((i * 6.28f) / agent_count);
+                if (tileAt(spec.pos).type == TileType::None)
+                {
+                    int dice = utils::randi(0, 10);
+                    EnemyType type = EnemyType::Blob;
+                    if (dice <= 7)
+                    {
+                        type = EnemyType::Shooter;
+                    }
+                    else if (dice <= 8)
+                    {
+                        type = EnemyType::SuicideBlob;
+                    }
+                    else
+                    {
+                        type = EnemyType::Magi;
+                    }
+                    createEnemy(spec, type);
+                }
+            }
+
         }
     }
     else
@@ -1046,11 +1076,11 @@ void Game::draw(Renderer &window)
         m_layers.getCanvas("UnitTop").drawRectangle(r);
     }
 
-    for (WireNode &node : m_nodes)
+    for (wires::WireNode &node : wires::getNodes())
     {
         if (node.active)
         {
-            Sprite node_sprite = getNodeSprite(node);
+            Sprite node_sprite = wires::getNodeSprite(node);
             m_layers.getCanvas("UnitTop").drawSprite(node_sprite);
         }
     }
