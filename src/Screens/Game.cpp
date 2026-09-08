@@ -926,7 +926,7 @@ void Game::update(float dt)
                     {
                         type = EnemyType::Magi;
                     }
-                    createEnemy(spec, type);
+                    createEnemy(spec, type, 0);
                 }
             }
 
@@ -1307,7 +1307,7 @@ EntityId Game::createMagnetTower(GameObjectSpec spec)
     return new_id;
 }
 
-EntityId Game::createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent)
+EntityId Game::createEnemy(GameObjectSpec spec, EnemyType type, EntityId attack_target)
 {
     EntityId new_id = m_world.insertEntity();
     Entity &enemy = m_world.get(new_id);
@@ -1322,6 +1322,7 @@ EntityId Game::createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent)
 
     CombatComponent comb_comp;
     comb_comp.type = std::underlying_type_t<EnemyType>(type);
+    comb_comp.attack_target = attack_target;
 
     AgentComponent e_comp;
     e_comp.type = type;
