@@ -74,6 +74,8 @@ public:
     void initializeAbilities();
 
     void drawParticles();
+    
+    void usePlayerAbilities(float dt);
 
     EntityId createPlayer();
     EntityId createShield(EntityId parent, float duration);
@@ -84,7 +86,7 @@ public:
     EntityId shootLaserRay(GameObjectSpec spec, uint8_t team_id, EntityId parent = ROOT_ENTITY);
     EntityId shootFireBall(GameObjectSpec spec, uint8_t team_id, EntityId parent = ROOT_ENTITY);
     EntityId createRocket(GameObjectSpec spec, ResolverType type, EntityId parent = ROOT_ENTITY);
-    EntityId createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent = ROOT_ENTITY);
+    EntityId createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent = NULL_ENTITY);
     EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
     EntityId createStorage(TileCoord tile_coord, int rows, int cols);
     EntityId createExplosionEffect(Vec2 pos, float radius, float part_size, float duration, std::size_t max_count);
@@ -191,7 +193,7 @@ public:
     float turn_responsivity_factor = 1.5f;
     float turn_speed_factor = 8.5f;
 
-    float m_mining_time = 1.0;
+    float m_mining_time = 0.3;
     float m_cumulative_mining_time = 0.f;
     float m_enemy_spawn_mining_timer = 5.f;
     Particles m_mining_particles;

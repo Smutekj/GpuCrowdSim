@@ -98,6 +98,7 @@ enum class AbilityId : uint8_t
     Fireball = 0,
     RedPlasmaBall,
     BluePlasmaBall,
+    Rocket,
     SuicideBoom,
     FrostPath,
 
@@ -135,21 +136,6 @@ struct AbilityInstance
     float cooldown_timer = 0.f;
 };
 
-//! data for fighting ??
-struct CombatTemplate
-{
-    float vision_range;
-    float attack_range;
-    float attack_speed;
-
-    float max_health;
-    float max_shield;
-
-    float resistance;
-
-    std::vector<AbilityId> abilities;
-};
-
 struct EnemyAI
 {
     std::function<void(EntityId)> on_death;
@@ -160,7 +146,7 @@ struct EnemyAI
 };
 
 struct ActionComponent;
-struct CombatAI
+struct CombatTemplate
 {
     std::function<void(EntityId)> on_death;
     std::function<void(EntityId)> on_low_hp;
@@ -168,6 +154,17 @@ struct CombatAI
     std::function<void(EntityId, CombatComponent &)> on_target_disappearance = [](auto, auto &) {};
     
     std::vector<AbilityId> abilities;
+    
+    float vision_range;
+    float attack_range;
+    float attack_speed;
+
+    float resistance;
+
+    float max_hp = 100.f;
+    float max_shield;
+    float max_speed = TILE_DIM * 3.f;
+    float radius = TILE_DIM / 4.f;
 };
 
 //! contains data for agent motion + ai
@@ -383,6 +380,8 @@ struct BuildingComponent
     TileCoord size;
 
     BuildingType type;
+
+    bool rotates = true;
     bool offensive = true;
 
     Vec2 worldPosition() const
@@ -417,6 +416,14 @@ enum class ProjectileType : uint8_t
     Count
 };
 struct Projectile;
+enum class ProjectileStatus : uint8_t
+{
+    Homing = 0, //! will steer towards the target
+    Targeted,   //! will hit only the target
+    Indestructible,
+    BouncesFromWall,
+    DiesFromWall,
+};
 struct ProjectileTemplate
 {
     std::function<void(EntityId, Projectile &, CombatComponent &)> on_hit = [](auto, auto &, auto &) {};
@@ -426,14 +433,8 @@ struct ProjectileTemplate
     float radius = TILE_DIM / 4.f;
     uint8_t start_hit_ponits = 1;
     float max_speed = TILE_DIM * 5.f;
-};
-enum class ProjectileStatus : uint8_t
-{
-    Homing = 0, //! will steer towards the target
-    Targeted,   //! will hit only the target
-    Indestructible,
-    BouncesFromWall,
-    DiesFromWall,
+    
+    BitField<ProjectileStatus> status;
 };
 struct Projectile
 {
@@ -525,7 +526,7 @@ inline static constexpr float ENEMY_GRID_CELL_DIM = TILE_DIM;
 inline static constexpr float ENEMY_GRID_DIM = TILE_DIM * ENEMY_GRID_SIZE;
 
 static inline constexpr float COMBAT_GRID_CELL_DIM = TILE_DIM * 5.f;
-static inline constexpr GridId COMBAT_GRID_SIZE = 64;
+static inline constexpr GridId COMBAT_GRID_SIZE = 32;
 static inline constexpr float COMBAT_GRID_DIM = COMBAT_GRID_CELL_DIM * COMBAT_GRID_SIZE;
 static inline constexpr int MAX_PARTIES_COUNT = 2;
 
@@ -606,7 +607,8 @@ public:
     CombatComponent &getCombat(EntityId id);
     void insertCombat(EntityId id, CombatComponent comp);
 
-    EntityId findMostThreateningTarget(EntityId attacker, CombatComponent &);
+    EntityId findMostThreateningTarget(EntityId attacker, float radius = COMBAT_GRID_CELL_DIM);
+    EntityId findMostThreateningTarget(EntityId attacker, CombatComponent & comb_comp, float radius = COMBAT_GRID_CELL_DIM);
     void updateAgents(float dt, EntityArray &entities);
     void preventAgentsOverlap(float dt, EntityArray &entities);
 
@@ -621,6 +623,10 @@ public:
 
     template <class Callable>
     void forEachCombatNeighbour(Vec2 pos, uint8_t team_id, Callable &&callable);
+    template <class Callable>
+    void forEachCombatNeighbour(Vec2 pos, uint8_t team_id, Callable &&callable, float radius);
+
+    void resetGrids();
 
 public:
     GameWorld &m_world;
@@ -654,7 +660,7 @@ public:
     utils::Vector2f m_grid_center;
 
     std::array<AgentTemplate, (int)EnemyType::Count> m_enemy_templates;
-    std::array<CombatAI, (int)EnemyType::Count> m_combat_templates;
+    std::array<CombatTemplate, (int)EnemyType::Count> m_combat_templates;
 
     std::array<Item, AgentComponent::COUNT> m_components_array;
     std::array<uint32_t, MAX_ENTITY_COUNT> m_entity_component_id;
