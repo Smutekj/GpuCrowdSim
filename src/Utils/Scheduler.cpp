@@ -154,6 +154,14 @@ void Scheduler::update(float dt)
             to_free.push_back(event_id);
             continue;
         }
+        if(event.paused)
+        {
+            m_events.push(TimedEventData{
+                .id = event_id,
+                .fire_time = fire_time + event.period
+            });
+            continue;
+        }
 
         if (!event.callback(m_absolute_time - fire_time, event.repeats_count))
         {
@@ -228,8 +236,37 @@ void Scheduler::clear()
         m_events.pop();
     }
 }
-    
-bool Scheduler::isCanceled(TimedEventId id)const
+
+bool Scheduler::isCanceled(TimedEventId id) const
 {
     return m_event_pool.at(id).canceled;
+}
+
+bool Scheduler::pauseEvent(TimedEventId id)
+{
+    if(!contains(id))
+    {
+        return false;
+    }
+    
+    m_event_pool.at(id).paused = true;
+
+    return true;
+}
+
+bool Scheduler::resumeEvent(TimedEventId id)
+{
+    if(!contains(id))
+    {
+        return false;
+    }
+    
+    m_event_pool.at(id).paused = false;
+
+    return true;
+}
+
+bool Scheduler::contains(TimedEventId id) const
+{
+    return id < m_event_pool.size() && m_event_pool.at(id).head_id != NULL_TIME_EVENT;
 }

@@ -320,15 +320,21 @@ namespace utils
 
         DataType *at(IdType id, uint32_t index)
         {
-
             IdType curr = m_entity_component_lists.at(id).head;
-            assert(index < m_entity_component_lists.at(id).count);
+
+            if(index >= m_entity_component_lists.at(id).count)
+            {
+                return nullptr;
+            }
 
             for (uint32_t i = 0; i < index; ++i)
             {
                 m_component_lists[curr].comp_id;
                 curr = m_component_lists[curr].next;
-                assert(curr != NULL_COMP);
+                if(curr == NULL_COMP)
+                {
+                    return nullptr;
+                }
             }
 
             return &m_components.at(m_component_lists[curr].comp_id).datum;

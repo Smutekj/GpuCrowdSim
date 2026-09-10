@@ -23,8 +23,8 @@ struct TimedEventBuilder
         float period,
         float delay,
         int repeat_count);
-    
-    std::size_t getId()const;
+
+    std::size_t getId() const;
 
 public:
     std::size_t root_event_id;
@@ -46,7 +46,9 @@ class Scheduler
         int max_repeats_count = 1;
 
         int p_next = -1;
-        std::size_t head_id;
+        std::size_t head_id = NULL_TIME_EVENT;
+
+        bool paused = false;
         bool canceled = false;
     };
 
@@ -85,13 +87,15 @@ public:
                                  float delay);
 
     void cancelEvent(TimedEventId event_id);
+    bool isCanceled(TimedEventId event_id) const;
 
-    bool isCanceled(TimedEventId event_id)const;
+    bool pauseEvent(TimedEventId id);
+    bool resumeEvent(TimedEventId id);
+    bool contains(TimedEventId id)const;
 
     void update(float dt);
-    
+
     void clear();
-    
 
 private:
     void freeEvent(TimedEventId event_id);

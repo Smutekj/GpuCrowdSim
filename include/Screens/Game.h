@@ -74,17 +74,24 @@ public:
     void initializeAbilities();
 
     void drawParticles();
-    
+
     void usePlayerAbilities(float dt);
 
     EntityId createPlayer();
     EntityId createShield(EntityId parent, float duration);
     EntityId createMagnetTower(GameObjectSpec spec);
     EntityId createBullet(GameObjectSpec spec, ResolverType type, EntityId parent = ROOT_ENTITY);
-    EntityId shootPlasmaBall(GameObjectSpec spec, uint8_t team_id, EntityId parent = ROOT_ENTITY);
+
+    EntityId shootProjectileAtDirection(EntityId shooter_id, Vec2 dir, ProjectileType type, uint8_t team_id);
+    EntityId shootProjectileAtTarget(EntityId shooter, EntityId target, ProjectileType type, uint8_t team_id);
+
     EntityId shootRedPlasmaBall(GameObjectSpec spec, uint8_t team_id, EntityId parent = ROOT_ENTITY);
     EntityId shootLaserRay(GameObjectSpec spec, uint8_t team_id, EntityId parent = ROOT_ENTITY);
     EntityId shootFireBall(GameObjectSpec spec, uint8_t team_id, EntityId parent = ROOT_ENTITY);
+
+    void createBluePlasmaBall(EntityId bullet_id, uint8_t team_id, GameWorld &world, LayersHolder &layers, Assets &assets);
+    void createRedPlasmaBall(EntityId bullet_id, uint8_t team_id, GameWorld &world, LayersHolder &layers, Assets &assets);
+    void createFireBall(EntityId bullet_id, uint8_t team_id, GameWorld &world, LayersHolder &layers, Assets &assets);
     EntityId createRocket(GameObjectSpec spec, ResolverType type, EntityId parent = ROOT_ENTITY);
     EntityId createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent = NULL_ENTITY);
     EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
@@ -120,6 +127,7 @@ public:
     std::vector<std::unique_ptr<PostBoxI>> m_event_listeners;
     std::unique_ptr<PostBox<EntityDiedEvent>> m_player_died_postbox;
     std::unique_ptr<PostBox<MessageEvent>> m_message_listener;
+    std::unique_ptr<PostBox<ComponentErasedEvent<TimedEventComponent>>> m_timer_destroyed_listener;
 
     double m_dt = 0.;
     double m_time = 0.;
@@ -184,7 +192,7 @@ public:
     bool m_testing_raycast_speed = false;
     bool m_player_turns_with_mouse = false;
     bool m_player_holds_left = false;
-    
+
     AbilityId m_selected_player_ability = AbilityId::BluePlasmaBall;
 
     bool m_render_lights = true;
@@ -198,11 +206,10 @@ public:
     float m_enemy_spawn_mining_timer = 5.f;
     Particles m_mining_particles;
 
-
     int m_particles_insert_count = 256;
     float m_particles_insert_size = TILE_DIM * 10.f;
-    float m_particles_size = TILE_DIM/2.f;
-    bool m_simulate_water = true ;
+    float m_particles_size = TILE_DIM / 2.f;
+    bool m_simulate_water = true;
     bool m_player_in_water = false;
 
     ui::UI m_ui;
@@ -244,4 +251,6 @@ public:
 
     GPUParticlesManager m_particles_manager;
     GPUParticlesManager m_shiny_particles_manager;
+
+    TimedEventId m_spawner_id;
 };

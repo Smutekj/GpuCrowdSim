@@ -225,7 +225,7 @@ void EnemySystem::preUpdate(float dt, EntityArray &entities)
                 }
             }
         };
-        forEachCombatNeighbour(combat_comp.pos, combat_comp.team_id, findClosestVisibleEnemy);
+        forEachCombatNeighbour(combat_comp.pos, combat_comp.team_id, findClosestVisibleEnemy, 12.f * TILE_DIM);
 
         setTarget(entity_id, new_target_id);
     }
@@ -271,7 +271,6 @@ void EnemySystem::update(float dt, EntityArray &entities)
             !m_action_components.get(entity_id).performing_action)
         {
             //! start performing action if in range
-            m_action_components.get(entity_id).performing_action = true;
             if (contains(entity_id))
             {
                 //! if we have agent component, we set to it blocking
@@ -281,8 +280,22 @@ void EnemySystem::update(float dt, EntityArray &entities)
             }
             if (m_action_components.contains(entity_id))
             {
-                m_action_components.get(entity_id).performing_action = true;
-                m_action_components.get(entity_id).action_timer = 0.f;
+                ActionComponent &action_comp = m_action_components.get(entity_id);
+                const CombatTemplate &combat_def = m_combat_templates.at((int)combat_comp.type);
+                AbilityInstance *p_ability = m_abilities.at(entity_id, action_comp.selected_ability_index);
+                action_comp.action_timer = 0.f;
+                if (combat_def.abilities.empty() && combat_def.on_attack)
+                {
+                    m_action_components.get(entity_id).attacking = true;
+                    m_action_components.get(entity_id).performing_action = true;
+                }
+                else if (!combat_def.abilities.empty() &&
+                         p_ability->cooldown_timer <= 0.f)
+                {
+                    //! selected ability is off cooldown so we can cast it
+                    m_action_components.get(entity_id).performing_action = true;
+                    m_ability_registry.at((int)p_ability->id).on_start(entity_id, combat_comp);
+                }
             }
         }
     }
@@ -358,37 +371,69 @@ void EnemySystem::update(float dt, EntityArray &entities)
         auto &[action_comp, entity_id] = action_comps[comp_id];
 
         bool performing_action = action_comp.performing_action;
+        if (action_comp.attacking)
+        {
+            continue;
+        }
         //! entity can't move during action
         entities.at(entity_id).acc *= (1.f - performing_action);
         //! when in combat, will work towards performing a selected ability (attack/cast spell etc.)
         action_comp.action_timer += dt * performing_action;
 
-        if (action_comp.action_timer >= action_comp.action_animation_duration)
+        if (action_comp.selected_ability_index != NULL_ABILITY_INDEX)
         {
-            if (action_comp.selected_ability_index != NULL_ABILITY_INDEX)
+            AbilityInstance *p_ability = m_abilities.at(entity_id, action_comp.selected_ability_index);
+            uint8_t ability_id = (uint8_t)p_ability->id;
+            const AbilityTemplate &ability_def = m_ability_registry.at(ability_id);
+            //! potentially apply cast time reduction
+            float cast_time = m_ability_registry.at(ability_id).cast_time;
+
+            ability_def.while_casting(entity_id, m_combat_components.get(entity_id), action_comp.action_timer);
+
+            if (action_comp.action_timer >= cast_time)
             {
                 //! will cast ability
-                AbilityInstance *p_ability = m_abilities.at(entity_id, action_comp.selected_ability_index);
                 assert(p_ability);
-                const AbilityTemplate &ability_def = m_ability_registry.at((int)p_ability->id);
 
                 ability_def.on_use(entity_id, m_combat_components.get(entity_id));
                 p_ability->cooldown_timer = ability_def.cooldown;
+
+                action_comp.action_timer = 0.f;
+                action_comp.performing_action = false;
+                if (contains(entity_id))
+                {
+                    get(entity_id).blocks = false;
+                }
+                action_comp.on_action_finish(entity_id, action_comp, m_combat_components.get(entity_id));
             }
-            else
-            {
-                //! perform basic attack
-                const AgentTemplate &enemy_def = m_enemy_templates.at(action_comp.type);
-                enemy_def.on_attack(entity_id, m_combat_components.get(entity_id));
-            }
+        }
+    }
+
+    //! perform basic attacks
+    for (std::size_t comp_id = 0; comp_id < action_comps.size(); ++comp_id)
+    {
+        auto &[action_comp, entity_id] = action_comps[comp_id];
+        CombatComponent &comb_comp = m_combat_components.get(entity_id);
+
+        //! entity can't move during action
+        entities.at(entity_id).acc *= (1.f - action_comp.attacking);
+        //! when in combat, will work towards performing a selected ability (attack/cast spell etc.)
+        action_comp.action_timer += dt * action_comp.attacking;
+
+        float attack_speed = m_combat_templates.at((int)comb_comp.type).attack_speed;
+        float attack_rate = 1.f / (attack_speed + 0.001f);
+        if (action_comp.attacking && action_comp.action_timer >= attack_rate)
+        {
+            const CombatTemplate &combat_def = m_combat_templates.at(action_comp.type);
+            combat_def.on_attack(entity_id, m_combat_components.get(entity_id));
 
             action_comp.action_timer = 0.f;
+            action_comp.attacking = false;
             action_comp.performing_action = false;
             if (contains(entity_id))
             {
                 get(entity_id).blocks = false;
             }
-            action_comp.on_action_finish(entity_id, action_comp, m_combat_components.get(entity_id));
         }
     }
 
@@ -412,6 +457,10 @@ void EnemySystem::postUpdate(float dt, EntityArray &entities)
         if (event.type == CombatEventType::ProjectileHit)
         {
             m_combat_components.get(event.projectile.hit).health -= m_projectile_templates.at(event.projectile.type).damage;
+        }
+        else if (event.type == CombatEventType::DamageDealt)
+        {
+            m_combat_components.get(event.damage.target).health -= event.damage.damage;
         }
     }
     m_combat_events.clear();
@@ -669,6 +718,15 @@ void EnemySystem::draw(LayersHolder &layers, Assets &assets)
             canvas.drawBatched(sprite, assets.atlases.getTextures(spriteId("PlayerShip2")));
             break;
         }
+        default:
+        {
+            SpriteDrawable sprite = assets.atlases.getSpriteDrawable(spriteId("EnemyBomber"));
+            sprite.trans = comp.pos;
+            sprite.angle = utils::dir2angle(entity.orient);
+            sprite.scale = entity.scale;
+            canvas.drawBatched(sprite, assets.atlases.getTextures(spriteId("EnemyBomber")));
+            break;
+        }
         }
     }
 
@@ -851,6 +909,40 @@ EntityId EnemySystem::findMostThreateningTarget(EntityId entity_id, CombatCompon
         }
         float dist = utils::dist(neighbour_comp.pos, combat_comp.pos);
         if (dist < combat_comp.vision_range && dist < min_dist)
+        {
+            min_dist = dist;
+            new_target_id = neighbour_id;
+        }
+    };
+    forEachCombatNeighbour(combat_comp.pos, combat_comp.team_id, findClosestEnemy, radius);
+
+    return new_target_id;
+}
+
+EntityId EnemySystem::findMostThreateningVisibleTarget(EntityId entity_id, float radius)
+{
+    return findMostThreateningVisibleTarget(entity_id, m_combat_components.get(entity_id), radius);
+}
+
+EntityId EnemySystem::findMostThreateningVisibleTarget(EntityId entity_id, CombatComponent &combat_comp, float radius)
+{
+    std::span combat_components = m_combat_components.getSpan();
+
+    GridId center_grid_id = gridIdAt<COMBAT_GRID_CELL_DIM, COMBAT_GRID_SIZE>(combat_comp.pos, m_grid_center - Vec2{COMBAT_GRID_DIM / 2.f});
+
+    EntityId new_target_id = NULL_ENTITY;
+    float max_threat = 0.f;
+    float min_dist = std::numeric_limits<float>::infinity();
+
+    auto findClosestEnemy = [&, this](EntityId neighbour_id, CombatComponent &neighbour_comp)
+    {
+        if (entity_id == neighbour_id)
+        {
+            return;
+        }
+        float dist = utils::dist(neighbour_comp.pos, combat_comp.pos);
+        RayCastResultDirect cast = rayCastDirect(g_map, combat_comp.pos, neighbour_comp.pos);
+        if (dist < combat_comp.vision_range && dist < min_dist && cast.reached_target)
         {
             min_dist = dist;
             new_target_id = neighbour_id;

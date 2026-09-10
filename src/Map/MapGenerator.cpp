@@ -43,16 +43,16 @@ static std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord,
             float dist_to_center = utils::dist(center, planet_center);
 
             float value = open_simplex_noise2(ctx, (double)center.x / (cave_size), (double)center.y / (cave_size));
-            value += 0.3 * open_simplex_noise2(ctx, 1.9 * (double)center.x / (cave_size) + 0.5f, 2. * (double)center.y / (cave_size) + 0.1f);
+            value += 0.5 * open_simplex_noise2(ctx, 2. * (double)center.x / (cave_size) + 0.5f, 2. * (double)center.y / (cave_size) + 0.1f);
 
             TileType &tile_type = chunk.tiles.at(yi * CHUNK_SIZE + xi).type;
             if (tile_type == TileType::Rock &&
-                value > threshold)
+                value < threshold)
 
             {
                 tile_type = TileType::None;
             }
-            else if (tile_type != TileType::Rock && value < threshold)
+            else if (tile_type != TileType::Rock && value > threshold)
             {
                 tile_type = TileType::Rock;
             }

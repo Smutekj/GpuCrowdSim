@@ -88,6 +88,7 @@ enum class EnemyType : uint8_t
     BigBlob,
     SuicideBlob,
     Shooter,
+    SalvoShooter,
     Magi,
     Tower,
     Count
@@ -99,6 +100,7 @@ enum class AbilityId : uint8_t
     RedPlasmaBall,
     BluePlasmaBall,
     Rocket,
+    Salvo,
     SuicideBoom,
     FrostPath,
 
@@ -111,7 +113,9 @@ struct CombatComponent;
 
 struct AbilityTemplate
 {
-    std::function<void(EntityId, CombatComponent &)> on_use;
+    std::function<void(EntityId, CombatComponent &)> on_use = [](auto, auto &) {};
+    std::function<void(EntityId, CombatComponent &)> on_start = [](auto, auto &) {};
+    std::function<void(EntityId, CombatComponent &, float t)> while_casting = [](auto, auto &, float) {};
 
     float cast_time;
     float cooldown;
@@ -136,6 +140,12 @@ struct AbilityInstance
     float cooldown_timer = 0.f;
 };
 
+struct SalvoAbilityInstance : public AbilityInstance
+{
+    int shot_count = 0;
+};
+using AbilityVar = std::variant<AbilityInstance, SalvoAbilityInstance>;
+
 struct EnemyAI
 {
     std::function<void(EntityId)> on_death;
@@ -152,12 +162,13 @@ struct CombatTemplate
     std::function<void(EntityId)> on_low_hp;
     std::function<void(EntityId, CombatComponent &)> on_target_appearance = [](auto, auto &) {};
     std::function<void(EntityId, CombatComponent &)> on_target_disappearance = [](auto, auto &) {};
-    
+
+    std::function<void(EntityId, CombatComponent &)> on_attack;
     std::vector<AbilityId> abilities;
-    
-    float vision_range;
-    float attack_range;
-    float attack_speed;
+
+    float vision_range = TILE_DIM * 10.f;
+    float attack_range = TILE_DIM * 10.f;
+    float attack_speed = 1;
 
     float resistance;
 
@@ -187,9 +198,6 @@ struct AgentTemplate
     float radius = TILE_DIM / 4.f;
 
     float max_speed;
-
-    std::function<EntityId(EntityId, CombatComponent &comp)> on_attack = [](auto, auto &)
-    { return NULL_ENTITY; };
 
     EnemyAI ai;
 };
@@ -279,7 +287,7 @@ struct CombatComponent
 
     BitField<CombatState> combat_state;
     uint8_t type = 0;
-    
+
     std::function<void(EntityId, CombatComponent &)> on_target_appeared = [](auto, auto &) {};
     std::function<void(EntityId, CombatComponent &)> on_target_disappeared = [](auto, auto &) {};
 };
@@ -357,6 +365,7 @@ struct ActionComponent
     std::vector<AbilityId> abilities;
 
     bool performing_action = false;
+    bool attacking = false;
 
     uint8_t selected_ability_index = NULL_ABILITY_INDEX;
     uint8_t type = 0;
@@ -410,6 +419,7 @@ struct TowerComponent
 enum class ProjectileType : uint8_t
 {
     BluePlasmaBall = 0,
+    TowerPlasmaBall,
     RedPlasmaBall,
     Rocket,
     FireBall,
@@ -429,11 +439,13 @@ struct ProjectileTemplate
     std::function<void(EntityId, Projectile &, CombatComponent &)> on_hit = [](auto, auto &, auto &) {};
     std::function<void(EntityId, TileCoord, TileType, Projectile &)> on_wall_hit = [](auto, auto, auto, Projectile &) {};
 
+    std::function<void(EntityId, uint8_t, GameWorld &, LayersHolder &, Assets &)> factory = [](auto, auto, auto &, auto &, auto &) {};
+
     float damage = 10.f;
     float radius = TILE_DIM / 4.f;
     uint8_t start_hit_ponits = 1;
     float max_speed = TILE_DIM * 5.f;
-    
+
     BitField<ProjectileStatus> status;
 };
 struct Projectile
@@ -445,7 +457,7 @@ struct Projectile
 
     EntityId shooter = NULL_ENTITY;
     EntityId target = NULL_ENTITY;
-    
+
     EntityId last_hit = NULL_ENTITY;
 
     uint8_t hit_points = 1; //! number of enemies this projectile can still hit
@@ -492,6 +504,7 @@ using Attack = std::variant<Projectile, RayAttack, ConeAttack>;
 enum class CombatEventType
 {
     ProjectileHit,
+    DamageDealt,
     CombatEntityDied,
     BuildingDestroyed,
     StatusAdded,
@@ -502,6 +515,12 @@ struct ProjectileHit
     EntityId shooter;
     EntityId hit;
     uint8_t type;
+};
+struct DamageEvent
+{
+    float damage;
+    EntityId attacker;
+    EntityId target;
 };
 struct CombatEntityDied
 {
@@ -516,6 +535,7 @@ struct CombatEvent
     {
         ProjectileHit projectile;
         CombatEntityDied death;
+        DamageEvent damage;
     };
 };
 
@@ -538,7 +558,7 @@ public:
         AgentComponent datum;
         EntityId id;
     };
-    
+
     //! buildings
     using BuildingId = uint16_t;
     static inline constexpr BuildingId NULL_BUILDING_ID = std::numeric_limits<BuildingId>::max();
@@ -593,7 +613,7 @@ public:
     void postUpdate(float dt, EntityArray &entities);
     void update(float dt, EntityArray &entities);
 
-    void draw(LayersHolder& layers, Assets &assets);
+    void draw(LayersHolder &layers, Assets &assets);
 
     bool contains(EntityId id) const;
     AgentComponent &get(EntityId id);
@@ -608,7 +628,9 @@ public:
     void insertCombat(EntityId id, CombatComponent comp);
 
     EntityId findMostThreateningTarget(EntityId attacker, float radius = COMBAT_GRID_CELL_DIM);
-    EntityId findMostThreateningTarget(EntityId attacker, CombatComponent & comb_comp, float radius = COMBAT_GRID_CELL_DIM);
+    EntityId findMostThreateningTarget(EntityId attacker, CombatComponent &comb_comp, float radius = COMBAT_GRID_CELL_DIM);
+    EntityId findMostThreateningVisibleTarget(EntityId attacker, float radius = COMBAT_GRID_CELL_DIM);
+    EntityId findMostThreateningVisibleTarget(EntityId attacker, CombatComponent &comb_comp, float radius = COMBAT_GRID_CELL_DIM);
     void updateAgents(float dt, EntityArray &entities);
     void preventAgentsOverlap(float dt, EntityArray &entities);
 
