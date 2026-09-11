@@ -217,7 +217,7 @@ struct LightSourceComponent
 {
     inline static constexpr std::size_t COUNT = 300;
 
-    Color color;
+    Color color = {100, 100, 100, 1.};
     float fall_off_distance1 = -0.2;
     float fall_off_distance2 = 0.;
     float radius;

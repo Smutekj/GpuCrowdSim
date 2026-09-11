@@ -209,7 +209,7 @@ public:
     int m_particles_insert_count = 256;
     float m_particles_insert_size = TILE_DIM * 10.f;
     float m_particles_size = TILE_DIM / 2.f;
-    bool m_simulate_water = true;
+    bool m_simulate_water = false;
     bool m_player_in_water = false;
 
     ui::UI m_ui;

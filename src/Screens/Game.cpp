@@ -112,37 +112,45 @@ Game::Game(Renderer &window,
     auto spawn_enemy_when_mining = [this](float t, int c)
     {
         GameObjectSpec spec;
-        Vec2 pos = m_player.pos + utils::randf(TILE_DIM * 10.f, TILE_DIM * 15.f) * utils::angle2dir(utils::randf(0, 6.28f));
-        if (utils::randi(0, 2) <= 1)
+        for (int wave = 0; wave < 5; ++wave)
         {
-            for (int i = 0; i < 20; ++i)
+            Vec2 pos = m_player.pos + utils::randf(TILE_DIM * 15.f, TILE_DIM * 25.f) * utils::angle2dir(utils::randf(0, 6.28f));
+            if (utils::randi(0, 2) <= 1)
             {
-                spec.pos = pos + 3.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
-                if (tileAt(spec.pos).type == TileType::None)
+
+                for (int i = 0; i < 3; ++i)
                 {
-                    int dice = utils::randi(0, 10);
-                    createEnemy(spec, EnemyType::Blob, 0);
+                    spec.pos = pos + 3.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
+                    if (tileAt(spec.pos).type == TileType::None)
+                    {
+                        int dice = utils::randi(0, 10);
+                        createEnemy(spec, EnemyType::Blob, 0);
+                    }
                 }
             }
-        }
-        else
-        {
-            for (int i = 0; i < 5; ++i)
+            else
             {
-                spec.pos = pos + 3.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
-                if (tileAt(spec.pos).type == TileType::None)
+                for (int i = 0; i < 4; ++i)
                 {
-                    int dice = utils::randi(0, 10);
-                    EnemyType type;
-                    if (dice <= 7)
+                    spec.pos = pos + 3.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
+                    if (tileAt(spec.pos).type == TileType::None)
                     {
-                        type = EnemyType::Shooter;
+                        int dice = utils::randi(0, 10);
+                        EnemyType type;
+                        if (dice <= 4)
+                        {
+                            type = EnemyType::Shooter;
+                        }
+                        else if (dice <= 7)
+                        {
+                            type = EnemyType::SalvoShooter;
+                        }
+                        else
+                        {
+                            type = EnemyType::Magi;
+                        }
+                        createEnemy(spec, type, 0);
                     }
-                    else
-                    {
-                        type = EnemyType::Magi;
-                    }
-                    createEnemy(spec, type, 0);
                 }
             }
         }
@@ -960,30 +968,30 @@ void Game::update(float dt)
 
             float radius = TILE_DIM * 10.f;
             float agent_size = TILE_DIM / 4.f;
-            int agent_count = 40;
-            for (int i = 0; i < agent_count; ++i)
-            {
-                GameObjectSpec spec;
-                spec.pos = mouse_pos + utils::randf(radius, 2.f * radius) * utils::angle2dir((i * 6.28f) / agent_count);
-                if (tileAt(spec.pos).type == TileType::None)
-                {
-                    int dice = utils::randi(0, 10);
-                    EnemyType type = EnemyType::Blob;
-                    if (dice <= 7)
-                    {
-                        type = EnemyType::Shooter;
-                    }
-                    else if (dice <= 8)
-                    {
-                        type = EnemyType::SuicideBlob;
-                    }
-                    else
-                    {
-                        type = EnemyType::Magi;
-                    }
-                    createEnemy(spec, type, 0);
-                }
-            }
+            int agent_count = 20;
+            // for (int i = 0; i < agent_count; ++i)
+            // h{
+            //     GameObjectSpec spec;
+            //     spec.pos = mouse_pos + utils::randf(radius, 2.f * radius) * utils::angle2dir((i * 6.28f) / agent_count);
+            //     if (tileAt(spec.pos).type == TileType::None)
+            //     {
+            //         int dice = utils::randi(0, 10);
+            //         EnemyType type = EnemyType::Blob;
+            //         if (dice <= 7)
+            //         {
+            //             type = EnemyType::Shooter;
+            //         }
+            //         else if (dice <= 8)
+            //         {
+            //             type = EnemyType::SuicideBlob;
+            //         }
+            //         else
+            //         {
+            //             type = EnemyType::Magi;
+            //         }
+            //         createEnemy(spec, type, 0);
+            //     }
+            // }
         }
     }
     else
@@ -2257,14 +2265,14 @@ void Game::initializeEnemyTemplates()
     {
         shootProjectileAtTarget(shooter_id, comb_comp.attack_target, ProjectileType::TowerPlasmaBall, comb_comp.team_id);
     };
-    tower.max_hp = 500.f;
+    tower.max_hp = 1000.f;
     m_enemy_system.m_combat_templates[(int)EnemyType::Tower] = tower;
 
     AgentTemplate blob;
     blob.attack_rate = 0.5f;
     blob.attack_range = TILE_DIM / 10.f;
     blob.vision_range = 8.f * TILE_DIM;
-    blob.radius = TILE_DIM / 8.f;
+    blob.radius = TILE_DIM / 5.f;
     blob.max_speed = TILE_DIM * 4.f;
     blob.health = 10.f;
     blob.ai.on_target_appearance = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
@@ -2346,7 +2354,7 @@ void Game::initializeAbilities()
                 shootProjectileAtDirection(id, dir, ProjectileType::FireBall, comp.team_id);
                 return true;
             };
-            timer_id = m_scheduler.addEvent(shoot, 0.3f, 0.5f, 5).getId();
+            timer_id = m_scheduler.addEvent(shoot, 0.3f, 0.5f, 3).getId();
         }
     };
     ability_def.on_start = shoot_salvo;
@@ -3066,7 +3074,7 @@ EntityId Game::createPlayer()
     CollisionComponent c_comp(ResolverType::Player, {{-1, -1}, {-0.2, -1}, {1, -0.3}, {1, +0.3}, {-0.2, 1}, {-1, 1}});
     c_comp.collides_with_walls = false;
     PhysicsComponent p_comp = {.mass = 1, .moment_of_inertia = std::numeric_limits<float>::infinity(), .angle_vel = 0};
-    CombatComponent comb_comp = {.health = 500, .max_health = 500, .vision_range = 7.f * TILE_DIM};
+    CombatComponent comb_comp = {.health = 1000, .max_health = 1000, .vision_range = 7.f * TILE_DIM};
 
     LightSourceComponent light_comp;
     light_comp.radius = TILE_DIM * 0.6f;
@@ -3139,6 +3147,9 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
     a_comp.attack_range = TILE_DIM * 8.f;
     a_comp.team_id = 0;
     m_enemy_system.insertBuilding(new_id, b_comp, a_comp);
+    
+    LightSourceComponent l_comp;
+    l_comp.radius = TILE_DIM * 2.f;
 
     EntityId gun_id = m_world.insertEntity(new_id);
 
@@ -3150,7 +3161,7 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
     s_comp.sprite = m_assets.atlases.getSpriteDrawable(spriteId("LaserGun"));
     s_comp.textures = m_assets.atlases.getTextures("LaserGun");
     m_world.get(gun_id).scale = {b_comp.size.x * TILE_DIM / 2.f, b_comp.size.y * TILE_DIM * s_comp.sprite.getAspect() / 2.f};
-    m_world.insertComponent(gun_id, s_comp, offset_comp);
+    m_world.insertComponent(gun_id, s_comp, offset_comp, l_comp);
     m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
                                   { m_enemy_system.erase(id); });
 
