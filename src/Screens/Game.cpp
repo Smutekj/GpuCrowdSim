@@ -158,6 +158,44 @@ Game::Game(Renderer &window,
     };
     m_spawner_id = m_scheduler.addInfiniteEvent(spawn_enemy_when_mining, 1.f, 0.f);
     m_scheduler.pauseEvent(m_spawner_id);
+
+    auto create_enemy_wave = [this](float t, int c)
+    {
+        struct WaveGeneration
+        {
+            EnemyType type;
+            uint32_t min_count;
+            uint32_t max_count;
+        };
+        std::vector<WaveGeneration> generation_data = {
+            {EnemyType::Blob, 5, 15},
+            {EnemyType::Blob, 5, 15},
+            {EnemyType::SuicideBlob, 1, 3},
+            {EnemyType::Shooter, 3, 5},
+            {EnemyType::Shooter, 3, 5},
+            {EnemyType::Shooter, 3, 4},
+            {EnemyType::Shooter, 3, 5},
+            {EnemyType::Magi, 1, 4},
+            {EnemyType::SalvoShooter, 1, 3},
+        };
+        EnemyWave wave;
+        int wave_count = c / 4 + 3;
+        for (int i = 0; i < wave_count; ++i)
+        {
+            auto [type, min_c, max_c] = utils::randomValue(generation_data);
+            wave.type_counts.push_back({type, utils::randi(min_c, max_c)});
+        }
+
+        wave.target = m_player_id;
+        wave.center_pos = m_player.pos;
+        return wave;
+    };
+    auto spawn_enemy_wave = [=, this](float t, int c)
+    {
+        spawnWave(create_enemy_wave(t, c), getTilesConnectedToPos(m_player.pos, TILE_DIM * 15.f, TILE_DIM * 25.f));
+        return true;
+    };
+    m_scheduler.addInfiniteEvent(spawn_enemy_wave, 10.f, 0.f);
 }
 
 void Game::initializeLayers()
@@ -1783,7 +1821,6 @@ enum class SubstanceId
     Au,
     Count,
     //! Weapons
-
 };
 
 std::array<const char *, (int)SubstanceId::Count> g_substance_names = {
@@ -2178,7 +2215,7 @@ void Game::initializeEnemyTemplates()
         }
     };
     m_enemy_system.m_enemy_templates[(int)EnemyType::Shooter] = shooter;
-    m_enemy_system.m_combat_templates.at((int)EnemyType::Shooter).attack_speed = 1.3f;
+    m_enemy_system.m_combat_templates.at((int)EnemyType::Shooter).attack_speed = 0.5f;
     m_enemy_system.m_combat_templates.at((int)EnemyType::Shooter).on_attack = [this](EntityId shooter_id, CombatComponent &comb_comp)
     {
         shootProjectileAtTarget(shooter_id, comb_comp.attack_target, ProjectileType::BluePlasmaBall, comb_comp.team_id);
@@ -3147,7 +3184,7 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
     a_comp.attack_range = TILE_DIM * 8.f;
     a_comp.team_id = 0;
     m_enemy_system.insertBuilding(new_id, b_comp, a_comp);
-    
+
     LightSourceComponent l_comp;
     l_comp.radius = TILE_DIM * 2.f;
 
@@ -3271,4 +3308,96 @@ void Game::createFireBall(EntityId bullet_id, uint8_t team_id, GameWorld &world,
 
     LifetimeComponent l_comp = {.life_time = 10.f};
     world.insertComponent(bullet_id, s_comp, l_comp);
+}
+
+#include <unordered_map>
+std::vector<TileCoord> Game::getTilesConnectedToPos(Vec2 pos, float min_radius, float max_radius)
+{
+    std::vector<TileCoord> connected_tiles;
+
+    assert(min_radius >= 0.f && max_radius > min_radius);
+    TileCoord curr_coord = tileCoordAt(pos);
+
+    uint32_t min_dx = std::floor(min_radius / TILE_DIM);
+    uint32_t max_dx = std::floor(max_radius / TILE_DIM);
+
+    uint32_t min_x = curr_coord.x - std::min(min_dx, curr_coord.x);
+    uint32_t max_x = std::min(curr_coord.x + max_dx, WORLD_CHUNK_COUNT * CHUNK_SIZE);
+    uint32_t min_y = curr_coord.y - std::min(min_dx, curr_coord.y);
+    uint32_t max_y = std::min(curr_coord.y + max_dx, WORLD_CHUNK_COUNT * CHUNK_SIZE);
+
+    for (std::size_t iy = min_y; iy < max_y; ++iy)
+    {
+        for (std::size_t ix = min_x; ix < max_x; ++ix)
+        {
+            TileCoord coord = {ix, iy};
+            if (g_map.tileAt(coord).type == TileType::None)
+            {
+            }
+        }
+    }
+
+    std::unordered_set<std::size_t> visited;
+    std::deque to_visit = {curr_coord};
+    while (!to_visit.empty())
+    {
+        TileCoord curr = to_visit.front();
+        to_visit.pop_front();
+        std::size_t curr_id = curr.x + curr.y * (CHUNK_SIZE * WORLD_CHUNK_COUNT);
+
+        if (visited.contains(curr_id))
+        {
+            continue;
+        }
+
+        visited.insert(curr_id);
+        TileCoord left = {curr.x - 1, curr.y};
+        TileCoord right = {curr.x + 1, curr.y};
+        TileCoord down = {curr.x, curr.y - 1};
+        TileCoord up = {curr.x, curr.y + 1};
+
+        Vec2 center = centerPos(curr);
+        float dist2 = utils::dot(center - pos, center - pos);
+
+        if (dist2 > min_radius * min_radius && dist2 < max_radius * max_radius)
+        {
+            connected_tiles.push_back(curr);
+        }
+
+        if (left.x > min_x)
+        {
+            to_visit.push_back(left);
+        }
+        if (right.x < max_x)
+        {
+            to_visit.push_back(right);
+        }
+        if (down.y > min_y)
+        {
+            to_visit.push_back(down);
+        }
+        if (up.y < max_y)
+        {
+            to_visit.push_back(up);
+        }
+    }
+    return connected_tiles;
+};
+
+void Game::spawnWave(EnemyWave wave, const std::vector<TileCoord> &spawn_coords)
+{
+    for (auto &[type, count] : wave.type_counts)
+    {
+        TileCoord spawn_coord = utils::randomValue(spawn_coords);
+
+        GameObjectSpec spec;
+        for (uint32_t i = 0; i < count; ++i)
+        {
+            spec.pos = centerPos(spawn_coord) + 2.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
+            if (tileAt(spec.pos).type == TileType::None)
+            {
+                createEnemy(spec, type, wave.target);
+            }
+        }
+    }
 }

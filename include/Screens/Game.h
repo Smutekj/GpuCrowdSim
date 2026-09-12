@@ -99,6 +99,15 @@ public:
     EntityId createExplosionEffect(Vec2 pos, float radius, float part_size, float duration, std::size_t max_count);
     EntityId createTower(Vec2 pos, BuildingType type);
 
+    struct EnemyWave
+    {
+        std::vector<std::pair<EnemyType, uint32_t>> type_counts;
+        Vec2 center_pos;
+        EntityId target;
+    };
+    std::vector<TileCoord> getTilesConnectedToPos(Vec2 pos, float min_radius, float max_radius);
+    void spawnWave(EnemyWave wave, const std::vector<TileCoord> &spawn_coords);
+
     // void createEnemyWave(Vec2 pos);
 
     void eraseFromInventory(Inventory &inventory, InventoryItemId id);

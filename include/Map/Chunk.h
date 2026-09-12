@@ -13,9 +13,9 @@
 #define CONFIG_WORLD_CHUNK_COUNT 100
 
 inline constexpr float TILE_DIM = CONFIG_TILE_DIM;
-inline constexpr int CHUNK_SIZE = CONFIG_CHUNK_SIZE;
-inline constexpr int CHUNKS_IN_MAP_COUNT = CONFIG_CHUNKS_IN_MAP_COUNT;
-inline constexpr int WORLD_CHUNK_COUNT = CONFIG_WORLD_CHUNK_COUNT;
+inline constexpr uint32_t CHUNK_SIZE = CONFIG_CHUNK_SIZE;
+inline constexpr uint32_t CHUNKS_IN_MAP_COUNT = CONFIG_CHUNKS_IN_MAP_COUNT;
+inline constexpr uint32_t WORLD_CHUNK_COUNT = CONFIG_WORLD_CHUNK_COUNT;
 inline constexpr float CHUNK_DIM = CHUNK_SIZE * TILE_DIM;
 inline constexpr float WORLD_DIM = CHUNK_DIM * WORLD_CHUNK_COUNT;
 inline constexpr utils::Vector2f WORLD_CENTER = {WORLD_DIM / 2.f, WORLD_DIM / 2.f};
