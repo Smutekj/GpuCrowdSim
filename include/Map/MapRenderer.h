@@ -60,15 +60,14 @@ namespace render
                   Assets &assets);
    void renderLights(Vec2 player_pos,
                      Renderer &canvas,
-                     Assets &assets
-                     );
+                     Assets &assets);
 
    ShaderProgram &getShader(MapShaderId id);
    FrameBuffer &getLightBuffer();
    View getLightBufferView();
 
    extern LightProperties s_light_properties;
-
    extern GLuint s_map_ssbo;
+   extern std::array<Rectf, (int)TileType::Count> g_tile_atlas;
 
 }; // namespace render

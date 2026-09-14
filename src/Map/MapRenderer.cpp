@@ -17,7 +17,7 @@ namespace render
     GLuint s_tile_vao = 0;
     GLuint s_tileset_ubo = 0;
 
-    std::array<Rectf, (int)TileType::Count> tile_atlas;
+    std::array<Rectf, (int)TileType::Count> g_tile_atlas;
 
     std::unique_ptr<BloomPhysical> s_bloom_effect;
 
@@ -96,7 +96,7 @@ namespace render
         glBindVertexArray(s_tile_vao);
         glBindBuffer(GL_ARRAY_BUFFER, s_tile_vbo);
         glBindBufferBase(GL_UNIFORM_BUFFER, 3, s_tileset_ubo);
-        glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(tile_atlas), tile_atlas.data());
+        glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(g_tile_atlas), g_tile_atlas.data());
 
         for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
         {
@@ -365,20 +365,20 @@ namespace render
         //! load texture coordinates into the UBO
         auto &atlas = assets.atlases.getAtlas(TextureId::TileSet);
         Vec2 atlas_size = assets.atlases.getTexture(TextureId::TileSet).getSize();
-        assert(atlas.size() <= tile_atlas.size());
+        assert(atlas.size() <= g_tile_atlas.size());
         for (auto &[id, tex_rect, sprite_name] : atlas)
         {
             std::size_t i = (std::size_t)stringToEnum<TileType>(sprite_name);
-            tile_atlas[i] = {tex_rect.pos_x / atlas_size.x,
+            g_tile_atlas[i] = {tex_rect.pos_x / atlas_size.x,
                              tex_rect.pos_y / atlas_size.y,
                              tex_rect.width / atlas_size.x,
                              tex_rect.height / atlas_size.y};
         }
 
-        tile_atlas[(int)TileType::None] = Rectf{0, 0, 1, 1};
+        g_tile_atlas[(int)TileType::None] = Rectf{0, 0, 1, 1};
         glGenBuffers(1, &s_tileset_ubo);
         glBindBuffer(GL_UNIFORM_BUFFER, s_tileset_ubo);
-        glBufferData(GL_UNIFORM_BUFFER, sizeof(tile_atlas), tile_atlas.data(), GL_STATIC_DRAW);
+        glBufferData(GL_UNIFORM_BUFFER, sizeof(g_tile_atlas), g_tile_atlas.data(), GL_STATIC_DRAW);
         glBindBuffer(GL_UNIFORM_BUFFER, 0);
         glCheckError();
     }

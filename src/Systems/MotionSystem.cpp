@@ -314,3 +314,19 @@ void IntegrationSystem::postUpdate(float dt, EntityArray &entities)
         entities.at(entity_id).acc = {0.f};
     }
 }
+
+void MagnetSystem::update(float dt, EntityArray &entities)
+{
+    auto comps = m_components;
+    std::size_t comp_count = comps.size();
+    for (std::size_t comp_id = 0; comp_id < comp_count; ++comp_id)
+    {
+        auto &[comp, entity_id] = comps[comp_id];
+
+        Vec2 target_dr = entities.at(comp.target_id).pos - entities.at(entity_id).pos;
+        float dist = utils::norm(target_dr);
+        target_dr /= (dist + TILE_DIM * 0.001f) / comp.radius;
+        target_dr *= (dist < comp.radius);
+        entities.at(entity_id).vel += comp.strength * target_dr * dt;
+    }
+}

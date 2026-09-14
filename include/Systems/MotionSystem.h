@@ -37,6 +37,17 @@ public:
 private:
 };
 
+class MagnetSystem : public SystemI<MagnetSystem, MagnetComponent>
+{
+public:
+    void preUpdate(float dt, EntityArray &entities) {}
+    void update(float dt, EntityArray &entities);
+    void postUpdate(float dt, EntityArray &entities){}
+
+private:
+};
+
+
 class NavigationSystem : public SystemI<NavigationSystem, NavigationComponent>
 {
 public:

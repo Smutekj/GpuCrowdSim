@@ -121,9 +121,25 @@
     }
   },
   "Sound": {
-    "Pop": {
+    "Pop0": {
       "volume": 100,
       "path": "Sounds/Pop.wav"
+    },
+    "Pop1": {
+      "volume": 100,
+      "path": "Sounds/pop_2.wav"
+    },
+    "Pop2": {
+      "volume": 100,
+      "path": "Sounds/pop_1.wav"
+    },
+    "MineRock": {
+      "volume": 100,
+      "path": "Sounds/concrete_scrape.wav"
+    },
+    "Build": {
+      "volume": 100,
+      "path": "Sounds/wood_small_hollow.wav"
     },
     "ElectroShock1": {
       "volume": 100,

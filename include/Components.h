@@ -222,3 +222,12 @@ struct LightSourceComponent
     float fall_off_distance2 = 0.;
     float radius;
 };
+
+struct MagnetComponent
+{
+    inline static constexpr std::size_t COUNT = 1000;
+
+    EntityId target_id = NULL_ENTITY;
+    float strength = 1.f;
+    float radius = 1.f;
+};

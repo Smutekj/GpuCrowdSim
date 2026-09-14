@@ -126,6 +126,7 @@ private:
         CompsHolder<BoidComponent>,
         CompsHolder<TentaclesComponent>,
         CompsHolder<LightSourceComponent>,
+        CompsHolder<MagnetComponent>,
         CompsHolder<PhysicsComponent>>
         m_components;
 

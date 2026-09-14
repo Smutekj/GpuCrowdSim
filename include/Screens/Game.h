@@ -33,6 +33,27 @@
 
 class GameWorld;
 
+template <class T,
+          class IndexT,
+          std::size_t MAX_COUNT,
+          std::enable_if_t<std::is_enum_v<IndexT>, bool> = true>
+class EnumeratedArray
+{
+public:
+    T &at(const IndexT &index)
+    {
+        return m_data.at((std::size_t)index);
+    }
+
+    std::size_t size() const
+    {
+        return MAX_COUNT;
+    }
+
+private:
+    std::array<T, MAX_COUNT> m_data;
+};
+
 class Game : public Screen
 {
 
@@ -95,6 +116,7 @@ public:
     EntityId createRocket(GameObjectSpec spec, ResolverType type, EntityId parent = ROOT_ENTITY);
     EntityId createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent = NULL_ENTITY);
     EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
+    EntityId createPickableItem2(GameObjectSpec spec, TileType type);
     EntityId createStorage(TileCoord tile_coord, int rows, int cols);
     EntityId createExplosionEffect(Vec2 pos, float radius, float part_size, float duration, std::size_t max_count);
     EntityId createTower(Vec2 pos, BuildingType type);
@@ -188,6 +210,7 @@ public:
         IntegrationSystem,
         TentaclesSystem,
         LightSourceSystem,
+        MagnetSystem,
         TimedEventSystem>
         m_systems;
 
@@ -262,4 +285,6 @@ public:
     GPUParticlesManager m_shiny_particles_manager;
 
     TimedEventId m_spawner_id;
+
+    EnumeratedArray<uint32_t, TileType, (int)TileType::Count> m_materials;
 };

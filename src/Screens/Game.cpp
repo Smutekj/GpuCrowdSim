@@ -73,6 +73,7 @@ Game::Game(Renderer &window,
           IntegrationSystem{},
           TentaclesSystem{m_layers, m_assets},
           LightSourceSystem{m_assets},
+          MagnetSystem{},
           TimedEventSystem{messenger, m_scheduler}),
       m_collision_system(m_messenger,
                          m_world.getComponents<CollisionComponent>(),
@@ -168,18 +169,18 @@ Game::Game(Renderer &window,
             uint32_t max_count;
         };
         std::vector<WaveGeneration> generation_data = {
-            {EnemyType::Blob, 5, 15},
-            {EnemyType::Blob, 5, 15},
-            {EnemyType::SuicideBlob, 1, 3},
-            {EnemyType::Shooter, 3, 5},
-            {EnemyType::Shooter, 3, 5},
-            {EnemyType::Shooter, 3, 4},
-            {EnemyType::Shooter, 3, 5},
-            {EnemyType::Magi, 1, 4},
-            {EnemyType::SalvoShooter, 1, 3},
+            {EnemyType::Blob, 3, 8},
+            {EnemyType::Blob, 3, 8},
+            {EnemyType::SuicideBlob, 1, 2},
+            {EnemyType::Shooter, 1, 3},
+            {EnemyType::Shooter, 1, 3},
+            {EnemyType::Shooter, 1, 3},
+            {EnemyType::Shooter, 1, 3},
+            {EnemyType::Magi, 1, 2},
+            {EnemyType::SalvoShooter, 1, 4},
         };
         EnemyWave wave;
-        int wave_count = c / 4 + 3;
+        int wave_count = (c / 4) + 2;
         for (int i = 0; i < wave_count; ++i)
         {
             auto [type, min_c, max_c] = utils::randomValue(generation_data);
@@ -508,7 +509,12 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_b)
         {
-            createTower(mouse_pos, BuildingType::GunTower);
+            if (m_materials.at(TileType::Uranium) >= 3 && m_materials.at(TileType::Gold) >= 3)
+            {
+                m_materials.at(TileType::Uranium) -= 3;
+                m_materials.at(TileType::Gold) -= 3;
+                createTower(mouse_pos, BuildingType::GunTower);
+            }
         }
         // if (key_sym == SDLK_b)
         // {
@@ -980,7 +986,7 @@ void Game::update(float dt)
     //! mining (or some other action)
     if (m_player_mining && m_player_holds_left)
     {
-        m_scheduler.resumeEvent(m_spawner_id);
+        // m_scheduler.resumeEvent(m_spawner_id);
         RayCastResultTile cast = rayCastMap(g_map, m_player.pos, m_window.getMouseInWorld() - m_player.pos, 1);
         m_mining_particles.setSpawnPos(cast.pos);
         if (cast.coord != m_mined_tile_coord)
@@ -996,9 +1002,22 @@ void Game::update(float dt)
         {
             g_map.setTileAt(m_mined_tile_coord, TileType::None);
             m_mining_particles.m_active = false;
+            if (m_mined_tile != TileType::Rock)
+            {
+                Vec2 center_pos = centerPos(m_mined_tile_coord);
+                Vec2 throw_dir = utils::randomPosInBox(Vec2{-1, -1}, Vec2{1, 1});
+                throw_dir /= utils::norm(throw_dir);
+                GameObjectSpec spec{
+                    .pos = center_pos,
+                    .size = {TILE_DIM / 4.f},
+                    .vel = throw_dir * TILE_DIM,
+                };
+                createPickableItem2(spec, m_mined_tile);
+            }
+            SoundSystem::play("MineRock");
         }
 
-        // 1 spawn enemy wave when mining long enough
+        // Spawn enemy wave when mining long enough
         m_cumulative_mining_time += dt;
         if (m_cumulative_mining_time > m_enemy_spawn_mining_timer)
         {
@@ -1330,6 +1349,47 @@ void Game::positionUI()
 
 void Game::initializeUI()
 {
+    auto [resources_bar, resources_bar_id] = m_ui.addElementToBack2(0);
+    resources_bar.layout.direction = ui::LayoutDirection::Row;
+    resources_bar.layout.arrangement = ui::Arrangement::Back;
+    resources_bar.layout.alignment = ui::Alignment::Center;
+    resources_bar.size_strategy_x = ui::ParentWidthRatio{0.4f};
+    resources_bar.size_strategy_y = 50.f;
+    resources_bar.position = ui::ParentAnchor{ui::AnchorPosition::TopRight};
+    resources_bar.padding = {40, 40};
+
+    struct ResourceUIData
+    {
+        TileType type;
+        SpriteDrawable sprite;
+    };
+    auto draw_resource_amount = [this](const ui::UIElement &el, ui::DrawParams &params)
+    {
+        TileType type = *(TileType *)el.content;
+
+        uint32_t amount = m_materials.at(type);
+
+        std::string amount_string = std::to_string(amount);
+        Text amount_text{m_assets.fonts.begin()->second.get(), amount_string};
+        amount_text.setPosition(el.getCenter());
+        params.canvas.drawText2(amount_text);
+    };
+
+    static std::array resources_types = {
+        TileType::Gold,
+        TileType::Uranium};
+
+    auto [gold, gold_id] = m_ui.addElementToBack2(resources_bar_id);
+    gold.size_strategy_x = 200.f;
+    gold.size_strategy_y = 50.f;
+    gold.content = &resources_types[0];
+    gold.draw = draw_resource_amount;
+    
+    auto [gold_text, gold_text_id] = m_ui.addElementToBack2(resources_bar_id);
+    gold_text.size_strategy_x = 200.f;
+    gold_text.size_strategy_y = 50.f;
+    gold_text.content = &resources_types[1];
+    gold_text.draw = draw_resource_amount;
 }
 
 void Game::activate()
@@ -1431,7 +1491,7 @@ EntityId Game::createEnemy(GameObjectSpec spec, EnemyType type, EntityId attack_
 
     auto on_death = [this](EntityId id)
     {
-        SoundSystem::play("Pop");
+        SoundSystem::play(utils::randomValue(std::vector<std::string>{"Pop0", "Pop1", "Pop2"}));
     };
     m_world.insertOnDeathCallback(new_id, on_death);
 
@@ -2279,7 +2339,7 @@ void Game::initializeEnemyTemplates()
         }
     };
     m_enemy_system.m_enemy_templates[(int)EnemyType::Magi] = magi;
-    m_enemy_system.m_combat_templates.at((int)EnemyType::Magi).abilities.push_back(AbilityId::Fireball);
+    m_enemy_system.m_combat_templates.at((int)EnemyType::Magi).abilities = {AbilityId::Fireball};
     m_enemy_system.m_combat_templates.at((int)EnemyType::Magi).attack_speed = 0.f;
 
     CombatTemplate tower;
@@ -2300,10 +2360,22 @@ void Game::initializeEnemyTemplates()
     tower.attack_speed = 2;
     tower.on_attack = [this](EntityId shooter_id, CombatComponent &comb_comp)
     {
-        shootProjectileAtTarget(shooter_id, comb_comp.attack_target, ProjectileType::TowerPlasmaBall, comb_comp.team_id);
+        EntityId bullet_id = shootProjectileAtTarget(shooter_id, comb_comp.attack_target, ProjectileType::TowerPlasmaBall, comb_comp.team_id);
+        if (bullet_id == NULL_ENTITY)
+        {
+            return;
+        }
+        Projectile &proj = m_enemy_system.m_projectiles.get(bullet_id);
+        proj.status.setBit<ProjectileStatus::Homing>();
+        proj.target = comb_comp.attack_target;
     };
     tower.max_hp = 1000.f;
+    tower.radius = TILE_DIM / 2.f;
     m_enemy_system.m_combat_templates[(int)EnemyType::Tower] = tower;
+    CombatTemplate player;
+    player.max_hp = 500.f;
+    player.radius = m_player.scale.x;
+    m_enemy_system.m_combat_templates[(int)EnemyType::Player] = player;
 
     AgentTemplate blob;
     blob.attack_rate = 0.5f;
@@ -2399,6 +2471,7 @@ void Game::initializeAbilities()
     ability_def.cooldown = 1.0f;
     m_enemy_system.m_ability_registry.at((int)(AbilityId::Salvo)) = ability_def;
 
+    ability_def.on_start = [](auto, auto &) {};
     ability_def.cast_time = 0.f;
     ability_def.area_radius = TILE_DIM * 3.f;
     ability_def.targeted = false;
@@ -2833,6 +2906,68 @@ EntityId Game::createPickableItem(GameObjectSpec spec, ItemId item_id)
     return new_id;
 }
 
+EntityId Game::createPickableItem2(GameObjectSpec spec, TileType type)
+{
+    EntityId new_id = m_world.insertEntity();
+    Entity &item = m_world.get(new_id);
+
+    item.pos = spec.pos;
+    item.acc = {0.f};
+    item.vel = spec.vel;
+    item.scale = spec.size / 2.f;
+
+    Rectf tex_rect = render::g_tile_atlas.at((int)type);
+    SpriteComponent s_comp;
+    s_comp.p_canvas = m_layers.getCanvasP("Unit");
+    s_comp.sprite.tex_coords = {tex_rect.pos_x, tex_rect.pos_y};
+    s_comp.sprite.tex_size = {tex_rect.width, tex_rect.height};
+    s_comp.textures = {m_assets.atlases.getTexture(TextureId::TileSet).getHandle(), 0};
+    CollisionComponent c_comp;
+    c_comp.resolver = ResolverType::Pickup;
+    c_comp.on_collision = [this, type, new_id](int player_id)
+    {
+        m_world.eraseEnqueue(new_id);
+
+        SoundSystem::play("UpShort");
+
+        m_materials.at(type)++;
+
+        // Inventory &player_inventory = g_inventories.at(m_player_inventory_id);
+        //! add to inventory
+        // InventoryEntry &entry = g_inventory_entries.at((int)item_id);
+        // InventoryItem new_item;
+        // new_item.id = (int)item_id;
+        // auto find_item = [&](const InventoryItem &item)
+        // {
+        //     return (item.id == (int)item_id);
+        // };
+        // InventoryItemId inv_id = player_inventory.items.find(find_item);
+        // if (inv_id == NULL_ITEM)
+        // {
+        //     inv_id = insertToInventory(player_inventory, new_item);
+        // }
+        // else
+        // {
+        //     player_inventory.items.at(inv_id).amount++;
+        // }
+    };
+
+    MagnetComponent mag_comp = {
+        .target_id = m_player_id,
+        .strength = 10.f,
+        .radius = 2.f * TILE_DIM,
+    };
+
+    MotionComponent m_comp;
+    m_comp.max_vel = TILE_DIM * 10.f;
+    m_comp.break_factor = 2.f;
+    LifetimeComponent l_comp = {.life_time = 120.f};
+
+    m_world.insertComponent(new_id, s_comp, c_comp, m_comp, l_comp, mag_comp, IntegrationComponent{});
+
+    return new_id;
+}
+
 EntityId Game::createStorage(TileCoord tile_coord, int rows, int cols)
 {
     StorageBuilding new_building = {
@@ -3172,8 +3307,16 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
 {
     EntityId new_id = m_world.insertEntity();
 
+    TileCoord coords = tileCoordAt(pos);
+    if (tileAt(pos).type != TileType::None)
+    {
+        return NULL_ENTITY;
+    }
+
+    SoundSystem::play("Build");
+
     BuildingComponent b_comp;
-    b_comp.pos = tileCoordAt(pos);
+    b_comp.pos = coords;
     b_comp.size = {1, 1};
     b_comp.rotates = true;
     m_world.get(new_id).pos = b_comp.worldPosition();

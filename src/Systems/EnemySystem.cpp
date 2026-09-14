@@ -782,7 +782,6 @@ void EnemySystem::draw(LayersHolder &layers, Assets &assets)
             float left_pos = health_bar.pos.x - scale;
             health_bar.pos.x = left_pos + health_bar.scale.x;
             layers.getCanvas("UnitTop").drawBatched(health_bar, {}, nullptr);
-            layers.getCanvas("UnitTop").drawCricleBatched(combat_comp.pos, TILE_DIM / 8.f, {1, 1, 0, 1});
         }
     }
 
@@ -850,7 +849,8 @@ void EnemySystem::insertBuilding(EntityId id, BuildingComponent comp, CombatComp
 
     comb_comp.attack_target = NULL_ENTITY;
     comb_comp.health = combat_def.max_hp;
-    comb_comp.radius = 0.f;
+    comb_comp.max_health = combat_def.max_hp;
+    comb_comp.radius = combat_def.radius;
     m_combat_components.insert(comb_comp, id);
     if (comp.offensive)
     {
@@ -1489,10 +1489,15 @@ void EnemySystem::updateProjectiles(float dt, EntityArray &entities)
     {
         auto &[projectile, entity_id] = projectiles[comp_id];
 
-        if (projectile.status.isSet<ProjectileStatus::Homing>())
+        if (projectile.status.isSet<ProjectileStatus::Homing>() && projectile.target != NULL_ENTITY)
         {
-            Vec2 dr = entities.at(projectile.target).pos - projectile.pos;
-            projectile.vel = projectile.max_speed * dr / (utils::norm(dr) + TILE_DIM * 0.0001f);
+            if (contains(projectile.target))
+            {
+                Vec2 dr = entities.at(projectile.target).pos - projectile.pos;
+                projectile.vel = projectile.max_speed * dr / (utils::norm(dr) + TILE_DIM * 0.0001f);
+            }else{
+                projectile.target = NULL_ENTITY;
+            }
         }
 
         utils::truncate(projectile.vel, projectile.max_speed);
