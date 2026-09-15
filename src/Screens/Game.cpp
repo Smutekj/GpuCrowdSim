@@ -191,9 +191,38 @@ Game::Game(Renderer &window,
         wave.center_pos = m_player.pos;
         return wave;
     };
+    static std::unordered_set<EntityId> s_current_wave_ids;
     auto spawn_enemy_wave = [=, this](float t, int c)
     {
-        spawnWave(create_enemy_wave(t, c), getTilesConnectedToPos(m_player.pos, TILE_DIM * 15.f, TILE_DIM * 25.f));
+        spawnWave(create_enemy_wave(t, c), getTilesConnectedToPos(m_player.pos, TILE_DIM * 15.f, TILE_DIM * 25.f), s_current_wave_ids);
+        return true;
+    };
+    // m_scheduler.addInfiniteEvent(spawn_enemy_wave, 3.f, 0.f);
+
+    auto on_enemy_died = [](const EntityDiedEvent &event)
+    {
+        s_current_wave_ids.erase(event.id);
+    };
+    m_event_listeners.emplace_back(
+        std::make_unique<PostBox<EntityDiedEvent>>(m_messenger, on_enemy_died));
+    auto check_wave_died = [=, this](float t, int c)
+    {
+        if (s_current_wave_ids.empty())
+        {
+            spawnWave(create_enemy_wave(t, c), getTilesConnectedToPos(m_player.pos, TILE_DIM * 15.f, TILE_DIM * 25.f), s_current_wave_ids);
+        }
+        else
+        {
+            if (c > 4)
+            {
+                for (EntityId id : s_current_wave_ids)
+                {
+                    // m_world.eraseEnqueue(id);
+                }
+                spawnWave(create_enemy_wave(t, c), getTilesConnectedToPos(m_player.pos, TILE_DIM * 15.f, TILE_DIM * 25.f), s_current_wave_ids);
+            }
+        }
+
         return true;
     };
     m_scheduler.addInfiniteEvent(spawn_enemy_wave, 10.f, 0.f);
@@ -1066,19 +1095,24 @@ void Game::update(float dt)
 
 void Game::usePlayerAbilities(float dt)
 {
-    if (m_player_shooting)
+    if (m_player_shooting && m_player_holds_left)
     {
         m_shoot_timer -= dt;
         if (m_shoot_timer < 0.f)
         {
+            EntityId proj_id = shootProjectileAtDirection(m_player_id, m_world.get(m_player_id).orient, ProjectileType::BluePlasmaBall, 0);
             EntityId closest_target_id = m_enemy_system.findMostThreateningVisibleTarget(m_player_id, TILE_DIM * 15.f);
             if (closest_target_id != NULL_ENTITY)
             {
-                shootProjectileAtTarget(m_player_id, closest_target_id, ProjectileType::BluePlasmaBall, 0);
+                // shootProjectileAtTarget(m_player_id, closest_target_id, ProjectileType::BluePlasmaBall, 0);
                 auto &ability_def = m_enemy_system.m_ability_registry.at((std::size_t)m_selected_player_ability);
                 // ability_def.on_use(m_player_id, m_enemy_system.m_combat_components.get(m_player_id));
-                m_shoot_timer = 0.3f;
             }
+            m_shoot_timer = 1.f / m_player_attack_speed;
+            m_enemy_system.m_projectiles.get(proj_id).max_speed = m_player_projectile_speed;
+            Vec2 &vel = m_enemy_system.m_projectiles.get(proj_id).vel;
+            vel = vel / utils::norm(vel) * m_player_projectile_speed;
+            // m_enemy_system.m_projectiles.get(proj_id).= m_player_projectile_speed;
         }
     }
     else
@@ -1286,15 +1320,6 @@ void Game::registerSystems()
     auto die_second = [this](EntityId id1, EntityId id2, CollisionData c_data)
     {
         m_world.eraseEnqueue(id2);
-        if (m_enemy_system.hasCombat(id1))
-        {
-            m_messenger.send(CombatEvent{
-                .type = CombatEventType::ProjectileHit,
-                .projectile = ProjectileHit{
-                    .shooter = id2,
-                    .hit = id1,
-                }});
-        }
     };
     m_collision_system.registerResolver(ResolverType::Player, ResolverType::Pickup, die_second);
     m_collision_system.registerResolver(ResolverType::Player, ResolverType::EnemyProjectile, die_second);
@@ -1384,7 +1409,7 @@ void Game::initializeUI()
     gold.size_strategy_y = 50.f;
     gold.content = &resources_types[0];
     gold.draw = draw_resource_amount;
-    
+
     auto [gold_text, gold_text_id] = m_ui.addElementToBack2(resources_bar_id);
     gold_text.size_strategy_x = 200.f;
     gold_text.size_strategy_y = 50.f;
@@ -2195,7 +2220,7 @@ void Game::initializeEnemySuicide()
     {
         combat_comp.combat_state.setBit<CombatState::InCombat>();
         m_enemy_system.m_action_components.get(id).action_animation_duration = 0.f;
-        comp.max_speed = TILE_DIM * 10.f;
+        comp.max_speed = TILE_DIM * 8.f;
     };
     enemy_def.ai.on_target_disappearance = [=, this](EntityId id, AgentComponent &comp, CombatComponent &combat_comp)
     {
@@ -2211,10 +2236,10 @@ void Game::initializeEnemyTemplates()
 
     //! initialize blobs
     AgentTemplate shooter;
-    shooter.attack_rate = 1.0f;
+    shooter.attack_rate = 0.8f;
     shooter.attack_range = 8.f * TILE_DIM;
     shooter.vision_range = 8.f * TILE_DIM;
-    shooter.max_speed = TILE_DIM * 5.f;
+    shooter.max_speed = TILE_DIM * 4.f;
     shooter.ai.on_target_appearance = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
     {
         Entity &attacker = m_world.get(attacker_id);
@@ -2290,7 +2315,7 @@ void Game::initializeEnemyTemplates()
     magi.attack_rate = 1.0f;
     magi.attack_range = 8.f * TILE_DIM;
     magi.vision_range = 8.f * TILE_DIM;
-    magi.max_speed = TILE_DIM * 5.f;
+    magi.max_speed = TILE_DIM * 3.f;
     magi.ai.on_target_appearance = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
     {
         Entity &attacker = m_world.get(attacker_id);
@@ -2371,6 +2396,8 @@ void Game::initializeEnemyTemplates()
     };
     tower.max_hp = 1000.f;
     tower.radius = TILE_DIM / 2.f;
+    tower.vision_range = TILE_DIM * 12.f;
+    tower.attack_range = TILE_DIM * 12.f;
     m_enemy_system.m_combat_templates[(int)EnemyType::Tower] = tower;
     CombatTemplate player;
     player.max_hp = 500.f;
@@ -2382,7 +2409,7 @@ void Game::initializeEnemyTemplates()
     blob.attack_range = TILE_DIM / 10.f;
     blob.vision_range = 8.f * TILE_DIM;
     blob.radius = TILE_DIM / 5.f;
-    blob.max_speed = TILE_DIM * 4.f;
+    blob.max_speed = TILE_DIM * 4.5f;
     blob.health = 10.f;
     blob.ai.on_target_appearance = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
     {
@@ -2537,7 +2564,7 @@ void Game::initializeAbilities()
         auto nearest_entities = m_collision_system.findIntersectionsEntities({ResolverType::Enemy}, collision_body);
         for (int entity_id : nearest_entities)
         {
-            if ((m_world.contains<MotionComponent>(entity_id) || m_enemy_system.contains(entity_id)) &&
+            if ((m_enemy_system.hasCombat(entity_id)) &&
                 entity_id != id)
             {
                 Vec2 dr = m_world.get(entity_id).pos - pos;
@@ -2551,7 +2578,7 @@ void Game::initializeAbilities()
         {
             Vec2 dr = m_player.pos - pos;
             dr /= player_dist;
-            m_player.vel += dr * TILE_DIM * 3.f * std::lerp(1.f, 0.f, player_dist / TILE_DIM * 3.f);
+            m_player.vel += dr * TILE_DIM * 4.f;
         }
         createExplosionEffect(pos, TILE_DIM * 5.f, TILE_DIM * 0.1f, 0.5f, 60);
     };
@@ -2594,8 +2621,8 @@ void Game::initializeAbilities()
     {
         createFireBall(bullet_id, team_id, world, layers, assets);
     };
-    projectile_def.max_speed = TILE_DIM * 3.f;
-    projectile_def.radius = TILE_DIM / 7.f;
+    projectile_def.max_speed = TILE_DIM * 4.f;
+    projectile_def.radius = TILE_DIM / 5.f;
     m_enemy_system.m_projectile_templates.at((int)ProjectileType::FireBall) = projectile_def;
 
     projectile_def.damage = 20.f;
@@ -3323,8 +3350,6 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
 
     CombatComponent a_comp;
     a_comp.type = (uint8_t)EnemyType::Tower;
-    a_comp.vision_range = TILE_DIM * 8.f;
-    a_comp.attack_range = TILE_DIM * 8.f;
     a_comp.team_id = 0;
     m_enemy_system.insertBuilding(new_id, b_comp, a_comp);
 
@@ -3527,7 +3552,7 @@ std::vector<TileCoord> Game::getTilesConnectedToPos(Vec2 pos, float min_radius, 
     return connected_tiles;
 };
 
-void Game::spawnWave(EnemyWave wave, const std::vector<TileCoord> &spawn_coords)
+void Game::spawnWave(EnemyWave wave, const std::vector<TileCoord> &spawn_coords, std::unordered_set<EntityId> &ids)
 {
     for (auto &[type, count] : wave.type_counts)
     {
@@ -3539,7 +3564,8 @@ void Game::spawnWave(EnemyWave wave, const std::vector<TileCoord> &spawn_coords)
             spec.pos = centerPos(spawn_coord) + 2.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
             if (tileAt(spec.pos).type == TileType::None)
             {
-                createEnemy(spec, type, wave.target);
+                EntityId new_id = createEnemy(spec, type, wave.target);
+                ids.insert(new_id);
             }
         }
     }

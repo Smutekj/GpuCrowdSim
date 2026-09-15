@@ -520,6 +520,7 @@ void EnemySystem::insert(EntityId id, AgentComponent comp, CombatComponent comb_
     comp.vision_range = enemy_def.vision_range;
     comp.attack_range = enemy_def.attack_range;
     comp.max_speed = enemy_def.max_speed;
+    comp.pos = m_world.get(id).pos;
     m_entity_component_id.at(id) = m_component_count;
     m_components_array.at(m_component_count) = {comp, id};
     m_component_count++;
@@ -552,6 +553,7 @@ void EnemySystem::insert(EntityId id, AgentComponent comp, CombatComponent comb_
     comb_comp.health = enemy_def.health;
     comb_comp.max_health = enemy_def.health;
     comb_comp.attack_target = NULL_ENTITY;
+    comb_comp.pos = m_world.get(id).pos;
     m_combat_components.insert(comb_comp, id);
     if (initial_target != NULL_ENTITY)
     {
@@ -851,6 +853,8 @@ void EnemySystem::insertBuilding(EntityId id, BuildingComponent comp, CombatComp
     comb_comp.health = combat_def.max_hp;
     comb_comp.max_health = combat_def.max_hp;
     comb_comp.radius = combat_def.radius;
+    comb_comp.vision_range = combat_def.vision_range;
+    comb_comp.attack_range = combat_def.attack_range;
     m_combat_components.insert(comb_comp, id);
     if (comp.offensive)
     {
@@ -1495,7 +1499,9 @@ void EnemySystem::updateProjectiles(float dt, EntityArray &entities)
             {
                 Vec2 dr = entities.at(projectile.target).pos - projectile.pos;
                 projectile.vel = projectile.max_speed * dr / (utils::norm(dr) + TILE_DIM * 0.0001f);
-            }else{
+            }
+            else
+            {
                 projectile.target = NULL_ENTITY;
             }
         }

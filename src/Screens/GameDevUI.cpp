@@ -121,6 +121,9 @@ namespace devui
         ImGui::InputFloat("Turn Speed", (float *)&m_game.turn_speed_factor);
         ImGui::InputFloat("Turn Reactivity", (float *)&m_game.turn_responsivity_factor);
         ImGui::InputFloat("Mining Time", (float *)&m_game.m_mining_time);
+        ImGui::InputFloat("Attack Speed", (float *)&m_game.m_player_attack_speed);
+        ImGui::InputFloat("Attack Damage", (float *)&m_game.m_player_damage);
+        ImGui::InputFloat("Projectile Speed", (float *)&m_game.m_player_projectile_speed);
         static float mining_anim_amplitude = 0.05;
         static float mining_anim_speed = 10.f;
         if (ImGui::InputFloat("Mining Anim Amplitude", &mining_anim_amplitude))

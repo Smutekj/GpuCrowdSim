@@ -128,7 +128,7 @@ public:
         EntityId target;
     };
     std::vector<TileCoord> getTilesConnectedToPos(Vec2 pos, float min_radius, float max_radius);
-    void spawnWave(EnemyWave wave, const std::vector<TileCoord> &spawn_coords);
+    void spawnWave(EnemyWave wave, const std::vector<TileCoord> &spawn_coords, std::unordered_set<EntityId>& ids);
 
     // void createEnemyWave(Vec2 pos);
 
@@ -191,6 +191,9 @@ public:
     TileType m_mined_tile = TileType::None;
     double m_mine_start_time = 0.f;
     float m_shoot_timer = 0.2f;
+    float m_player_attack_speed = 2.f;
+    float m_player_damage = 10.f;
+    float m_player_projectile_speed = TILE_DIM * 8.f;
     float m_shoot_cooldown = 0.5f;
     int m_right_move = 0;
     int m_left_move = 0;
