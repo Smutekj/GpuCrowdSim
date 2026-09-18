@@ -114,12 +114,13 @@ public:
     void createRedPlasmaBall(EntityId bullet_id, uint8_t team_id, GameWorld &world, LayersHolder &layers, Assets &assets);
     void createFireBall(EntityId bullet_id, uint8_t team_id, GameWorld &world, LayersHolder &layers, Assets &assets);
     EntityId createRocket(GameObjectSpec spec, ResolverType type, EntityId parent = ROOT_ENTITY);
-    EntityId createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent = NULL_ENTITY);
+    EntityId createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent = NULL_ENTITY, uint8_t team_id = 1);
     EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
     EntityId createPickableItem2(GameObjectSpec spec, TileType type);
     EntityId createStorage(TileCoord tile_coord, int rows, int cols);
     EntityId createExplosionEffect(Vec2 pos, float radius, float part_size, float duration, std::size_t max_count);
     EntityId createTower(Vec2 pos, BuildingType type);
+    EntityId createBuilding(Vec2 pos, uint8_t team_id, BuildingType type);
 
     struct EnemyWave
     {
@@ -128,6 +129,7 @@ public:
         EntityId target;
     };
     std::vector<TileCoord> getTilesConnectedToPos(Vec2 pos, float min_radius, float max_radius);
+    EnemyWave createWave(float t, int c);
     void spawnWave(EnemyWave wave, const std::vector<TileCoord> &spawn_coords, std::unordered_set<EntityId>& ids);
 
     // void createEnemyWave(Vec2 pos);

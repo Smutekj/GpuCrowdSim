@@ -190,7 +190,6 @@ struct AgentTemplate
     float vision_range = TILE_DIM * 10.f;
 
     float attack_range;
-    float attack_rate;
     float turn_speed = 8.f;
 
     float health = 100.f;

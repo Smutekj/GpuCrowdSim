@@ -283,11 +283,11 @@ void EnemySystem::update(float dt, EntityArray &entities)
                 ActionComponent &action_comp = m_action_components.get(entity_id);
                 const CombatTemplate &combat_def = m_combat_templates.at((int)combat_comp.type);
                 AbilityInstance *p_ability = m_abilities.at(entity_id, action_comp.selected_ability_index);
-                action_comp.action_timer = 0.f;
                 if (combat_def.abilities.empty() && combat_def.on_attack)
                 {
                     m_action_components.get(entity_id).attacking = true;
                     m_action_components.get(entity_id).performing_action = true;
+                    action_comp.action_timer = 0.f;
                 }
                 else if (!combat_def.abilities.empty() &&
                          p_ability->cooldown_timer <= 0.f)
@@ -295,6 +295,7 @@ void EnemySystem::update(float dt, EntityArray &entities)
                     //! selected ability is off cooldown so we can cast it
                     m_action_components.get(entity_id).performing_action = true;
                     m_ability_registry.at((int)p_ability->id).on_start(entity_id, combat_comp);
+                    action_comp.action_timer = 0.f;
                 }
             }
         }
@@ -456,11 +457,21 @@ void EnemySystem::postUpdate(float dt, EntityArray &entities)
     {
         if (event.type == CombatEventType::ProjectileHit)
         {
-            m_combat_components.get(event.projectile.hit).health -= m_projectile_templates.at(event.projectile.type).damage;
+            CombatComponent &comp = m_combat_components.get(event.projectile.hit);
+            comp.health -= m_projectile_templates.at(event.projectile.type).damage;
+            if (comp.attack_target != event.damage.attacker)
+            {
+                // setTarget(event.projectile.hit, event.projectile.shooter);
+            }
         }
         else if (event.type == CombatEventType::DamageDealt)
         {
-            m_combat_components.get(event.damage.target).health -= event.damage.damage;
+            CombatComponent &comp = m_combat_components.get(event.damage.target);
+            comp.health -= event.damage.damage;
+            if (comp.attack_target != event.damage.attacker)
+            {
+                setTarget(event.damage.target, event.damage.attacker);
+            }
         }
     }
     m_combat_events.clear();
@@ -547,7 +558,6 @@ void EnemySystem::insert(EntityId id, AgentComponent comp, CombatComponent comb_
                                 .needs_next = true};
 
     EntityId initial_target = comb_comp.attack_target;
-    comb_comp.team_id = 1;
     comb_comp.vision_range = comp.vision_range;
     comb_comp.attack_range = comp.attack_range;
     comb_comp.health = enemy_def.health;
@@ -639,11 +649,6 @@ void EnemySystem::draw(LayersHolder &layers, Assets &assets)
             const AgentTemplate &enemy_def = m_enemy_templates.at((int)comp.type);
             if (comp.motion_state == MotionState::Fighting)
             {
-                // float x = comp.action_timer / enemy_def.attack_rate;
-                // x = std::clamp(x, 0.f, 1.f);
-
-                // Vec2 attack_offset = x < 0.5 ? (x) * (entity.orient * entity.scale.x / 2.f) : (1. - x) * entity.orient * entity.scale.x / 2.f;
-                // rect.pos += attack_offset;
             }
 
             canvas.drawBatched(rect, {}, &assets.shaders.getShader(ShaderId::Blob));
@@ -664,11 +669,6 @@ void EnemySystem::draw(LayersHolder &layers, Assets &assets)
             const AgentTemplate &enemy_def = m_enemy_templates.at((int)comp.type);
             if (comp.motion_state == MotionState::Fighting)
             {
-                // float x = comp.action_timer / enemy_def.attack_rate;
-                // x = std::clamp(x, 0.f, 1.f);
-
-                // Vec2 attack_offset = x < 0.5 ? (x) * (entity.orient * entity.scale.x / 2.f) : (1. - x) * entity.orient * entity.scale.x / 2.f;
-                // rect.pos += attack_offset;
             }
 
             canvas.drawBatched(rect, {}, &assets.shaders.getShader(ShaderId::Blob));
@@ -700,11 +700,6 @@ void EnemySystem::draw(LayersHolder &layers, Assets &assets)
             const AgentTemplate &enemy_def = m_enemy_templates.at((int)comp.type);
             if (comp.motion_state == MotionState::Fighting && comp.getStateBit<AgentAiState::PerformingAction>())
             {
-                // float x = comp.action_timer / enemy_def.attack_rate;
-                // x = std::clamp(x, 0.f, 1.f);
-
-                // Vec2 attack_offset = x < 0.5 ? (x) * (entity.orient * entity.scale.x / 2.f) : (1. - x) * entity.orient * entity.scale.x / 2.f;
-                // rect.pos += attack_offset;
             }
 
             canvas.drawBatched(rect, {}, &assets.shaders.getShader(ShaderId::Blob));
