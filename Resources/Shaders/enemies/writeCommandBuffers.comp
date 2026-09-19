@@ -6,9 +6,9 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "commonBindings.h"
 
-layout(std430, binding = ALIVE_OUT_BUFFER_BINDING) buffer AliveOut {
-    uint alive_out_count;
-    uint alive_out_entity_ids[];
+layout(std430, binding = ALIVE_IN_BUFFER_BINDING) buffer AliveOut {
+    uint alive_in_count;
+    uint alive_in_entity_ids[];
 };
 
 struct DrawArraysIndirectCommand {
@@ -36,11 +36,11 @@ layout(std430, binding = AGENT_COMMAND_DISPATCH_BUFFER_BINDING )buffer DispatchC
 void main()
 {
     draw_command.count = 6;
-    draw_command.instance_count = alive_out_count;
+    draw_command.instance_count = alive_in_count;
     draw_command.first = 0;
     draw_command.base_instance = 0;
     
-    dispatch_command.num_groups_x = alive_out_count;
+    dispatch_command.num_groups_x = alive_in_count;
     dispatch_command.num_groups_y = 1;
     dispatch_command.num_groups_z = 1;
 }

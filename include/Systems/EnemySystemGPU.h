@@ -11,6 +11,9 @@ class Renderer;
 DESCRIBED_ENUM(
     EnemiesShaderId,
     uint8_t,
+    InitAgentsData,
+    SpawnAgents,
+    KillAgents,
     UpdateStep,
     WriteCommand,
     DistributeOnGrid,
@@ -38,6 +41,7 @@ namespace agents
 
     void clearEnemies();
     void addEnemies(Vec2 pos, float size, float region_size, int count);
+    void eraseEnemy(uint32_t id);
 
     extern EnemySimulationProperties s_simulation_properties;
 } //! namespace enemies

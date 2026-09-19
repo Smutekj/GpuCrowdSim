@@ -26,6 +26,7 @@ struct CollisionGridNeighbours {
 
 #define COLLISION_GRID_DIM 0.0625 
 uniform ivec2 u_collision_grid_size;
+uniform float u_collision_grid_dim;
 uniform vec2 u_collision_grid_lower_left;
 
 

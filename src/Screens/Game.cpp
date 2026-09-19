@@ -632,14 +632,20 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_k)
         {
-            for (int i = 0; i < 5; ++i)
+            // for (int i = 0; i < 5; ++i)
+            // {
+            //     GameObjectSpec spec;
+            //     spec.pos = mouse_pos + 3.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
+            //     if (tileAt(spec.pos).type == TileType::None)
+            //     {
+            //         createEnemy(spec, EnemyType::Shooter, NULL_ENTITY, 0);
+            //     }
+            // }
+            
+            agents::addEnemies(mouse_pos, TILE_DIM*0.2f, TILE_DIM, 2);
+            if(event.key.keysym.mod & KMOD_SHIFT)
             {
-                GameObjectSpec spec;
-                spec.pos = mouse_pos + 3.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
-                if (tileAt(spec.pos).type == TileType::None)
-                {
-                    createEnemy(spec, EnemyType::Shooter, NULL_ENTITY, 0);
-                }
+                agents::eraseEnemy(0);
             }
         }
         if (key_sym == SDLK_u)
@@ -853,6 +859,7 @@ void Game::update(float dt)
     bones::g_skeletons.at(0).world = world;
     bones::animateBones(dt);
 
+    agents::update(dt, m_player.pos);
     if (m_simulate_water)
     {
         fluids::update(m_dt, m_player.pos);
@@ -1277,6 +1284,7 @@ void Game::draw(Renderer &window)
     m_layers.drawInto(m_window);
     m_particles_manager.draw(m_window, m_camera.getView(), m_assets);
 
+    agents::draw(m_window);
     if (m_simulate_water)
     {
         fluids::draw(m_window);

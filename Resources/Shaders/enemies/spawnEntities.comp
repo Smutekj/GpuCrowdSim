@@ -12,9 +12,9 @@ layout(std430, binding = NEW_AGENTS_BUFFER_BINDING )buffer NewAgents{
     Agent new_agents[];
 };
 
-layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer AliveOut{
-    uint alive_out_count;
-    uint alive_out_entity_ids[];
+layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn{
+    uint alive_in_count;
+    uint alive_in_entity_ids[];
 };
 
 void main() {
@@ -23,6 +23,6 @@ void main() {
     Agent agent = new_agents[agent_id];
     uint entity_id = insertAgent(agent);
     
-    uint new_agent_id = atomicAdd(alive_out_count, 1);
-    alive_out_entity_ids[new_agent_id] = entity_id;
+    uint new_agent_id = atomicAdd(alive_in_count, 1);
+    alive_in_entity_ids[new_agent_id] = entity_id;
 }

@@ -11,6 +11,7 @@ struct Agent{
     uint target_id;
     
     float radius;
+    float health;
 
     uint id; 
     uint next_list_item;
@@ -23,7 +24,7 @@ layout(std430, binding = AGENTS_ARRAY_BUFFER_BINDING)buffer AgentsArray{
     uint agent_freelist_head;
     uint agents_count;
     uint max_agents_count; 
-    Agent agents[MAX_AGENTS_COUNT];
+    Agent agents[];
 };
 
 uint popAgentFreelist()
@@ -44,9 +45,9 @@ uint popAgentFreelist()
 
 void pushAgentFreelist(uint id)
 {
-    uint old_head = agent_freelist_head;
     while (true)
     {
+        uint old_head = atomicAdd(agent_freelist_head, 0);
         agents[id].next_list_item = old_head;
         uint prev = atomicCompSwap(agent_freelist_head, old_head, id);
         if (prev == old_head)
@@ -64,12 +65,12 @@ uint insertAgent(Agent new_agent)
     
     if(new_id == NULL_AGENT_ID)
     {
-        new_id = max_agents_count;
-        atomicAdd(max_agents_count, 1);
+        new_id = atomicAdd(max_agents_count, 1);
     }  
 
     new_agent.next_list_item = NULL_AGENT_ID;
     agents[new_id] = new_agent;
+    atomicAdd(agents_count, 1);
     
     return new_id;
 }
