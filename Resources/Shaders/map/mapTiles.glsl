@@ -1,8 +1,11 @@
+#include "../enemies/commonBindings.h"
+#define TILE_TYPE_NONE 0
+
 struct Tile {
     int id;
     int dir;
 };
-layout(std430, binding = 2)buffer Map {
+layout(std430, binding = MAP_TILES_BUFFER_BINDING )buffer Map {
     Tile chunks[];
 };
 
@@ -46,4 +49,25 @@ int mapIdFromTileCoord(ivec2 tile_coord) {
     int first_tile_id = chunk_id * u_chunk_size * u_chunk_size;
     int offset = tile_coord_offset.x + tile_coord_offset.y * u_chunk_size;
     return first_tile_id + offset;
+}
+
+int mapTypeAtCoord(ivec2 tile_coord)
+{
+    return chunks[mapIdFromTileCoord(tile_coord)].id;
+}
+
+ivec2 tileCoordAt(vec2 world_pos)
+{
+    return ivec2(
+        int(floor((world_pos.x + u_origin.x) / u_tile_dim)),
+        int(floor((world_pos.y + u_origin.y) / u_tile_dim))
+    );
+}
+
+int tileTypeAt(vec2 world_pos) {
+    ivec2 tile_coord = ivec2(
+        int(floor((world_pos.x + u_origin.x) / u_tile_dim)),
+        int(floor((world_pos.y + u_origin.y) / u_tile_dim))
+        );
+    return chunks[mapIdFromTileCoord(tile_coord)].id;
 }

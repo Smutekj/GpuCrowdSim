@@ -1,0 +1,28 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonBindings.h"
+#include "enemy.glsl"
+
+layout(std430, binding = NEW_AGENTS_BUFFER_BINDING )buffer NewAgents{
+    uint new_agents_count;
+    Agent new_agents[];
+};
+
+layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer AliveOut{
+    uint alive_out_count;
+    uint alive_out_entity_ids[];
+};
+
+void main() {
+    uint agent_id = gl_GlobalInvocationID.x;
+    
+    Agent agent = new_agents[agent_id];
+    uint entity_id = insertAgent(agent);
+    
+    uint new_agent_id = atomicAdd(alive_out_count, 1);
+    alive_out_entity_ids[new_agent_id] = entity_id;
+}

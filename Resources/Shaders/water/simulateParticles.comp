@@ -40,20 +40,6 @@ uniform float u_drinking_player_attraction = 0.005;
 uniform vec2 u_player_pos;
 uniform vec2 u_player_vel;
 
-//! map interactions
-int mapTypeAtCoord(ivec2 tile_coord)
-{
-    return chunks[mapIdFromTileCoord(tile_coord)].id;
-}
-
-ivec2 tileCoordAt(vec2 world_pos)
-{
-    return ivec2(
-        int(floor((world_pos.x + u_origin.x) / u_tile_dim)),
-        int(floor((world_pos.y + u_origin.y) / u_tile_dim))
-    );
-}
-
 Particle collideWithTile(ivec2 tile_coord, int tile_type, Particle p)
 {
     if (tile_type == 0)

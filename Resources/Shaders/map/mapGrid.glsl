@@ -1,6 +1,5 @@
 //! structs and uniforms that represent the map grid
 
-
 uniform float u_tile_dim;
 uniform int u_chunk_size;
 uniform ivec2 u_lower_left_chunk_coord;

@@ -1,0 +1,18 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1)in;
+
+#include "collisionGrid.glsl"
+
+layout(std430, binding = COLLISION_GRID_BUFFER_BINDING)buffer CollisionGrid {
+    CollisionGridNeighbours collision_grid[];
+};
+
+void main() {
+    uint grid_id = gl_GlobalInvocationID.x;
+    collision_grid[grid_id].count =  0;
+}
+
+

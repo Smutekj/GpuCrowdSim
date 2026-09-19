@@ -1,0 +1,31 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "enemy.glsl"
+#include "collisionGrid.glsl"
+
+layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn{
+    uint alive_in_count;
+    uint alive_in_entity_ids[];
+};
+
+uniform float u_dt = 0.016;
+
+void main() {
+    uint agent_id = gl_GlobalInvocationID.x;
+    
+    uint entity_id = alive_in_entity_ids[agent_id];
+    Agent agent = agents[entity_id];
+
+    ivec2 grid_coord = collisionGridCoord(agent.pos);
+    if(grid_coord.x >= u_collision_grid_size.x || grid_coord.y >= u_collision_grid_size.y || grid_coord.x < 0 || grid_coord.y < 0)
+    {
+        return;
+    }
+
+    agent.pos = agent.pos + agent.vel * u_dt + 0.5* agent.acc * u_dt * u_dt;
+    agents[entity_id] = agent;
+}

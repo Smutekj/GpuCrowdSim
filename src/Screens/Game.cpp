@@ -27,6 +27,7 @@
 #include "Menu/Layout.h"
 #include "Bones.h"
 #include "FluidSystem.h"
+#include "EnemySystemGPU.h"
 #include "Wires.h"
 
 static bool s_grabbed_ability = false;
@@ -237,6 +238,7 @@ void Game::initializeLayers()
 
     render::init(m_assets, width, height);
     fluids::init(width, height);
+    agents::init();
     std::get<LightSourceSystem>(m_systems).initializeBuffer(render::getLightBuffer());
 
     m_layers = {};
@@ -2399,7 +2401,7 @@ void Game::initializeEnemyTemplates()
     tower.attack_range = TILE_DIM * 12.f;
     m_enemy_system.m_combat_templates[(int)EnemyType::Tower] = tower;
     CombatTemplate player;
-    player.max_hp = 500.f;
+    player.max_hp = 5000.f;
     player.radius = m_player.scale.x;
     m_enemy_system.m_combat_templates[(int)EnemyType::Player] = player;
 
@@ -3270,7 +3272,7 @@ EntityId Game::createPlayer()
     CollisionComponent c_comp(ResolverType::Player, {{-1, -1}, {-0.2, -1}, {1, -0.3}, {1, +0.3}, {-0.2, 1}, {-1, 1}});
     c_comp.collides_with_walls = false;
     PhysicsComponent p_comp = {.mass = 1, .moment_of_inertia = std::numeric_limits<float>::infinity(), .angle_vel = 0};
-    CombatComponent comb_comp = {.health = 1000, .max_health = 1000, .vision_range = 7.f * TILE_DIM};
+    CombatComponent comb_comp = {.health = 10000, .max_health = 10000, .vision_range = 7.f * TILE_DIM};
 
     LightSourceComponent light_comp;
     light_comp.radius = TILE_DIM * 0.6f;
@@ -3403,6 +3405,11 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id, BuildingType type)
 
     auto spawn_wave = [=, this](float t, int c)
     {
+        //! activate only when player is close enough
+        if(utils::dist(m_world.get(new_id).pos, m_world.get(m_player_id).pos) > TILE_DIM * 20.f)
+        {
+            return true;
+        }
         EnemyWave wave = {
             .type_counts = {
                 {EnemyType::Blob, 4},
