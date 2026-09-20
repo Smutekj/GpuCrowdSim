@@ -18,6 +18,7 @@ struct Agent{
     
     float radius;
     float health;
+    float action_time;
 
     uint id; 
     uint next_list_item;

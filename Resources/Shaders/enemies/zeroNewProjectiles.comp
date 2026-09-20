@@ -1,0 +1,27 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonBindings.h"
+#include "projectile.glsl"
+
+layout(std430, binding = NEW_PROJECTILES_BUFFER_BINDING )buffer NewProjectiles{
+    uint new_projectiles_count;
+    uint padding1;
+    uint padding2;
+    Projectile new_projectiles[];
+};
+
+layout(std430, binding = AGENT_COMMAND_DISPATCH_BUFFER_BINDING )buffer DispatchCommandBuffer
+{
+    ComputeDispatchIndirectCommand dispatch_command[COMMAND_DISPATCH_BUFFER_SIZE];
+};
+
+void main() {
+    uint agent_id = gl_GlobalInvocationID.x;
+    
+    new_projectiles_count = 0;
+    dispatch_command[NEW_PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = 0;
+}

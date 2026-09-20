@@ -1,0 +1,114 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonBindings.h"
+#include "commonCombat.h"
+#include "../map/mapTiles.glsl"
+#include "enemy.glsl"
+#include "projectile.glsl"
+#include "collisionGrid.glsl"
+
+layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn {
+    uint alive_in_count;
+    uint alive_in_entity_ids[];
+};
+
+layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer AliveOut {
+    uint alive_out_count;
+    uint alive_out_entity_ids[];
+};
+
+//! simulation parameters
+uniform float u_dt = 0.016;
+
+bool collidesWithTile(ivec2 tile_coord, int tile_type, vec2 pos, float radius)
+{
+    if (tile_type == 0)
+    {
+        return false;
+    }
+
+    vec2 tile_center = vec2(float(tile_coord.x) + 0.5, float(tile_coord.y) + 0.5) * u_tile_dim - u_origin;
+    
+    float dx = tile_center.x - pos.x;
+    float overlap_x = (u_tile_dim + radius/ 8.f) * 0.5f - abs(dx);
+    
+    float dy = tile_center.y - pos.y;
+    float overlap_y = (u_tile_dim + radius/ 8.f) * 0.5f - abs(dy);
+    
+    //! no overlap
+    if (overlap_x <= 0 || overlap_y <= 0)
+    {
+        return false;
+    }
+    
+    return true;
+}
+
+void main() {
+    uint agent_id = gl_GlobalInvocationID.x;
+    
+    uint entity_id = alive_in_entity_ids[agent_id];
+    Projectile projectile = projectiles[entity_id];
+    ivec2 grid_coord = collisionGridCoord(projectile.pos);
+
+    for(int diy = -1; diy <= 1; ++ diy)
+    {
+        for(int dix = -1; dix <= 1; ++ dix)
+        {
+            ivec2 neighbour_grid_coord = ivec2(grid_coord.x + dix, grid_coord.y + diy);
+            int neighbour_grid_id = collisionGridCoordToId(neighbour_grid_coord);
+            neighbour_grid_id = clamp(neighbour_grid_id, 0, collision_grid_size.x * collision_grid_size.y - 1);
+            
+            //! collide with enemies of the opposing team
+            uint neighbour_count = collision_grid[neighbour_grid_id].count;
+            for(int pi = 0; pi < neighbour_count; ++pi)
+            {
+                vec2 neighbour_pos = collision_grid[neighbour_grid_id].entries[pi].pos;
+                float neighbour_size = collision_grid[neighbour_grid_id].entries[pi].radius;
+                uint neighbour_id = collision_grid[neighbour_grid_id].entries[pi].entity_id;
+                
+                float collision_radius = neighbour_size + projectile.radius;
+                vec2 dr = neighbour_pos - projectile.pos;
+                float neighbour_dist2 = dot(neighbour_pos - projectile.pos, neighbour_pos - projectile.pos);
+
+                if(neighbour_dist2 < collision_radius && projectile.team_id != agents[neighbour_id].team_id)
+                {
+                    // projectile.hit_points = projectile.hit_points - 1;
+                }
+            }
+        }
+    }
+    
+    
+    projectile.pos = projectile.pos + projectile.vel * u_dt;
+
+    //! apply map constraints 
+    ivec2 particle_tile_coord = tileCoordAt(projectile.pos);
+    for(int diy = -1; diy <= 1; ++ diy)
+    {
+        for(int dix = -1; dix <= 1; ++ dix)
+        {
+            ivec2 tile_coord = ivec2(
+                particle_tile_coord.x + dix,
+                particle_tile_coord.y + diy
+                );
+            int tile_id = mapTypeAtCoord(tile_coord);
+            bool hits_wall = collidesWithTile(tile_coord, tile_id, projectile.pos, projectile.radius);
+            projectile.hit_points = projectile.hit_points * (1 - int(hits_wall));            
+        }
+    }
+
+    if(projectile.hit_points > 0)
+    {
+        uint new_id = atomicAdd(alive_out_count, 1);
+        alive_out_entity_ids[new_id] = entity_id;
+    }else{
+        pushProjectileFreelist(entity_id);
+        atomicAdd(projectiles_count, -1);
+    }
+    projectiles[entity_id] = projectile;
+}

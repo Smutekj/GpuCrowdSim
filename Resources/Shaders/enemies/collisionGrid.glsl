@@ -5,6 +5,7 @@ struct CollisionGridEntry {
     vec2 pos;
     vec2 vel;
     float radius;
+    uint entity_id;
 };
 
 struct CollisionGridNeighbours {

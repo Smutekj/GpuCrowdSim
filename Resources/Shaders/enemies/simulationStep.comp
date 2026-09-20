@@ -9,11 +9,25 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "../map/mapTiles.glsl"
 #include "enemy.glsl"
 #include "collisionGrid.glsl"
+#include "projectile.glsl"
 
 layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn {
     uint alive_in_count;
     uint alive_in_entity_ids[];
 };
+
+layout(std430, binding = AGENT_COMMAND_DISPATCH_BUFFER_BINDING )buffer DispatchCommandBuffer
+{
+    ComputeDispatchIndirectCommand dispatch_command[COMMAND_DISPATCH_BUFFER_SIZE];
+};
+
+layout(std430, binding = NEW_PROJECTILES_BUFFER_BINDING )buffer NewProjectiles{
+    uint new_projectiles_count;
+    uint padding1;
+    uint padding2;
+    Projectile new_projectiles[];
+};
+
 
 
 //! simulation parameters
@@ -173,6 +187,29 @@ void main() {
     if (speed > u_max_vel)
     {
         agent_out.vel *= (u_max_vel / speed);
+    }
+
+    
+    //! shoot projectile
+    agent_out.action_time = agent_out.action_time + u_dt;
+    if(agent_out.action_time > 2.f)
+    {
+        agent_out.action_time = 0.f;
+        Projectile new_projectile;
+        new_projectile.pos = agent_out.pos;
+        new_projectile.vel            = agent_out.orient * u_tile_dim * 2.0;
+        new_projectile.target_id      = 0;
+        new_projectile.status         = 0;
+        new_projectile.team_id        = 0;
+        new_projectile.damage         = 0.0;
+        new_projectile.radius         = u_tile_dim*0.2f;
+        new_projectile.hit_points     = 1;
+        new_projectile.type           = 0;
+        new_projectile.next_list_item = 0;
+        
+        uint new_proj_id = atomicAdd(new_projectiles_count, 1);
+        new_projectiles[new_proj_id] = new_projectile;
+        atomicAdd(dispatch_command[NEW_PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_x, 1);
     }
     
     agents[entity_id] = agent_out;

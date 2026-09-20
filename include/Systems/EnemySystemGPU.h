@@ -12,17 +12,23 @@ DESCRIBED_ENUM(
     EnemiesShaderId,
     uint8_t,
     InitAgentsData,
+    InitProjectilesData,
     TestRay,
     SpawnAgents,
+    SpawnProjectiles,
     KillAgents,
     UpdateStep,
+    UpdateProjectiles,
     WriteCommand,
+    WriteCommandProjectiles,
     DistributeOnGrid,
     ZeroGrid,
     ZeroCombatGrid,
+    ZeroNewProjectiles,
     VerletPosIntegration,
     FindTarget,
     DrawEnemy,
+    DrawProjectile,
     Count)
 
 struct EnemySimulationProperties
