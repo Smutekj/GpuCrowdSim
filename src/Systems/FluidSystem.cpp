@@ -11,6 +11,7 @@
 
 #include "MapRenderer.h"
 #include "serializers.h"
+#include "../Resources/Shaders/enemies/commonBindings.h"
 
 enum class GLBufferType
 {
@@ -341,7 +342,7 @@ namespace fluids
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
         glCheckError();
         
-        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, render::s_map_ssbo);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
         glCheckError();
         ShaderProgram &simulate_particles_shader = s_shaders.getShader(FluidShaderId::UpdateStep);
         simulate_particles_shader.setUniform("u_grid_dim", NEIGHBOUR_GRID_DIM);
@@ -364,13 +365,6 @@ namespace fluids
         simulate_particles_shader.setUniform("u_viscosity", s_water_properties.m_viscosity);
         simulate_particles_shader.setUniform("u_reference_pressure_weight", s_water_properties.m_reference_pressure_weight);
         simulate_particles_shader.setUniform("u_pressure_coeff", s_water_properties.m_pressure_coeff);
-
-        //! map tiles
-        simulate_particles_shader.setUniform("u_tile_dim", (float)TILE_DIM);
-        simulate_particles_shader.setUniform("u_chunk_size", (int)CHUNK_SIZE);
-        simulate_particles_shader.setUniform("u_chunks_in_map_count", (int)CHUNKS_IN_MAP_COUNT);
-        simulate_particles_shader.setUniform("u_lower_left_chunk_coord", utils::Vector2i{g_map.lower_left_coord});
-        simulate_particles_shader.setUniform("u_origin", Vec2{WORLD_CENTER});
         simulate_particles_shader.use();
         glDispatchComputeIndirect((GLintptr) nullptr);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);

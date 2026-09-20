@@ -228,7 +228,7 @@ Game::Game(Renderer &window,
 
         return true;
     };
-    m_scheduler.addInfiniteEvent(spawn_enemy_wave, 10.f, 10.f);
+    // m_scheduler.addInfiniteEvent(spawn_enemy_wave, 10.f, 10.f);
 }
 
 void Game::initializeLayers()
@@ -641,9 +641,9 @@ void Game::handleEvent(const SDL_Event &event)
             //         createEnemy(spec, EnemyType::Shooter, NULL_ENTITY, 0);
             //     }
             // }
-            
-            agents::addEnemies(mouse_pos, TILE_DIM*0.2f, TILE_DIM, 2);
-            if(event.key.keysym.mod & KMOD_SHIFT)
+
+            agents::addEnemies(mouse_pos, TILE_DIM * 0.1f, 3 * TILE_DIM, 20, 1);
+            if (event.key.keysym.mod & KMOD_SHIFT)
             {
                 agents::eraseEnemy(0);
             }
@@ -859,7 +859,9 @@ void Game::update(float dt)
     bones::g_skeletons.at(0).world = world;
     bones::animateBones(dt);
 
-    agents::update(dt, m_player.pos);
+    agents::setAgentPos(0, m_player.pos);
+    agents::setAgentTarget(0, 16384);
+    agents::update(dt, m_player.pos, mouse_pos);
     if (m_simulate_water)
     {
         fluids::update(m_dt, m_player.pos);
@@ -1198,16 +1200,19 @@ void Game::draw(Renderer &window)
     if (m_player_mining && m_player_holds_left)
     {
         Vec2 mining_dir = m_window.getMouseInWorld() - m_player.pos;
-        RayCastResultTile cast = rayCastMap(g_map, m_player.pos, mining_dir, 1);
+        RayCastResultTile cast = rayCastMap(g_map, m_player.pos, mining_dir, 1.f);
         BlurredRect laser;
-        laser.pos = (cast.pos + m_player.pos) / 2.f;
-        laser.scale = {cast.distance / 2.f, TILE_DIM * 0.38f};
-        laser.angle = utils::dir2angle(mining_dir);
-        laser.fill_color = {4, 6, 0.5, 0.5};
-        laser.outline_color = {10, 5, 0, 1.};
-        laser.outline_width = TILE_DIM * 0.4f;
-        laser.corner_radius = 0.2f;
-        m_layers.getCanvas("UnitTop").drawBatched(laser, {}, &m_assets.shaders.getShader(ShaderId::MiningLaser));
+        if (cast.tile != TileType::None)
+        {
+            laser.pos = (cast.pos + m_player.pos) / 2.f;
+            laser.scale = {cast.distance / 2.f, TILE_DIM * 0.38f};
+            laser.angle = utils::dir2angle(mining_dir);
+            laser.fill_color = {4, 6, 0.5, 0.5};
+            laser.outline_color = {10, 5, 0, 1.};
+            laser.outline_width = TILE_DIM * 0.4f;
+            laser.corner_radius = 0.2f;
+            m_layers.getCanvas("UnitTop").drawBatched(laser, {}, &m_assets.shaders.getShader(ShaderId::MiningLaser));
+        }
     }
 
     m_layers.setView(m_camera.getView());
@@ -3414,7 +3419,7 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id, BuildingType type)
     auto spawn_wave = [=, this](float t, int c)
     {
         //! activate only when player is close enough
-        if(utils::dist(m_world.get(new_id).pos, m_world.get(m_player_id).pos) > TILE_DIM * 20.f)
+        if (utils::dist(m_world.get(new_id).pos, m_world.get(m_player_id).pos) > TILE_DIM * 20.f)
         {
             return true;
         }
@@ -3423,11 +3428,9 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id, BuildingType type)
                 {EnemyType::Blob, 4},
                 {EnemyType::Shooter, 2},
                 {EnemyType::SalvoShooter, 1},
-                {EnemyType::Magi, 1}
-            },
-            .center_pos = pos + utils::angle2dir(utils::randf(0, 6.28f)) * 2.f*TILE_DIM,
-            .target = team_id == 1 ? m_player_id : NULL_ENTITY
-        };
+                {EnemyType::Magi, 1}},
+            .center_pos = pos + utils::angle2dir(utils::randf(0, 6.28f)) * 2.f * TILE_DIM,
+            .target = team_id == 1 ? m_player_id : NULL_ENTITY};
         for (auto &[type, count] : wave.type_counts)
         {
             GameObjectSpec spec;
@@ -3443,7 +3446,7 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id, BuildingType type)
         return true;
     };
     TimedEventComponent timer_comp;
-    timer_comp.event_id = m_scheduler.addInfiniteEvent(spawn_wave, 8.f, 5.f);
+    // timer_comp.event_id = m_scheduler.addInfiniteEvent(spawn_wave, 8.f, 5.f);
 
     m_world.insertComponent(new_id, s_comp, l_comp, timer_comp);
     m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)

@@ -383,7 +383,6 @@ RayCastResultDirect rayCastDirect(const Map &map, utils::Vector2f start, utils::
     result.hit_point = target;
 
     utils::Vector2f dir = target - start;
-    float max_distance = utils::norm(dir);
     int dx = 2 * (dir.x > 0.f) - 1;
     int dy = 2 * (dir.y > 0.f) - 1;
     int dtile_x = (dir.x > 0.f);
@@ -394,8 +393,9 @@ RayCastResultDirect rayCastDirect(const Map &map, utils::Vector2f start, utils::
         return result;
     }
 
+    float max_distance = utils::norm(dir);
+    dir /= max_distance;
     utils::Vector2f point = start;
-    dir /= utils::norm(dir);
 
     int tile_x = tileCoordAt(start).x;
     int tile_y = tileCoordAt(start).y;

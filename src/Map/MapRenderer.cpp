@@ -9,10 +9,11 @@
 
 #include "Assets.h"
 #include "serializers.h"
+#include "../Resources/Shaders/enemies/commonBindings.h"
 
 namespace render
 {
-    GLuint s_map_ssbo = 0;
+    GLuint s_map_ssbo= 0;
     GLuint s_tile_vbo = 0;
     GLuint s_tile_vao = 0;
     GLuint s_tileset_ubo = 0;
@@ -74,11 +75,6 @@ namespace render
         glm::mat4 view_mat = getMatrix(canvas.m_view);
         ShaderProgram &chunk_shader = s_shaders.getShader(MapShaderId::Tiles);
         chunk_shader.setUniform("u_view_projection", view_mat);
-        chunk_shader.setUniform("u_tile_dim", (float)TILE_DIM);
-        chunk_shader.setUniform("u_chunk_size", (int)CHUNK_SIZE);
-        chunk_shader.setUniform("u_chunks_in_map_count", (int)CHUNKS_IN_MAP_COUNT);
-        chunk_shader.setUniform("u_lower_left_chunk_coord", utils::Vector2i{g_map.lower_left_coord});
-        chunk_shader.setUniform("u_origin", Vec2{WORLD_CENTER});
 
         canvas.getTarget().bind();
         BlendParams blend = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha, BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
@@ -86,7 +82,7 @@ namespace render
 
         // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(g_map.chunks), g_map.chunks.data());
         //! update tile_ssbo but only for changed chunks
-        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, s_map_ssbo);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, s_map_ssbo);
         for (std::size_t chunk_id : g_map.changed_chunk_ids)
         {
             std::size_t chunk_byte_size = sizeof(g_map.chunks[chunk_id]);
@@ -125,11 +121,6 @@ namespace render
         shiny_canvas.getTarget().bind();
         ShaderProgram &shiny_chunk_shader = s_shaders.getShader(MapShaderId::TilesShiny);
         shiny_chunk_shader.setUniform("u_view_projection", view_mat);
-        shiny_chunk_shader.setUniform("u_tile_dim", (float)TILE_DIM);
-        shiny_chunk_shader.setUniform("u_chunk_size", (int)CHUNK_SIZE);
-        shiny_chunk_shader.setUniform("u_chunks_in_map_count", (int)CHUNKS_IN_MAP_COUNT);
-        shiny_chunk_shader.setUniform("u_lower_left_chunk_coord", utils::Vector2i{g_map.lower_left_coord});
-        shiny_chunk_shader.setUniform("u_origin", Vec2{WORLD_CENTER});
         glActiveTexture(GL_TEXTURE0 + 0);
         glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
         glCheckError();
@@ -198,10 +189,9 @@ namespace render
                    s_environment_buffer->getSize().x,
                    s_environment_buffer->getSize().y);
 
-        s_shaders.getShader(MapShaderId::LightEnvironment).setUniform("u_chunk_size", (int)CHUNK_SIZE);
         s_shaders.getShader(MapShaderId::LightEnvironment).setUniform("u_buffer_size", (float)(CHUNK_SIZE * LIGHT_CHUNK_COUNT));
 
-        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, s_map_ssbo);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, s_map_ssbo);
         glBindVertexArray(s_tile_vao);
         glBindBuffer(GL_ARRAY_BUFFER, s_tile_vbo);
         glCheckError();
@@ -236,7 +226,6 @@ namespace render
         }
 
         s_light_buffer1->bind();
-        s_shaders.getShader(MapShaderId::LightEnvironmentShiny).setUniform("u_chunk_size", (int)CHUNK_SIZE);
         s_shaders.getShader(MapShaderId::LightEnvironmentShiny).setUniform("u_buffer_size", (float)(CHUNK_SIZE * LIGHT_CHUNK_COUNT));
         //! make siny tiles emit light
         /* for (std::size_t diy = 0; diy < LIGHT_CHUNK_COUNT; ++diy)

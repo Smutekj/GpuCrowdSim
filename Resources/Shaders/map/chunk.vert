@@ -12,7 +12,7 @@ struct TexRect {
     vec2 size;
 };
 
-layout(std140, binding = 3)uniform TileRects {
+layout(std140, binding = TILE_ATLAS_UNIFORM_BINDING)uniform TileRects {
     TexRect tile_atlas[5];
 };
 

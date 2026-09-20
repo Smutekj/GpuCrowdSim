@@ -1,0 +1,15 @@
+#ifndef COMMON_COMBAT_H
+#define COMMON_COMBAT_H
+
+#define MAX_TEAMS_COUNT 2
+
+//! combat state enum values
+#define AGENT_STATE_IDLE 0
+#define AGENT_STATE_FIGHTING 1
+#define AGENT_STATE_CHASING 2
+
+#define COMBAT_STATE_TARGET_VISIBLE 1 << 0
+#define COMBAT_STATE_AVOIDING_STATIC 1 << 1
+#define COMBAT_STATE_AVOIDING_STATIC_RIGHT 1 << 2
+
+#endif //!COMMON_COMBAT_H

@@ -64,7 +64,8 @@ void main() {
 
     float sdf = sdRoundedBox(uv_world, size_world, v_corner_radius * v_resolution.y);
     float shape = 1.f - smoothstep(-v_outline_width, -v_outline_width * 0.5f, sdf);
-    float outline = smoothstep(-v_outline_width, -v_outline_width * 0.5f, sdf) - smoothstep(-v_outline_width * 0.5f, 0.0f, sdf);
+    float outline = smoothstep(-v_outline_width, -v_outline_width * 0.3f, sdf) - smoothstep(-v_outline_width * 0.7f, 0.0f, sdf);
     vec4 result = vec4(v_fill_color.rgb * v_fill_color.a * shape, v_fill_color.a * shape);
+    result = mix(result, vec4(1,0,1,1),outline);
     FragColor = result;
 }

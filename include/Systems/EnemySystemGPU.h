@@ -12,13 +12,16 @@ DESCRIBED_ENUM(
     EnemiesShaderId,
     uint8_t,
     InitAgentsData,
+    TestRay,
     SpawnAgents,
     KillAgents,
     UpdateStep,
     WriteCommand,
     DistributeOnGrid,
     ZeroGrid,
+    ZeroCombatGrid,
     VerletPosIntegration,
+    FindTarget,
     DrawEnemy,
     Count)
 
@@ -35,12 +38,14 @@ namespace agents
 {
     void init();
 
-    void update(float dt, Vec2 grid_center);
+    void update(float dt, Vec2 grid_center, Vec2 mouse_pos);
 
     void draw(Renderer &canvas);
 
     void clearEnemies();
-    void addEnemies(Vec2 pos, float size, float region_size, int count);
+    void setAgentPos(uint32_t entity_id, Vec2 pos);
+    void setAgentTarget(uint32_t entity_id, uint32_t target_id);
+    void addEnemies(Vec2 pos, float size, float region_size, int count, int team_id);
     void eraseEnemy(uint32_t id);
 
     extern EnemySimulationProperties s_simulation_properties;

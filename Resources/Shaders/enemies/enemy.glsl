@@ -1,14 +1,20 @@
+#ifndef ENEMY_H
+#define ENEMY_H
+
 #include "commonBindings.h"
 
 struct Agent{
     vec2 pos;
     vec2 vel;
-    vec2 acc;
     vec2 orient;
 
     vec2 nav_pos;
 
     uint target_id;
+    
+    uint status;
+    uint motion_state;
+    uint team_id;
     
     float radius;
     float health;
@@ -17,8 +23,6 @@ struct Agent{
     uint next_list_item;
 };
 
-#define MAX_AGENTS_COUNT 16384
-#define NULL_AGENT_ID MAX_AGENTS_COUNT 
 
 layout(std430, binding = AGENTS_ARRAY_BUFFER_BINDING)buffer AgentsArray{
     uint agent_freelist_head;
@@ -74,3 +78,16 @@ uint insertAgent(Agent new_agent)
     
     return new_id;
 }
+
+
+void setStatusBit(uint entity_id, uint bit_position)
+{
+    agents[entity_id].status = agents[entity_id].status | (1 << bit_position);
+}
+
+bool getStatusBit(uint entity_id, uint bit_position)
+{
+    return ((agents[entity_id].status >> bit_position) & 1) == 1;
+}
+
+#endif //ENEMY_H

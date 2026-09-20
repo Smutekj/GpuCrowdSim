@@ -21,11 +21,11 @@ void main() {
     Agent agent = agents[entity_id];
 
     ivec2 grid_coord = collisionGridCoord(agent.pos);
-    if(grid_coord.x >= u_collision_grid_size.x || grid_coord.y >= u_collision_grid_size.y || grid_coord.x < 0 || grid_coord.y < 0)
+    if(!isInCollisionGrid(grid_coord))
     {
         return;
     }
 
-    agent.pos = agent.pos + agent.vel * u_dt + 0.5* agent.acc * u_dt * u_dt;
+    agent.pos = agent.pos + agent.vel * u_dt;
     agents[entity_id] = agent;
 }

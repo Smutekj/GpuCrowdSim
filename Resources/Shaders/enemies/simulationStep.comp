@@ -5,6 +5,7 @@ precision highp float;
 layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "commonBindings.h"
+#include "commonCombat.h"
 #include "../map/mapTiles.glsl"
 #include "enemy.glsl"
 #include "collisionGrid.glsl"
@@ -12,10 +13,6 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn {
     uint alive_in_count;
     uint alive_in_entity_ids[];
-};
-
-layout(std430, binding = COLLISION_GRID_BUFFER_BINDING)buffer CollisionGrid {
-    CollisionGridNeighbours collision_grid[];
 };
 
 
@@ -87,7 +84,7 @@ void main() {
         {
             ivec2 neighbour_grid_coord = ivec2(grid_coord.x + dix, grid_coord.y + diy);
             int neighbour_grid_id = collisionGridCoordToId(neighbour_grid_coord);
-            neighbour_grid_id = clamp(neighbour_grid_id, 0, u_collision_grid_size.x * u_collision_grid_size.y - 1);
+            neighbour_grid_id = clamp(neighbour_grid_id, 0, collision_grid_size.x * collision_grid_size.y - 1);
             
             //! repulsion
             uint neighbour_count = collision_grid[neighbour_grid_id].count;
@@ -100,28 +97,24 @@ void main() {
                 float r2 = (dot(dr, dr) + u_offset) / (agent.radius * agent.radius);
                 float r4 = r2 * r2;
                 vec2 force = - u_repulsion * dr / r4;
-                acc += force;
+                acc += 20.*force;
             }
         }
+    }
+    
+    //! navigation
+    if(agent.motion_state == AGENT_STATE_CHASING && agent.target_id != NULL_AGENT_ID)
+    {
+        agent_out.nav_pos = agents[agent.target_id].pos;
+        
+        vec2 nav_dir = (agent_out.nav_pos - agent_out.pos);
+        nav_dir = nav_dir / (length(nav_dir) + 0.00001f);
+        acc += nav_dir*0.5f - agent_out.vel;
     }
     
     //! enviroment force
     acc -= agent.vel * u_slow;
     
-    //! apply map constraints 
-    ivec2 particle_tile_coord = tileCoordAt(agent.pos);
-    for(int diy = -1; diy <= 1; ++ diy)
-    {
-        for(int dix = -1; dix <= 1; ++ dix)
-        {
-            ivec2 tile_coord = ivec2(
-                particle_tile_coord.x + dix,
-                particle_tile_coord.y + diy
-                );
-            int tile_id = mapTypeAtCoord(tile_coord);
-            agent_out = collideWithTile(tile_coord, tile_id, agent);
-        }
-    }
     
     float vel_change = length(acc);
     if (vel_change > u_max_acc)
@@ -129,8 +122,7 @@ void main() {
         acc *= (u_max_acc / vel_change);
     }
     
-    agent_out.vel = agent_out.vel + 0.5 * (agent_out.acc + acc) * u_dt;
-    agent_out.acc = acc;
+    agent_out.vel = agent_out.vel +  acc * u_dt;
 
     //! apply hard body constraints 
     for(int diy = -1; diy <= 1; ++ diy)
@@ -139,32 +131,31 @@ void main() {
         {
             ivec2 neighbour_grid_coord = ivec2(grid_coord.x + dix, grid_coord.y + diy);
             int neighbour_grid_id = collisionGridCoordToId(neighbour_grid_coord);
-            neighbour_grid_id = clamp(neighbour_grid_id, 0, u_collision_grid_size.x * u_collision_grid_size.y - 1);
+            neighbour_grid_id = clamp(neighbour_grid_id, 0, collision_grid_size.x * collision_grid_size.y - 1);
+
             uint part_count = collision_grid[neighbour_grid_id].count;
-            
-            // ! boundary conditions (grid + distances)
             for(int pi = 0; pi < part_count; ++ pi)
             {
                 vec2 neighbour_pos = collision_grid[neighbour_grid_id].entries[pi].pos;
-                float neighbour_size = collision_grid[neighbour_grid_id].entries[pi].radius;
                 vec2 neighbour_vel = collision_grid[neighbour_grid_id].entries[pi].vel;
+                float neighbour_size = collision_grid[neighbour_grid_id].entries[pi].radius;
                 
                 vec2 dr = agent_out.pos - neighbour_pos;
                 vec2 dv = agent_out.vel - neighbour_vel;
-                float dist = length(dr) + u_offset;
+                float dist = length(dr) + 0.0000001f;
                 float diameter = neighbour_size + agent_out.radius;
                 float overlap = diameter - dist;
-                float overlap_factor = 1. - dist / diameter;
                 float vel_in_neighbour = dot(dv, dr);
                 float approaching = 1. - step(0., vel_in_neighbour);
                 float intersecting = step(0., overlap);
 
-                agent_out.vel -= dr * dot(dv, dr) / (dist * dist) * (approaching * intersecting) * smoothstep(0,diameter/2.,overlap);
+                agent_out.vel -= dr * dot(dv, dr) / (dist * dist) * (approaching * intersecting);// * smoothstep(0,diameter/10.f,overlap);
             }
-        }
-        
+        }        
     }
 
+    //! apply map constraints 
+    ivec2 particle_tile_coord = tileCoordAt(agent.pos);
     for(int diy = -1; diy <= 1; ++ diy)
     {
         for(int dix = -1; dix <= 1; ++ dix)

@@ -1,0 +1,63 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonBindings.h"
+#include "commonCombat.h"
+#include "../map/rayCast.glsl"
+#include "enemy.glsl"
+#include "combatGrid.glsl"
+
+layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn {
+    uint alive_in_count;
+    uint alive_in_entity_ids[];
+};
+
+//! simulation parameters
+uniform float u_dt = 0.016;
+uniform float u_vision_range = 0.625;
+
+void main() {
+    uint agent_id = gl_GlobalInvocationID.x;
+    
+    uint entity_id = alive_in_entity_ids[agent_id];
+    Agent agent = agents[entity_id];
+    ivec2 grid_coord = combatGridCoord(agent.pos);
+
+    if(entity_id == 0)
+    {
+        return;
+    }
+    agent.target_id = 0;
+    agent.motion_state = AGENT_STATE_FIGHTING;
+    if(agent.target_id != NULL_AGENT_ID)
+    {
+        vec2 cast_target = agents[0].pos;
+        vec2 dir = cast_target - agent.pos;
+        
+        float target_distance = distance(cast_target,agent.pos);
+        bool target_in_vision_range = target_distance < 10.f * u_tile_dim;
+        bool target_visible = false;
+        if(target_in_vision_range)
+        {
+            RayCast cast_result = rayCast(agent.pos, dir, target_distance);
+            target_visible = cast_result.hit_tile_id == 0;
+        }
+
+        if(target_in_vision_range && target_visible)
+        {
+            agent.motion_state = AGENT_STATE_FIGHTING;
+        }else{
+            agent.motion_state = AGENT_STATE_CHASING;
+            // ! try finding new target
+            // uint new_target_id = findFirstEnemy(entity_id, 1 - agent.team_id, u_tile_dim*20.f);
+            // agent.target_id = new_target_id;
+            // if(agent.target)
+        }
+
+    }
+    
+    agents[entity_id] = agent;
+}
