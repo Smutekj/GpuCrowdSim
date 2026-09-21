@@ -9,7 +9,7 @@
 
 #include "Assets.h"
 #include "serializers.h"
-#include "../Resources/Shaders/enemies/commonBindings.h"
+#include "../Resources/Shaders/map/commonBindings.h"
 
 namespace render
 {

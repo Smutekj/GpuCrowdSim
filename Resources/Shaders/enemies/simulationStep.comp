@@ -191,21 +191,25 @@ void main() {
 
     
     //! shoot projectile
-    agent_out.action_time = agent_out.action_time + u_dt;
-    if(agent_out.action_time > 2.f)
+    float is_fighting = agent_out.motion_state == AGENT_STATE_FIGHTING ? 1. : 0.;
+    agent_out.action_time = agent_out.action_time + u_dt * is_fighting;
+    if(agent_out.action_time > 2.f && agent_out.target_id != NULL_AGENT_ID)
     {
         agent_out.action_time = 0.f;
+
+        vec2 target_dr = normalize(agents[agent_out.target_id].pos - agent_out.pos);
+        
         Projectile new_projectile;
         new_projectile.pos = agent_out.pos;
-        new_projectile.vel            = agent_out.orient * u_tile_dim * 2.0;
+        new_projectile.vel            = target_dr * u_tile_dim * 2.0;
         new_projectile.target_id      = 0;
         new_projectile.status         = 0;
-        new_projectile.team_id        = 0;
-        new_projectile.damage         = 0.0;
-        new_projectile.radius         = u_tile_dim*0.2f;
+        new_projectile.team_id        = agent_out.team_id;
+        new_projectile.damage         = 20.0;
+        new_projectile.radius         = agent_out.radius*0.3f;
         new_projectile.hit_points     = 1;
         new_projectile.type           = 0;
-        new_projectile.next_list_item = 0;
+        new_projectile.next_list_item = NULL_PROJECTILE_ID;
         
         uint new_proj_id = atomicAdd(new_projectiles_count, 1);
         new_projectiles[new_proj_id] = new_projectile;

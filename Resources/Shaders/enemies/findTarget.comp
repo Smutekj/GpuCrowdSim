@@ -30,19 +30,21 @@ void main() {
     {
         return;
     }
+
     agent.target_id = 0;
     agent.motion_state = AGENT_STATE_FIGHTING;
     if(agent.target_id != NULL_AGENT_ID)
     {
-        vec2 cast_target = agents[0].pos;
-        vec2 dir = cast_target - agent.pos;
+        vec2 cast_target = agents[agent.target_id].pos;
         
-        float target_distance = distance(cast_target,agent.pos);
-        bool target_in_vision_range = target_distance < 10.f * u_tile_dim;
+        float vision_range = 10.f * u_tile_dim;
+        float target_distance2 = dot(cast_target - agent.pos, cast_target - agent.pos);
+        bool target_in_vision_range = target_distance2 < vision_range * vision_range;
         bool target_visible = false;
         if(target_in_vision_range)
         {
-            RayCast cast_result = rayCast(agent.pos, dir, target_distance);
+            vec2 dir = normalize(cast_target - agent.pos);
+            RayCast cast_result = rayCast(agent.pos, dir, sqrt(target_distance2));
             target_visible = cast_result.hit_tile_id == 0;
         }
 
@@ -56,7 +58,6 @@ void main() {
             // agent.target_id = new_target_id;
             // if(agent.target)
         }
-
     }
     
     agents[entity_id] = agent;

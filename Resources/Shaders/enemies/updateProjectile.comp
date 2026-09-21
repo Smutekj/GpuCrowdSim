@@ -75,9 +75,11 @@ void main() {
                 vec2 dr = neighbour_pos - projectile.pos;
                 float neighbour_dist2 = dot(neighbour_pos - projectile.pos, neighbour_pos - projectile.pos);
 
-                if(neighbour_dist2 < collision_radius && projectile.team_id != agents[neighbour_id].team_id)
+                if( neighbour_dist2 < collision_radius * collision_radius &&
+                    projectile.team_id != agents[neighbour_id].team_id)
                 {
-                    // projectile.hit_points = projectile.hit_points - 1;
+                    projectile.hit_points -= 1;
+                    agents[neighbour_id].health -= projectile.damage; 
                 }
             }
         }

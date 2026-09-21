@@ -529,3 +529,6 @@ void drawPathfinder(Vec2 target_pos, Renderer &canvas, Assets &assets)
         }
     }
 }
+
+
+

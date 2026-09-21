@@ -19,9 +19,15 @@ layout(std430, binding = AGENT_COMMAND_DISPATCH_BUFFER_BINDING )buffer DispatchC
     ComputeDispatchIndirectCommand dispatch_command[COMMAND_DISPATCH_BUFFER_SIZE];
 };
 
+layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer AliveOut{
+    uint alive_out_count;
+    uint alive_out_entity_ids[];
+};
+
 void main() {
     uint agent_id = gl_GlobalInvocationID.x;
     
     new_projectiles_count = 0;
     dispatch_command[NEW_PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = 0;
+    alive_out_count = 0; 
 }

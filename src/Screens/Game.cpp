@@ -28,6 +28,7 @@
 #include "Bones.h"
 #include "FluidSystem.h"
 #include "EnemySystemGPU.h"
+#include "PathfindingGPU.h"
 #include "Wires.h"
 
 static bool s_grabbed_ability = false;
@@ -239,6 +240,7 @@ void Game::initializeLayers()
     render::init(m_assets, width, height);
     fluids::init(width, height);
     agents::init();
+    pathfinding::init(1024, 1024);
     std::get<LightSourceSystem>(m_systems).initializeBuffer(render::getLightBuffer());
 
     m_layers = {};
@@ -642,7 +644,7 @@ void Game::handleEvent(const SDL_Event &event)
             //     }
             // }
 
-            agents::addEnemies(mouse_pos, TILE_DIM * 0.1f, 3 * TILE_DIM, 20, 1);
+            agents::addEnemies(mouse_pos, TILE_DIM * 0.1f, 3 * TILE_DIM, 10, 1);
             if (event.key.keysym.mod & KMOD_SHIFT)
             {
                 agents::eraseEnemy(0);
@@ -862,6 +864,7 @@ void Game::update(float dt)
     agents::setAgentPos(0, m_player.pos);
     agents::setAgentTarget(0, 16384);
     agents::update(dt, m_player.pos, mouse_pos);
+    pathfinding::update(dt, m_player.pos);
     if (m_simulate_water)
     {
         fluids::update(m_dt, m_player.pos);
@@ -1290,6 +1293,7 @@ void Game::draw(Renderer &window)
     m_particles_manager.draw(m_window, m_camera.getView(), m_assets);
 
     agents::draw(m_window);
+    pathfinding::draw(m_window);
     if (m_simulate_water)
     {
         fluids::draw(m_window);

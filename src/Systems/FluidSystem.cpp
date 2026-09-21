@@ -11,72 +11,8 @@
 
 #include "MapRenderer.h"
 #include "serializers.h"
-#include "../Resources/Shaders/enemies/commonBindings.h"
+#include "../Resources/Shaders/map/commonBindings.h"
 
-enum class GLBufferType
-{
-    SSBO,
-    UBO,
-    VBO,
-};
-class GLBuffer
-{
-    GLBuffer() {}
-    ~GLBuffer()
-    {
-        if (m_handle != 0)
-        {
-        }
-    }
-
-    void initialize(GLBufferType type, std::size_t max_element_count)
-    {
-        m_size = max_element_count * m_element_size;
-        assert(m_element_size != 0); //! is registered
-
-        m_type = type;
-        glCreateBuffers(1, &m_handle);
-        glBindBuffer((GLint)m_type, m_handle);
-        glBufferData((GLint)m_type, m_size, nullptr, GL_STREAM_DRAW);
-        glBindBuffer((GLint)m_type, 0);
-    }
-
-    template <class BufferElementT>
-    void registerElement()
-    {
-        m_element_size = sizeof(BufferElementT);
-        m_registered_type_id = typeid(BufferElementT);
-    }
-
-    template <class BufferElementT>
-    void setData(std::span<BufferElementT> data, std::size_t first_element_id = 0)
-    {
-        assert(m_registered_type_id == typeid(BufferElementT));
-        setData(data.size_bytes(), data.data(), first_element_id * m_element_size);
-    }
-
-    void setData(std::size_t bytes_size, const void *data, std::size_t offset)
-    {
-        assert(offset + bytes_size <= m_size);
-        glBindBuffer((GLint)m_type, m_handle);
-        glBufferSubData((GLint)m_type, offset, bytes_size, data);
-        glBindBuffer((GLint)m_type, 0);
-    }
-
-    void bind()
-    {
-        glBindBuffer((GLint)m_type, m_handle);
-    }
-
-private:
-    GLuint m_handle = 0;
-
-    std::size_t m_size = 0;     //! in bytes
-    std::size_t m_element_size; //! size of one
-    std::type_index m_registered_type_id = typeid(int);
-
-    GLBufferType m_type;
-};
 
 namespace fluids
 {

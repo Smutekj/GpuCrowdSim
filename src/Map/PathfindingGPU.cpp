@@ -1,0 +1,247 @@
+#include "PathfindingGPU.h"
+
+#include "Buffer.h"
+#include "Renderer.h"
+#include "Shader.h"
+#include "ViewMatrix.h"
+
+#include "MapRenderer.h"
+#include "serializers.h"
+#include "../Resources/Shaders/pathfinding/commonBindings.h"
+#include "../Resources/Shaders/map/commonBindings.h"
+
+namespace pathfinding
+{
+
+    struct ComputeDispatchIndirectCommand
+    {
+        uint32_t num_groups_x;
+        uint32_t num_groups_y;
+        uint32_t num_groups_z;
+    };
+
+    GlBuffer s_frontier_in_ssbo;
+    GlBuffer s_frontier_out_ssbo;
+    GlBuffer s_bfs_grid_ssbo;
+    GlBuffer s_pathfinding_grid_ssbo;
+    GlBuffer s_command_buffer_ssbo;
+    GlBuffer s_grid_ubo;
+
+    static GLuint s_particles_vao;
+    static GLuint s_particles_vbo;
+
+    struct GridDimensions
+    {
+        alignas(8) Vec2 lower_left;
+        uint32_t size;
+        float dim;
+    };
+
+    static Vec2i s_map_size;
+
+    static ShaderProgramHolder s_shaders;
+
+    struct BfsGridCellGPU
+    {
+        uint32_t g_value;
+        uint32_t last_generation;
+        uint32_t blocked;
+    };
+
+    static void initVertexArray();
+    static void loadShaders()
+    {
+        std::filesystem::path absolute_path = {std::string{RESOURCES_DIR} + "Shaders/pathfinding/"};
+
+        std::array<std::vector<ShaderRepresentation>, (int)PathfindingShaderId::Count> pipelines;
+        pipelines[(int)PathfindingShaderId::InitBfsGrid] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"initBfsGrid.comp"}},
+        };
+        pipelines[(int)PathfindingShaderId::StepBfs] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"bfsFrontierStep.comp"}},
+        };
+        pipelines[(int)PathfindingShaderId::WriteCommand] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"writeCommand.comp"}},
+        };
+        pipelines[(int)PathfindingShaderId::DrawFlowfield] = {
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"drawGridCell.vert"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"drawGridCell.frag"}},
+        };
+
+        int i = 0;
+        for (auto &pipeline : pipelines)
+        {
+            for (ShaderRepresentation &item : pipeline)
+            {
+                //! prepend absolute path
+                if (std::holds_alternative<std::filesystem::path>(item.code))
+                {
+                    auto path = std::get<std::filesystem::path>(item.code);
+                    if (!std::filesystem::exists(path))
+                    {
+                        throw std::runtime_error{"Path: " + (path).string() + " does not exist!"};
+                    }
+                }
+            }
+            s_shaders.insertShader(enumToString((PathfindingShaderId)(i)), pipeline);
+            i++;
+        }
+    }
+
+    void init(uint32_t map_width, uint32_t map_height)
+    {
+        loadShaders();
+        initVertexArray();
+
+        s_map_size = {map_width, map_height};
+
+        std::size_t bfs_grid_size_bytes = (std::size_t)(map_width * map_height) * sizeof(BfsGridCellGPU);
+        s_bfs_grid_ssbo.initialize(GlBufferType::SSBO, bfs_grid_size_bytes);
+        std::size_t frontier_size_bytes = (std::size_t)(map_width * map_height) * sizeof(uint32_t);
+        s_frontier_in_ssbo.initialize(GlBufferType::SSBO, frontier_size_bytes);
+        s_frontier_out_ssbo.initialize(GlBufferType::SSBO, frontier_size_bytes);
+        s_command_buffer_ssbo.initialize(GlBufferType::SSBO, sizeof(ComputeDispatchIndirectCommand));
+
+        s_grid_ubo.initialize(GlBufferType::UBO, sizeof(GridDimensions));
+    }
+
+    void update(float dt, Vec2 target)
+    {
+        //! set grid dimensions data
+        Vec2 grid_lower_left = Vec2{0.f} - Vec2{s_map_size} * TILE_DIM / 2.f;
+        Vec2i target_grid_coord = {
+            std::floor((target.x - grid_lower_left.x) / TILE_DIM),
+            std::floor((target.y - grid_lower_left.y) / TILE_DIM)};
+        uint32_t target_grid_id = target_grid_coord.x + target_grid_coord.y * s_map_size.x;
+
+        GridDimensions grid_dims = {
+            .lower_left = grid_lower_left,
+            .size = (uint32_t)s_map_size.x,
+            .dim = TILE_DIM,
+        };
+        s_grid_ubo.setData(sizeof(GridDimensions), &grid_dims, 0);
+
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
+        s_grid_ubo.bind(BFS_GRID_DIMENSIONS_UNIFORM_BINDING);
+        s_bfs_grid_ssbo.bind(BFS_GRID_BUFFER_BINDING);
+        s_shaders.getShader(PathfindingShaderId::InitBfsGrid).use();
+        glDispatchCompute(s_map_size.x * s_map_size.y, 1, 1);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        glCheckError();
+
+        //! set Target by zeroing the g_value at the target cell and adding the target cell to the frontier queue
+        constexpr uint32_t ZERO = 0;
+        s_bfs_grid_ssbo.setData(sizeof(uint32_t), &ZERO, target_grid_id * sizeof(BfsGridCellGPU) + offsetof(BfsGridCellGPU, g_value));
+        s_bfs_grid_ssbo.setData(sizeof(uint32_t), &ZERO, target_grid_id * sizeof(BfsGridCellGPU) + offsetof(BfsGridCellGPU, last_generation));
+
+        struct
+        {
+            uint32_t count = 1;
+            uint32_t target_id;
+        } frontier_init_data;
+        frontier_init_data.target_id = target_grid_id;
+        s_frontier_in_ssbo.setData(sizeof(frontier_init_data), &frontier_init_data, 0);
+        s_frontier_out_ssbo.setData(sizeof(uint32_t), &ZERO, 0);
+        ComputeDispatchIndirectCommand first_command = {
+            .num_groups_x = 1,
+            .num_groups_y = 1,
+            .num_groups_z = 1,
+        };
+        s_command_buffer_ssbo.setData(sizeof(first_command), &first_command, 0);
+        s_command_buffer_ssbo.bind(BFS_COMMAND_DISPATCH_BUFFER_BINDING);
+
+        glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_command_buffer_ssbo.getHandle());
+        for (uint32_t gen = 0; gen < 400; ++gen)
+        {
+            s_frontier_in_ssbo.bind(FRONTIER_IN_BUFFER_BINDING);
+            s_frontier_out_ssbo.bind(FRONTIER_OUT_BUFFER_BINDING);
+            s_shaders.getShader(PathfindingShaderId::StepBfs).setUniform("u_current_gen", gen);
+            s_shaders.getShader(PathfindingShaderId::StepBfs).use();
+            glDispatchComputeIndirect(0);
+            glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+            glCheckError();
+
+            s_shaders.getShader(PathfindingShaderId::WriteCommand).use();
+            glDispatchCompute(1, 1, 1);
+            glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_COMMAND_BARRIER_BIT);
+            glCheckError();
+            swapBuffers(s_frontier_in_ssbo, s_frontier_out_ssbo);
+        }
+        s_frontier_in_ssbo.setData(sizeof(uint32_t), &ZERO, 0);
+        s_frontier_out_ssbo.setData(sizeof(uint32_t), &ZERO, 0);
+
+        s_bfs_grid_ssbo.unbind();
+        s_frontier_in_ssbo.unbind();
+        s_frontier_out_ssbo.unbind();
+        s_grid_ubo.unbind();
+        s_command_buffer_ssbo.unbind();
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, 0);
+    }
+
+    void draw(Renderer &window)
+    {
+        window.getTarget().bind();
+
+        ShaderProgram &water_particle_shader = s_shaders.getShader(PathfindingShaderId::DrawFlowfield);
+        water_particle_shader.setUniform("u_view_projection", getMatrix(window.m_view));
+        water_particle_shader.use();
+
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
+        s_grid_ubo.bind(BFS_GRID_DIMENSIONS_UNIFORM_BINDING);
+        s_bfs_grid_ssbo.bind(BFS_GRID_BUFFER_BINDING);
+        glBindVertexArray(s_particles_vao);
+        glDrawArraysInstanced(GL_TRIANGLES, 0, 6, s_map_size.x * s_map_size.y);
+
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, 0);
+        glBindVertexArray(0);
+        s_bfs_grid_ssbo.unbind();
+        s_grid_ubo.unbind();
+    }
+
+    static void initVertexArray()
+    {
+        //! initialize VBO/VAOs
+        glCreateBuffers(1, &s_particles_vbo);
+        glCreateVertexArrays(1, &s_particles_vao);
+        static constexpr float VERTEX_RECT[6 * 4] = {
+            -1, -1, 0, 0,
+            -1, +1, 0, 1,
+            +1, -1, 1, 0,
+            +1, +1, 1, 1,
+            +1, -1, 1, 0,
+            -1, +1, 0, 1};
+
+        VAOId layout;
+        layout.vertex_attirbutes = {
+            makeAttribute(utils::Vector2f{}),
+            makeAttribute(utils::Vector2f{})};
+        layout.vertex_size = 2 * 4 + 2 * 4; //! 2 floats for pos, 2 float for tex
+
+        glBindVertexArray(s_particles_vao);
+        glBindBuffer(GL_ARRAY_BUFFER, s_particles_vbo);
+        glBufferData(GL_ARRAY_BUFFER,
+                     sizeof(VERTEX_RECT),
+                     VERTEX_RECT,
+                     GL_STATIC_DRAW);
+        std::size_t offset = 0;
+        std::size_t attrib_id = 0;
+        for (auto attrib : layout.vertex_attirbutes)
+        {
+            glEnableVertexAttribArray(attrib_id);
+
+            glVertexAttribPointer(attrib_id,
+                                  attrib.count,
+                                  attrib.type_id,
+                                  attrib.is_normalized,
+                                  layout.vertex_size, (void *)(offset));
+            glCheckError();
+
+            glVertexAttribDivisor(attrib_id, 0);
+            attrib_id++;
+            offset += attrib.size;
+        }
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glBindVertexArray(0);
+    }
+
+}

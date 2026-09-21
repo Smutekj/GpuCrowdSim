@@ -1,5 +1,5 @@
-#include "../enemies/commonBindings.h"
-#define TILE_TYPE_NONE 0
+#include "commonBindings.h"
+
 
 struct Tile {
     int id;
@@ -67,9 +67,6 @@ ivec2 tileCoordAt(vec2 world_pos)
 }
 
 int tileTypeAt(vec2 world_pos) {
-    ivec2 tile_coord = ivec2(
-        int(floor((world_pos.x + u_origin.x) / u_tile_dim)),
-        int(floor((world_pos.y + u_origin.y) / u_tile_dim))
-        );
+    ivec2 tile_coord = tileCoordAt(world_pos);
     return chunks[mapIdFromTileCoord(tile_coord)].id;
 }

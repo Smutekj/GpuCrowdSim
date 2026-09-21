@@ -1,0 +1,67 @@
+#ifndef PATHFINDING_H
+#define PATHFINDING_H
+
+#include "commonBindings.h"
+
+struct PathfindingGridCell
+{
+    vec2 dir_to_target;
+    float g_value;
+    uint prev;
+};
+
+layout(std430, binding = PATHFINDING_GRID_BUFFER_BINDING ) buffer PathfindingGridData{
+    PathfindingGridCell pathfinding_grid[];
+};
+
+#define UINT_MAX  4294967295
+    
+
+struct BfsGridCell
+{
+    uint g_value;
+    uint last_generation;
+    uint blocked;
+};
+
+layout(std140, binding = BFS_GRID_DIMENSIONS_UNIFORM_BINDING) uniform PathfindingGridDimensions
+{
+    vec2 u_pathfinding_grid_lower_left;
+    uint u_pathfinding_grid_size;
+    float u_pathfinding_grid_cell_dim;
+};
+
+layout(std430, binding = BFS_GRID_BUFFER_BINDING ) buffer BfsGridData{
+    BfsGridCell bfs_grid[];
+};
+
+ivec2 pathfindingGridIdToCoord(uint grid_id)
+{
+    return ivec2(
+        grid_id%u_pathfinding_grid_size,
+        grid_id/u_pathfinding_grid_size
+        );
+}
+
+bool isInPathfindingGrid(ivec2 grid_coord)
+{
+    return  grid_coord.x >= 0 &&
+            grid_coord.y >= 0 &&
+            grid_coord.x < u_pathfinding_grid_size &&
+            grid_coord.y < u_pathfinding_grid_size;
+}
+
+uint pathfindingGridCoordToId(ivec2 grid_coord)
+{
+    return grid_coord.x + grid_coord.y * u_pathfinding_grid_size;
+}
+
+vec2 pathfindingGridPosAt(ivec2 grid_coord)
+{
+    return vec2(
+        grid_coord.x * u_pathfinding_grid_cell_dim + u_pathfinding_grid_lower_left.x,
+        grid_coord.y * u_pathfinding_grid_cell_dim + u_pathfinding_grid_lower_left.y
+    );
+}
+
+#endif //PATHFINDING_H
