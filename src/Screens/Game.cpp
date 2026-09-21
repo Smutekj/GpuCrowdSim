@@ -240,7 +240,7 @@ void Game::initializeLayers()
     render::init(m_assets, width, height);
     fluids::init(width, height);
     agents::init();
-    pathfinding::init(1024, 1024);
+    pathfinding::init(512, 512);
     std::get<LightSourceSystem>(m_systems).initializeBuffer(render::getLightBuffer());
 
     m_layers = {};
@@ -644,7 +644,7 @@ void Game::handleEvent(const SDL_Event &event)
             //     }
             // }
 
-            agents::addEnemies(mouse_pos, TILE_DIM * 0.1f, 3 * TILE_DIM, 10, 1);
+            agents::addEnemies(mouse_pos, TILE_DIM * 0.1f, 30 * TILE_DIM, 1000, 1);
             if (event.key.keysym.mod & KMOD_SHIFT)
             {
                 agents::eraseEnemy(0);
@@ -1293,7 +1293,7 @@ void Game::draw(Renderer &window)
     m_particles_manager.draw(m_window, m_camera.getView(), m_assets);
 
     agents::draw(m_window);
-    pathfinding::draw(m_window);
+    // pathfinding::draw(m_window);
     if (m_simulate_water)
     {
         fluids::draw(m_window);

@@ -2,9 +2,9 @@
 
 precision highp float;
 
-layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
-
 #include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
 #include "commonCombat.h"
 #include "../map/rayCast.glsl"
 #include "enemy.glsl"
@@ -21,6 +21,10 @@ uniform float u_vision_range = 0.625;
 
 void main() {
     uint agent_id = gl_GlobalInvocationID.x;
+    if(agent_id >= alive_in_count)
+    {
+        return;
+    }
     
     uint entity_id = alive_in_entity_ids[agent_id];
     Agent agent = agents[entity_id];
@@ -48,15 +52,21 @@ void main() {
             target_visible = cast_result.hit_tile_id == 0;
         }
 
+        
         if(target_in_vision_range && target_visible)
         {
-            agent.motion_state = AGENT_STATE_FIGHTING;
+             setStatusBit(entity_id, COMBAT_STATE_TARGET_VISIBLE);
+             if(target_distance2 < 4.f * u_tile_dim * u_tile_dim)
+             {
+                agent.motion_state = AGENT_STATE_FIGHTING;
+             }
         }else{
             agent.motion_state = AGENT_STATE_CHASING;
             // ! try finding new target
             // uint new_target_id = findFirstEnemy(entity_id, 1 - agent.team_id, u_tile_dim*20.f);
             // agent.target_id = new_target_id;
             // if(agent.target)
+            unsetStatusBit(entity_id, COMBAT_STATE_TARGET_VISIBLE);
         }
     }
     

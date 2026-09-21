@@ -6,7 +6,6 @@
 struct PathfindingGridCell
 {
     vec2 dir_to_target;
-    float g_value;
     uint prev;
 };
 
@@ -54,6 +53,15 @@ bool isInPathfindingGrid(ivec2 grid_coord)
 uint pathfindingGridCoordToId(ivec2 grid_coord)
 {
     return grid_coord.x + grid_coord.y * u_pathfinding_grid_size;
+}
+
+uint pathfindingGridAt(vec2 pos)
+{
+    ivec2 grid_coord = ivec2(
+        floor((pos.x - u_pathfinding_grid_lower_left.x)/u_pathfinding_grid_cell_dim),
+        floor((pos.y - u_pathfinding_grid_lower_left.y)/u_pathfinding_grid_cell_dim)
+    );
+    return pathfindingGridCoordToId(grid_coord);
 }
 
 vec2 pathfindingGridPosAt(ivec2 grid_coord)

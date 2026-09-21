@@ -17,7 +17,7 @@ DESCRIBED_ENUM(
     SpawnAgents,
     SpawnProjectiles,
     KillAgents,
-    UpdateStep,
+    UpdateAgents,
     UpdateProjectiles,
     WriteCommand,
     WriteCommandProjectiles,

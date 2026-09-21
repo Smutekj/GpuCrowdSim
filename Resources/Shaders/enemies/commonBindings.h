@@ -34,6 +34,8 @@
 #define MAX_PROJECTILES_COUNT 16384
 #define NULL_PROJECTILE_ID MAX_PROJECTILES_COUNT 
 
+#define AGENTS_LOCAL_SIZE_X 64
+
 struct ComputeDispatchIndirectCommand {
     uint num_groups_x;
     uint num_groups_y;

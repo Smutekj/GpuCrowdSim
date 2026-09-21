@@ -2,7 +2,8 @@
 
 precision highp float;
 
-layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
 
 #include "enemy.glsl"
 #include "collisionGrid.glsl"
@@ -16,6 +17,10 @@ uniform float u_dt = 0.016;
 
 void main() {
     uint agent_id = gl_GlobalInvocationID.x;
+    if(agent_id >= alive_in_count)
+    {
+        return;
+    }
     
     uint entity_id = alive_in_entity_ids[agent_id];
     Agent agent = agents[entity_id];

@@ -7,6 +7,7 @@
 #include "Settings.h"
 
 class Renderer;
+class GlBuffer;
 
 DESCRIBED_ENUM(
     PathfindingShaderId,
@@ -25,4 +26,7 @@ namespace pathfinding
     void update(float dt, Vec2 target_pos);
 
     void draw(Renderer &window);
+    
+    GlBuffer& getPathfindingGridBuffer();
+    GlBuffer& getPathfindingGridDimensionUniform();
 } // namespace pathfinding

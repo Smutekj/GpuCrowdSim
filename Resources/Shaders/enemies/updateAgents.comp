@@ -2,14 +2,15 @@
 
 precision highp float;
 
-layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
-
 #include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
 #include "commonCombat.h"
 #include "../map/mapTiles.glsl"
 #include "enemy.glsl"
 #include "collisionGrid.glsl"
 #include "projectile.glsl"
+#include "../pathfinding/pathfinding.glsl"
 
 layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn {
     uint alive_in_count;
@@ -83,6 +84,10 @@ Agent collideWithTile(ivec2 tile_coord, int tile_type, Agent p)
 
 void main() {
     uint agent_id = gl_GlobalInvocationID.x;
+    if(agent_id >= alive_in_count)
+    {
+        return;
+    }
     
     uint entity_id = alive_in_entity_ids[agent_id];
     Agent agent = agents[entity_id];
@@ -116,14 +121,23 @@ void main() {
         }
     }
     
-    //! navigation
-    if(agent.motion_state == AGENT_STATE_CHASING && agent.target_id != NULL_AGENT_ID)
+        //! navigation towards target
+    if(agent.target_id != NULL_AGENT_ID)
     {
-        agent_out.nav_pos = agents[agent.target_id].pos;
-        
-        vec2 nav_dir = (agent_out.nav_pos - agent_out.pos);
-        nav_dir = nav_dir / (length(nav_dir) + 0.00001f);
-        acc += nav_dir*0.5f - agent_out.vel;
+        bool target_visible = getStatusBit(entity_id, COMBAT_STATE_TARGET_VISIBLE);
+        if(agent.motion_state == AGENT_STATE_CHASING && target_visible)
+        {
+            agent_out.nav_pos = agents[agent.target_id].pos;
+            
+            vec2 nav_dir = (agent_out.nav_pos - agent_out.pos);
+            nav_dir = nav_dir / (length(nav_dir) + 0.00001f);
+            acc += nav_dir*0.5f - agent_out.vel;
+        }else{
+            //! follow flow field
+            uint pf_grid_id = pathfindingGridAt(agent.pos);
+            vec2 nav_dir = pathfinding_grid[pf_grid_id].dir_to_target;
+            acc += nav_dir*0.5f - agent_out.vel;
+        }
     }
     
     //! enviroment force
@@ -216,5 +230,6 @@ void main() {
         atomicAdd(dispatch_command[NEW_PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_x, 1);
     }
     
+    agent_out.vel *= (1.f - is_fighting);
     agents[entity_id] = agent_out;
 }

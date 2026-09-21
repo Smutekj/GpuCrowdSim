@@ -86,6 +86,11 @@ void setStatusBit(uint entity_id, uint bit_position)
     agents[entity_id].status = agents[entity_id].status | (1 << bit_position);
 }
 
+void unsetStatusBit(uint entity_id, uint bit_position)
+{
+    agents[entity_id].status = agents[entity_id].status & (~(1 << bit_position));
+}
+
 bool getStatusBit(uint entity_id, uint bit_position)
 {
     return ((agents[entity_id].status >> bit_position) & 1) == 1;
