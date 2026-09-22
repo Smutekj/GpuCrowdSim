@@ -3,6 +3,8 @@
 
 #include "commonBindings.h"
 
+#define PATHFINDING_BFS_STEP_LOCAL_SIZE_X 64
+
 struct PathfindingGridCell
 {
     vec2 dir_to_target;
@@ -19,7 +21,7 @@ layout(std430, binding = PATHFINDING_GRID_BUFFER_BINDING ) buffer PathfindingGri
 struct BfsGridCell
 {
     uint g_value;
-    uint last_generation;
+    // uint last_generation;
     uint blocked;
 };
 
@@ -48,6 +50,13 @@ bool isInPathfindingGrid(ivec2 grid_coord)
             grid_coord.y >= 0 &&
             grid_coord.x < u_pathfinding_grid_size &&
             grid_coord.y < u_pathfinding_grid_size;
+}
+bool isAtPathfindingGridBorder(ivec2 grid_coord)
+{
+    return  grid_coord.x <= 1 &&
+            grid_coord.y <= 1 &&
+            grid_coord.x >= u_pathfinding_grid_size &&
+            grid_coord.y >= u_pathfinding_grid_size;
 }
 
 uint pathfindingGridCoordToId(ivec2 grid_coord)

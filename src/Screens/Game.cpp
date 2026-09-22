@@ -644,7 +644,7 @@ void Game::handleEvent(const SDL_Event &event)
             //     }
             // }
 
-            agents::addEnemies(mouse_pos, TILE_DIM * 0.1f, 30 * TILE_DIM, 1000, 1);
+            agents::addEnemies(mouse_pos, TILE_DIM * 0.4f, 300 * TILE_DIM, 10000, 1);
             if (event.key.keysym.mod & KMOD_SHIFT)
             {
                 agents::eraseEnemy(0);
@@ -1115,6 +1115,20 @@ void Game::usePlayerAbilities(float dt)
         m_shoot_timer -= dt;
         if (m_shoot_timer < 0.f)
         {
+            std::vector<ProjectileGPU> projectiles;
+            for(int i = -1; i <= 1; ++i)
+            {
+                float angle_spread = utils::randf(-0.5f,0.5f);
+                Vec2 dir = utils::rotate(m_world.get(m_player_id).orient, angle_spread);
+                ProjectileGPU new_proj;
+                new_proj.pos = m_world.get(m_player_id).pos;
+                new_proj.vel = dir * TILE_DIM * 5.f;
+                new_proj.damage = 5.f;
+                new_proj.radius = TILE_DIM/10.f;
+                new_proj.team_id = 0;
+                projectiles.push_back(new_proj);
+            }
+            agents::insertProjectiles(projectiles);
             EntityId proj_id = shootProjectileAtDirection(m_player_id, m_world.get(m_player_id).orient, ProjectileType::BluePlasmaBall, 0);
             EntityId closest_target_id = m_enemy_system.findMostThreateningVisibleTarget(m_player_id, TILE_DIM * 15.f);
             if (closest_target_id != NULL_ENTITY)

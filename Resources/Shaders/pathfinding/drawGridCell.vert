@@ -30,7 +30,7 @@ void main()
     vec2 scaled_pos = a_position * u_tile_dim/2.f;
     gl_Position = u_view_projection * vec4(scaled_pos + cell_offset, 0.0, 1.0);
     
-    float grey = float(grid_cell.last_generation == UINT_MAX);
+    float grey = float(grid_cell.g_value == UINT_MAX);
 
     v_resolution = vec2(u_tile_dim*2.f);
     v_uv = a_tex_pos;

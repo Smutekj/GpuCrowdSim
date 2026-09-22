@@ -53,6 +53,7 @@ include(cmake/Config.cmake)
 
 add_subdirectory(${CMAKE_SOURCE_DIR}/Renderer)
 add_subdirectory(${CMAKE_SOURCE_DIR}/external/SDL_net)
+add_subdirectory(${CMAKE_SOURCE_DIR}/external/NVTX)
 
 
 file(GLOB SRC
@@ -138,4 +139,5 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     target_link_libraries(${PROJECT_NAME} PRIVATE
             renderer
             SDL2_net
+            nvtx3-cpp
             nlohmann_json::nlohmann_json)

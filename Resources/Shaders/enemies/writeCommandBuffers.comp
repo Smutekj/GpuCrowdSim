@@ -40,7 +40,7 @@ void main()
     draw_command[0].first = 0;
     draw_command[0].base_instance = 0;
     
-    dispatch_command[0].num_groups_x = (alive_in_count + 63) / AGENTS_LOCAL_SIZE_X;
+    dispatch_command[0].num_groups_x = (alive_in_count + AGENTS_LOCAL_SIZE_X-1) / AGENTS_LOCAL_SIZE_X;
     dispatch_command[0].num_groups_y = 1;
     dispatch_command[0].num_groups_z = 1;
 

@@ -93,10 +93,31 @@ void main() {
     Agent agent = agents[entity_id];
     ivec2 grid_coord = collisionGridCoord(agent.pos);
 
-    Agent agent_out = agent;
-    //! calculate force
     vec2 acc = vec2(0.f);
-    vec2 old_vel = agent.vel;
+    //! navigation towards target
+    if(agent.target_id != NULL_AGENT_ID)
+    {
+        bool target_visible = getStatusBit(entity_id, COMBAT_STATE_TARGET_VISIBLE);
+        if(agent.motion_state == AGENT_STATE_CHASING && target_visible)
+        {
+            agent.nav_pos = agents[agent.target_id].pos;
+            
+            vec2 nav_dir = (agent.nav_pos - agent.pos);
+            nav_dir = nav_dir / (length(nav_dir) + 0.00001f);
+            acc += nav_dir*(u_max_vel*u_slow) - agent.vel;
+        }else{
+            //! follow flow field
+            uint pf_grid_id = pathfindingGridAt(agent.pos);
+            vec2 nav_dir = pathfinding_grid[pf_grid_id].dir_to_target;
+            acc += nav_dir*(u_max_vel * u_slow) - agent.vel;
+        }
+    }
+    
+    //! do not navigate when fighting
+    float is_fighting = agent.motion_state == AGENT_STATE_FIGHTING ? 1. : 0.;
+    acc *= (1.f - is_fighting);
+
+    //! soft repulsion between agents
     for(int diy = -1; diy <= 1; ++ diy)
     {
         for(int dix = -1; dix <= 1; ++ dix)
@@ -121,36 +142,16 @@ void main() {
         }
     }
     
-        //! navigation towards target
-    if(agent.target_id != NULL_AGENT_ID)
-    {
-        bool target_visible = getStatusBit(entity_id, COMBAT_STATE_TARGET_VISIBLE);
-        if(agent.motion_state == AGENT_STATE_CHASING && target_visible)
-        {
-            agent_out.nav_pos = agents[agent.target_id].pos;
-            
-            vec2 nav_dir = (agent_out.nav_pos - agent_out.pos);
-            nav_dir = nav_dir / (length(nav_dir) + 0.00001f);
-            acc += nav_dir*0.5f - agent_out.vel;
-        }else{
-            //! follow flow field
-            uint pf_grid_id = pathfindingGridAt(agent.pos);
-            vec2 nav_dir = pathfinding_grid[pf_grid_id].dir_to_target;
-            acc += nav_dir*0.5f - agent_out.vel;
-        }
-    }
-    
-    //! enviroment force
-    acc -= agent.vel * u_slow;
-    
     
     float vel_change = length(acc);
     if (vel_change > u_max_acc)
     {
         acc *= (u_max_acc / vel_change);
     }
-    
-    agent_out.vel = agent_out.vel +  acc * u_dt;
+
+    //! enviroment force
+    acc -= agent.vel * u_slow;
+    agent.vel = agent.vel +  acc * u_dt;
 
     //! apply hard body constraints 
     for(int diy = -1; diy <= 1; ++ diy)
@@ -168,16 +169,16 @@ void main() {
                 vec2 neighbour_vel = collision_grid[neighbour_grid_id].entries[pi].vel;
                 float neighbour_size = collision_grid[neighbour_grid_id].entries[pi].radius;
                 
-                vec2 dr = agent_out.pos - neighbour_pos;
-                vec2 dv = agent_out.vel - neighbour_vel;
+                vec2 dr = agent.pos - neighbour_pos;
+                vec2 dv = agent.vel - neighbour_vel;
                 float dist = length(dr) + 0.0000001f;
-                float diameter = neighbour_size + agent_out.radius;
+                float diameter = neighbour_size + agent.radius;
                 float overlap = diameter - dist;
                 float vel_in_neighbour = dot(dv, dr);
                 float approaching = 1. - step(0., vel_in_neighbour);
                 float intersecting = step(0., overlap);
 
-                agent_out.vel -= dr * dot(dv, dr) / (dist * dist) * (approaching * intersecting);// * smoothstep(0,diameter/10.f,overlap);
+                agent.vel -= dr * dot(dv, dr) / (dist * dist) * (approaching * intersecting);// * smoothstep(0,diameter/10.f,overlap);
             }
         }        
     }
@@ -193,34 +194,33 @@ void main() {
                 particle_tile_coord.y + diy
                 );
             int tile_id = mapTypeAtCoord(tile_coord);
-            agent_out = collideWithTile(tile_coord, tile_id, agent_out);
+            agent = collideWithTile(tile_coord, tile_id, agent);
         }
     }
 
     float speed = length(agent.vel);
-    if (speed > u_max_vel)
+    if (speed > 2.f*u_max_vel)
     {
-        agent_out.vel *= (u_max_vel / speed);
+        agent.vel *= (2.f*u_max_vel / speed);
     }
 
     
     //! shoot projectile
-    float is_fighting = agent_out.motion_state == AGENT_STATE_FIGHTING ? 1. : 0.;
-    agent_out.action_time = agent_out.action_time + u_dt * is_fighting;
-    if(agent_out.action_time > 2.f && agent_out.target_id != NULL_AGENT_ID)
+    agent.action_time = agent.action_time + u_dt * is_fighting;
+    if(agent.action_time > 2.f && agent.target_id != NULL_AGENT_ID)
     {
-        agent_out.action_time = 0.f;
+        agent.action_time = 0.f;
 
-        vec2 target_dr = normalize(agents[agent_out.target_id].pos - agent_out.pos);
+        vec2 target_dr = normalize(agents[agent.target_id].pos - agent.pos);
         
         Projectile new_projectile;
-        new_projectile.pos = agent_out.pos;
+        new_projectile.pos = agent.pos;
         new_projectile.vel            = target_dr * u_tile_dim * 2.0;
         new_projectile.target_id      = 0;
         new_projectile.status         = 0;
-        new_projectile.team_id        = agent_out.team_id;
+        new_projectile.team_id        = agent.team_id;
         new_projectile.damage         = 20.0;
-        new_projectile.radius         = agent_out.radius*0.3f;
+        new_projectile.radius         = agent.radius*0.3f;
         new_projectile.hit_points     = 1;
         new_projectile.type           = 0;
         new_projectile.next_list_item = NULL_PROJECTILE_ID;
@@ -230,6 +230,5 @@ void main() {
         atomicAdd(dispatch_command[NEW_PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_x, 1);
     }
     
-    agent_out.vel *= (1.f - is_fighting);
-    agents[entity_id] = agent_out;
+    agents[entity_id] = agent;
 }

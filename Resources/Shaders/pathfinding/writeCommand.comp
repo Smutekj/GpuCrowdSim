@@ -30,11 +30,9 @@ layout(std430, binding = BFS_COMMAND_DISPATCH_BUFFER_BINDING) buffer DispatchCom
 void main() {
 
     
-    dispatch_command.num_groups_x = frontier_out_count;
+    dispatch_command.num_groups_x = (frontier_out_count + PATHFINDING_BFS_STEP_LOCAL_SIZE_X - 1)/PATHFINDING_BFS_STEP_LOCAL_SIZE_X;
     dispatch_command.num_groups_y = 1;
     dispatch_command.num_groups_z = 1;
     
-    
     frontier_in_count = 0;
-    frontier_out_count = 0;
 }

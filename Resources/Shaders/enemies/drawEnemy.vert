@@ -20,7 +20,6 @@ out float v_corner_radius;
 out float v_outline_width;
 
 uniform mat4 u_view_projection;
-uniform vec4 u_fill_color = vec4(0.0, 1.0, 1.0, 1.0);
 uniform float u_outline_width = 0.f;
 
 void main()                                   
@@ -36,7 +35,7 @@ void main()
     
     v_resolution = vec2(2.f*p.radius);
     v_uv = a_tex_pos;
-    v_fill_color = u_fill_color;
+    v_fill_color = p.team_id == 0 ? vec4(0,1,1,1) : vec4(1.,0.2,0.1,1.);
     v_corner_radius = 0.5;
     v_outline_width = p.radius * 0.15f;
 }                                             

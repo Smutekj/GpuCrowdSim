@@ -1,5 +1,7 @@
 #include "PathfindingGPU.h"
 
+#include <nvtx3/nvtx3.hpp>
+
 #include "Buffer.h"
 #include "Renderer.h"
 #include "Shader.h"
@@ -44,7 +46,7 @@ namespace pathfinding
     struct BfsGridCellGPU
     {
         uint32_t g_value;
-        uint32_t last_generation;
+        // uint32_t last_generation;
         uint32_t blocked;
     };
 
@@ -118,6 +120,8 @@ namespace pathfinding
 
     void update(float dt, Vec2 target)
     {
+        NVTX3_FUNC_RANGE();
+
         //! set grid dimensions data
         Vec2 grid_lower_left = Vec2{0.f} - Vec2{s_map_size} * TILE_DIM / 2.f;
         Vec2i target_grid_coord = {
@@ -132,18 +136,22 @@ namespace pathfinding
         };
         s_grid_ubo.setData(sizeof(GridDimensions), &grid_dims, 0);
 
+        nvtx3::push_range("Pathfinding");
+
+        nvtx3::push_range("Init Bfs Grid");
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
         s_grid_ubo.bind(BFS_GRID_DIMENSIONS_UNIFORM_BINDING);
         s_bfs_grid_ssbo.bind(BFS_GRID_BUFFER_BINDING);
         s_shaders.getShader(PathfindingShaderId::InitBfsGrid).use();
-        glDispatchCompute(s_map_size.x * s_map_size.y, 1, 1);
+        glDispatchCompute(s_map_size.x / 16, s_map_size.y / 16, 1);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
         glCheckError();
+        nvtx3::pop_range();
 
         //! set Target by zeroing the g_value at the target cell and adding the target cell to the frontier queue
         constexpr uint32_t ZERO = 0;
         s_bfs_grid_ssbo.setData(sizeof(uint32_t), &ZERO, target_grid_id * sizeof(BfsGridCellGPU) + offsetof(BfsGridCellGPU, g_value));
-        s_bfs_grid_ssbo.setData(sizeof(uint32_t), &ZERO, target_grid_id * sizeof(BfsGridCellGPU) + offsetof(BfsGridCellGPU, last_generation));
+        // s_bfs_grid_ssbo.setData(sizeof(uint32_t), &ZERO, target_grid_id * sizeof(BfsGridCellGPU) + offsetof(BfsGridCellGPU, last_generation));
 
         struct
         {
@@ -161,12 +169,13 @@ namespace pathfinding
         s_command_buffer_ssbo.setData(sizeof(first_command), &first_command, 0);
         s_command_buffer_ssbo.bind(BFS_COMMAND_DISPATCH_BUFFER_BINDING);
 
+        nvtx3::push_range("Iterate Bfs");
         glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_command_buffer_ssbo.getHandle());
-        for (uint32_t gen = 0; gen < 200; ++gen)
+        for (uint32_t gen = 0; gen < 500; ++gen)
         {
             s_frontier_in_ssbo.bind(FRONTIER_IN_BUFFER_BINDING);
             s_frontier_out_ssbo.bind(FRONTIER_OUT_BUFFER_BINDING);
-            s_shaders.getShader(PathfindingShaderId::StepBfs).setUniform("u_current_gen", gen);
+            // s_shaders.getShader(PathfindingShaderId::StepBfs).setUniform("u_current_gen", gen);
             s_shaders.getShader(PathfindingShaderId::StepBfs).use();
             glDispatchComputeIndirect(0);
             glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
@@ -180,12 +189,15 @@ namespace pathfinding
         }
         s_frontier_in_ssbo.setData(sizeof(uint32_t), &ZERO, 0);
         s_frontier_out_ssbo.setData(sizeof(uint32_t), &ZERO, 0);
+        nvtx3::pop_range();
 
+        nvtx3::push_range("Construct Flowfield");
         s_pathfinding_grid_ssbo.bind(PATHFINDING_GRID_BUFFER_BINDING);
         s_shaders.getShader(PathfindingShaderId::ConstructField).use();
         glDispatchCompute(s_map_size.x * s_map_size.y, 1, 1);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
         glCheckError();
+        nvtx3::pop_range();
 
         s_bfs_grid_ssbo.unbind();
         s_frontier_in_ssbo.unbind();
@@ -194,6 +206,8 @@ namespace pathfinding
         s_command_buffer_ssbo.unbind();
         s_pathfinding_grid_ssbo.unbind();
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, 0);
+
+        nvtx3::pop_range();
     }
 
     void draw(Renderer &window)

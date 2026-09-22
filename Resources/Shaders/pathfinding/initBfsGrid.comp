@@ -2,18 +2,17 @@
 
 precision highp float;
 
-layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1)in;
 
 #include "commonBindings.h"
 #include "pathfinding.glsl"
 #include "../map/mapTiles.glsl"
 
 void main() {
-    uint grid_id = gl_GlobalInvocationID.x;
-    ivec2 grid_coord = pathfindingGridIdToCoord(grid_id);
+    ivec2 grid_coord = ivec2(gl_GlobalInvocationID.x, gl_GlobalInvocationID.y);
+    uint grid_id = pathfindingGridCoordToId(grid_coord);
     
     bfs_grid[grid_id].g_value = UINT_MAX;
-    bfs_grid[grid_id].last_generation = UINT_MAX;
     
     vec2 world_pos = pathfindingGridPosAt(grid_coord);
 

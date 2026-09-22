@@ -2,10 +2,11 @@
 
 precision highp float;
 
-layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+#include "pathfinding.glsl"
+
+layout(local_size_x = PATHFINDING_BFS_STEP_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
 
 #include "commonBindings.h"
-#include "pathfinding.glsl"
 #include "../map/rayCast.glsl"
 
 layout(std430, binding = FRONTIER_IN_BUFFER_BINDING) buffer FrontierIn{
@@ -18,82 +19,63 @@ layout(std430, binding = FRONTIER_OUT_BUFFER_BINDING) buffer FrontierOut{
     uint frontier_out_grid_ids[];
 };
 
-uniform uint u_current_gen;
-
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= frontier_in_count)
+    {
+        return;
+    }
     
-    uint grid_id = frontier_in_grid_ids[invocation_id];
+    int grid_id = int(frontier_in_grid_ids[invocation_id]);
     ivec2 grid_coord = pathfindingGridIdToCoord(grid_id);
+    
+    if(bfs_grid[grid_id].blocked != 0)
+    {
+        return;
+    }
+    if(isAtPathfindingGridBorder(grid_coord))
+    {
+        return;
+    }
 
-    ivec2 neighbour_delta_ids[4] = {
-        ivec2(0, -1),
-        ivec2(0, +1),        
-        ivec2(+1, 0),        
-        ivec2(-1, 0)        
+    int neighbour_delta_ids[4] = {
+        -int(u_pathfinding_grid_size),
+        +int(u_pathfinding_grid_size),        
+        +1,        
+        -1        
     };
     
-    ivec2 neighbour_delta_ids_diag[4] = {
-        ivec2(-1, -1),        
-        ivec2(-1, +1),        
-        ivec2(+1, -1),        
-        ivec2(+1, +1)        
+    int neighbour_delta_ids_diag[4] = {
+        -1 - int(u_pathfinding_grid_size),        
+        -1 + int(u_pathfinding_grid_size),        
+        +1 - int(u_pathfinding_grid_size),        
+        +1 + int(u_pathfinding_grid_size)
     };
 
 
     for(int i = 0; i < 4; ++i)
     {
-        ivec2 neighbour_grid_coord = grid_coord + neighbour_delta_ids[i];
-        if(!isInPathfindingGrid(neighbour_grid_coord))
-        {
-            continue;
-        }
-        
-        uint neighbour_grid_id = pathfindingGridCoordToId(neighbour_grid_coord);
-        if(bfs_grid[neighbour_grid_id].blocked != 0)
-        {
-            continue;
-        }
+        int neighbour_grid_id = grid_id + neighbour_delta_ids[i];
 
-        uint new_g_value = bfs_grid[grid_id].g_value + 1000;
+        uint new_g_value = bfs_grid[grid_id].g_value + 1000u;
         uint old_g_value = atomicMin(bfs_grid[neighbour_grid_id].g_value, new_g_value);
         if(new_g_value < old_g_value)
         {
-            uint prev_gen = atomicExchange(bfs_grid[neighbour_grid_id].last_generation, u_current_gen);
-            if(prev_gen != u_current_gen) 
-            {
-                //! we are the first to open this cell so we update the frontier queue 
-                uint new_frontier_id = atomicAdd(frontier_out_count, 1);
-                frontier_out_grid_ids[new_frontier_id] = neighbour_grid_id;
-            }
+            uint new_frontier_id = atomicAdd(frontier_out_count, 1);
+            frontier_out_grid_ids[new_frontier_id] = neighbour_grid_id;
         }
     }
     
     for(int i = 0; i < 4; ++i)
     {
-        ivec2 neighbour_grid_coord = grid_coord + neighbour_delta_ids_diag[i];
-        if(!isInPathfindingGrid(neighbour_grid_coord))
-        {
-            continue;
-        }
-        
-        uint neighbour_grid_id = pathfindingGridCoordToId(neighbour_grid_coord);
-        if(bfs_grid[neighbour_grid_id].blocked != 0)
-        {
-            continue;
-        }
+        int neighbour_grid_id = grid_id + neighbour_delta_ids_diag[i];
 
-        uint new_g_value = bfs_grid[grid_id].g_value + 1414;
+        uint new_g_value = bfs_grid[grid_id].g_value + 1414u;
         uint old_g_value = atomicMin(bfs_grid[neighbour_grid_id].g_value, new_g_value);
         if(new_g_value < old_g_value)
         {
-            uint prev_gen = atomicExchange(bfs_grid[neighbour_grid_id].last_generation, u_current_gen);
-            if(prev_gen != u_current_gen) 
-            {
-                //! we are the first to open this cell so we update the frontier queue 
-                uint new_frontier_id = atomicAdd(frontier_out_count, 1);
-                frontier_out_grid_ids[new_frontier_id] = neighbour_grid_id;
-            }
+            uint new_frontier_id = atomicAdd(frontier_out_count, 1);
+            frontier_out_grid_ids[new_frontier_id] = neighbour_grid_id;
         }
     }
     
