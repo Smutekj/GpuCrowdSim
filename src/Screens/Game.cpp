@@ -239,7 +239,7 @@ void Game::initializeLayers()
 
     render::init(m_assets, width, height);
     fluids::init(width, height);
-    agents::init();
+    agents::init(m_assets);
     pathfinding::init(512, 512);
     std::get<LightSourceSystem>(m_systems).initializeBuffer(render::getLightBuffer());
 
@@ -644,7 +644,7 @@ void Game::handleEvent(const SDL_Event &event)
             //     }
             // }
 
-            agents::addEnemies(mouse_pos, TILE_DIM * 0.4f, 300 * TILE_DIM, 10000, 1);
+            agents::addEnemies(mouse_pos, TILE_DIM * 0.14f, 200* TILE_DIM, 2000, 1, 100);
             if (event.key.keysym.mod & KMOD_SHIFT)
             {
                 agents::eraseEnemy(0);
@@ -862,7 +862,6 @@ void Game::update(float dt)
     bones::animateBones(dt);
 
     agents::setAgentPos(0, m_player.pos);
-    agents::setAgentTarget(0, 16384);
     agents::update(dt, m_player.pos, mouse_pos);
     pathfinding::update(dt, m_player.pos);
     if (m_simulate_water)
@@ -1116,15 +1115,15 @@ void Game::usePlayerAbilities(float dt)
         if (m_shoot_timer < 0.f)
         {
             std::vector<ProjectileGPU> projectiles;
-            for(int i = -1; i <= 1; ++i)
+            for (int i = -1; i <= 1; ++i)
             {
-                float angle_spread = utils::randf(-0.5f,0.5f);
+                float angle_spread = utils::randf(-0.5f, 0.5f);
                 Vec2 dir = utils::rotate(m_world.get(m_player_id).orient, angle_spread);
                 ProjectileGPU new_proj;
                 new_proj.pos = m_world.get(m_player_id).pos;
                 new_proj.vel = dir * TILE_DIM * 5.f;
-                new_proj.damage = 5.f;
-                new_proj.radius = TILE_DIM/10.f;
+                new_proj.damage = 100.f;
+                new_proj.radius = TILE_DIM / 10.f;
                 new_proj.team_id = 0;
                 projectiles.push_back(new_proj);
             }
@@ -1306,7 +1305,7 @@ void Game::draw(Renderer &window)
     m_layers.drawInto(m_window);
     m_particles_manager.draw(m_window, m_camera.getView(), m_assets);
 
-    agents::draw(m_window);
+    agents::draw(m_window, m_assets);
     // pathfinding::draw(m_window);
     if (m_simulate_water)
     {
@@ -3371,6 +3370,18 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
     }
 
     SoundSystem::play("Build");
+
+    TowerGPU tower;
+    tower.attack_rate = 3;
+    tower.range = TILE_DIM * 10.f;
+    AgentGPU agent;
+    agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f} - WORLD_CENTER;
+    agent.radius = TILE_DIM / 2.f;
+    agent.team_id = 0;
+    agent.health = 1000;
+    agents::insertTower(tower, agent);
+
+    return NULL_ENTITY;
 
     BuildingComponent b_comp;
     b_comp.pos = coords;

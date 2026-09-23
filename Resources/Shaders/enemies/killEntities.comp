@@ -29,8 +29,8 @@ void main() {
     
     if(agent.health <= 0)
     {
-        pushAgentFreelist(entity_id);
-        atomicAdd(agents_count, -1);
+        eraseEntity(agent.entity_id);
+        eraseAgent(entity_id);
     }else{
         uint new_agent_id = atomicAdd(alive_out_count, 1);
         alive_out_entity_ids[new_agent_id] = entity_id;

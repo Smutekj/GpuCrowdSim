@@ -6,17 +6,13 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "commonBindings.h"
 #include "projectile.glsl"
+#include "commandBuffers.glsl"
 
 layout(std430, binding = NEW_PROJECTILES_BUFFER_BINDING )buffer NewProjectiles{
     uint new_projectiles_count;
     uint padding1;
     uint padding2;
     Projectile new_projectiles[];
-};
-
-layout(std430, binding = AGENT_COMMAND_DISPATCH_BUFFER_BINDING )buffer DispatchCommandBuffer
-{
-    ComputeDispatchIndirectCommand dispatch_command[COMMAND_DISPATCH_BUFFER_SIZE];
 };
 
 layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer AliveOut{

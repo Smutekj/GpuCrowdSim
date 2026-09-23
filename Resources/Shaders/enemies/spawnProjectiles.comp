@@ -14,7 +14,7 @@ layout(std430, binding = NEW_PROJECTILES_BUFFER_BINDING )buffer NewProjectiles{
     Projectile new_projectiles[];
 };
 
-layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn{
+layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveProjectilesIn{
     uint alive_in_count;
     uint alive_in_entity_ids[];
 };
@@ -22,7 +22,10 @@ layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn{
 void main() {
     uint agent_id = gl_GlobalInvocationID.x;
     
+    EntityId id = insertEntity();
+    
     Projectile projectile = new_projectiles[agent_id];
+    projectile.entity_id = encodeId(id);
     uint entity_id = insertProjectile(projectile);
     
     uint new_agent_id = atomicAdd(alive_in_count, 1);

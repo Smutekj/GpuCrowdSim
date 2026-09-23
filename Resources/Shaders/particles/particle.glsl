@@ -1,3 +1,6 @@
+#ifndef PARTICLE_H
+#define PARTICLE_H
+
 struct Particle {
     vec2 pos;
     vec2 vel;
@@ -31,3 +34,36 @@ struct ParticlesDefinition {
 
     uint sprite_id;
 };
+
+struct ParticlesSpawner {
+    vec4 color1;
+    vec4 color2;
+
+    vec2 pos; 
+    vec2 scale; 
+    vec2 vel; 
+
+    float angle;
+    
+    float spawn_rate;
+    uint spawned_count;
+    uint max_spawn_count;
+
+    uint id;
+};
+
+struct ParticlesGpu
+{
+    ParticlesDefinition def;
+    ParticlesSpawner spawner;
+
+    uint entity_id;
+};
+
+// layout(std430, binding = PARTICLE_OWNER_BUFFER_BINDING)buffer ParticleDefinitionsGPUIn {
+//     int particle_owners_in_count;
+//     ParticlesGpu particle_owners_in[];
+// };
+
+
+#endif //PARTICLE_H

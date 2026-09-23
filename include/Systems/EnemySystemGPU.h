@@ -1,6 +1,7 @@
 #pragma once
 
 class Renderer;
+class Assets;
 
 #include <Vector2.h>
 
@@ -10,17 +11,22 @@ class Renderer;
 DESCRIBED_ENUM(
     EnemiesShaderId,
     uint8_t,
+    InitEntityArray,
     InitAgentsData,
     InitProjectilesData,
     TestRay,
     SpawnAgents,
     SpawnProjectiles,
+    SpawnTowers,
     KillAgents,
     UpdateAgents,
     UpdateProjectiles,
+    UpdateTowers,
     WriteCommand,
     WriteCommandProjectiles,
+    WriteCommandTowers,
     DistributeOnGrid,
+    DistributeOnGridTowers,
     ZeroGrid,
     ZeroCombatGrid,
     ZeroNewProjectiles,
@@ -28,7 +34,44 @@ DESCRIBED_ENUM(
     FindTarget,
     DrawEnemy,
     DrawProjectile,
+    DrawTower,
     Count)
+
+struct EntityGPU
+{
+    alignas(8) Vec2 pos;
+    alignas(8) Vec2 vel;
+    alignas(8) Vec2 scale;
+    alignas(8) Vec2 orient;
+
+    uint32_t generation;
+    uint32_t next_list_id;
+};
+
+struct AgentGPU
+{
+    AgentGPU();
+
+    alignas(8) Vec2 pos;
+    alignas(8) Vec2 vel;
+    alignas(8) Vec2 orient;
+
+    alignas(8) Vec2 nav_pos;
+
+    uint32_t target_id;
+
+    uint32_t status;
+    uint32_t motion_state;
+    uint32_t team_id;
+
+    float radius;
+    float health;
+    float action_time;
+
+    uint32_t entity_id;
+    uint32_t generation;
+    int next_list_item;
+};
 
 struct ProjectileGPU
 {
@@ -49,6 +92,20 @@ struct ProjectileGPU
     uint32_t next_list_item;
 };
 
+struct TowerGPU
+{
+    uint32_t agent_id;
+    uint32_t target_id;
+
+    float range = TILE_DIM * 10.f;
+    float attack_rate = 1.f;
+
+    uint32_t projectile_type = 0;
+
+    uint32_t sprite_id = 0;
+    uint32_t entity_generation;
+};
+
 namespace agents
 {
     struct EnemySimulationProperties
@@ -61,21 +118,22 @@ namespace agents
         float m_repulsion_force;
     };
 
-    void init();
+    void init(Assets &assets);
 
     void update(float dt, Vec2 grid_center, Vec2 mouse_pos);
 
-    void draw(Renderer &canvas);
+    void draw(Renderer &canvas, Assets &assets);
 
     void clearEnemies();
-    
 
     void insertProjectiles(const std::vector<ProjectileGPU> &projectiles);
-    
+
     void setAgentPos(uint32_t entity_id, Vec2 pos);
-    void setAgentTarget(uint32_t entity_id, uint32_t target_id); 
-    void addEnemies(Vec2 pos, float size, float region_size, int count, uint32_t team_id);
+    void setAgentTarget(uint32_t entity_id, uint32_t target_id);
+    void addEnemies(Vec2 pos, float size, float region_size, int count, uint32_t team_id, float health = 30);
     void eraseEnemy(uint32_t id);
+
+    void insertTower(TowerGPU tower, AgentGPU agent);
 
     extern EnemySimulationProperties s_simulation_properties;
 } //! namespace enemies

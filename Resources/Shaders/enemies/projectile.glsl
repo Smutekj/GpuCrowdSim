@@ -1,6 +1,7 @@
 #ifndef PROJECTILE_H
 #define PROJECTILE_H
 
+#include "entity.glsl"
 #include "commonBindings.h"
 
 struct Projectile{
@@ -17,9 +18,8 @@ struct Projectile{
     float radius;
     int hit_points;
 
+    uint entity_id;
     uint type;
-
-    uint next_list_item;
 };
 
 layout(std430, binding = PROJECTILES_ARRAY_BUFFER_BINDING)buffer ProjectilesArray{
@@ -34,7 +34,7 @@ uint popProjectileFreelist()
     uint old_head = atomicAdd(projectile_freelist_head, 0); // atomic read
     while (old_head != NULL_PROJECTILE_ID)
     {
-        uint next_head = projectiles[old_head].next_list_item;
+        uint next_head = projectiles[old_head].type;
         uint prev = atomicCompSwap(projectile_freelist_head, old_head, next_head);
         if (prev == old_head)
         {
@@ -50,7 +50,7 @@ void pushProjectileFreelist(uint id)
     while (true)
     {
         uint old_head = atomicAdd(projectile_freelist_head, 0);
-        projectiles[id].next_list_item = old_head;
+        projectiles[id].type = old_head;
         uint prev = atomicCompSwap(projectile_freelist_head, old_head, id);
         if (prev == old_head)
         {
@@ -70,7 +70,7 @@ uint insertProjectile(Projectile new_projectile)
         new_id = atomicAdd(max_projectiles_count, 1);
     }  
 
-    new_projectile.next_list_item = NULL_PROJECTILE_ID;
+    new_projectile.type = NULL_PROJECTILE_ID;
     projectiles[new_id] = new_projectile;
     atomicAdd(projectiles_count, 1);
     

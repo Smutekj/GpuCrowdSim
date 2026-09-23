@@ -5,38 +5,22 @@ precision highp float;
 layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "commonBindings.h"
+#include "commandBuffers.glsl"
 
 layout(std430, binding = ALIVE_IN_BUFFER_BINDING) buffer AliveProjectiles {
     uint alive_projectiles_in_count;
     uint alive_projectiles_in_entity_ids[];
 };
 
-struct DrawArraysIndirectCommand {
-    uint count;
-    uint instance_count;
-    uint first;
-    uint base_instance;
-};
-
-layout(std430, binding = AGENT_DRAW_DISPATCH_BUFFER_BINDING )buffer DrawCommandBuffer {
-    DrawArraysIndirectCommand draw_command[DRAW_DISPATCH_BUFFER_SIZE];
-};
-
-
-layout(std430, binding = AGENT_COMMAND_DISPATCH_BUFFER_BINDING )buffer DispatchCommandBuffer
-{
-    ComputeDispatchIndirectCommand dispatch_command[COMMAND_DISPATCH_BUFFER_SIZE];
-};
-
 void main()
 {
     //! projectiles
-    draw_command[1].count = 6;
-    draw_command[1].instance_count = alive_projectiles_in_count;
-    draw_command[1].first = 0;
-    draw_command[1].base_instance = 0;
+    draw_command[PROJECTILES_DRAW_DISPATCH_BUFFER_ID].count = 6;
+    draw_command[PROJECTILES_DRAW_DISPATCH_BUFFER_ID].instance_count = alive_projectiles_in_count;
+    draw_command[PROJECTILES_DRAW_DISPATCH_BUFFER_ID].first = 0;
+    draw_command[PROJECTILES_DRAW_DISPATCH_BUFFER_ID].base_instance = 0;
 
-    dispatch_command[1].num_groups_x = alive_projectiles_in_count;
-    dispatch_command[1].num_groups_y = 1;
-    dispatch_command[1].num_groups_z = 1;
+    dispatch_command[PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = alive_projectiles_in_count;
+    dispatch_command[PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_y = 1;
+    dispatch_command[PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
 }

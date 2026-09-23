@@ -25,6 +25,16 @@ Rectf TextureHolder2::getRect(uint32_t sprite_id) const
     return m_sprite_entries.at(sprite_id).tex_rect;
 }
 
+Rectf TextureHolder2::getNormalizedRect(uint32_t sprite_id) const
+{
+    Rectf rect = m_sprite_entries.at(sprite_id).tex_rect;
+    Vec2 tex_size = m_textures.at(m_sprite_entries.at(sprite_id).tex_id).getSize();
+    return {rect.pos_x / tex_size.x,
+            rect.pos_y / tex_size.y,
+            rect.width / tex_size.x,
+            rect.height / tex_size.y};
+}
+
 TextureArray TextureHolder2::getTextures(std::size_t id) const
 {
     return {m_textures.at(m_sprite_entries.at(id).tex_id).getHandle(), 0};

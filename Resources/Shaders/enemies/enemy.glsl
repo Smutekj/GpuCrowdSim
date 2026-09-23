@@ -1,7 +1,10 @@
 #ifndef ENEMY_H
 #define ENEMY_H
 
+#include "entity.glsl"
 #include "commonBindings.h"
+
+#define DEAD_GENERATION 4294967295
 
 struct Agent{
     vec2 pos;
@@ -20,7 +23,8 @@ struct Agent{
     float health;
     float action_time;
 
-    uint id; 
+    uint entity_id; 
+    uint generation;
     uint next_list_item;
 };
 
@@ -74,12 +78,25 @@ uint insertAgent(Agent new_agent)
     }  
 
     new_agent.next_list_item = NULL_AGENT_ID;
+    new_agent.generation = agents[new_id].generation;
     agents[new_id] = new_agent;
     atomicAdd(agents_count, 1);
     
     return new_id;
 }
 
+void eraseAgent(uint entity_id) 
+{
+    uint gen =  agents[entity_id].generation;
+    agents[entity_id].generation = (gen == 255 ? 0 : gen + 1);
+
+    pushAgentFreelist(entity_id);
+    atomicAdd(agents_count, -1);
+}
+
+//! ########################################## //!
+//! ########## HELPER FUNCITONS ############## //!
+//! ########################################## //!
 
 void setStatusBit(uint entity_id, uint bit_position)
 {
@@ -95,5 +112,25 @@ bool getStatusBit(uint entity_id, uint bit_position)
 {
     return ((agents[entity_id].status >> bit_position) & 1) == 1;
 }
+
+struct Target
+{
+    uint generation;
+    uint entity_id;
+};
+
+Target getTarget(uint target_id)
+{
+    Target target;
+    target.generation = bitfieldExtract(target_id, 24, 8);
+    target.entity_id = bitfieldExtract(target_id, 0, 24);
+    return target;
+}
+
+uint targetId(Target target)
+{
+    return (target.generation << 24) | target.entity_id;
+}
+
 
 #endif //ENEMY_H

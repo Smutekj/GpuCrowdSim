@@ -29,10 +29,9 @@ void main() {
     {
         return;
     }
-    
+
     int grid_id = collisionGridId(agent_pos);
     uint entry_id = atomicAdd(collision_grid[grid_id].count, 1);
-    agents[entity_id].id = uint(grid_id);
     if (entry_id < MAX_ENTRIES_PER_COLLISION_GRID_CELL)
     {
         collision_grid[grid_id].entries[entry_id].pos = agent.pos;
@@ -42,5 +41,5 @@ void main() {
     }
 
     //! combat grid
-    insertToCombatGrid(entity_id, 1);
+    insertToCombatGrid(entity_id, agent.team_id);
 }

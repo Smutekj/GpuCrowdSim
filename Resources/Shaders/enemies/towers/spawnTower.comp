@@ -1,0 +1,49 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "../commonBindings.h"
+#include "../enemy.glsl"
+#include "tower.glsl"
+
+struct NewTower
+{
+    Agent agent;
+    Tower tower;
+};
+
+layout(std430, binding = NEW_AGENTS_BUFFER_BINDING )buffer NewTowers{
+    uint new_towers_count;
+    NewTower new_towers[];
+};
+
+layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveTowersIn{
+    uint alive_towers_in_count;
+    Tower alive_towers_in[];
+};
+
+
+void main() {
+    uint agent_id = gl_GlobalInvocationID.x;
+    
+    EntityId id = insertEntity();
+    
+    NewTower new_data=  new_towers[agent_id];
+    new_data.agent.target_id = NULL_AGENT_ID;
+    new_data.agent.entity_id = encodeId(id);
+    uint entity_id = insertAgent(new_data.agent);
+
+    Tower new_tower = new_data.tower;
+    new_tower.entity_id = entity_id;
+    new_tower.entity_generation = agents[entity_id].generation;
+    Target target;
+    target.entity_id = NULL_AGENT_ID;
+    target.generation = 0;
+    new_tower.target_id = targetId(target);
+    
+    uint new_tower_id = atomicAdd(alive_towers_in_count, 1);
+    alive_towers_in[new_tower_id] = new_tower;
+    
+}

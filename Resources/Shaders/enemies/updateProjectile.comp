@@ -109,6 +109,7 @@ void main() {
         uint new_id = atomicAdd(alive_out_count, 1);
         alive_out_entity_ids[new_id] = entity_id;
     }else{
+        eraseEntity(projectile.entity_id);
         pushProjectileFreelist(entity_id);
         atomicAdd(projectiles_count, -1);
     }

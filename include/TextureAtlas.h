@@ -41,6 +41,7 @@ public:
             const std::string& sprite_name);
 
     Rectf getRect(uint32_t id) const;
+    Rectf getNormalizedRect(uint32_t sprite_id) const;
     Sprite getSprite(const char *id) const;
     SpriteDrawable getSpriteDrawable(const char *id) const;
     SpriteDrawable getSpriteDrawable(std::size_t id) const;

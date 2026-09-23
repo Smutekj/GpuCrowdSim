@@ -37,7 +37,7 @@ void main()
     
     v_resolution = vec2(2.f*p.radius);
     v_uv = a_tex_pos;
-    v_fill_color = u_fill_color;
+    v_fill_color = p.team_id == 0 ? u_fill_color : vec4(1.,0.2,0.1,1.);
     v_corner_radius = 0.5;
     v_outline_width = p.radius * 0.15f;
 }                                             

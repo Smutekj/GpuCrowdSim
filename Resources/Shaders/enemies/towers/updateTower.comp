@@ -1,0 +1,144 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "../commonBindings.h"
+#include "../enemy.glsl"
+#include "../../map/rayCast.glsl"
+#include "../projectile.glsl"
+#include "../combatGrid.glsl"
+#include "../commandBuffers.glsl"
+#include "tower.glsl"
+
+
+layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveTowersIn{
+    uint alive_towers_in_count;
+    Tower alive_towers_in[];
+};
+
+layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer AliveTowersOut{
+    uint alive_towers_out_count;
+    Tower alive_towers_out[];
+};
+
+layout(std430, binding = NEW_PROJECTILES_BUFFER_BINDING )buffer NewProjectiles{
+    uint new_projectiles_count;
+    uint padding1;
+    uint padding2;
+    Projectile new_projectiles[];
+};
+
+uniform float u_dt;
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    
+    Tower tower =  alive_towers_in[invocation_id];
+    uint entity_id = tower.entity_id;
+    Agent entity = agents[tower.entity_id];
+
+    if(tower.entity_generation != entity.generation)
+    {
+        //! entity containing this component is dead or has been reused
+          return; 
+    }
+
+    //! check if we need new target or if our target has died
+    Target target = getTarget(entity.target_id);
+    bool needs_new_target = false;
+    bool target_visible = false;
+    if(target.entity_id == NULL_AGENT_ID || 
+         agents[target.entity_id].generation != target.generation) 
+    {
+        needs_new_target = true; 
+    }else
+    {
+        //! check if target is still visible
+        vec2 cast_target = agents[target.entity_id].pos;
+
+        float vision_range = 10.f * u_tile_dim;
+        float target_distance2 = dot(cast_target - entity.pos, cast_target - entity.pos);
+        bool target_in_vision_range = target_distance2 < vision_range * vision_range;
+        if(target_in_vision_range)
+        {
+            vec2 dir = normalize(cast_target - entity.pos);
+            RayCast cast_result = rayCast(entity.pos, dir, sqrt(target_distance2));
+            target_visible = cast_result.hit_tile_id == 0;
+        }
+    }
+    if(!target_visible)
+    {
+        needs_new_target = true;
+    }
+    
+    if(needs_new_target)
+    {
+        uint new_target_entity_id = findFirstEnemy(tower.entity_id, 1 - entity.team_id, tower.range);
+        if(new_target_entity_id != NULL_AGENT_ID)
+        {
+            target.generation = agents[new_target_entity_id].generation;
+            target.entity_id = new_target_entity_id;
+            entity.target_id = targetId(target);
+        }else{
+            entity.target_id = NULL_AGENT_ID;
+        }
+    }
+    
+    if(target.entity_id != NULL_AGENT_ID && target_visible)
+    {
+        //! shoot projectile
+        entity.action_time = entity.action_time + u_dt;
+        float attack_cooldown = 1. / tower.attack_speed;
+        if(entity.action_time > attack_cooldown)
+        {
+            entity.action_time = 0.f;
+
+            vec2 target_dr = normalize(agents[target.entity_id].pos - entity.pos);
+            
+            Projectile new_projectile;
+            new_projectile.pos = entity.pos;
+            new_projectile.vel            = target_dr * 0.3;
+            new_projectile.target_id      = target.entity_id;
+            new_projectile.status         = 0;
+            new_projectile.team_id        = entity.team_id;
+            new_projectile.damage         = 10.0;
+            new_projectile.radius         = entity.radius*0.1f;
+            new_projectile.hit_points     = 3;
+            new_projectile.type           = tower.projectile_type;
+            
+            uint new_proj_id = atomicAdd(new_projectiles_count, 1);
+            new_projectiles[new_proj_id] = new_projectile;
+            atomicAdd(dispatch_command[NEW_PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_x, 1);
+        }
+    }
+    
+    if(target.entity_id != NULL_AGENT_ID)
+    {
+        //! turn tower towards it's target
+        vec2 target_dir = normalize(agents[target.entity_id].pos - entity.pos);
+        entity.orient += (4.*target_dir - entity.orient)*u_dt;
+        entity.orient = normalize(entity.orient);
+        
+    }
+    else{
+        //! make the tower rotate
+        float angle_change = -1.5 * u_dt;
+        mat2 rotation = mat2( cos(angle_change), sin(angle_change),
+                         -sin(angle_change), cos(angle_change));
+        entity.orient = rotation * entity.orient;
+    }
+    
+    agents[entity_id] = entity;
+    if(agents[entity_id].health <= 0)
+    {
+        eraseEntity(agents[entity_id].entity_id);
+        eraseAgent(entity_id);
+        return;
+    }
+
+    // add to alive towers
+    uint new_tower_id = atomicAdd(alive_towers_out_count, 1);
+    alive_towers_out[new_tower_id] = tower;
+}
