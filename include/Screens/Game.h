@@ -68,6 +68,12 @@ public:
 
     void handleEvent(const SDL_Event &event) override;
     void handleEventImpl(const SDL_Event &event) {}
+    
+    void onMouseButtonEvent(const SDL_MouseButtonEvent& mouse);
+    void onMouseWheelEvent(const SDL_MouseWheelEvent& wheel);
+    void onMouseMotionEvent(const SDL_MouseMotionEvent& motion);
+    void onKeyboardEvent(const SDL_KeyboardEvent& key);
+    void onWindowEvent(const SDL_WindowEvent & window);
 
     void draw(Renderer &window) override;
 
@@ -226,6 +232,7 @@ public:
     EnemySystem m_enemy_system;
     friend EnemySystem;
 
+    bool m_draw_paths = false;
     std::deque<utils::Vector2f> m_path;
 
     bool m_testing_raycast_speed = false;

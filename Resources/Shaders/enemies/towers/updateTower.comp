@@ -10,6 +10,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "../projectiles/projectile.glsl"
 #include "../combatGrid.glsl"
 #include "../commandBuffers.glsl"
+#include "../particles/particle.glsl"
 #include "tower.glsl"
 
 
@@ -31,6 +32,27 @@ layout(std430, binding = NEW_PROJECTILES_BUFFER_BINDING )buffer NewProjectiles{
 };
 
 uniform float u_dt;
+
+void spawnParticlesOnShooting(Agent agent)
+{
+    ParticleSpawner spawner;
+    spawner.pos = agent.pos + agent.orient * agent.radius;
+    spawner.lifetime = 0.001;
+    spawner.particle_lifetime = 0.4;
+    spawner.particle_lifetime_spread = 0.2;
+    spawner.color1 = vec4(0,1.2,0.5,1);
+    spawner.color2 = vec4(0,0,1,1);
+    spawner.scale = vec2(agent.radius/4.f);
+    spawner.spawn_rate = 250;
+    spawner.angle_spread = 0.82f;
+    spawner.angle = atan(agent.orient.y, agent.orient.x);
+    spawner.vel = agent.orient;
+    spawner.speed = 0.195; 
+    spawner.speed_spread = 0.0525;
+    spawner.definition_index = 0;
+    spawner.timer = 0.;
+    insertParticleSpawner(spawner);
+}
 
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
@@ -111,6 +133,8 @@ void main() {
             uint new_proj_id = atomicAdd(new_projectiles_count, 1);
             new_projectiles[new_proj_id] = new_projectile;
             atomicAdd(dispatch_command[NEW_PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_x, 1);
+            
+            spawnParticlesOnShooting(entity);
         }
     }
     

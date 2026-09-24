@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <numbers>
+#include <unordered_map>
 
 #include <imgui_impl_sdl2.h>
 
@@ -374,35 +375,32 @@ void Game::handleEvent(const SDL_Event &event)
     utils::Vector2f window_size = {m_window.getTargetSize().x, m_window.getTargetSize().y};
     Vec2 mouse_pos_ui = {m_window.getMouseInScreen().x,
                          m_window.getTargetSize().y - m_window.getMouseInScreen().y};
-    Vec2 mouse_pos = m_window.getMouseInWorld();
 
-    if (event.type == SDL_WINDOWEVENT &&
-        (event.window.event == SDL_WINDOWEVENT_RESIZED ||
-         event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED))
+    if (event.type == SDL_WINDOWEVENT)
     {
-        int new_width = event.window.data1;
-        int new_height = event.window.data2;
-        float new_aspect = (float)(new_height) / (float)new_width;
-        LOGD("Changed window size in game event size: %d : %d", new_width, new_height);
-
-        //! check orientation mode and resize camera accordingly
-        m_layers.resize(g_game_settings.resolution_scale * new_width,
-                        g_game_settings.resolution_scale * new_height);
-        m_camera.setSize({4, new_aspect * 4});
-        positionUI();
+        onWindowEvent(event.window);
     }
-
+    if (event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP)
+    {
+        onMouseButtonEvent(event.button);
+    }
     if (event.type == SDL_MOUSEWHEEL)
     {
-        if (event.wheel.y > 0)
-        {
-            m_camera.zoom(0.9f);
-        }
-        else if (event.wheel.y < 0)
-        {
-            m_camera.zoom(1. / 0.9f);
-        }
+        onMouseWheelEvent(event.wheel);
     }
+    if (event.type == SDL_MOUSEMOTION)
+    {
+        onMouseMotionEvent(event.motion);
+    }
+    if (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP)
+    {
+        onKeyboardEvent(event.key);
+    }
+}
+
+void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
+{
+    Vec2 mouse_pos = m_window.getMouseInWorld();
     auto mouse_in_building = [=, this](const StorageBuilding &building)
     {
         Vec2 tile_pos = Vec2{building.tile_coord} * TILE_DIM - WORLD_CENTER;
@@ -411,9 +409,10 @@ void Game::handleEvent(const SDL_Event &event)
         return bb.contains(mouse_pos);
     };
     int building_id = m_storages.find(mouse_in_building);
-    if (event.type == SDL_MOUSEBUTTONDOWN)
+
+    if (button.type == SDL_MOUSEBUTTONDOWN)
     {
-        if (event.button.button == SDL_BUTTON_RIGHT)
+        if (button.button == SDL_BUTTON_RIGHT)
         {
             if (building_id != -1)
             {
@@ -424,32 +423,21 @@ void Game::handleEvent(const SDL_Event &event)
             }
             else
             {
-                // if (utils::dist(mouse_pos, m_player.pos) < TILE_DIM / 2.f)
-                // {
-                //     m_player.m_accelerating = false;
-                // }
-                // else
-                // {
-                //     std::deque path = findPath(m_player.pos, mouse_pos);
-                //     Vec2 dr = path.at(1) - m_player.pos;
-                //     m_player.orient = dr / utils::norm(dr);
-                //     m_player.m_accelerating = true;
-                // }
                 m_player_turns_with_mouse = true;
             }
         }
-        else if (event.button.button == SDL_BUTTON_LEFT)
+        else if (button.button == SDL_BUTTON_LEFT)
         {
             m_player_holds_left = true;
         }
     }
-    if (event.type == SDL_MOUSEBUTTONUP)
+    if (button.type == SDL_MOUSEBUTTONUP)
     {
-        if (event.button.button == SDL_BUTTON_RIGHT)
+        if (button.button == SDL_BUTTON_RIGHT)
         {
             m_player_turns_with_mouse = false;
         }
-        else if (event.button.button == SDL_BUTTON_LEFT)
+        else if (button.button == SDL_BUTTON_LEFT)
         {
             m_player_holds_left = false;
             if (building_id != -1 && s_grabbed_item_location.id_in_inventory != NULL_INVENTORY)
@@ -463,38 +451,67 @@ void Game::handleEvent(const SDL_Event &event)
             }
         }
     }
-    if (event.type == SDL_MOUSEMOTION)
+}
+void Game::onMouseWheelEvent(const SDL_MouseWheelEvent &wheel)
+{
+    if (wheel.y > 0)
     {
+        m_camera.zoom(0.9f);
     }
-    if (event.type == SDL_KEYDOWN)
+    else if (wheel.y < 0)
+    {
+        m_camera.zoom(1. / 0.9f);
+    }
+}
+
+void Game::onMouseMotionEvent(const SDL_MouseMotionEvent &motion)
+{
+}
+
+void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
+{
+    Vec2 mouse_pos = m_window.getMouseInWorld();
+    auto key_sym = key.keysym.sym;
+    bool key_down = key.type == SDL_KEYDOWN;
+
+    if (key_sym == SDLK_LSHIFT)
+    {
+        m_player_holds_left_shift = key_down;
+    }
+
+    if (key_sym == SDLK_w || key_sym == SDLK_UP)
+    {
+        m_up_move = key_down ? 1 : 0;
+    }
+    if (key_sym == SDLK_s || key_sym == SDLK_DOWN)
+    {
+        m_down_move = key_down ? 1 : 0;;
+    }
+    if (key_sym == SDLK_d || key_sym == SDLK_RIGHT)
+    {
+        m_right_move = key_down ? 1 : 0;;
+    }
+    if (key_sym == SDLK_a || key_sym == SDLK_LEFT)
+    {
+        m_left_move = key_down ? 1 : 0;;
+    }
+    if (key_sym == SDLK_q)
+    {
+        m_player.m_strafing_left = key_down;
+    }
+    if (key_sym == SDLK_e)
+    {
+        m_player.m_strafing_right = key_down;
+    }
+
+    if (key.type == SDL_KEYDOWN)
     {
         static std::unordered_set<EntityId> inserted;
-        auto key_sym = event.key.keysym.sym;
-        if (key_sym == SDLK_LSHIFT)
-        {
-            m_player_holds_left_shift = true;
-        }
         if (key_sym == SDLK_ESCAPE)
         {
             m_messenger.send(StateChangeEvent{.type = StateChangeEventType::Pause});
         }
-        if (key_sym == SDLK_w || key_sym == SDLK_UP)
-        {
-            m_up_move = 1;
-        }
-        if (key_sym == SDLK_s || key_sym == SDLK_DOWN)
-        {
-            m_down_move = 1;
-        }
-        if (key_sym == SDLK_d || key_sym == SDLK_RIGHT)
-        {
-            m_right_move = 1;
-        }
-        if (key_sym == SDLK_a || key_sym == SDLK_LEFT)
-        {
-            m_left_move = 1;
-        }
-        if (key_sym == SDLK_q)
+        if (key_sym == SDLK_r)
         {
             if (!m_shooting_hook)
             {
@@ -512,10 +529,6 @@ void Game::handleEvent(const SDL_Event &event)
                 m_hook_max_travel_time = utils::dist(m_hook_target, m_hook_pos) / m_hook_speed;
                 m_hook_travel_time = 0.f;
             }
-        }
-        if (key_sym == SDLK_e)
-        {
-            m_player.m_strafing_right = true;
         }
         if (key_sym == SDLK_1)
         {
@@ -552,13 +565,13 @@ void Game::handleEvent(const SDL_Event &event)
             }
             createTower(mouse_pos, BuildingType::GunTower);
         }
-        // if (key_sym == SDLK_b)
-        // {
-        //     Inventory &player_inventory = g_inventories.at(m_player_inventory_id);
-        //     Inventory &player_reaction_inventory = g_inventories.at(m_player_reaction_inventory_id);
-        //     m_ui.get(player_inventory.window_id).visible = !m_ui.get(player_inventory.window_id).visible;
-        //     m_ui.get(player_reaction_inventory.window_id).visible = !m_ui.get(player_reaction_inventory.window_id).visible;
-        // }
+        if (key_sym == SDLK_c)
+        {
+            Inventory &player_inventory = g_inventories.at(m_player_inventory_id);
+            Inventory &player_reaction_inventory = g_inventories.at(m_player_reaction_inventory_id);
+            m_ui.get(player_inventory.window_id).visible = !m_ui.get(player_inventory.window_id).visible;
+            m_ui.get(player_reaction_inventory.window_id).visible = !m_ui.get(player_reaction_inventory.window_id).visible;
+        }
         if (key_sym == SDLK_z)
         {
             createStorage(tileCoordAt(mouse_pos), 4, 4);
@@ -568,44 +581,8 @@ void Game::handleEvent(const SDL_Event &event)
             createBuilding(mouse_pos, 1, BuildingType::MiningHub);
         }
     }
-    if (event.type == SDL_KEYUP)
+    if (key.type == SDL_KEYUP)
     {
-        auto key_sym = event.key.keysym.sym;
-        if (key_sym == SDLK_LSHIFT)
-        {
-            m_player_holds_left_shift = false;
-        }
-        if (key_sym == SDLK_w || key_sym == SDLK_UP)
-        {
-            m_up_move = 0;
-            // m_player.m_accelerating = false;
-        }
-        if (key_sym == SDLK_s || key_sym == SDLK_DOWN)
-        {
-            m_down_move = 0;
-            // m_player.m_breaking = false;
-        }
-        if (key_sym == SDLK_d || key_sym == SDLK_RIGHT)
-        {
-            m_right_move = 0;
-            // m_player.m_is_turning_right = false;
-        }
-        if (key_sym == SDLK_a || key_sym == SDLK_LEFT)
-        {
-            m_left_move = 0;
-            // m_player.m_is_turning_left = false;
-        }
-        if (key_sym == SDLK_h)
-        {
-        }
-        if (key_sym == SDLK_q)
-        {
-            m_player.m_strafing_left = false;
-        }
-        if (key_sym == SDLK_e)
-        {
-            m_player.m_strafing_right = false;
-        }
         if (key_sym == SDLK_t)
         {
             GameObjectSpec spec;
@@ -635,21 +612,7 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_k)
         {
-            // for (int i = 0; i < 5; ++i)
-            // {
-            //     GameObjectSpec spec;
-            //     spec.pos = mouse_pos + 3.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
-            //     if (tileAt(spec.pos).type == TileType::None)
-            //     {
-            //         createEnemy(spec, EnemyType::Shooter, NULL_ENTITY, 0);
-            //     }
-            // }
-
             agents::addEnemies(mouse_pos, TILE_DIM * 0.25f, 50 * TILE_DIM, 1000, 1, 100);
-            if (event.key.keysym.mod & KMOD_SHIFT)
-            {
-                agents::eraseEnemy(0);
-            }
         }
         if (key_sym == SDLK_u)
         {
@@ -725,8 +688,27 @@ void Game::handleEvent(const SDL_Event &event)
         }
         if (key_sym == SDLK_c)
         {
-            fluids::addWaterParticles(mouse_pos, m_particles_size, m_particles_insert_size, m_particles_insert_count);
+            // fluids::addWaterParticles(mouse_pos, m_particles_size, m_particles_insert_size, m_particles_insert_count);
         }
+    }
+}
+
+void Game::onWindowEvent(const SDL_WindowEvent &window)
+{
+
+    if (window.event == SDL_WINDOWEVENT_RESIZED ||
+        window.event == SDL_WINDOWEVENT_SIZE_CHANGED)
+    {
+        int new_width = window.data1;
+        int new_height = window.data2;
+        float new_aspect = (float)(new_height) / (float)new_width;
+        LOGD("Changed window size in game event size: %d : %d", new_width, new_height);
+
+        //! check orientation mode and resize camera accordingly
+        m_layers.resize(g_game_settings.resolution_scale * new_width,
+                        g_game_settings.resolution_scale * new_height);
+        m_camera.setSize({4, new_aspect * 4});
+        positionUI();
     }
 }
 
@@ -1210,6 +1192,15 @@ void Game::draw(Renderer &window)
     };
     m_storages.forEach(draw_storage);
 
+    if (m_draw_paths)
+    {
+        for (std::size_t i = 1; i < m_path.size(); ++i)
+        {
+            m_window.drawLineBatched(m_path.at(i), m_path.at(i - 1), TILE_DIM / 15.f, Color{0, 1, 1, 0.6});
+            m_window.drawCricleBatched(m_path.at(i), TILE_DIM / 8.f, Color{0, 1, 1, 0.6});
+        }
+    }
+
     auto draw_particles = [this](ParticleEffectData &data)
     {
         data.particles.draw(*data.p_canvas);
@@ -1310,7 +1301,7 @@ void Game::draw(Renderer &window)
     m_layers.drawInto(m_window);
     m_particles_manager.draw(m_window, m_camera.getView(), m_assets);
 
-    if(m_show_flowfield)
+    if (m_show_flowfield)
     {
         pathfinding::draw(m_window);
     }
@@ -3410,7 +3401,7 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
     s_comp.sprite = m_assets.atlases.getSpriteDrawable(spriteId("LaserGun"));
     s_comp.textures = m_assets.atlases.getTextures("LaserGun");
     m_world.get(gun_id).scale = {b_comp.size.x * TILE_DIM / 2.f, b_comp.size.y * TILE_DIM * s_comp.sprite.getAspect() / 2.f};
-    m_world.insertComponent(gun_id,  offset_comp, l_comp);
+    m_world.insertComponent(gun_id, offset_comp, l_comp);
     m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
                                   { m_enemy_system.erase(id); });
 
@@ -3592,7 +3583,6 @@ void Game::createFireBall(EntityId bullet_id, uint8_t team_id, GameWorld &world,
     world.insertComponent(bullet_id, s_comp, l_comp);
 }
 
-#include <unordered_map>
 std::vector<TileCoord> Game::getTilesConnectedToPos(Vec2 pos, float min_radius, float max_radius)
 {
     std::vector<TileCoord> connected_tiles;
