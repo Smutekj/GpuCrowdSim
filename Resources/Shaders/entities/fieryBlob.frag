@@ -6,7 +6,7 @@ precision highp float;
 #include "generative/fbm.glsl"
 
 in vec2 v_resolution;
-in highp vec2 v_tex_coord;
+in vec2 v_tex_coord;
 in vec4 v_fill_color;
 in vec4 v_outline_color;
 in float v_corner_radius;

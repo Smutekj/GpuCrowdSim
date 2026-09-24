@@ -143,6 +143,7 @@ namespace devui
         ImGui::Checkbox("Show Nav Points", &m_game.m_enemy_system.m_show_navpoints);
         ImGui::Checkbox("Show Health Bars", &m_game.m_enemy_system.m_show_health_bars);
         ImGui::Checkbox("Show Attack Targets", &m_game.m_enemy_system.m_show_attack_targets);
+        ImGui::Checkbox("Show Flowfield", &m_game.m_show_flowfield);
 
         value_changed |= ImGui::InputFloat("Repulsion Radius", &m_game.m_boid_repulsion_radius);
         value_changed |= ImGui::InputFloat("Align Radius", &m_game.m_boid_align_radius);

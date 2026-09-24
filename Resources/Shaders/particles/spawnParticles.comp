@@ -1,0 +1,77 @@
+#version 460
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+precision highp float;
+
+#include "particle.glsl"
+
+
+layout(std430, binding = PARTICLES_OUT_BUFFER_BINDING)buffer ParticlesOut {
+    uint particles_out_count;
+    Particle particles_out[];
+};
+
+uniform float u_dt;
+
+float rand(vec2 co){
+    return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453);
+}
+Particle spawnParticle(ParticleSpawner spawner, uint index)
+{
+    Particle p;
+
+    // Random numbers.
+    float r1 = rand(vec2(spawner.timer, spawner.timer * 5.0 * float(index)));
+    float r2 = rand(vec2(spawner.timer * 7.31, spawner.timer * 13.17 * float(index)));
+
+    // Random angle.
+    float angle = spawner.angle +
+                  (r1 * 2.0 - 1.0) * spawner.angle_spread;
+
+    vec2 dir = vec2(cos(angle), sin(angle));
+
+    // Random speed.
+    float speed = spawner.speed +
+                  (r2 * 2.0 - 1.0) * spawner.speed_spread;
+
+    // Random lifetime.
+    float lifetime = spawner.particle_lifetime +
+                     (rand(vec2(spawner.timer * 19.3,
+                                spawner.timer * 3.71)) * 2.0 - 1.0)
+                     * spawner.particle_lifetime_spread;
+
+    p.pos = spawner.pos;
+    p.vel = dir * max(0.0, speed);
+    p.scale = spawner.scale;
+    p.acc = vec2(0.f);
+    p.age = 0.;
+    p.life_time = max(0.0, lifetime);
+
+    p.color1 = spawner.color1;
+    p.color2 = spawner.color2;
+
+    p.owner_id = spawner.definition_index;
+
+    return p;
+}
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    
+    uint spawner_id = particle_spawners_in[invocation_id];
+    ParticleSpawner spawner = particle_spawners[spawner_id];
+    
+    //! spawn particles and update timer
+    uint last_count = uint(floor((spawner.timer) * spawner.spawn_rate));
+    uint curr_count = uint(floor((spawner.timer + u_dt) * spawner.spawn_rate));
+    spawner.timer += u_dt;
+    for(uint i = last_count; i < curr_count; ++i)
+    {
+        uint new_id =  atomicAdd(particles_out_count, 1);
+        particles_out[new_id] = spawnParticle(spawner, i);
+    }
+    spawner.spawned_count += curr_count - last_count;
+    
+    particle_spawners[spawner_id] = spawner;
+}

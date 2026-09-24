@@ -1,0 +1,17 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "particle.glsl"
+#include "commandBuffers.glsl"
+
+void main()
+{
+    dispatch_command[PARTICLE_SPAWNERS_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = particle_spawners_in_count;
+    dispatch_command[PARTICLE_SPAWNERS_COMMAND_DISPATCH_BUFFER_ID].num_groups_y = 1;
+    dispatch_command[PARTICLE_SPAWNERS_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
+    
+    particle_spawners_out_count = 0;
+}

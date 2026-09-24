@@ -6,7 +6,7 @@ layout(location = 1)in vec2 a_tex_pos;
 
 #include "particle.glsl"
 
-layout(std140, binding = 7)uniform TileRects {
+layout(std140, binding = 7)uniform ParticleSpriteAtlas{
     vec4 sprite_atlas[100];
 };
 
@@ -15,7 +15,7 @@ layout(std430, binding = 1)buffer ParticleOwners {
 };
 
 //! particles that survive into next frame
-layout(std430, binding = 3)buffer ParticlesOut {
+layout(std430, binding = PARTICLES_IN_BUFFER_BINDING)buffer ParticlesIn {
     uint particles_max_count;
     Particle particles[];
 };

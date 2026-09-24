@@ -958,7 +958,7 @@ void EnemySystem::updateAgents(float dt, EntityArray &entities)
 
     Vec2 grid_ll = m_grid_center - Vec2{ENEMY_GRID_DIM / 2.f};
 
-    initPathFindingWithSameTarget(m_grid_center);
+    // initPathFindingWithSameTarget(m_grid_center);
     //! find goal position
     for (std::size_t comp_id = 0; comp_id < agent_components.size(); ++comp_id)
     {

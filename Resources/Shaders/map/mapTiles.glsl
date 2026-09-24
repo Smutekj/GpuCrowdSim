@@ -5,8 +5,17 @@ struct Tile {
     int id;
     int dir;
 };
+
 layout(std430, binding = MAP_TILES_BUFFER_BINDING)buffer Map {
     Tile chunks[];
+};
+
+layout(std140, binding = MAP_GRID_DIMENSIONS_UNIFORM_BINDING)uniform MapGridDimensions{
+    vec2 u_origin;
+    ivec2 u_lower_left_chunk_coord;
+    int u_chunks_in_map_count;
+    int u_chunk_size;
+    float u_tile_dim;
 };
 
 struct Neighbours {
@@ -19,14 +28,6 @@ struct Neighbours {
     int up_left;
     int down_left;
     int down_right;
-};
-
-layout(std140, binding = MAP_GRID_DIMENSIONS_UNIFORM_BINDING)uniform MapGridDimensions{
-    vec2 u_origin;
-    ivec2 u_lower_left_chunk_coord;
-    int u_chunks_in_map_count;
-    int u_chunk_size;
-    float u_tile_dim;
 };
 
 ivec2 chunkCoordFromTileCoord(ivec2 coord) {

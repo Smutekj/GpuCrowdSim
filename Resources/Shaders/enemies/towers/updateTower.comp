@@ -7,7 +7,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "../commonBindings.h"
 #include "../enemy.glsl"
 #include "../../map/rayCast.glsl"
-#include "../projectile.glsl"
+#include "../projectiles/projectile.glsl"
 #include "../combatGrid.glsl"
 #include "../commandBuffers.glsl"
 #include "tower.glsl"
@@ -98,14 +98,14 @@ void main() {
             vec2 target_dr = normalize(agents[target.entity_id].pos - entity.pos);
             
             Projectile new_projectile;
-            new_projectile.pos = entity.pos;
-            new_projectile.vel            = target_dr * 0.3;
+            new_projectile.pos            = entity.pos;
+            new_projectile.vel            = target_dr * 0.9;
             new_projectile.target_id      = target.entity_id;
             new_projectile.status         = 0;
             new_projectile.team_id        = entity.team_id;
-            new_projectile.damage         = 10.0;
-            new_projectile.radius         = entity.radius*0.1f;
-            new_projectile.hit_points     = 3;
+            new_projectile.damage         = 100.0;
+            new_projectile.radius         = entity.radius*0.2f;
+            new_projectile.hit_points     = 1;
             new_projectile.type           = tower.projectile_type;
             
             uint new_proj_id = atomicAdd(new_projectiles_count, 1);

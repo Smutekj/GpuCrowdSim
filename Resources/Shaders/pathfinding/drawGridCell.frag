@@ -51,5 +51,5 @@ void main() {
     vec4 result = vec4(v_fill_color.rgb * v_fill_color.a * shape, v_fill_color.a * shape);
     result = mix(result, vec4(0,1,0,1),outline);
     result = mix(result, vec4(0,1,1,1), arrow_shape);
-    FragColor = result;
+    FragColor = result * arrow_shape;
 }

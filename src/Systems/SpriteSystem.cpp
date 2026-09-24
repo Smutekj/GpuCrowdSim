@@ -10,6 +10,8 @@
 #include "Assets.h"
 #include "MapCollisions.h"
 #include "MapRenderer.h"
+#include "../../Resources/Shaders/particles/commonBindings.h"
+#include "serializers.h"
 
 #ifndef DEBUG
 #define DEBUG 1
@@ -80,9 +82,6 @@ void RectSystem::update(float dt, EntityArray &entities)
 }
 
 GPUParticlesManager::GPUParticlesManager(Assets &assets)
-    : m_update_shader(assets.shaders.getShader(ShaderId::UpdateParticles)),
-      m_emit_shader(assets.shaders.getShader(ShaderId::EmitParticles)),
-      m_write_command_shader(assets.shaders.getShader(ShaderId::WriteCommandBuffersParticles))
 {
     initialize(assets);
 }
@@ -174,12 +173,11 @@ void GPUParticlesManager::initialize(Assets &assets)
         GLuint first;
         GLuint baseInstance;
     } draw_arrays_indirect_command;
-    draw_arrays_indirect_command.count = 6;
-    draw_arrays_indirect_command.instanceCount = 0;
-    draw_arrays_indirect_command.first = 0;
-    draw_arrays_indirect_command.baseInstance = 0;
     glBindBuffer(GL_DRAW_INDIRECT_BUFFER, m_indirect_draw_command_buffer);
-    glBufferData(GL_DRAW_INDIRECT_BUFFER, sizeof(draw_arrays_indirect_command), (const void *)&draw_arrays_indirect_command, GL_STATIC_DRAW);
+    glBufferData(GL_DRAW_INDIRECT_BUFFER,
+                 PARTICLES_DRAW_DISPATCH_BUFFER_SIZE * sizeof(draw_arrays_indirect_command),
+                 nullptr,
+                 GL_STATIC_DRAW);
     glCheckError();
 
     struct
@@ -188,11 +186,11 @@ void GPUParticlesManager::initialize(Assets &assets)
         GLuint y;
         GLuint z;
     } update_dispatch_command_buffer;
-    update_dispatch_command_buffer.x = 0;
-    update_dispatch_command_buffer.y = 0;
-    update_dispatch_command_buffer.z = 0;
     glBindBuffer(GL_DRAW_INDIRECT_BUFFER, m_indirect_dispatch_update_command_buffer);
-    glBufferData(GL_DRAW_INDIRECT_BUFFER, sizeof(update_dispatch_command_buffer), (const void *)&update_dispatch_command_buffer, GL_STATIC_DRAW);
+    glBufferData(GL_DRAW_INDIRECT_BUFFER,
+                 PARTICLES_COMMAND_DISPATCH_BUFFER_SIZE * sizeof(update_dispatch_command_buffer),
+                 nullptr,
+                 GL_STATIC_DRAW);
     glCheckError();
 
     //! initialize sprite atlas ubo
@@ -220,19 +218,96 @@ void GPUParticlesManager::initialize(Assets &assets)
                      sizeof(sprite_tex_rects),
                      sprite_tex_rects.data(),
                      GL_STATIC_DRAW);
-        uint32_t atlas_sprite_count = sprite_tex_rects.size();
-        // glBufferSubData(GL_UNIFORM_BUFFER,
-        //                 0,
-        //                 4,
-        //                 &atlas_sprite_count);
-        // glBufferSubData(GL_UNIFORM_BUFFER,
-        //                 4,
-        //                 sizeof(sprite_tex_rects),
-        //                 (void *)sprite_tex_rects.data());
         glCheckError();
     }
 }
 
+DESCRIBED_ENUM(
+    ParticlesShaderId,
+    uint8_t,
+    SpawnParticles,
+    UpdateAndKillParticle,
+    WriteCommand,
+    WriteCommandSpawners,
+    KillSpawner,
+    DrawParticle,
+    Count, )
+
+namespace particles
+{
+
+    static ShaderProgramHolder s_shaders;
+
+    GlBuffer s_particle_spawners_array;
+    GlBuffer s_particle_spawners_in;
+    GlBuffer s_particle_spawners_out;
+
+    static void loadShaders()
+    {
+        std::filesystem::path absolute_path = {std::string{RESOURCES_DIR} + "Shaders/particles/"};
+
+        std::array<std::vector<ShaderRepresentation>, (int)ParticlesShaderId::Count> pipelines;
+        //! load shaders
+        pipelines[(int)ParticlesShaderId::SpawnParticles] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"spawnParticles.comp"}},
+        };
+        pipelines[(int)ParticlesShaderId::UpdateAndKillParticle] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"updateParticles.comp"}},
+        };
+        pipelines[(int)ParticlesShaderId::WriteCommand] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"writeCommandBuffers.comp"}},
+        };
+        pipelines[(int)ParticlesShaderId::WriteCommandSpawners] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"writeCommandSpanwers.comp"}},
+        };
+        pipelines[(int)ParticlesShaderId::KillSpawner] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"killSpawner.comp"}},
+        };
+        pipelines[(int)ParticlesShaderId::DrawParticle] = {
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"drawParticles.vert"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"drawParticles.frag"}},
+        };
+
+        int i = 0;
+        for (auto &pipeline : pipelines)
+        {
+            for (ShaderRepresentation &item : pipeline)
+            {
+                //! prepend absolute path
+                if (std::holds_alternative<std::filesystem::path>(item.code))
+                {
+                    auto path = std::get<std::filesystem::path>(item.code);
+                    if (!std::filesystem::exists(path))
+                    {
+                        throw std::runtime_error{"Path: " + (path).string() + " does not exist!"};
+                    }
+                }
+            }
+            s_shaders.insertShader(enumToString((ParticlesShaderId)(i)), pipeline);
+            i++;
+        }
+    }
+
+    struct ParticleSpawnerGpu
+    {
+    };
+
+    void init(Assets &assets)
+    {
+
+        loadShaders();
+
+        //! create buffers
+        s_particle_spawners_array.initialize(GlBufferType::SSBO, 16 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(ParticleSpawnerGpu));
+        s_particle_spawners_in.initialize(GlBufferType::SSBO, 4 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(uint32_t));
+        s_particle_spawners_out.initialize(GlBufferType::SSBO, 4 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(uint32_t));
+    }
+
+};
+
+void GPUParticlesManager::preUpdate(float dt, EntityArray &entities)
+{
+}
 void GPUParticlesManager::update(float dt, EntityArray &entities)
 {
     m_emitted_particles_count = 0;
@@ -240,6 +315,7 @@ void GPUParticlesManager::update(float dt, EntityArray &entities)
     auto emitters = m_emitters.getSpan();
     std::size_t emitter_count = m_emitters.size();
 
+    //! emit particles
     for (std::size_t id = 0; id < emitter_count; ++id)
     {
         auto &[emitter, entity_id] = emitters[id];
@@ -278,74 +354,85 @@ void GPUParticlesManager::update(float dt, EntityArray &entities)
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, m_owners_ssbo);
     // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, 4, &m_max_gpu_data_count);
     glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(GPUParticleUpdateData) * m_max_gpu_data_count, m_gpu_data.data());
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, m_particles_in_ssbo);
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 3, m_particles_out_ssbo);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PARTICLES_IN_BUFFER_BINDING, m_particles_in_ssbo);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PARTICLES_OUT_BUFFER_BINDING, m_particles_out_ssbo);
     glCheckError();
 
-    //! zero the particle counter
-    glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_particles_out_ssbo);
-    constexpr GLuint ZERO = 0u;
-    glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(GLuint), &ZERO);
-
+    //! put cpu emitted particles to particles_out buffer
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PARTICLES_OUT_BUFFER_BINDING, m_particles_out_ssbo);
+    glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(GLuint), &m_emitted_particles_count);
+    glBufferSubData(GL_SHADER_STORAGE_BUFFER, 16, sizeof(m_new_particles_buffer[0]) * m_emitted_particles_count, m_new_particles_buffer.data());
     glCheckError();
-
+    
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PARTICLES_COMMAND_DISPATCH_BUFFER_BINDING, m_indirect_dispatch_update_command_buffer);
+    particles::s_particle_spawners_in.bind(PARTICLE_SPAWNERS_IN_BUFFER_BINDING);
+    particles::s_particle_spawners_out.bind(PARTICLE_SPAWNERS_OUT_BUFFER_BINDING);
+    particles::s_shaders.getShader(ParticlesShaderId::WriteCommandSpawners).use();
+    glDispatchCompute(1,1,1);
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_COMMAND_BARRIER_BIT);
+    glCheckError();
+    
+    //! update spawners
     glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, m_indirect_dispatch_update_command_buffer);
+    particles::s_particle_spawners_array.bind(PARTICLE_SPAWNER_ARRAY_BUFFER_BINDING);
+    particles::s_particle_spawners_in.bind(PARTICLE_SPAWNERS_IN_BUFFER_BINDING);
+    particles::s_particle_spawners_out.bind(PARTICLE_SPAWNERS_OUT_BUFFER_BINDING);
+    particles::s_shaders.getShader(ParticlesShaderId::SpawnParticles).setUniform("u_dt", dt);
+    particles::s_shaders.getShader(ParticlesShaderId::SpawnParticles).use();
+    glDispatchComputeIndirect(12 * PARTICLE_SPAWNERS_COMMAND_DISPATCH_BUFFER_ID);
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
     glCheckError();
-    m_update_shader.setUniform("u_dt", dt);
-    m_update_shader.use();
-    glDispatchComputeIndirect((GLintptr) nullptr);
-    glCheckError();
+    
+    //! kill spawners
+    particles::s_shaders.getShader(ParticlesShaderId::KillSpawner).use();
+    glDispatchComputeIndirect(12 * PARTICLE_SPAWNERS_COMMAND_DISPATCH_BUFFER_ID);
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
 
+    //! update step (this adds alive particles to the particle_out buffer)
+    particles::s_shaders.getShader(ParticlesShaderId::UpdateAndKillParticle).setUniform("u_dt", dt);
+    particles::s_shaders.getShader(ParticlesShaderId::UpdateAndKillParticle).use();
+    glDispatchComputeIndirect(12 * PARTICLE_COMMAND_DISPATCH_BUFFER_ID);
     glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
     glCheckError();
 
-    //! emit particles
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 4, m_particles_emitted_ssbo);
-    // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(m_emitted_particles_count), &m_emitted_particles_count);
-    glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(m_new_particles_buffer[0]) * m_emitted_particles_count, m_new_particles_buffer.data());
-
-    if (m_emitted_particles_count > 0)
-    {
-        m_emit_shader.use();
-        uint32_t emit_groups = (m_emitted_particles_count + LOCAL_SIZE - 1) / LOCAL_SIZE;
-        glDispatchCompute(m_emitted_particles_count, 1, 1);
-        glCheckError();
-        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_COMMAND_BARRIER_BIT);
-    }
-
     //! update command buffers on gpu
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, m_indirect_draw_command_buffer);
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 6, m_indirect_dispatch_update_command_buffer);
-    m_write_command_shader.use();
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PARTICLES_DRAW_DISPATCH_BUFFER_BINDING, m_indirect_draw_command_buffer);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PARTICLES_COMMAND_DISPATCH_BUFFER_BINDING, m_indirect_dispatch_update_command_buffer);
+    particles::s_shaders.getShader(ParticlesShaderId::WriteCommand).use();
     glDispatchCompute(1, 1, 1);
     glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_COMMAND_BARRIER_BIT);
     glCheckError();
 
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, 0);
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, 0);
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 3, 0);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PARTICLES_IN_BUFFER_BINDING, 0);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PARTICLES_OUT_BUFFER_BINDING, 0);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 4, 0);
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, 0);
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 6, 0);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PARTICLES_DRAW_DISPATCH_BUFFER_BINDING, 0);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PARTICLES_COMMAND_DISPATCH_BUFFER_BINDING, 0);
     glBindBufferBase(GL_UNIFORM_BUFFER, 7, 0);
     glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, 0);
+}
+
+void GPUParticlesManager::postUpdate(float dt, EntityArray &entities)
+{
+    std::swap(m_particles_in_ssbo, m_particles_out_ssbo);
+    swapBuffers(particles::s_particle_spawners_in, particles::s_particle_spawners_out);
 }
 
 void GPUParticlesManager::draw(Renderer &canvas, View view, Assets &assets)
 {
     canvas.getTarget().bind();
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, m_owners_ssbo);
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 3, m_particles_out_ssbo);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PARTICLES_IN_BUFFER_BINDING, m_particles_in_ssbo);
     glBindBuffer(GL_DRAW_INDIRECT_BUFFER, m_indirect_draw_command_buffer);
     glBindBufferBase(GL_UNIFORM_BUFFER, 7, g_tex_atlases_ubo);
     glCheckError();
 
     using bf = BlendFactor;
     setBlendParams({bf::One, bf::One, bf::One, bf::OneMinusSrcAlpha});
-    ShaderProgram &shader = assets.shaders.getShader(ShaderId::DrawParticles);
     glm::mat4 view_mat = getMatrix(view);
-    shader.setUniform("u_view_projection", view_mat);
-    shader.use();
+    particles::s_shaders.getShader(ParticlesShaderId::DrawParticle).setUniform("u_view_projection", view_mat);
+    particles::s_shaders.getShader(ParticlesShaderId::DrawParticle).use();
     glCheckError();
 
     //! bind vao
@@ -355,15 +442,13 @@ void GPUParticlesManager::draw(Renderer &canvas, View view, Assets &assets)
     glActiveTexture(GL_TEXTURE0 + 0);
     glBindTexture(GL_TEXTURE_2D, atlas_texture.getHandle());
 
-    glDrawArraysIndirect(GL_TRIANGLES, (void *)nullptr);
+    glDrawArraysIndirect(GL_TRIANGLES, (const void*)(16u * PARTICLE_DRAW_DISPATCH_BUFFER_ID));
     glCheckError();
 
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 3, 0);
     glBindBuffer(GL_DRAW_INDIRECT_BUFFER, 0);
     glBindVertexArray(0);
     glCheckError();
-
-    std::swap(m_particles_in_ssbo, m_particles_out_ssbo);
 }
 
 void GPUParticlesManager::insert(EntityId owner_id,

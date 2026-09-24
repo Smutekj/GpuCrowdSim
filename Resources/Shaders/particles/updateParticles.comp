@@ -10,13 +10,13 @@ layout(std430, binding = 1)buffer ParticleOwners {
     ParticlesDefinition owners[];
 };
 
-layout(std430, binding = 2)buffer Particles {
+layout(std430, binding = PARTICLES_IN_BUFFER_BINDING)buffer ParticlesIn {
     uint particles_max_count_in;
     Particle particles_in[];
 };
 
 //! particles that survive into next frames
-layout(std430, binding = 3)buffer ParticlesOut {
+layout(std430, binding = PARTICLES_OUT_BUFFER_BINDING)buffer ParticlesOut {
     uint particles_max_count_out;
     Particle particles_out[];
 };
@@ -33,7 +33,7 @@ void main() {
     Particle p_in = particles_in[part_id];
     ParticlesDefinition owner = owners[p_in.owner_id];
     
-    p_in.age = p_in.age + u_dt;
+    p_in.age += u_dt;
     if (p_in.age >= p_in.life_time)
     {
         return;

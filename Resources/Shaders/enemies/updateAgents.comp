@@ -10,7 +10,7 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 #include "../pathfinding/pathfinding.glsl"
 #include "enemy.glsl"
 #include "collisionGrid.glsl"
-#include "projectile.glsl"
+#include "projectiles/projectile.glsl"
 #include "commandBuffers.glsl"
 
 layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn {
@@ -29,9 +29,30 @@ layout(std430, binding = NEW_PROJECTILES_BUFFER_BINDING )buffer NewProjectiles{
 uniform float u_repulsion = 0.01;
 uniform float u_offset = 0.000005;
 uniform float u_slow = 0.5;
+uniform float u_turn_speed = 4.;
 uniform float u_max_vel = 1.0;
 uniform float u_max_acc = 2.5;
 uniform float u_dt = 0.016;
+
+struct SDFData
+{
+    vec2 gradient;
+    float sdf;
+};
+SDFData sdgRoundedBox(vec2 p, vec2 b, float radius)
+{
+    vec2 w = abs(p) - b + vec2(radius);
+    vec2 s = vec2(p.x < 0.0 ? -1. : 1., p.y < 0.0 ? -1. : 1.);
+    float g = max(w.x, w.y);
+    vec2 q = max(w, vec2(0.0f));
+    float l = length(q);
+    vec2 side_gradient = (w.x > w.y) ? vec2(s.x, 0.) : vec2(0., s.y);
+    SDFData result;
+    result.sdf = (g > 0.0) ? l - radius : g - radius; 
+    result.gradient = (g > 0.0) ? vec2(q.x * s.x, q.y * s.y) / l : side_gradient;
+    return result;
+};
+
 
 Agent collideWithTile(ivec2 tile_coord, int tile_type, Agent p)
 {
@@ -39,41 +60,58 @@ Agent collideWithTile(ivec2 tile_coord, int tile_type, Agent p)
     {
         return p;
     }
-    Agent p_out = p;
+    Agent agent_out = p;
     vec2 tile_center = vec2(float(tile_coord.x) + 0.5, float(tile_coord.y) + 0.5) * u_tile_dim - u_origin;
     
-    float dx = tile_center.x - p.pos.x;
-    float overlap_x = (u_tile_dim + p.radius/ 8.f) * 0.5f - abs(dx);
-    
-    float dy = tile_center.y - p.pos.y;
-    float overlap_y = (u_tile_dim + p.radius/ 8.f) * 0.5f - abs(dy);
-    
-    //! no overlap
-    if (overlap_x <= 0 || overlap_y <= 0)
+    SDFData sdf_data = sdgRoundedBox(p.pos - tile_center, vec2(u_tile_dim / 2.f), u_tile_dim/ 8.f);
+    vec2 normal = sdf_data.gradient;
+    float sdf = sdf_data.sdf;
+
+    float vel_in_normal = dot(p.vel, normal);
+    float overlap = (agent_out.radius / 2.f - sdf);
+    if (overlap > 0.f)
     {
-        return p;
-    }
-    
-    if (overlap_x < overlap_y)
-    {
-        p_out.pos.x += (dx > 0 ? -overlap_x : overlap_x);
-        if (p_out.vel.x * dx > 0.f)
+        if (vel_in_normal < 0.f)
         {
-            // p_out.vel.x = 0;
-            p_out.vel.x = -p_out.vel.x * 0.5f;
+            //! going into tile
+            agent_out.vel -= vel_in_normal * normal;
         }
+        agent_out.pos += overlap * normal;
     }
-    else
-    {
-        p_out.pos.y += (dy > 0 ? -overlap_y : overlap_y);
-        if (p_out.vel.y * dy > 0.f)
-        {
-            // p_out.vel.y = 0;
-            p_out.vel.y = -p_out.vel.y * 0.5f;
-        }
-    }
+    return agent_out;
     
-    return p_out;
+    // float dx = tile_center.x - p.pos.x;
+    // float overlap_x = (u_tile_dim + p.radius/ 8.f) * 0.5f - abs(dx);
+    
+    // float dy = tile_center.y - p.pos.y;
+    // float overlap_y = (u_tile_dim + p.radius/ 8.f) * 0.5f - abs(dy);
+    
+    // //! no overlap
+    // if (overlap_x <= 0 || overlap_y <= 0)
+    // {
+    //     return p;
+    // }
+    
+    // if (overlap_x < overlap_y)
+    // {
+    //     p_out.pos.x += (dx > 0 ? -overlap_x : overlap_x);
+    //     if (p_out.vel.x * dx > 0.f)
+    //     {
+    //         // p_out.vel.x = 0;
+    //         p_out.vel.x = -p_out.vel.x * 0.5f;
+    //     }
+    // }
+    // else
+    // {
+    //     p_out.pos.y += (dy > 0 ? -overlap_y : overlap_y);
+    //     if (p_out.vel.y * dy > 0.f)
+    //     {
+    //         // p_out.vel.y = 0;
+    //         p_out.vel.y = -p_out.vel.y * 0.5f;
+    //     }
+    // }
+    
+    // return p_out;
 }
 
 void main() {
@@ -108,6 +146,7 @@ void main() {
                 uint pf_grid_id = pathfindingGridAt(agent.pos);
                 vec2 nav_dir = pathfinding_grid[pf_grid_id].dir_to_target;
                 acc += nav_dir*(u_max_vel * u_slow) - agent.vel;
+                agent.nav_pos = agent.pos + nav_dir;
             }
         }   
      }
@@ -226,6 +265,14 @@ void main() {
         uint new_proj_id = atomicAdd(new_projectiles_count, 1);
         new_projectiles[new_proj_id] = new_projectile;
         atomicAdd(dispatch_command[NEW_PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_x, 1);
+    }
+
+    if(target.entity_id != NULL_AGENT_ID)
+    {
+        //! turn towards it's nav position 
+        vec2 target_dir = normalize(agent.nav_pos - agent.pos);
+        agent.orient += u_turn_speed*(target_dir - agent.orient)*u_dt;
+        agent.orient = normalize(agent.orient);
     }
     
     agents[entity_id] = agent;

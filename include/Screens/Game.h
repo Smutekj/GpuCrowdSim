@@ -193,14 +193,16 @@ public:
     TileType m_mined_tile = TileType::None;
     double m_mine_start_time = 0.f;
     float m_shoot_timer = 0.2f;
-    float m_player_attack_speed = 2.f;
-    float m_player_damage = 10.f;
-    float m_player_projectile_speed = TILE_DIM * 8.f;
+    float m_player_attack_speed = 20.f;
+    float m_player_damage = 100.f;
+    float m_player_projectile_speed = TILE_DIM * 16.f;
     float m_shoot_cooldown = 0.5f;
     int m_right_move = 0;
     int m_left_move = 0;
     int m_up_move = 0;
     int m_down_move = 0;
+    
+    bool m_show_flowfield = false;
 
     std::tuple<
         SpriteSystem,

@@ -240,6 +240,7 @@ void Game::initializeLayers()
     render::init(m_assets, width, height);
     fluids::init(width, height);
     agents::init(m_assets);
+    particles::init(m_assets);
     pathfinding::init(512, 512);
     std::get<LightSourceSystem>(m_systems).initializeBuffer(render::getLightBuffer());
 
@@ -644,7 +645,7 @@ void Game::handleEvent(const SDL_Event &event)
             //     }
             // }
 
-            agents::addEnemies(mouse_pos, TILE_DIM * 0.14f, 200* TILE_DIM, 2000, 1, 100);
+            agents::addEnemies(mouse_pos, TILE_DIM * 0.25f, 50 * TILE_DIM, 1000, 1, 100);
             if (event.key.keysym.mod & KMOD_SHIFT)
             {
                 agents::eraseEnemy(0);
@@ -834,8 +835,6 @@ void initBones(int count)
 
 void Game::update(float dt)
 {
-    m_particles_manager.update(dt, m_world.getEntities());
-    m_shiny_particles_manager.update(dt, m_world.getEntities());
 
     m_enemy_system.m_boid_repulsion_strength = m_boid_repulsion_strength;
     m_enemy_system.m_boid_repulsion_radius = m_boid_repulsion_radius;
@@ -861,9 +860,6 @@ void Game::update(float dt)
     bones::g_skeletons.at(0).world = world;
     bones::animateBones(dt);
 
-    agents::setAgentPos(0, m_player.pos);
-    agents::update(dt, m_player.pos, mouse_pos);
-    pathfinding::update(dt, m_player.pos);
     if (m_simulate_water)
     {
         fluids::update(m_dt, m_player.pos);
@@ -985,6 +981,7 @@ void Game::update(float dt)
     m_enemy_system.preUpdate(dt, m_world.getEntities());
 
     usePlayerAbilities(dt);
+    m_particles_manager.preUpdate(dt, m_world.getEntities());
 
     //! update
     m_collision_system.update(dt, m_world.getEntities());
@@ -1004,6 +1001,11 @@ void Game::update(float dt)
     m_enemy_system.update(dt, m_world.getEntities());
     m_world.checkEntities();
 
+    m_particles_manager.update(dt, m_world.getEntities());
+    agents::setAgentPos(0, m_player.pos);
+    agents::update(dt, m_player.pos, mouse_pos);
+    pathfinding::update(dt, m_player.pos);
+
     //! post update
     auto postupdate_system = [dt, this](auto &...system)
     {
@@ -1015,6 +1017,7 @@ void Game::update(float dt)
     m_world.checkEntities();
     m_collision_system.postUpdate(dt, m_world.getEntities());
     m_world.checkEntities();
+    m_particles_manager.postUpdate(dt, m_world.getEntities());
     m_world.postUpdate(dt);
     m_world.checkEntities();
 
@@ -1115,31 +1118,32 @@ void Game::usePlayerAbilities(float dt)
         if (m_shoot_timer < 0.f)
         {
             std::vector<ProjectileGPU> projectiles;
-            for (int i = -1; i <= 1; ++i)
+            for (int i = 0; i <= 0; ++i)
             {
-                float angle_spread = utils::randf(-0.5f, 0.5f);
+                float angle_spread = utils::randf(-0.1f, 0.1f);
                 Vec2 dir = utils::rotate(m_world.get(m_player_id).orient, angle_spread);
                 ProjectileGPU new_proj;
                 new_proj.pos = m_world.get(m_player_id).pos;
-                new_proj.vel = dir * TILE_DIM * 5.f;
-                new_proj.damage = 100.f;
-                new_proj.radius = TILE_DIM / 10.f;
+                new_proj.vel = dir * m_player_projectile_speed;
+                new_proj.damage = m_player_damage;
+                new_proj.radius = TILE_DIM / 12.f;
+                new_proj.hit_points = 2;
                 new_proj.team_id = 0;
                 projectiles.push_back(new_proj);
             }
             agents::insertProjectiles(projectiles);
-            EntityId proj_id = shootProjectileAtDirection(m_player_id, m_world.get(m_player_id).orient, ProjectileType::BluePlasmaBall, 0);
-            EntityId closest_target_id = m_enemy_system.findMostThreateningVisibleTarget(m_player_id, TILE_DIM * 15.f);
-            if (closest_target_id != NULL_ENTITY)
-            {
-                // shootProjectileAtTarget(m_player_id, closest_target_id, ProjectileType::BluePlasmaBall, 0);
-                auto &ability_def = m_enemy_system.m_ability_registry.at((std::size_t)m_selected_player_ability);
-                // ability_def.on_use(m_player_id, m_enemy_system.m_combat_components.get(m_player_id));
-            }
-            m_shoot_timer = 1.f / m_player_attack_speed;
-            m_enemy_system.m_projectiles.get(proj_id).max_speed = m_player_projectile_speed;
-            Vec2 &vel = m_enemy_system.m_projectiles.get(proj_id).vel;
-            vel = vel / utils::norm(vel) * m_player_projectile_speed;
+            // EntityId proj_id = shootProjectileAtDirection(m_player_id, m_world.get(m_player_id).orient, ProjectileType::BluePlasmaBall, 0);
+            // EntityId closest_target_id = m_enemy_system.findMostThreateningVisibleTarget(m_player_id, TILE_DIM * 15.f);
+            // if (closest_target_id != NULL_ENTITY)
+            // {
+            //     // shootProjectileAtTarget(m_player_id, closest_target_id, ProjectileType::BluePlasmaBall, 0);
+            //     auto &ability_def = m_enemy_system.m_ability_registry.at((std::size_t)m_selected_player_ability);
+            //     // ability_def.on_use(m_player_id, m_enemy_system.m_combat_components.get(m_player_id));
+            // }
+            // m_shoot_timer = 1.f / m_player_attack_speed;
+            // m_enemy_system.m_projectiles.get(proj_id).max_speed = m_player_projectile_speed;
+            // Vec2 &vel = m_enemy_system.m_projectiles.get(proj_id).vel;
+            // vel = vel / utils::norm(vel) * m_player_projectile_speed;
             // m_enemy_system.m_projectiles.get(proj_id).= m_player_projectile_speed;
         }
     }
@@ -1302,11 +1306,14 @@ void Game::draw(Renderer &window)
 
     // m_shiny_particles_manager.draw(m_layers.getCanvas("Bloom"), m_camera.getView(), m_assets);
     m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
+    agents::draw(m_window, m_layers, m_assets);
     m_layers.drawInto(m_window);
     m_particles_manager.draw(m_window, m_camera.getView(), m_assets);
 
-    agents::draw(m_window, m_assets);
-    // pathfinding::draw(m_window);
+    if(m_show_flowfield)
+    {
+        pathfinding::draw(m_window);
+    }
     if (m_simulate_water)
     {
         fluids::draw(m_window);
@@ -1533,10 +1540,6 @@ EntityId Game::createEnemy(GameObjectSpec spec, EnemyType type, EntityId attack_
     enemy.pos = spec.pos;
     enemy.vel = spec.vel;
     enemy.scale = {m_enemy_system.m_enemy_templates.at((int)type).radius};
-
-    // CollisionComponent c_comp;
-    // c_comp.resolver = ResolverType::Enemy;
-    // c_comp.collides_with_walls = false;
 
     CombatComponent comb_comp;
     comb_comp.type = std::underlying_type_t<EnemyType>(type);
@@ -3381,7 +3384,7 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
     agent.health = 1000;
     agents::insertTower(tower, agent);
 
-    return NULL_ENTITY;
+    // return NULL_ENTITY;
 
     BuildingComponent b_comp;
     b_comp.pos = coords;
@@ -3392,7 +3395,7 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
     CombatComponent a_comp;
     a_comp.type = (uint8_t)EnemyType::Tower;
     a_comp.team_id = 0;
-    m_enemy_system.insertBuilding(new_id, b_comp, a_comp);
+    // m_enemy_system.insertBuilding(new_id, b_comp, a_comp);
 
     LightSourceComponent l_comp;
     l_comp.radius = TILE_DIM * 2.f;
@@ -3407,7 +3410,7 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
     s_comp.sprite = m_assets.atlases.getSpriteDrawable(spriteId("LaserGun"));
     s_comp.textures = m_assets.atlases.getTextures("LaserGun");
     m_world.get(gun_id).scale = {b_comp.size.x * TILE_DIM / 2.f, b_comp.size.y * TILE_DIM * s_comp.sprite.getAspect() / 2.f};
-    m_world.insertComponent(gun_id, s_comp, offset_comp, l_comp);
+    m_world.insertComponent(gun_id,  offset_comp, l_comp);
     m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
                                   { m_enemy_system.erase(id); });
 

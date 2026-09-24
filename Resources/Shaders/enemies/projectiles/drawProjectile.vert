@@ -20,7 +20,7 @@ out float v_corner_radius;
 out float v_outline_width;
 
 uniform mat4 u_view_projection;
-uniform vec4 u_fill_color = vec4(0.0, 1.0, 1.0, 1.0);
+uniform vec4 u_fill_color = vec4(0.0, 2.0, 4.0, 1.0);
 uniform float u_outline_width = 0.f;
 
 void main()                                   

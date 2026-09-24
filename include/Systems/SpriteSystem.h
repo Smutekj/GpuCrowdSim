@@ -3,6 +3,8 @@
 #include <span>
 #include <tuple>
 
+#include "Buffer.h"
+
 #include "Components.h"
 #include "ComponentHolder.h"
 #include "System.h"
@@ -140,7 +142,9 @@ public:
 
     void insert(EntityId owner_id, GPUParticleEmitter particles, GPUParticleUpdateData gpu_data);
     bool erase(EntityId owner_id);
+    void preUpdate(float dt, EntityArray &entities);
     void update(float dt, EntityArray &entities);
+    void postUpdate(float dt, EntityArray &entities);
     void draw(Renderer &canvas, View view, Assets &assets);
 
     GPUParticleEmitter *getEmitterP(EntityId owner_id);
@@ -160,10 +164,6 @@ private:
     std::vector<GPUDataId> m_free_gpu_data_ids;
     alignas(16) std::array<GPUParticleUpdateData, 1000> m_gpu_data; //!< this data is sent to GPU, it is owned by the entity contains data to update and draw particles
 
-    //! shaders
-    ShaderProgram &m_update_shader;
-    ShaderProgram &m_emit_shader;
-    ShaderProgram &m_write_command_shader;
 
     //! opengl buffer handles
     GLuint m_owners_ssbo;                             //! binding 1
@@ -217,3 +217,15 @@ private:
     Renderer m_light_canvas;
     Assets &m_assets;
 };
+
+
+namespace particles{
+
+    void init(Assets& assets);
+    
+    extern GlBuffer s_particle_spawners_array;
+    extern GlBuffer s_particle_spawners_out;
+    extern GlBuffer s_particle_spawners_in;
+
+}// namespace particles
+    

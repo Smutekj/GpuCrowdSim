@@ -2,6 +2,7 @@
 
 class Renderer;
 class Assets;
+class LayersHolder;
 
 #include <Vector2.h>
 
@@ -122,7 +123,7 @@ namespace agents
 
     void update(float dt, Vec2 grid_center, Vec2 mouse_pos);
 
-    void draw(Renderer &canvas, Assets &assets);
+    void draw(Renderer &canvas, LayersHolder& layers, Assets &assets);
 
     void clearEnemies();
 

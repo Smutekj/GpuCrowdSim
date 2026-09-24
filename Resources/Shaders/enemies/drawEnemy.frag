@@ -4,6 +4,7 @@ precision highp float;
 
 in vec2 v_resolution;
 in vec2 v_uv;
+in vec2 v_tex_coord;
 in vec4 v_fill_color;
 in float v_corner_radius;
 in float v_outline_width;

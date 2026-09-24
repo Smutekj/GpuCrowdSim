@@ -11,28 +11,24 @@ layout(std430, binding = 1)buffer ParticleOwners {
 };
 
 //! particles that survive into next frame
-layout(std430, binding = 3)buffer ParticlesOut {
-    uint particles_max_count_out;
+layout(std430, binding = PARTICLES_OUT_BUFFER_BINDING)buffer ParticlesOut {
+    uint particles_out_count;
     Particle particles_out[];
 };
 
 //! particles that were emitted this frame
-layout(std430, binding = 4)buffer EmittedParticles {
+layout(std430, binding = 4)buffer CPUEmittedParticles {
     // uint particles_emitted_count;
     Particle particles_emitted[];
 };
 
 void main() {
     uint part_id = gl_GlobalInvocationID.x;
-    // if (part_id >= particles_emitted_count)
-    // {
-    //     return;
-    // }
-    
+
     Particle p_in = particles_emitted[part_id];
     ParticlesDefinition owner = owners[p_in.owner_id];
     
-    uint new_part_id = atomicAdd(particles_max_count_out, 1);
+    uint new_part_id = atomicAdd(particles_out_count, 1);
     particles_out[new_part_id] = p_in;
     
 }
