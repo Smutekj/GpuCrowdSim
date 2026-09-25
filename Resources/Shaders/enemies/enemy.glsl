@@ -88,7 +88,7 @@ uint insertAgent(Agent new_agent)
 void eraseAgent(uint entity_id) 
 {
     uint gen =  agents[entity_id].generation;
-    agents[entity_id].generation = (gen == 255 ? 0 : gen + 1);
+    agents[entity_id].generation = ((gen == 255) ? 0 : gen + 1);
 
     pushAgentFreelist(entity_id);
     atomicAdd(agents_count, -1);
@@ -100,17 +100,28 @@ void eraseAgent(uint entity_id)
 
 void setStatusBit(uint entity_id, uint bit_position)
 {
-    agents[entity_id].status = agents[entity_id].status | (1 << bit_position);
+    agents[entity_id].status |= (1u << bit_position);
 }
 
+Agent setStatusBit(Agent agent, uint bit_position)
+{
+    agent.status |= (1u << bit_position);
+    return agent; 
+}
+
+Agent unsetStatusBit(Agent agent, uint bit_position)
+{
+    agent.status &= (~(1u << bit_position));
+    return agent; 
+}
 void unsetStatusBit(uint entity_id, uint bit_position)
 {
-    agents[entity_id].status = agents[entity_id].status & (~(1 << bit_position));
+    agents[entity_id].status &= (~(1u << bit_position));
 }
 
 bool getStatusBit(uint entity_id, uint bit_position)
 {
-    return ((agents[entity_id].status >> bit_position) & 1) == 1;
+    return (agents[entity_id].status & (1u << bit_position)) != 0u;
 }
 
 struct Target

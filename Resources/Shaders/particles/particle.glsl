@@ -80,63 +80,71 @@ layout(std430, binding = PARTICLE_SPAWNERS_OUT_BUFFER_BINDING)buffer ParticleSpa
     uint particle_spawners_out[];
 };
 
-layout(std430, binding = PARTICLE_SPAWNER_ARRAY_BUFFER_BINDING)buffer ParticleSpawnersArray{
-    uint particle_spawners_freelist_head;
-    uint particle_spawners_count;
-    uint max_particle_spawners_count; 
-    ParticleSpawner particle_spawners[];
-};
-
+#include "objectPool.h"
 #define NULL_PARTICLE_SPAWNER_ID 0
-uint popParticleSpawnerFreelist() 
-{
-    uint old_head = atomicAdd(particle_spawners_freelist_head, 0); // atomic read
-    while (old_head != 0)
-    {
-        uint next_head = particle_spawners[old_head].definition_index;
-        uint prev = atomicCompSwap(particle_spawners_freelist_head, old_head, next_head);
-        if (prev == old_head)
-        {
-            return old_head; // success, we own this slot
-        }
-        old_head = prev; // someone else won, retry with the new head
-    }
-    return NULL_PARTICLE_SPAWNER_ID;
-}
+MAKE_OBJECT_POOL(ParticleSpawner,
+                particle_spawner,
+                definition_index,
+                PARTICLE_SPAWNER_ARRAY_BUFFER_BINDING,
+                NULL_PARTICLE_SPAWNER_ID)
 
-void pushParticleSpawnerFreelist(uint id)
-{
-    while (true)
-    {
-        uint old_head = atomicAdd(particle_spawners_freelist_head, 0);
-        particle_spawners[id].definition_index = old_head;
-        uint prev = atomicCompSwap(particle_spawners_freelist_head, old_head, id);
-        if (prev == old_head)
-        {
-            return;
-        }
-        old_head = prev;
-    }
-}
+// layout(std430, binding = PARTICLE_SPAWNER_ARRAY_BUFFER_BINDING)buffer ParticleSpawnersArray{
+//     uint particle_spawners_freelist_head;
+//     uint particle_spawners_count;
+//     uint max_particle_spawners_count; 
+//     ParticleSpawner particle_spawners[];
+// };
 
-uint insertParticleSpawner(ParticleSpawner new_particle_spawner)
-{
-    //! we take id from freelist and push the entity_id to the end of the particle_spawner-id-vector 
-    uint new_id = popParticleSpawnerFreelist();
-    
-    if(new_id == NULL_PARTICLE_SPAWNER_ID)
-    {
-        new_id = atomicAdd(max_particle_spawners_count, 1) + 1;
-    }  
+// #define NULL_PARTICLE_SPAWNER_ID 0
+// uint popParticleSpawnerFreelist() 
+// {
+//     uint old_head = atomicAdd(particle_spawners_freelist_head, 0); // atomic read
+//     while (old_head != 0)
+//     {
+//         uint next_head = particle_spawners[old_head].definition_index;
+//         uint prev = atomicCompSwap(particle_spawners_freelist_head, old_head, next_head);
+//         if (prev == old_head)
+//         {
+//             return old_head; // success, we own this slot
+//         }
+//         old_head = prev; // someone else won, retry with the new head
+//     }
+//     return NULL_PARTICLE_SPAWNER_ID;
+// }
 
-    particle_spawners[new_id] = new_particle_spawner;
-    atomicAdd(particle_spawners_count, 1);
+// void pushParticleSpawnerFreelist(uint id)
+// {
+//     while (true)
+//     {
+//         uint old_head = atomicAdd(particle_spawners_freelist_head, 0);
+//         particle_spawners[id].definition_index = old_head;
+//         uint prev = atomicCompSwap(particle_spawners_freelist_head, old_head, id);
+//         if (prev == old_head)
+//         {
+//             return;
+//         }
+//         old_head = prev;
+//     }
+// }
+
+// uint insertParticleSpawner(ParticleSpawner new_particle_spawner)
+// {
+//     //! we take id from freelist and push the entity_id to the end of the particle_spawner-id-vector 
+//     uint new_id = popParticleSpawnerFreelist();
     
-    uint new_count = atomicAdd(particle_spawners_out_count, 1);
-    particle_spawners_out[new_count] = new_id;
+//     if(new_id == NULL_PARTICLE_SPAWNER_ID)
+//     {
+//         new_id = atomicAdd(max_particle_spawners_count, 1) + 1;
+//     }  
+
+//     particle_spawners[new_id] = new_particle_spawner;
+//     atomicAdd(particle_spawners_count, 1);
     
-    return new_id;
-}
+//     uint new_count = atomicAdd(particle_spawners_out_count, 1);
+//     particle_spawners_out[new_count] = new_id;
+    
+//     return new_id;
+// }
 
 
 #endif //PARTICLE_H

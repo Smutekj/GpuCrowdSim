@@ -436,6 +436,9 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
         if (button.button == SDL_BUTTON_RIGHT)
         {
             m_player_turns_with_mouse = false;
+            auto tic = utils::timeNow();
+            m_path = findNewPath(m_player.pos, mouse_pos);
+            LOGI("Finding path took: %f ms", utils::getDt(utils::timeNow(), tic));
         }
         else if (button.button == SDL_BUTTON_LEFT)
         {
@@ -612,7 +615,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         }
         if (key_sym == SDLK_k)
         {
-            agents::addEnemies(mouse_pos, TILE_DIM * 0.25f, 50 * TILE_DIM, 1000, 1, 100);
+            agents::addEnemies(mouse_pos, TILE_DIM * 0.25f, 1 * TILE_DIM, 200, 1, 100);
         }
         if (key_sym == SDLK_u)
         {
@@ -984,7 +987,7 @@ void Game::update(float dt)
     m_world.checkEntities();
 
     m_particles_manager.update(dt, m_world.getEntities());
-    agents::setAgentPos(0, m_player.pos);
+    agents::setAgentPos(0, m_player.pos, m_player.vel, m_player.orient);
     agents::update(dt, m_player.pos, mouse_pos);
     pathfinding::update(dt, m_player.pos);
 
@@ -1051,9 +1054,11 @@ void Game::update(float dt)
         {
             m_cumulative_mining_time = 0.f;
 
-            float radius = TILE_DIM * 10.f;
+            float radius = TILE_DIM * 30.f;
             float agent_size = TILE_DIM / 4.f;
             int agent_count = 20;
+            Vec2 pos = m_player.pos + utils::randf(radius, 2.f * radius) * utils::angle2dir(utils::randf(0.f, 6.28f));
+            agents::addEnemies(mouse_pos, TILE_DIM * 0.25f, 1 * TILE_DIM, 200, 1, 100);
             // for (int i = 0; i < agent_count; ++i)
             // h{
             //     GameObjectSpec spec;
@@ -1114,6 +1119,7 @@ void Game::usePlayerAbilities(float dt)
                 projectiles.push_back(new_proj);
             }
             agents::insertProjectiles(projectiles);
+            m_shoot_timer = 1.f / m_player_attack_speed;
             // EntityId proj_id = shootProjectileAtDirection(m_player_id, m_world.get(m_player_id).orient, ProjectileType::BluePlasmaBall, 0);
             // EntityId closest_target_id = m_enemy_system.findMostThreateningVisibleTarget(m_player_id, TILE_DIM * 15.f);
             // if (closest_target_id != NULL_ENTITY)
@@ -1192,14 +1198,6 @@ void Game::draw(Renderer &window)
     };
     m_storages.forEach(draw_storage);
 
-    if (m_draw_paths)
-    {
-        for (std::size_t i = 1; i < m_path.size(); ++i)
-        {
-            m_window.drawLineBatched(m_path.at(i), m_path.at(i - 1), TILE_DIM / 15.f, Color{0, 1, 1, 0.6});
-            m_window.drawCricleBatched(m_path.at(i), TILE_DIM / 8.f, Color{0, 1, 1, 0.6});
-        }
-    }
 
     auto draw_particles = [this](ParticleEffectData &data)
     {
@@ -1308,6 +1306,15 @@ void Game::draw(Renderer &window)
     if (m_simulate_water)
     {
         fluids::draw(m_window);
+    }
+    if (m_show_paths)
+    {
+        for (std::size_t i = 1; i < m_path.size(); ++i)
+        {
+            m_window.drawLineBatched(m_path.at(i), m_path.at(i - 1), TILE_DIM / 15.f, Color{0, 1, 1, 0.6});
+            m_window.drawCricleBatched(m_path.at(i), TILE_DIM / 8.f, Color{0, 1, 1, 0.6});
+        }
+        m_window.drawAll();
     }
 
     if (m_render_lights)

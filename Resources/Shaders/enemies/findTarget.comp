@@ -42,12 +42,14 @@ void main() {
             target.generation != agents[target.entity_id].generation
     )
     {
+        //! target does not exist or has died
         needs_new_target = true; 
+        agent.motion_state = AGENT_STATE_CHASING;
     }
     else
     {
         //! check if target is still visible
-        vec2 cast_target = agents[agent.target_id].pos;
+        vec2 cast_target = agents[target.entity_id].pos;
         
         float vision_range = 10.f * u_tile_dim;
         float target_distance2 = dot(cast_target - agent.pos, cast_target - agent.pos);
@@ -60,7 +62,7 @@ void main() {
             target_visible = cast_result.hit_tile_id == 0;
             if(target_visible)
             {
-                setStatusBit(entity_id, COMBAT_STATE_TARGET_VISIBLE);
+                agent = setStatusBit(agent, COMBAT_STATE_TARGET_VISIBLE);
             }
         }
 
@@ -68,13 +70,13 @@ void main() {
         {
             needs_new_target = true;
             agent.motion_state = AGENT_STATE_CHASING;
+            agent = unsetStatusBit(agent, COMBAT_STATE_TARGET_VISIBLE);
         }
     }
     if(!needs_new_target)
     {
         //! had target nad is in vision range + visible
-        setStatusBit(entity_id, COMBAT_STATE_TARGET_VISIBLE);
-        vec2 cast_target = agents[agent.target_id].pos;
+        vec2 cast_target = agents[target.entity_id].pos;
         float vision_range = 10.f * u_tile_dim;
         float target_distance2 = dot(cast_target - agent.pos, cast_target - agent.pos);
         if(target_distance2 < u_tile_dim * u_tile_dim * 9.f)
@@ -85,7 +87,7 @@ void main() {
         }
     }
     // if(needs_new_target)
-    // {
+    {
         // ! try finding new target
         uint new_target_id = findFirstEnemy(entity_id, 1 - agent.team_id, u_tile_dim*10.f);
         if(new_target_id != NULL_AGENT_ID)
@@ -100,9 +102,9 @@ void main() {
             // agent.target_id = NULL_AGENT_ID;
             //! no target found -> become idle?
             agent.motion_state = AGENT_STATE_CHASING;
-            unsetStatusBit(entity_id, COMBAT_STATE_TARGET_VISIBLE);
         }
-    // }
+    }
     
+
     agents[entity_id] = agent;
 }

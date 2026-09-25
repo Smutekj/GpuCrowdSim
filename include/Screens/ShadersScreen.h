@@ -13,6 +13,7 @@
 #include "Sprites.h"
 #include "BlurredRect.h"
 #include "SpriteSystem.h"
+#include "ParticleSystemGPU.h"
 #include "GameWorld.h"
 
 struct EmitterParameters

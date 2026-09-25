@@ -79,39 +79,6 @@ Agent collideWithTile(ivec2 tile_coord, int tile_type, Agent p)
         agent_out.pos += overlap * normal;
     }
     return agent_out;
-    
-    // float dx = tile_center.x - p.pos.x;
-    // float overlap_x = (u_tile_dim + p.radius/ 8.f) * 0.5f - abs(dx);
-    
-    // float dy = tile_center.y - p.pos.y;
-    // float overlap_y = (u_tile_dim + p.radius/ 8.f) * 0.5f - abs(dy);
-    
-    // //! no overlap
-    // if (overlap_x <= 0 || overlap_y <= 0)
-    // {
-    //     return p;
-    // }
-    
-    // if (overlap_x < overlap_y)
-    // {
-    //     p_out.pos.x += (dx > 0 ? -overlap_x : overlap_x);
-    //     if (p_out.vel.x * dx > 0.f)
-    //     {
-    //         // p_out.vel.x = 0;
-    //         p_out.vel.x = -p_out.vel.x * 0.5f;
-    //     }
-    // }
-    // else
-    // {
-    //     p_out.pos.y += (dy > 0 ? -overlap_y : overlap_y);
-    //     if (p_out.vel.y * dy > 0.f)
-    //     {
-    //         // p_out.vel.y = 0;
-    //         p_out.vel.y = -p_out.vel.y * 0.5f;
-    //     }
-    // }
-    
-    // return p_out;
 }
 
 void main() {
@@ -130,13 +97,12 @@ void main() {
     Target target = getTarget(agent.target_id);
     if(target.entity_id != NULL_AGENT_ID)
     {
+        agent.nav_pos = agents[target.entity_id].pos;
         if(agent.motion_state == AGENT_STATE_CHASING)
         {
             bool target_visible = getStatusBit(entity_id, COMBAT_STATE_TARGET_VISIBLE);
             if(target_visible)
             {
-                agent.nav_pos = agents[target.entity_id].pos;
-                
                 vec2 nav_dir = (agent.nav_pos - agent.pos);
                 nav_dir = nav_dir / (length(nav_dir) + 0.00001f);
                 acc += nav_dir*(u_max_vel*u_slow) - agent.vel;
@@ -146,6 +112,7 @@ void main() {
                 uint pf_grid_id = pathfindingGridAt(agent.pos);
                 vec2 nav_dir = pathfinding_grid[pf_grid_id].dir_to_target;
                 acc += nav_dir*(u_max_vel * u_slow) - agent.vel;
+                
                 agent.nav_pos = agent.pos + nav_dir;
             }
         }   
@@ -245,7 +212,7 @@ void main() {
     
     //! shoot projectile
     agent.action_time = agent.action_time - u_dt * is_fighting;
-    if(agent.action_time <= 0.f && agent.target_id != NULL_AGENT_ID)
+    if(agent.action_time <= 0.f && target.entity_id != NULL_AGENT_ID)
     {
         agent.action_time = 1.f;
 
@@ -267,13 +234,10 @@ void main() {
         atomicAdd(dispatch_command[NEW_PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_x, 1);
     }
 
-    if(target.entity_id != NULL_AGENT_ID)
-    {
         //! turn towards it's nav position 
-        vec2 target_dir = normalize(agent.nav_pos - agent.pos);
-        agent.orient += u_turn_speed*(target_dir - agent.orient)*u_dt;
-        agent.orient = normalize(agent.orient);
-    }
+    vec2 target_dir = normalize(agent.nav_pos - agent.pos);
+    agent.orient += u_turn_speed*(2.f*target_dir - agent.orient)*u_dt;
+    agent.orient = normalize(agent.orient);
     
     agents[entity_id] = agent;
 }

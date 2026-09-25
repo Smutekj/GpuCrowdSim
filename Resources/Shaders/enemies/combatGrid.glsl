@@ -78,7 +78,6 @@ void insertToCombatGrid(uint entity_id, uint team_id)
     
     int grid_cell_id = combatGridId(pos);
     pushToCombatCellList(entity_id, grid_cell_id, team_id);
-    agents[entity_id].motion_state = uint(grid_cell_id);
 }
 
 uint findFirstEnemy(uint entity_id, uint team_id, float max_distance)

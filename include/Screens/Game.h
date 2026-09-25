@@ -30,6 +30,7 @@
 #include "MapCollisions.h"
 #include "Menu/Layout.h"
 #include "Inventory.h"
+#include "ParticleSystemGPU.h"
 
 class GameWorld;
 
@@ -232,7 +233,7 @@ public:
     EnemySystem m_enemy_system;
     friend EnemySystem;
 
-    bool m_draw_paths = false;
+    bool m_show_paths = true;
     std::deque<utils::Vector2f> m_path;
 
     bool m_testing_raycast_speed = false;

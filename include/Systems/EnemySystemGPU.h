@@ -34,6 +34,7 @@ DESCRIBED_ENUM(
     VerletPosIntegration,
     FindTarget,
     DrawEnemy,
+    DrawTargetLine,
     DrawProjectile,
     DrawTower,
     Count)
@@ -129,7 +130,7 @@ namespace agents
 
     void insertProjectiles(const std::vector<ProjectileGPU> &projectiles);
 
-    void setAgentPos(uint32_t entity_id, Vec2 pos);
+    void setAgentPos(uint32_t entity_id, Vec2 pos, Vec2 vel, Vec2 orient);
     void setAgentTarget(uint32_t entity_id, uint32_t target_id);
     void addEnemies(Vec2 pos, float size, float region_size, int count, uint32_t team_id, float health = 30);
     void eraseEnemy(uint32_t id);
@@ -137,4 +138,5 @@ namespace agents
     void insertTower(TowerGPU tower, AgentGPU agent);
 
     extern EnemySimulationProperties s_simulation_properties;
+    extern bool s_show_targets;
 } //! namespace enemies

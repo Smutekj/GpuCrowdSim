@@ -23,7 +23,7 @@ struct QueueEntry
 };
 
 constexpr float SQRT2 = 1.4142135623730950488016887242097f;
-constexpr int PATHFINDING_CHUNK_SIZE = 1 * CHUNK_SIZE;
+constexpr int PATHFINDING_CHUNK_SIZE = 3 * CHUNK_SIZE;
 std::array<TilePathPoint, PATHFINDING_CHUNK_SIZE * PATHFINDING_CHUNK_SIZE> g_tile_g_values;
 
 double g_pathfinding_init_time = 0.f;
@@ -211,6 +211,10 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
     return path;
 }
 
+/// @brief does A* from \p start to \p end
+/// @param start_pos 
+/// @param end_pos 
+/// @return 
 std::deque<utils::Vector2f> findNewPath(utils::Vector2f start_pos, utils::Vector2f end_pos)
 {
     std::deque<Vec2> path;

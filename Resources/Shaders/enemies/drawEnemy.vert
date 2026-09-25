@@ -2,6 +2,7 @@
 
 precision highp float;   
 
+#include "commonCombat.h"
 #include "enemy.glsl"
 
 layout(location = 0) in vec2 a_position; 
@@ -35,9 +36,11 @@ void main()
     
     gl_Position = u_view_projection * vec4(transformed_pos + p.pos, 0.0, 1.0);
     
+    // Target target = getTarget(p.target_id);
+    // bool is_visible =  getStatusBit(entity_id, COMBAT_STATE_TARGET_VISIBLE);
     v_resolution = vec2(2.f*p.radius);
     v_uv = a_tex_pos;
-    v_fill_color = p.team_id == 0 ? vec4(0,1,1,1) : vec4(0.1,1.2,0.1,1.);
+    v_fill_color =  vec4(0.1,1.2,0.1,1.);
     v_corner_radius = 0.5;
     v_outline_width = p.radius * 0.25f;
     v_tex_coord = a_tex_pos;

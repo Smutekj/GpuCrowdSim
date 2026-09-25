@@ -210,6 +210,7 @@ namespace agents
         });
 
     EnemySimulationProperties s_simulation_properties;
+    inline bool s_show_targets = false;
 
     static void loadShaders();
 
@@ -346,9 +347,9 @@ namespace agents
         std::filesystem::path absolute_path = {std::string{RESOURCES_DIR} + "Shaders/enemies/"};
 
         std::array<std::vector<ShaderRepresentation>, (int)EnemiesShaderId::Count> pipelines;
-        //!#######################################
-        //!##############PROJECTILES##############
-        //!#######################################
+        //! #######################################
+        //! ##############PROJECTILES##############
+        //! #######################################
         pipelines[(int)EnemiesShaderId::InitProjectilesData] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"projectiles/initProjectilesData.comp"}},
         };
@@ -369,9 +370,9 @@ namespace agents
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"drawEnemy.frag"}},
         };
 
-        //!##################################
-        //!##############TOWERS##############
-        //!##################################
+        //! ##################################
+        //! ##############TOWERS##############
+        //! ##################################
         pipelines[(int)EnemiesShaderId::SpawnTowers] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"towers/spawnTower.comp"}},
         };
@@ -388,10 +389,10 @@ namespace agents
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"towers/drawTower.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"towers/drawTower.frag"}},
         };
-        
-        //!##################################
-        //!##############AGENTS##############
-        //!##################################
+
+        //! ##################################
+        //! ##############AGENTS##############
+        //! ##################################
         pipelines[(int)EnemiesShaderId::InitEntityArray] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"initEntityArray.comp"}},
         };
@@ -431,6 +432,10 @@ namespace agents
         pipelines[(int)EnemiesShaderId::DrawEnemy] = {
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"drawEnemy.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"../entities/blob.frag"}},
+        };
+        pipelines[(int)EnemiesShaderId::DrawTargetLine] = {
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"drawTargetLine.vert"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"drawTargetLine.frag"}},
         };
 
         int i = 0;
@@ -762,21 +767,21 @@ namespace agents
         swapBuffers(s_alive_projectiles_in_ssbo, s_alive_projectiles_out_ssbo);
     }
 
-    void draw(Renderer &window, LayersHolder& layers, Assets &assets)
+    void draw(Renderer &window, LayersHolder &layers, Assets &assets)
     {
         using bf = BlendFactor;
         BlendParams bp = {
-            bf::One, 
-            bf::OneMinusSrcAlpha, 
-            bf::One, 
-            bf::OneMinusSrcAlpha, 
+            bf::One,
+            bf::OneMinusSrcAlpha,
+            bf::One,
+            bf::OneMinusSrcAlpha,
         };
         setBlendParams(bp);
         window.getTarget().bind();
 
-        ShaderProgram &water_particle_shader = s_shaders.getShader(EnemiesShaderId::DrawEnemy);
-        water_particle_shader.setUniform("u_view_projection", getMatrix(window.m_view));
-        water_particle_shader.use();
+        ShaderProgram &draw_enemy_shader = s_shaders.getShader(EnemiesShaderId::DrawEnemy);
+        draw_enemy_shader.setUniform("u_view_projection", getMatrix(window.m_view));
+        draw_enemy_shader.use();
 
         s_indirect_draw_command_buffer.bind();
 
@@ -784,6 +789,14 @@ namespace agents
         s_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
         glBindVertexArray(s_particles_vao);
         glDrawArraysIndirect(GL_TRIANGLES, (void *)AGENTS_DRAW_DISPATCH_BUFFER_OFFSET);
+
+        if (s_show_targets)
+        {
+            ShaderProgram &draw_target_line_shader = s_shaders.getShader(EnemiesShaderId::DrawTargetLine);
+            draw_target_line_shader.setUniform("u_view_projection", getMatrix(window.m_view));
+            draw_target_line_shader.use();
+            glDrawArraysIndirect(GL_TRIANGLES, (void *)AGENTS_DRAW_DISPATCH_BUFFER_OFFSET);
+        }
 
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, ALIVE_IN_BUFFER_BINDING, 0);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, AGENTS_ARRAY_BUFFER_BINDING, 0);
@@ -815,13 +828,21 @@ namespace agents
         glBindVertexArray(0);
     }
 
-    void setAgentPos(uint32_t entity_id, Vec2 pos)
+    void setAgentPos(uint32_t entity_id, Vec2 pos, Vec2 vel, Vec2 orient)
     {
         std::size_t pos_offset = offsetof(AgentsDataGPU, agents) + entity_id * sizeof(AgentGPU) + offsetof(AgentGPU, pos);
+        std::size_t vel_offset = offsetof(AgentsDataGPU, agents) + entity_id * sizeof(AgentGPU) + offsetof(AgentGPU, vel);
+        std::size_t orient_offset = offsetof(AgentsDataGPU, agents) + entity_id * sizeof(AgentGPU) + offsetof(AgentGPU, orient);
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_agents_array_ssbo.setData(sizeof(AgentGPU::pos),
                                     &pos,
                                     pos_offset);
+        s_agents_array_ssbo.setData(sizeof(AgentGPU::vel),
+                                    &vel,
+                                    vel_offset);
+        s_agents_array_ssbo.setData(sizeof(AgentGPU::orient),
+                                    &orient,
+                                    orient_offset);
         s_agents_array_ssbo.unbind();
     }
     void setAgentTarget(uint32_t entity_id, uint32_t target_id)

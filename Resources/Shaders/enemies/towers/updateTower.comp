@@ -37,14 +37,14 @@ void spawnParticlesOnShooting(Agent agent)
 {
     ParticleSpawner spawner;
     spawner.pos = agent.pos + agent.orient * agent.radius;
-    spawner.lifetime = 0.001;
-    spawner.particle_lifetime = 0.4;
+    spawner.lifetime = 0.02;
+    spawner.particle_lifetime = 0.5;
     spawner.particle_lifetime_spread = 0.2;
     spawner.color1 = vec4(0,1.2,0.5,1);
     spawner.color2 = vec4(0,0,1,1);
-    spawner.scale = vec2(agent.radius/4.f);
-    spawner.spawn_rate = 250;
-    spawner.angle_spread = 0.82f;
+    spawner.scale = vec2(agent.radius/6.f);
+    spawner.spawn_rate = 200;
+    spawner.angle_spread = 1.42f;
     spawner.angle = atan(agent.orient.y, agent.orient.x);
     spawner.vel = agent.orient;
     spawner.speed = 0.195; 
