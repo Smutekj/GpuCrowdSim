@@ -21,6 +21,7 @@
 #include "Utils/RandomTools.h"
 #include "PathfindingGPU.h"
 #include "SpriteSystem.h"
+#include "SoundSystem.h"
 #include "../Resources/Shaders/map/commonBindings.h"
 #include "../Resources/Shaders/enemies/commonBindings.h"
 #include "../Resources/Shaders/pathfinding/commonBindings.h"
@@ -170,16 +171,18 @@ namespace agents
         uint32_t last;
         std::array<EventGPU, MAX_EVENT_QUEUE_SIZE_GPU> events;
     };
-    static EventQueueGPU s_event_queue;
-    static std::unordered_set<int> s_enemy_ids;
     static GLsync s_readback_fence = nullptr;
     static uint32_t s_current_queue_index = 0;
     static uint32_t s_readback_fence_buffer_index;
     constexpr uint32_t EVENT_QUEUE_BUFFERS_COUNT = 3;
-    static std::array<GlBuffer, EVENT_QUEUE_BUFFERS_COUNT> s_event_queue_ssbo;
-    static std::array<GLuint, EVENT_QUEUE_BUFFERS_COUNT> s_staging_buffers;
-    static std::array<void *, EVENT_QUEUE_BUFFERS_COUNT> s_pinned_ptrs;
-    static std::array<GLsync, EVENT_QUEUE_BUFFERS_COUNT> s_readback_fences;
+    struct EventQueueResources
+    {
+        GlBuffer queue_ssbo;
+        GLuint staging_buffer_ssbo;
+        EventQueueGPU *mapped_data;
+        GLsync readback_fence;
+    };
+    std::array<EventQueueResources, EVENT_QUEUE_BUFFERS_COUNT> s_event_queue_resources;
 
     static GlBuffer s_entity_array_ssbo;
     static GlBuffer s_agents_array_ssbo;
@@ -285,23 +288,26 @@ namespace agents
         glBindVertexArray(0);
 
         //! initialize SSBOs and UBOs
-        for (GlBuffer &event_queue_ssbo : s_event_queue_ssbo)
+        for (auto &res : s_event_queue_resources)
         {
             constexpr uint32_t ZEROS[2] = {0, 0};
-            event_queue_ssbo.initialize(GlBufferType::SSBO, sizeof(EventQueueGPU));
-            event_queue_ssbo.setData(8, &ZEROS, offsetof(EventQueueGPU, first));
-        }
-        for (std::size_t i = 0; i < s_event_queue_ssbo.size(); ++i)
-        {
-            GLuint &buffer_id = s_staging_buffers[i];
-            glCreateBuffers(1, &buffer_id);
-            GLbitfield flags = GL_MAP_READ_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
-            glBindBuffer(GL_SHADER_STORAGE_BUFFER, buffer_id);
-            glBufferStorage(GL_SHADER_STORAGE_BUFFER, sizeof(EventQueueGPU), nullptr, flags);
+            res.queue_ssbo.initialize(GlBufferType::SSBO, sizeof(EventQueueGPU));
+            res.queue_ssbo.setData(8, &ZEROS, offsetof(EventQueueGPU, first));
             glCheckError();
 
-            s_pinned_ptrs[i] = glMapBufferRange(GL_SHADER_STORAGE_BUFFER, 0, sizeof(EventQueueGPU), flags);
+            GLbitfield flags = GL_MAP_READ_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
+            glCreateBuffers(1, &res.staging_buffer_ssbo);
+            glBindBuffer(GL_SHADER_STORAGE_BUFFER, res.staging_buffer_ssbo);
+            glBufferStorage(GL_SHADER_STORAGE_BUFFER,
+                            sizeof(EventQueueGPU),
+                            nullptr,
+                            flags);
+            void *mapped_ptr = glMapBufferRange(GL_SHADER_STORAGE_BUFFER,
+                                                0,
+                                                sizeof(EventQueueGPU),
+                                                flags);
             glCheckError();
+            res.mapped_data = static_cast<EventQueueGPU *>(mapped_ptr);
         }
         s_entity_array_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_GPU_ENTITY_COUNT * sizeof(EntityGPU));
         s_agents_array_ssbo.initialize(GlBufferType::SSBO, sizeof(AgentsDataGPU));
@@ -540,9 +546,10 @@ namespace agents
         glCheckError();
 
         s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
-        s_event_queue_ssbo[s_current_queue_index].bind(EVENT_QUEUE_BUFFER_BINDING);
+        EventQueueResources &queue_resources = s_event_queue_resources[s_current_queue_index];
+        queue_resources.queue_ssbo.bind(EVENT_QUEUE_BUFFER_BINDING);
         constexpr uint32_t ZERO = 0;
-        s_event_queue_ssbo[s_current_queue_index].setData(4, &ZERO, offsetof(EventQueueGPU, last));
+        queue_resources.queue_ssbo.setData(4, &ZERO, offsetof(EventQueueGPU, last));
         glCheckError();
 
         nvtx3::push_range("preupdate agents");
@@ -563,17 +570,16 @@ namespace agents
         postupdateAgents(dt, grid_center);
 
         //! copy data that will be sent to CPU into staging buffers
-        glCopyNamedBufferSubData(s_event_queue_ssbo[s_current_queue_index].getHandle(),
-                                 s_staging_buffers[s_current_queue_index],
+        glCopyNamedBufferSubData(queue_resources.queue_ssbo.getHandle(),
+                                 queue_resources.staging_buffer_ssbo,
                                  0,
                                  0,
                                  sizeof(EventQueueGPU));
         glCheckError();
-        s_readback_fences[s_current_queue_index] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
-        s_event_queue_ssbo[s_current_queue_index].unbind();
+        queue_resources.readback_fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+        s_current_queue_index = (s_current_queue_index + 1) % s_event_queue_resources.size();
 
-        s_current_queue_index = (s_current_queue_index + 1) % s_event_queue_ssbo.size();
-
+        queue_resources.queue_ssbo.unbind();
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, AGENTS_ARRAY_BUFFER_BINDING, 0);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PROJECTILES_ARRAY_BUFFER_BINDING, 0);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, AGENT_DRAW_DISPATCH_BUFFER_BINDING, 0);
@@ -921,7 +927,6 @@ namespace agents
     }
     void addEnemies(Vec2 pos, float size, float region_size, int count, uint32_t team_id, float health)
     {
-        static int penis = 0;
         int added_count = 0;
         int old_count = s_new_agents_gpu_data.count;
         for (int i = 0; i < count; ++i)
@@ -938,8 +943,6 @@ namespace agents
             {
                 s_new_agents_gpu_data.new_agents.at(old_count + added_count) = p;
                 added_count++;
-                s_enemy_ids.insert(penis);
-                penis++;
             }
         }
 
@@ -982,82 +985,40 @@ namespace agents
 
     void parseEvents()
     {
-        bool data_ready = false;
+        uint32_t prev_index = (s_current_queue_index + (s_event_queue_resources.size() - 2)) % s_event_queue_resources.size();
+        EventQueueResources &queue_resources = s_event_queue_resources[prev_index];
+        if(!queue_resources.readback_fence)
+        {
+            return; 
+        }
 
-        uint32_t prev_index = (s_current_queue_index + (s_event_queue_ssbo.size() - 2)) % s_event_queue_ssbo.size();
-        GLenum status = glClientWaitSync(s_readback_fences[prev_index], GL_SYNC_FLUSH_COMMANDS_BIT, 0);
+        GLenum status = glClientWaitSync(queue_resources.readback_fence,
+                                         GL_SYNC_FLUSH_COMMANDS_BIT,
+                                         0);
         glCheckError();
         if (status == GL_ALREADY_SIGNALED || status == GL_CONDITION_SATISFIED)
         {
             // Because we used GL_MAP_COHERENT_BIT, the data is automatically visible
             // to the CPU without needing to call an unmap or flush function.
-            auto *data = static_cast<EventQueueGPU *>(s_pinned_ptrs[prev_index]);
-            data_ready = true;
-            s_event_queue = *data;
-            glDeleteSync(s_readback_fences[prev_index]);
+            glDeleteSync(queue_resources.readback_fence);
         }
         else
-        {
-            // Not ready yet. Do NOT block. Let the loop continue and check next frame.
-        }
-        if (s_readback_fence)
-        {
-        }
-        if (false)
-        {
-            s_current_queue_index = (s_current_queue_index + 1) % s_event_queue_ssbo.size();
-            // Poll only: timeout = 0 means this returns immediately whether
-            // or not the fence is signaled. It never stalls the CPU.
-            // GLenum wait_result = glClientWaitSync(s_readback_fence, 0, 0);
-            // if (wait_result == GL_ALREADY_SIGNALED || wait_result == GL_CONDITION_SATISFIED)
-            {
-                s_event_queue_ssbo[prev_index].bind(EVENT_QUEUE_BUFFER_BINDING);
-                glGetBufferSubData(GL_SHADER_STORAGE_BUFFER,
-                                   0,
-                                   sizeof(s_event_queue),
-                                   &s_event_queue);
-
-                // glDeleteSync(s_readback_fence);
-                // s_readback_fence = nullptr;
-                // // s_event_queue_ssbo.setData(sizeof(EventQueueGPU::first),
-                // //                            &s_event_queue.last,
-                // //                            offsetof(EventQueueGPU, first));
-                // glCheckError();
-                s_event_queue_ssbo[prev_index].unbind();
-                data_ready = true;
-            }
-            // else if (wait_result == GL_WAIT_FAILED)
-            // {
-            //     LOGW("glClientWaitSync failed on particle readback\n");
-            //     glDeleteSync(s_readback_fence);
-            //     s_readback_fence = nullptr;
-            // }
-            // else: GL_TIMEOUT_EXPIRED -- not ready yet. Keep last frame's event queue
-        }
-        else
-        {
-            // s_readback_fence_buffer_index = s_current_queue_index;
-            // // s_readback_fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
-            // s_current_queue_index = (s_current_queue_index + 1) % s_event_queue_ssbo.size();
-        }
-
-        if (!data_ready)
         {
             return;
         }
 
-        uint32_t event_count = s_event_queue.last >= s_event_queue.first
-                                   ? s_event_queue.last - s_event_queue.first
-                                   : s_event_queue.events.size() - (s_event_queue.first - s_event_queue.last);
+        EventQueueGPU &event_queue = *queue_resources.mapped_data;
+        uint32_t event_count = event_queue.last >= event_queue.first
+                                   ? event_queue.last - event_queue.first
+                                   : event_queue.events.size() - (event_queue.first - event_queue.last);
         for (uint32_t event_id = 0; event_id < event_count; ++event_id)
         {
-            uint32_t i = (s_event_queue.first + event_id) % ((uint32_t)s_event_queue.events.size());
-            EventGPU event = s_event_queue.events[i];
-            s_enemy_ids.erase(event.type);
-            LOGI("Received event with type: %u", event.type);
-            LOGI("Enemy ids count: %lu", s_enemy_ids.size());
+            uint32_t i = (event_queue.first + event_id) % ((uint32_t)event_queue.events.size());
+            EventGPU event = event_queue.events[i];
+            SoundSystem::play(utils::randomValue(std::vector<std::string>{"Pop0", "Pop1", "Pop2"}));
+            LOGI("GPU event received");
         }
-        s_event_queue.first = s_event_queue.last;
+        event_queue.first = event_queue.last;
     }
 
 } //! namespace agents
