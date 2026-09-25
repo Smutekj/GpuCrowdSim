@@ -211,10 +211,10 @@ void main() {
 
     
     //! shoot projectile
-    agent.action_time = agent.action_time - u_dt * is_fighting;
-    if(agent.action_time <= 0.f && target.entity_id != NULL_AGENT_ID)
+    agent.action_time += u_dt * is_fighting;
+    if(agent.action_time >= 1.f && target.entity_id != NULL_AGENT_ID)
     {
-        agent.action_time = 1.f;
+        agent.action_time = 0.f;
 
         vec2 target_dr = normalize(agents[target.entity_id].pos - agent.pos);
         

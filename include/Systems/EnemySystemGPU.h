@@ -134,6 +134,8 @@ namespace agents
     void setAgentTarget(uint32_t entity_id, uint32_t target_id);
     void addEnemies(Vec2 pos, float size, float region_size, int count, uint32_t team_id, float health = 30);
     void eraseEnemy(uint32_t id);
+    
+    void parseEvents();
 
     void insertTower(TowerGPU tower, AgentGPU agent);
 

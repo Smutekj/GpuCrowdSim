@@ -990,6 +990,7 @@ void Game::update(float dt)
     agents::setAgentPos(0, m_player.pos, m_player.vel, m_player.orient);
     agents::update(dt, m_player.pos, mouse_pos);
     pathfinding::update(dt, m_player.pos);
+    agents::parseEvents();
 
     //! post update
     auto postupdate_system = [dt, this](auto &...system)

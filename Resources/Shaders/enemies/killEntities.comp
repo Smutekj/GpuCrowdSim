@@ -6,6 +6,7 @@ precision highp float;
 layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
 
 #include "enemy.glsl"
+#include "eventQueue.glsl"
 #include "../particles/particle.glsl"
 
 layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn{
@@ -50,6 +51,12 @@ void main() {
         spawner.definition_index = 0;
         spawner.timer = 0.;
         insertParticleSpawner(spawner);
+        
+        Event agent_died_event;
+        agent_died_event.type = entity_id;
+        agent_died_event.pos = agent.pos;
+        pushEvent(agent_died_event);
+        
     }else{
         uint new_agent_id = atomicAdd(alive_out_count, 1);
         alive_out_entity_ids[new_agent_id] = entity_id;
