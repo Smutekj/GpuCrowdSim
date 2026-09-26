@@ -276,8 +276,8 @@ void Game::initializeLayers()
     unit_layer.m_canvas.setShadersPath(shaders_directory);
     unit_layer.m_canvas.registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
     unit_layer.m_canvas.registerDrawable<AnimatedSpritex>();
-    unit_layer.m_canvas.addShader("smoothLine", "basictex.vert", "smoothLine.frag");
-    unit_layer.m_canvas.addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
+    unit_layer.m_canvas.addShader("smoothLine", "general/basictex.vert", "general/smoothLine.frag");
+    unit_layer.m_canvas.addShader("roundedRect", "general/blurredRect.vert", "general/roundedRect.frag");
 
     LOGD("width: %d : height: %d", width, height);
 
@@ -287,7 +287,7 @@ void Game::initializeLayers()
     bloom_layer.m_canvas.setShadersPath(shaders_directory);
     bloom_layer.m_canvas.registerDrawable<AnimatedSpritex>();
     bloom_layer.m_canvas.registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
-    bloom_layer.m_canvas.addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
+    bloom_layer.m_canvas.addShader("roundedRect", "general/blurredRect.vert", "general/roundedRect.frag");
     if (g_game_settings.bloom_on)
     {
         bloom_layer.addEffect(std::make_unique<BloomPhysical>(width, height, bloom_tex_options));
@@ -296,14 +296,14 @@ void Game::initializeLayers()
     auto &unittop_layer = m_layers.addLayer("UnitTop", 9, text_options, width, height);
     unittop_layer.m_canvas.setShadersPath(shaders_directory);
     unittop_layer.m_canvas.registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
-    unittop_layer.m_canvas.addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
-    unittop_layer.m_canvas.addShader("field", "basicinstanced.vert", "effects/field.frag");
+    unittop_layer.m_canvas.addShader("roundedRect", "general/blurredRect.vert", "general/roundedRect.frag");
+    unittop_layer.m_canvas.addShader("field", "general/basicinstanced.vert", "effects/field.frag");
 
     m_window.setShadersPath(shaders_directory);
     //    m_window.addShader("Shiny", "basicinstanced.vert", "shiny.frag");
     m_window.registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
-    m_window.addShader("smoothLine", "basictex.vert", "smoothLine.frag");
-    m_window.addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
+    m_window.addShader("smoothLine", "general/basictex.vert", "general/smoothLine.frag");
+    m_window.addShader("roundedRect", "general/blurredRect.vert", "general/roundedRect.frag");
 
     m_layers.getLayer("Unit")->setBackground({0.f, 0.f, 0.f, 0.f});
     m_layers.getLayer("Bloom")->setBackground({0.f, 0.f, 0.f, 0.f});
@@ -615,7 +615,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         }
         if (key_sym == SDLK_k)
         {
-            agents::addEnemies(mouse_pos, TILE_DIM * 0.25f, 1 * TILE_DIM, 200, 1, 100);
+            agents::addEnemies(mouse_pos, TILE_DIM * 0.25f, 20 * TILE_DIM, 500, 1, 100);
         }
         if (key_sym == SDLK_u)
         {

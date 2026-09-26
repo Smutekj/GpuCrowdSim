@@ -1,0 +1,44 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonBindings.h"
+#include "entity.glsl"
+#include "renderComp.glsl"
+#include "commandBuffers.glsl"
+
+
+uniform float u_dt;
+
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    
+    uint comp_id =  sprite_comps_alive_in[invocation_id];
+    SpriteComp comp =  sprite_comps[comp_id];
+    EntityId id = decodeId(comp.entity_id);
+    Entity entity = entities[id.id];
+
+
+    if(id.generation != entity.generation)
+    {
+        //! entity containing this component is dead or has been reused
+        pushSpriteCompFreelist(comp_id);
+        return; 
+    }
+    
+    //! read data from entity
+    comp.pos = entity.pos;
+    comp.orient = entity.orient;
+    comp.scale = entity.scale;
+    comp.time += u_dt;
+
+    sprite_comps[comp_id] = comp;
+
+    uint new_alive_index = atomicAdd(sprite_comps_alive_out_count, 1);
+    sprite_comps_alive_out[new_alive_index] = comp_id;
+    
+    atomicAdd(draw_command[SPRITES_DRAW_DISPATCH_BUFFER_ID].instance_count, 1);
+}

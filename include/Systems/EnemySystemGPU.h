@@ -5,6 +5,7 @@ class Assets;
 class LayersHolder;
 
 #include <Vector2.h>
+#include <Color.h>
 
 #include "Settings.h"
 #include "Chunk.h"
@@ -23,8 +24,10 @@ DESCRIBED_ENUM(
     UpdateAgents,
     UpdateProjectiles,
     UpdateTowers,
+    UpdateSprite,
     WriteCommand,
     WriteCommandProjectiles,
+    WriteCommandSprites,
     WriteCommandTowers,
     DistributeOnGrid,
     DistributeOnGridTowers,
@@ -37,6 +40,7 @@ DESCRIBED_ENUM(
     DrawTargetLine,
     DrawProjectile,
     DrawTower,
+    DrawSprite,
     Count)
 
 struct EntityGPU
@@ -48,6 +52,20 @@ struct EntityGPU
 
     uint32_t generation;
     uint32_t next_list_id;
+};
+
+struct SpriteGPU
+{
+    alignas(16) Color color;
+    alignas(8) Vec2 pos;
+    alignas(8) Vec2 scale;
+    alignas(8) Vec2 orient;
+
+    uint32_t entity_id;
+    uint32_t sprite_id;
+    
+    float time;
+    uint32_t data2;
 };
 
 struct AgentGPU
@@ -68,6 +86,7 @@ struct AgentGPU
 
     float radius;
     float health;
+    float max_health;
     float action_time;
 
     uint32_t entity_id;

@@ -8,7 +8,7 @@ struct Entity
     vec2 pos;
     vec2 vel;
     vec2 orient;
-    vec2 size;
+    vec2 scale;
 
     uint generation;
     uint next_list_item;

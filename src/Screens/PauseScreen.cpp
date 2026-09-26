@@ -16,8 +16,8 @@ PauseScreen::PauseScreen(Renderer &window,
     m_layers.addLayer("Window", 2, {}, win_size.y, win_size.x);
     m_layers.getCanvas("Window").setShadersPath(shaders_directory);
     m_layers.getCanvas("Window").registerDrawable<BlurredRect>();
-    m_layers.getCanvas("Window").addShader("roundedRect", "blurredRect.vert", "roundedRect.frag");
-    m_layers.getCanvas("Window").addShader("skewedRoundedRect", "blurredRect.vert", "skewedRoundedRect.frag");
+    m_layers.getCanvas("Window").addShader("roundedRect", "general/blurredRect.vert", "general/roundedRect.frag");
+    m_layers.getCanvas("Window").addShader("skewedRoundedRect", "general/blurredRect.vert", "general/skewedRoundedRect.frag");
 
     makeUI();
 }

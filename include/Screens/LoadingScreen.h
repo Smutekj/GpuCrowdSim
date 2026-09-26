@@ -33,4 +33,6 @@ private:
     Assets &m_assets;
     Renderer &m_window;
     LayersHolder m_layers;
+
+    ShaderProgram s_loading_shader;
 };

@@ -122,3 +122,47 @@ uint findFirstEnemy(uint entity_id, uint team_id, float max_distance)
     }
     return closest_agent;
 }
+
+uint findLowestHealthAgent(uint entity_id, uint team_id, float max_distance)
+{
+    uint closest_agent = NULL_AGENT_ID;
+
+    vec2 pos = agents[entity_id].pos;
+    if(!isInCombatGrid(pos))
+    {
+        return closest_agent;
+    }
+
+    ivec2 grid_cell_coord = combatGridCoord(pos);
+
+    //! find closest agent on the combat grid
+    float min_health = 10000000.f;
+    int max_delta_ind = int(ceil((max_distance)/combat_grid_dim));
+    for(int diy = -max_delta_ind; diy <= max_delta_ind; ++diy) 
+    {
+        for(int dix = -max_delta_ind; dix <= max_delta_ind; ++dix) 
+        {
+            ivec2 neighbour_cell_coord = ivec2(grid_cell_coord.x + dix, grid_cell_coord.y + diy);                      
+            int neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
+            
+            if(!isInCombatGrid(neighbour_cell_coord))
+            {
+                continue;
+            }
+            
+            uint curr = combat_grid[neighbour_cell_id].heads[team_id];
+            while(curr != NULL_AGENT_ID)
+            {
+                float dist = distance(pos, agents[curr].pos);
+                float health = agents[curr].health;
+                if(dist < max_distance && health < min_health)
+                {
+                    min_health = health;
+                    closest_agent = curr;
+                }
+                curr = agents[curr].next_list_item;
+            }
+        }
+    }
+    return closest_agent;
+}

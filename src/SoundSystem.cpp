@@ -12,24 +12,24 @@ SoundSystem *SoundSystem::p_instance = nullptr;
 
 SoundSystem::SoundSystem()
 {
-    SDL_InitSubSystem(SDL_INIT_AUDIO);
-    if (Mix_Init(MIX_INIT_MP3) == 0)
-    {
-        printf("Mix_Init failed: %s\n", Mix_GetError());
-    }
-    // Initialize SDL_mixer
-    if (Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 4096) < 0)
-    {
-        printf("SDL_mixer could not initialize! SDL_mixer Error: %s\n", Mix_GetError());
-    }
+    // SDL_InitSubSystem(SDL_INIT_AUDIO);
+    // if (Mix_Init(MIX_INIT_MP3) == 0)
+    // {
+    //     printf("Mix_Init failed: %s\n", Mix_GetError());
+    // }
+    // // Initialize SDL_mixer
+    // if (Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 4096) < 0)
+    // {
+    //     printf("SDL_mixer could not initialize! SDL_mixer Error: %s\n", Mix_GetError());
+    // }
 
-    Mix_VolumeMusic(m_settings.music_volume);
-    Mix_Volume(-1, m_settings.effects_volume);
-    int numMusic = Mix_GetNumMusicDecoders();
-    for (int i = 0; i < numMusic; i++)
-    {
-        printf("Music decoder: %s\n", Mix_GetMusicDecoder(i));
-    }
+    // Mix_VolumeMusic(m_settings.music_volume);
+    // Mix_Volume(-1, m_settings.effects_volume);
+    // int numMusic = Mix_GetNumMusicDecoders();
+    // for (int i = 0; i < numMusic; i++)
+    // {
+    //     printf("Music decoder: %s\n", Mix_GetMusicDecoder(i));
+    // }
 }
 
 SoundSystem::~SoundSystem()

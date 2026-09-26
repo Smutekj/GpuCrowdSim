@@ -7,6 +7,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "../commonBindings.h"
 #include "../enemy.glsl"
 #include "tower.glsl"
+#include "render/renderComp.glsl"
 
 struct NewTower
 {
@@ -30,7 +31,7 @@ void main() {
     
     EntityId id = insertEntity();
     
-    NewTower new_data=  new_towers[agent_id];
+    NewTower new_data =  new_towers[agent_id];
     new_data.agent.target_id = NULL_AGENT_ID;
     new_data.agent.entity_id = encodeId(id);
     uint entity_id = insertAgent(new_data.agent);
@@ -42,6 +43,15 @@ void main() {
     target.entity_id = NULL_AGENT_ID;
     target.generation = 0;
     new_tower.target_id = targetId(target);
+    
+    SpriteComp sprite; 
+    sprite.sprite_id = 0;
+    sprite.pos = new_data.agent.pos;
+    sprite.scale = vec2(new_data.agent.radius);
+    sprite.orient = vec2(1,0);
+    sprite.time = 0.f;
+    sprite.entity_id = encodeId(id);
+    insertSpriteComp(sprite);
     
     uint new_tower_id = atomicAdd(alive_towers_in_count, 1);
     alive_towers_in[new_tower_id] = new_tower;

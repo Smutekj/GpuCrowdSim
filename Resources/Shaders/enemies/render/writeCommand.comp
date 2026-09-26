@@ -1,0 +1,18 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "../commonBindings.h"
+#include "../commandBuffers.glsl"
+#include "renderComp.glsl"
+
+void main()
+{
+    dispatch_command[SPRITES_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = sprite_comps_alive_in_count;
+    dispatch_command[SPRITES_COMMAND_DISPATCH_BUFFER_ID].num_groups_y = 1;
+    dispatch_command[SPRITES_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
+
+    sprite_comps_alive_out_count = 0;
+}

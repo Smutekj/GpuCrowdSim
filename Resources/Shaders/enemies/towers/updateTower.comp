@@ -121,7 +121,7 @@ void main() {
             
             Projectile new_projectile;
             new_projectile.pos            = entity.pos;
-            new_projectile.vel            = target_dr * 0.9;
+            new_projectile.vel            = target_dr * 0.8;
             new_projectile.target_id      = target.entity_id;
             new_projectile.status         = 0;
             new_projectile.team_id        = entity.team_id;
@@ -161,6 +161,10 @@ void main() {
         eraseAgent(entity_id);
         return;
     }
+    
+    entities[decodeId(entity.entity_id).id].pos = entity.pos;
+    entities[decodeId(entity.entity_id).id].scale = vec2(entity.radius);
+    entities[decodeId(entity.entity_id).id].orient = entity.orient;
 
     // add to alive towers
     uint new_tower_id = atomicAdd(alive_towers_out_count, 1);

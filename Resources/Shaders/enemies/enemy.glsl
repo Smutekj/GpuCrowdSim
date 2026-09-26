@@ -21,6 +21,7 @@ struct Agent{
     
     float radius;
     float health;
+    float max_health;
     float action_time;
 
     uint entity_id; 

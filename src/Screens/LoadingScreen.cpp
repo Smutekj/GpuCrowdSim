@@ -27,16 +27,18 @@ LoadingScreen::LoadingScreen(Renderer &window, Assets &assets, PostOffice &messe
     options.format = TextureFormat::RGB;
     options.data_type = TextureDataTypes::HalfFloat;
 
+    std::filesystem::path shaders_directory = std::string{RESOURCES_DIR} + "Shaders/";
+    s_loading_shader.pushShader(std::filesystem::path{shaders_directory / "general/blurredRect.vert"},
+                                ShaderType::Vertex);
+    s_loading_shader.pushShader(std::filesystem::path{shaders_directory / "ui/loadBar.frag"},
+                                ShaderType::Fragment);
+    s_loading_shader.linkShaders();
+
     auto &bloom_layer = m_layers.addLayer("Bloom", 0, options, win_size.x, win_size.y, 1);
     bloom_layer.setBackground({0, 0, 0, 0});
-    std::filesystem::path shaders_directory = std::string{RESOURCES_DIR} + "Shaders/";
-    bloom_layer.m_canvas.setShadersPath(shaders_directory);
-    bloom_layer.m_canvas.addShader("loadBar", "blurredRect.vert", "ui/loadBar.frag");
     bloom_layer.m_canvas.registerDrawable<BlurredRect>();
     bloom_layer.addEffect(std::make_unique<BloomPhysical>(win_size.x, win_size.y, options));
-    
-    window.setShadersPath(shaders_directory);
-    window.addShader("loadBar", "blurredRect.vert", "ui/loadBar.frag");
+
     window.registerDrawable<BlurredRect>();
 }
 
@@ -61,7 +63,7 @@ void LoadingScreen::draw(Renderer &window)
     window.drawRectangle(r);
     window.drawAll();
 
-    Vec2 load_bar_size = {win_size.x*0.69, win_size.x*0.069};
+    Vec2 load_bar_size = {win_size.x * 0.69, win_size.x * 0.069};
     Vec2 load_bar_center = win_size / 2.f;
 
     // window.drawRectangle(load_bar);
@@ -69,14 +71,14 @@ void LoadingScreen::draw(Renderer &window)
     m_layers.setView(window.m_view);
     BlurredRect load_bar;
     load_bar.pos = win_size / 2.f;
-    load_bar.scale = load_bar_size/2.f;
+    load_bar.scale = load_bar_size / 2.f;
     load_bar.corner_radius = 0.1;
     load_bar.blur = percentage_loaded;
-    m_layers.getCanvas("Bloom").drawBatched(load_bar, "loadBar");
+    m_layers.getCanvas("Bloom").drawBatched(load_bar, TextureArray{}, &s_loading_shader);
     m_layers.drawInto(window);
     window.drawAll();
-    
-    window.drawBatched(load_bar, "loadBar");
+
+    window.drawBatched(load_bar, TextureArray{}, &s_loading_shader);
     window.drawAll();
 };
 

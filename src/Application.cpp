@@ -386,85 +386,73 @@ void Application::loadAssets()
     std::array<std::vector<ShaderRepresentation>, (int)ShaderId::Count> pipelines;
 
     pipelines[(int)ShaderId::SmoothLine] = {
-        {ShaderType::Vertex, std::filesystem::path{"basictex.vert"}},
-        {ShaderType::Fragment, std::filesystem::path{"roundedRect.frag"}},
+        {ShaderType::Vertex, std::filesystem::path{"general/basictex.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"general/roundedRect.frag"}},
     };
     pipelines[(int)ShaderId::RoundedRect] = {
-        {ShaderType::Vertex, std::filesystem::path{"blurredRect.vert"}},
-        {ShaderType::Fragment, std::filesystem::path{"roundedRect.frag"}},
+        {ShaderType::Vertex, std::filesystem::path{"general/blurredRect.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"general/roundedRect.frag"}},
     };
     pipelines[(int)ShaderId::Field] = {
-        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
+        {ShaderType::Vertex, std::filesystem::path{"general/basicinstanced.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"effects/field.frag"}},
     };
     pipelines[(int)ShaderId::HealthBar] = {
-        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
+        {ShaderType::Vertex, std::filesystem::path{"general/basicinstanced.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"ui/healthBar.frag"}},
     };
     pipelines[(int)ShaderId::UiBackground] = {
-        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
+        {ShaderType::Vertex, std::filesystem::path{"general/basicinstanced.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"ui/uiBackground.frag"}},
     };
     pipelines[(int)ShaderId::FuelBar] = {
-        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
+        {ShaderType::Vertex, std::filesystem::path{"general/basicinstanced.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"ui/fuelBar.frag"}},
     };
     pipelines[(int)ShaderId::UiCooldownButton] = {
-        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
+        {ShaderType::Vertex, std::filesystem::path{"general/basicinstanced.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"ui/uiCooldownButton.frag"}},
     };
     pipelines[(int)ShaderId::ElectroWall] = {
-        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
+        {ShaderType::Vertex, std::filesystem::path{"general/basicinstanced.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"entities/ElectroWall.frag"}},
     };
     pipelines[(int)ShaderId::Blob] = {
-        {ShaderType::Vertex, std::filesystem::path{"blurredRect.vert"}},
+        {ShaderType::Vertex, std::filesystem::path{"general/blurredRect.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"entities/blob.frag"}},
     };
     pipelines[(int)ShaderId::BlackHole] = {
-        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
+        {ShaderType::Vertex, std::filesystem::path{"general/basicinstanced.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"entities/blackHole.frag"}},
     };
     pipelines[(int)ShaderId::FieryBlob] = {
-        {ShaderType::Vertex, std::filesystem::path{"blurredRect.vert"}},
+        {ShaderType::Vertex, std::filesystem::path{"general/blurredRect.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"entities/fieryBlob.frag"}},
     };
     pipelines[(int)ShaderId::LightningBolt] = {
-        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
+        {ShaderType::Vertex, std::filesystem::path{"general/basicinstanced.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"projectiles/lightningBolt.frag"}},
     };
     pipelines[(int)ShaderId::LightCircle] = {
-        {ShaderType::Vertex, std::filesystem::path{"blurredRect.vert"}},
-        {ShaderType::Fragment, std::filesystem::path{"lightCircle.frag"}},
+        {ShaderType::Vertex, std::filesystem::path{"general/blurredRect.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"general/lightCircle.frag"}},
     };
     pipelines[(int)ShaderId::MiningLaser] = {
-        {ShaderType::Vertex, std::filesystem::path{"blurredRect.vert"}},
-        {ShaderType::Fragment, std::filesystem::path{"miningLaser.frag"}},
+        {ShaderType::Vertex, std::filesystem::path{"general/blurredRect.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"general/miningLaser.frag"}},
     };
     pipelines[(int)ShaderId::LaserAim] = {
-        {ShaderType::Vertex, std::filesystem::path{"basicinstanced.vert"}},
-        {ShaderType::Fragment, std::filesystem::path{"laserAim.frag"}},
+        {ShaderType::Vertex, std::filesystem::path{"general/basicinstanced.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"general/laserAim.frag"}},
     };
     pipelines[(int)ShaderId::BlurredRect] = {
-        {ShaderType::Vertex, std::filesystem::path{"blurredRect.vert"}},
-        {ShaderType::Fragment, std::filesystem::path{"blurredRect.frag"}},
-    };
-    pipelines[(int)ShaderId::UpdateParticles] = {
-        {ShaderType::Compute, std::filesystem::path{"particles/updateParticles.comp"}},
-    };
-    pipelines[(int)ShaderId::EmitParticles] = {
-        {ShaderType::Compute, std::filesystem::path{"particles/emitParticles.comp"}},
-    };
-    pipelines[(int)ShaderId::DrawParticles] = {
-        {ShaderType::Vertex, std::filesystem::path{"particles/drawParticles.vert"}},
-        {ShaderType::Fragment, std::filesystem::path{"particles/drawParticles.frag"}},
-    };
-    pipelines[(int)ShaderId::WriteCommandBuffersParticles] = {
-        {ShaderType::Compute, std::filesystem::path{"particles/writeCommandBuffers.comp"}},
+        {ShaderType::Vertex, std::filesystem::path{"general/blurredRect.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"general/blurredRect.frag"}},
     };
 
     std::filesystem::path absolute_path = {resources_dir + "Shaders/"};
     m_assets.shaders.addIncludeDir(absolute_path / "lygia/");
+    m_assets.shaders.addIncludeDir(absolute_path / "general/");
 
     int i = 0;
     for (auto &pipeline : pipelines)
