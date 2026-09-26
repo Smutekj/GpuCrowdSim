@@ -101,20 +101,16 @@ void main() {
         if(agent.motion_state == AGENT_STATE_CHASING)
         {
             bool target_visible = getStatusBit(entity_id, COMBAT_STATE_TARGET_VISIBLE);
-            if(target_visible)
-            {
-                vec2 nav_dir = (agent.nav_pos - agent.pos);
-                nav_dir = nav_dir / (length(nav_dir) + 0.00001f);
-                acc += nav_dir*(u_max_vel*u_slow) - agent.vel;
-            }else
+            vec2 nav_dir = agent.nav_pos - agent.pos;
+            if(!target_visible)
             {
                 //! follow flow field
                 uint pf_grid_id = pathfindingGridAt(agent.pos);
-                vec2 nav_dir = pathfinding_grid[pf_grid_id].dir_to_target;
-                acc += nav_dir*(u_max_vel * u_slow) - agent.vel;
-                
+                nav_dir = pathfinding_grid[pf_grid_id].dir_to_target;
                 agent.nav_pos = agent.pos + nav_dir;
             }
+            nav_dir = normalize(nav_dir);
+            acc += nav_dir*(agent.max_speed * u_slow) - agent.vel;
         }   
      }
     
@@ -204,9 +200,9 @@ void main() {
     }
 
     float speed = length(agent.vel);
-    if (speed > 2.f*u_max_vel)
+    if (speed > 2.f*agent.max_speed)
     {
-        agent.vel *= (2.f*u_max_vel / speed);
+        agent.vel *= (2.f*agent.max_speed  / speed);
     }
 
     

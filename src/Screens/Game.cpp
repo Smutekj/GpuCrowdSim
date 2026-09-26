@@ -488,15 +488,18 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
     }
     if (key_sym == SDLK_s || key_sym == SDLK_DOWN)
     {
-        m_down_move = key_down ? 1 : 0;;
+        m_down_move = key_down ? 1 : 0;
+        ;
     }
     if (key_sym == SDLK_d || key_sym == SDLK_RIGHT)
     {
-        m_right_move = key_down ? 1 : 0;;
+        m_right_move = key_down ? 1 : 0;
+        ;
     }
     if (key_sym == SDLK_a || key_sym == SDLK_LEFT)
     {
-        m_left_move = key_down ? 1 : 0;;
+        m_left_move = key_down ? 1 : 0;
+        ;
     }
     if (key_sym == SDLK_q)
     {
@@ -615,7 +618,11 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         }
         if (key_sym == SDLK_k)
         {
-            agents::addEnemies(mouse_pos, TILE_DIM * 0.25f, 20 * TILE_DIM, 500, 1, 100);
+            AgentGPU a;
+            a.team_id = 1;
+            a.max_speed = 0.2f;
+            a.radius = TILE_DIM * 0.2;
+            agents::addEnemies(mouse_pos, TILE_DIM * 20.25f, a, 500);
         }
         if (key_sym == SDLK_u)
         {
@@ -1059,7 +1066,15 @@ void Game::update(float dt)
             float agent_size = TILE_DIM / 4.f;
             int agent_count = 20;
             Vec2 pos = m_player.pos + utils::randf(radius, 2.f * radius) * utils::angle2dir(utils::randf(0.f, 6.28f));
-            agents::addEnemies(mouse_pos, TILE_DIM * 0.25f, 1 * TILE_DIM, 200, 1, 100);
+            AgentGPU a;
+            a.team_id = 1;
+            a.max_speed = 0.22f;
+            a.radius = TILE_DIM * 0.15f;
+            agents::addEnemies(pos, TILE_DIM * 10.25f, a, 200);
+            a.max_speed = 0.10f;
+            a.radius = TILE_DIM * 0.3f;
+            a.health = 200.f;
+            agents::addEnemies(pos, TILE_DIM * 10.25f, a, 50);
             // for (int i = 0; i < agent_count; ++i)
             // h{
             //     GameObjectSpec spec;
@@ -1198,7 +1213,6 @@ void Game::draw(Renderer &window)
         m_layers.getCanvas("Unit").drawBatched(rect, {}, &m_assets.shaders.getShader(ShaderId::RoundedRect));
     };
     m_storages.forEach(draw_storage);
-
 
     auto draw_particles = [this](ParticleEffectData &data)
     {
@@ -3418,72 +3432,83 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
 
 EntityId Game::createBuilding(Vec2 pos, uint8_t team_id, BuildingType type)
 {
-    EntityId new_id = m_world.insertEntity();
+    // EntityId new_id = m_world.insertEntity();
 
     TileCoord coords = tileCoordAt(pos);
-    if (tileAt(pos).type != TileType::None)
-    {
-        return NULL_ENTITY;
-    }
+    // if (tileAt(pos).type != TileType::None)
+    // {
+    //     return NULL_ENTITY;
+    // }
 
-    SoundSystem::play("Build");
+    // SoundSystem::play("Build");
 
-    BuildingComponent b_comp;
-    b_comp.pos = coords;
-    b_comp.size = {2, 2};
-    b_comp.rotates = true;
-    m_world.get(new_id).pos = b_comp.worldPosition();
+    // BuildingComponent b_comp;
+    // b_comp.pos = coords;
+    // b_comp.size = {2, 2};
+    // b_comp.rotates = true;
+    // m_world.get(new_id).pos = b_comp.worldPosition();
 
-    CombatComponent a_comp;
-    a_comp.type = (uint8_t)EnemyType::Tower;
-    a_comp.team_id = team_id;
-    m_enemy_system.insertBuilding(new_id, b_comp, a_comp);
+    // CombatComponent a_comp;
+    // a_comp.type = (uint8_t)EnemyType::Tower;
+    // a_comp.team_id = team_id;
+    // m_enemy_system.insertBuilding(new_id, b_comp, a_comp);
 
-    LightSourceComponent l_comp;
-    l_comp.radius = TILE_DIM * 4.f;
+    // LightSourceComponent l_comp;
+    // l_comp.radius = TILE_DIM * 4.f;
 
-    SpriteComponent s_comp;
-    s_comp.p_canvas = m_layers.getCanvasP("UnitTop");
-    s_comp.sprite = m_assets.atlases.getSpriteDrawable(spriteId("Station"));
-    s_comp.textures = m_assets.atlases.getTextures("Station");
+    // SpriteComponent s_comp;
+    // s_comp.p_canvas = m_layers.getCanvasP("UnitTop");
+    // s_comp.sprite = m_assets.atlases.getSpriteDrawable(spriteId("Station"));
+    // s_comp.textures = m_assets.atlases.getTextures("Station");
+    TowerGPU tower;
+    tower.attack_rate = 3;
+    tower.range = TILE_DIM * 10.f;
+    AgentGPU agent;
+    agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f} - WORLD_CENTER;
+    agent.radius = TILE_DIM / 2.f;
+    agent.team_id = 1;
+    agent.health = 1000;
+    agents::insertTower(tower, agent);
+    return NULL_ENTITY;
 
-    auto spawn_wave = [=, this](float t, int c)
-    {
-        //! activate only when player is close enough
-        if (utils::dist(m_world.get(new_id).pos, m_world.get(m_player_id).pos) > TILE_DIM * 20.f)
-        {
-            return true;
-        }
-        EnemyWave wave = {
-            .type_counts = {
-                {EnemyType::Blob, 4},
-                {EnemyType::Shooter, 2},
-                {EnemyType::SalvoShooter, 1},
-                {EnemyType::Magi, 1}},
-            .center_pos = pos + utils::angle2dir(utils::randf(0, 6.28f)) * 2.f * TILE_DIM,
-            .target = team_id == 1 ? m_player_id : NULL_ENTITY};
-        for (auto &[type, count] : wave.type_counts)
-        {
-            GameObjectSpec spec;
-            for (uint32_t i = 0; i < count; ++i)
-            {
-                spec.pos = wave.center_pos + 2.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
-                if (tileAt(spec.pos).type == TileType::None)
-                {
-                    EntityId new_id = createEnemy(spec, type, wave.target);
-                }
-            }
-        }
-        return true;
-    };
-    TimedEventComponent timer_comp;
+    // auto spawn_wave = [=, this](float t, int c)
+    // {
+    //     //! activate only when player is close enough
+    //     if (utils::dist(m_world.get(new_id).pos, m_world.get(m_player_id).pos) > TILE_DIM * 20.f)
+    //     {
+    //         return true;
+    //     }
+    //     EnemyWave wave = {
+    //         .type_counts = {
+    //             {EnemyType::Blob, 50},
+    //             {EnemyType::Shooter, 20},
+    //             {EnemyType::SalvoShooter, 10},
+    //             {EnemyType::Magi, 30}},
+    //         .center_pos = pos + utils::angle2dir(utils::randf(0, 6.28f)) * 2.f * TILE_DIM,
+    //         .target = team_id == 1 ? m_player_id : NULL_ENTITY};
+    //     for (auto &[type, count] : wave.type_counts)
+    //     {
+    //         GameObjectSpec spec;
+    //         agents::addEnemies(spec.pos, randi(0,5) == 0 ? TILE_DIM/2.f : TILE_DIM * 0.22f, 3 * TILE_DIM, count, 1, 200);
+    //         // for (uint32_t i = 0; i < count; ++i)
+    //         // {
+    //         //     spec.pos = wave.center_pos + 2.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
+    //         //     if (tileAt(spec.pos).type == TileType::None)
+    //         //     {
+    //         //         EntityId new_id = createEnemy(spec, type, wave.target);
+    //         //     }
+    //         // }
+    //     }
+    //     return true;
+    // };
+    // TimedEventComponent timer_comp;
     // timer_comp.event_id = m_scheduler.addInfiniteEvent(spawn_wave, 8.f, 5.f);
 
-    m_world.insertComponent(new_id, s_comp, l_comp, timer_comp);
-    m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
-                                  { m_enemy_system.erase(id); });
+    // m_world.insertComponent(new_id, s_comp, l_comp, timer_comp);
+    // m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
+    //                               { m_enemy_system.erase(id); });
 
-    return new_id;
+    // return new_id;
 }
 
 void Game::createBluePlasmaBall(EntityId bullet_id, uint8_t team_id, GameWorld &world, LayersHolder &layers, Assets &assets)

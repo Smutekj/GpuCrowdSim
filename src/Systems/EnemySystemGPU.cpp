@@ -400,7 +400,12 @@ namespace agents
         glBufferData(GL_DRAW_INDIRECT_BUFFER, sizeof(draw_dispatch_buffer), (const void *)&draw_dispatch_buffer, GL_STATIC_DRAW);
         glCheckError();
 
-        addEnemies({0.f}, TILE_DIM / 3.f, 0.f, 1, 0, 10000);
+        AgentGPU a;
+        a.team_id = 0;
+        a.health = 10000;
+        a.max_health = 10000;
+        a.max_speed = 1.f;
+        addEnemies({0.f}, TILE_DIM / 3.f, a, 1);
     }
 
     void loadShaders()
@@ -998,20 +1003,15 @@ namespace agents
             begin(s_new_projectiles_gpu_data.new_projectiles) + s_new_projectiles_gpu_data.count);
         s_new_projectiles_gpu_data.count += projectiles.size();
     }
-    void addEnemies(Vec2 pos, float size, float region_size, int count, uint32_t team_id, float health)
+    void addEnemies(Vec2 pos, float region_size, AgentGPU prototype, int count)
     {
         int added_count = 0;
         int old_count = s_new_agents_gpu_data.count;
         for (int i = 0; i < count; ++i)
         {
             Vec2 spawn_pos = pos + utils::randomPosInBox({-region_size / 2.f}, {region_size});
-            AgentGPU p;
+            AgentGPU p = prototype;
             p.pos = spawn_pos;
-            p.vel = {0.f};
-            p.team_id = team_id;
-            p.radius = size;
-            p.target_id = 0;
-            p.health = health;
             if (tileAt(p.pos).type == TileType::None)
             {
                 s_new_agents_gpu_data.new_agents.at(old_count + added_count) = p;

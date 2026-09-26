@@ -12,8 +12,10 @@ struct Agent{
     vec2 orient;
 
     vec2 nav_pos;
-
+    
     uint target_id;
+
+    float max_speed;
     
     uint status;
     uint motion_state;

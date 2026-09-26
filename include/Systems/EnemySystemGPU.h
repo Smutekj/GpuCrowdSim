@@ -72,22 +72,23 @@ struct AgentGPU
 {
     AgentGPU();
 
-    alignas(8) Vec2 pos;
-    alignas(8) Vec2 vel;
-    alignas(8) Vec2 orient;
+    alignas(8) Vec2 pos = {0.f};
+    alignas(8) Vec2 vel = {0.f};
+    alignas(8) Vec2 orient = {1.f, 0.f};
 
     alignas(8) Vec2 nav_pos;
 
-    uint32_t target_id;
+    uint32_t target_id = 0;
+    float max_speed = 1.f;
 
-    uint32_t status;
-    uint32_t motion_state;
-    uint32_t team_id;
+    uint32_t status = 0;
+    uint32_t motion_state = 1;
+    uint32_t team_id = 0;
 
-    float radius;
-    float health;
-    float max_health;
-    float action_time;
+    float radius = TILE_DIM/4.f;
+    float health = 100.f;
+    float max_health = 100.f;
+    float action_time = 0.f;
 
     uint32_t entity_id;
     uint32_t generation;
@@ -151,7 +152,7 @@ namespace agents
 
     void setAgentPos(uint32_t entity_id, Vec2 pos, Vec2 vel, Vec2 orient);
     void setAgentTarget(uint32_t entity_id, uint32_t target_id);
-    void addEnemies(Vec2 pos, float size, float region_size, int count, uint32_t team_id, float health = 30);
+    void addEnemies(Vec2 pos, float region_size, AgentGPU prototype, int count);
     void eraseEnemy(uint32_t id);
     
     void parseEvents();
