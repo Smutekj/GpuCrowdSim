@@ -171,7 +171,7 @@ namespace pathfinding
 
         nvtx3::push_range("Iterate Bfs");
         glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_command_buffer_ssbo.getHandle());
-        for (uint32_t gen = 0; gen < 250; ++gen)
+        for (uint32_t gen = 0; gen < 200; ++gen)
         {
             s_frontier_in_ssbo.bind(FRONTIER_IN_BUFFER_BINDING);
             s_frontier_out_ssbo.bind(FRONTIER_OUT_BUFFER_BINDING);
@@ -181,10 +181,17 @@ namespace pathfinding
             glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
             glCheckError();
 
+            // glCopyNamedBufferSubData(
+            //         s_frontier_out_ssbo.getHandle(),
+            //         s_command_buffer_ssbo.getHandle(),
+            //         0,
+            //         0,
+            //         4
+            // );
             s_shaders.getShader(PathfindingShaderId::WriteCommand).use();
             glDispatchCompute(1, 1, 1);
             glMemoryBarrier(GL_COMMAND_BARRIER_BIT);
-            glCheckError();
+            // glCheckError();
             swapBuffers(s_frontier_in_ssbo, s_frontier_out_ssbo);
         }
         s_frontier_in_ssbo.setData(sizeof(uint32_t), &ZERO, 0);

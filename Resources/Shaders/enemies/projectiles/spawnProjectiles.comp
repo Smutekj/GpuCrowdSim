@@ -21,6 +21,10 @@ layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveProjectilesIn{
 
 void main() {
     uint agent_id = gl_GlobalInvocationID.x;
+    if(alive_in_count >= MAX_PROJECTILES_COUNT)
+    {
+        return;
+    }
     
     EntityId id = insertEntity();
     

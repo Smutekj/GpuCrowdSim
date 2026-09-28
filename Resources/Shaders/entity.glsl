@@ -2,6 +2,7 @@
 #define ENTITY_H
 
 #include "enemies/commonBindings.h"
+#include "entityId.glsl"
 
 struct Entity
 {
@@ -16,10 +17,10 @@ struct Entity
 
 //! buffer that maps CPU assigned index to the gpu assigned
 //! CPU created entities can die only on CPU!!!
-layout(std430, binding = CPU_ENTITY_MAPPING_BUFFER_BINDING) buffer CPUEntities{
-   uint alive_cpu_entities_count; 
-   uint gpu_entity_ids[];
-};
+// layout(std430, binding = CPU_ENTITY_MAPPING_BUFFER_BINDING) buffer CPUEntities{
+//    uint alive_cpu_entities_count; 
+//    uint gpu_entity_ids[];
+// };
 
 
 layout(std430, binding = ENTITY_ARRAY_BUFFER_BINDING) buffer EntityPool{
@@ -29,25 +30,6 @@ layout(std430, binding = ENTITY_ARRAY_BUFFER_BINDING) buffer EntityPool{
     uint entity_capacity;
     Entity entities[];
 };
-
-struct EntityId
-{
-    uint generation; 
-    uint id; 
-};
-
-EntityId decodeId(uint entity_id)
-{
-    EntityId id; 
-    id.generation = bitfieldExtract(entity_id, 24, 8);
-    id.id = bitfieldExtract(entity_id, 0, 24);
-    return id;
-}
-
-uint encodeId(EntityId id)
-{
-    return (id.generation << 24) | id.id;
-}
 
 uint popEntityFreelist()
 {
@@ -121,17 +103,17 @@ void eraseEntity(uint entity_id)
     atomicAdd(entity_alive_count, -1);
 }
 
-void cpuEntityInserted(uint cpu_entity_id)
-{
-    EntityId new_id = insertEntity();
-    gpu_entity_ids[cpu_entity_id] = new_id.id;
-}
+// void cpuEntityInserted(uint cpu_entity_id)
+// {
+//     EntityId new_id = insertEntity();
+//     gpu_entity_ids[cpu_entity_id] = new_id.id;
+// }
 
-void cpuEntityErased(uint cpu_entity_id)
-{
-    uint entity_id = gpu_entity_ids[cpu_entity_id];
-    eraseEntity(entity_id);
-}
+// void cpuEntityErased(uint cpu_entity_id)
+// {
+//     uint entity_id = gpu_entity_ids[cpu_entity_id];
+//     eraseEntity(entity_id);
+// }
 
 
 #endif //ENTITY_H

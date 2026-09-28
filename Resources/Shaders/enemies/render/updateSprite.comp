@@ -5,6 +5,7 @@ precision highp float;
 layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "commonBindings.h"
+#include "entityId.glsl"
 #include "entity.glsl"
 #include "renderComp.glsl"
 #include "commandBuffers.glsl"

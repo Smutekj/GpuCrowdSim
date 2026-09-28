@@ -6,10 +6,12 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "commonBindings.h"
 #include "commonCombat.h"
+#include "commandBuffers.glsl"
 #include "../map/mapTiles.glsl"
 #include "enemy.glsl"
 #include "projectile.glsl"
 #include "collisionGrid.glsl"
+#include "status/statusEffect.glsl"
 
 layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn {
     uint alive_in_count;
@@ -80,6 +82,25 @@ void main() {
                 {
                     projectile.hit_points -= 1;
                     agents[neighbour_id].health -= projectile.damage; 
+                    agents[neighbour_id].vel += normalize(dr);
+                    
+                    EntityId id;
+                    id.generation = agents[neighbour_id].generation;
+                    id.id = neighbour_id;
+                    StatusEffect slow_effect;
+                    slow_effect.type = SLOW_STATUS_TYPE;
+                    slow_effect.duration = 3.f;
+                    slow_effect.total_duration = 3.f;
+                    slow_effect.value1 = 0.8f;
+                    slow_effect.applier_entity_id = 1;
+                    slow_effect.entity_id = encodeId(id);
+
+                    uint new_id = atomicAdd(new_status_effects_count, 1);
+                    new_status_effects[new_id] = slow_effect;
+                }
+                if(projectile.hit_points == 0)
+                {
+                    break;
                 }
             }
         }

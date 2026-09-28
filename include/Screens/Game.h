@@ -201,7 +201,7 @@ public:
     double m_mine_start_time = 0.f;
     float m_shoot_timer = 0.2f;
     float m_player_attack_speed = 20.f;
-    float m_player_damage = 100.f;
+    float m_player_damage = 50.f;
     float m_player_projectile_speed = TILE_DIM * 16.f;
     float m_shoot_cooldown = 0.5f;
     int m_right_move = 0;

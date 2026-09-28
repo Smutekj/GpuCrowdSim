@@ -620,9 +620,13 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         {
             AgentGPU a;
             a.team_id = 1;
-            a.max_speed = 0.2f;
+            a.max_speed = TILE_DIM*2.f;
             a.radius = TILE_DIM * 0.2;
-            agents::addEnemies(mouse_pos, TILE_DIM * 20.25f, a, 500);
+            a.health = 200;
+            a.max_health = 200;
+            a.motion_state = 2;
+            a.target_id = 0;
+            agents::addEnemies(mouse_pos, TILE_DIM * 40.f, a, 8000);
         }
         if (key_sym == SDLK_u)
         {
@@ -1070,11 +1074,13 @@ void Game::update(float dt)
             a.team_id = 1;
             a.max_speed = 0.22f;
             a.radius = TILE_DIM * 0.15f;
+            a.health = 40;
+            a.target_id = 0;
             agents::addEnemies(pos, TILE_DIM * 10.25f, a, 200);
             a.max_speed = 0.10f;
             a.radius = TILE_DIM * 0.3f;
-            a.health = 200.f;
-            agents::addEnemies(pos, TILE_DIM * 10.25f, a, 50);
+            a.health = 100.f;
+            agents::addEnemies(pos, TILE_DIM * 40.25f, a, 500);
             // for (int i = 0; i < agent_count; ++i)
             // h{
             //     GameObjectSpec spec;
@@ -1130,7 +1136,7 @@ void Game::usePlayerAbilities(float dt)
                 new_proj.vel = dir * m_player_projectile_speed;
                 new_proj.damage = m_player_damage;
                 new_proj.radius = TILE_DIM / 12.f;
-                new_proj.hit_points = 2;
+                new_proj.hit_points = 1;
                 new_proj.team_id = 0;
                 projectiles.push_back(new_proj);
             }
@@ -1403,7 +1409,7 @@ void Game::drawUI()
     float line_height = fps.getFont()->getLineHeight() * 0.6;
     m_window.drawText2(fps);
     fps.setPosition(fps.getPosition().x, fps.getPosition().y - line_height);
-    fps.setText("Collisions: " + std::to_string(s_collisions_time) + " ms");
+    fps.setText("Entiyt Count: " + std::to_string(agents::g_entity_count));
     m_window.drawText2(fps);
     fps.setPosition(fps.getPosition().x, fps.getPosition().y - line_height);
     fps.setText("Draw: " + std::to_string(s_draw_time) + " ms");

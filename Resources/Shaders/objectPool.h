@@ -40,7 +40,7 @@
     }                                                                                 \
     uint insert##Type(Type new_value)                                                 \
     {                                                                                 \
-        uint new_id = pop##Type##Freelist();                                           \
+        uint new_id = pop##Type##Freelist();                                          \
         if (new_id == NULL_ID)                                                        \
         {                                                                             \
             new_id = atomicAdd(name##s_max_count, 1) + 1;                             \
@@ -63,5 +63,5 @@
         uint name##s_alive_out_count;                                             \
         CompType name##s_alive_out[];                                             \
     };                                                                            \
-    MAKE_OBJECT_POOL(Type, name, pointer_field, binding_index, 0)                 
+    MAKE_OBJECT_POOL(Type, name, pointer_field, binding_index, 0)
 #endif // OBJECT_POOL_H

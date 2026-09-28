@@ -16,6 +16,8 @@ struct Agent{
     uint target_id;
 
     float max_speed;
+    float max_attack_speed;
+    float max_damage;
     
     uint status;
     uint motion_state;
@@ -29,8 +31,8 @@ struct Agent{
     uint entity_id; 
     uint generation;
     uint next_list_item;
+    uint status_effects_list_head;
 };
-
 
 layout(std430, binding = AGENTS_ARRAY_BUFFER_BINDING)buffer AgentsArray{
     uint agent_freelist_head;

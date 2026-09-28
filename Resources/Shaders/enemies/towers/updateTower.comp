@@ -125,8 +125,8 @@ void main() {
             new_projectile.target_id      = target.entity_id;
             new_projectile.status         = 0;
             new_projectile.team_id        = entity.team_id;
-            new_projectile.damage         = 50.0;
-            new_projectile.radius         = entity.radius*0.2f;
+            new_projectile.damage         = 100.0;
+            new_projectile.radius         = entity.radius*0.13f;
             new_projectile.hit_points     = 1;
             new_projectile.type           = tower.projectile_type;
             

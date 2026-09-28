@@ -33,7 +33,7 @@ void main() {
     {
         collision_grid[grid_id].entries[entry_id].pos = agent.pos;
         collision_grid[grid_id].entries[entry_id].vel = agent.vel;
-        collision_grid[grid_id].entries[entry_id].radius = agent.radius;
+        collision_grid[grid_id].entries[entry_id].radius = 2.f*agent.radius;
         collision_grid[grid_id].entries[entry_id].entity_id = entity_id;
     }
 

@@ -7,7 +7,7 @@ in vec4 v_color;
 
 uniform float u_time;
 
-uniform sampler2D u_texture;
+uniform sampler2D u_no_texture;
 
 out vec4 FragColor;
 void main()

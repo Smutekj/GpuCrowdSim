@@ -150,7 +150,7 @@ namespace devui
 
         value_changed |= ImGui::InputFloat("Repulsion Radius", &m_game.m_boid_repulsion_radius);
         value_changed |= ImGui::InputFloat("Align Radius", &m_game.m_boid_align_radius);
-        value_changed |= ImGui::InputFloat("Repulsion Strength", &m_game.m_boid_repulsion_strength);
+        value_changed |= ImGui::InputFloat("Repulsion Strength", &agents::s_simulation_properties.m_repulsion_force);
         value_changed |= ImGui::InputFloat("Align Strength", &m_game.m_boid_align_strength);
         value_changed |= ImGui::InputFloat("Target Strength", &m_game.m_boid_target_strength);
         value_changed |= ImGui::InputFloat("Avoid Obstacle Dist", &m_game.m_boid_avoid_obstacle_distance);
@@ -250,7 +250,7 @@ namespace devui
             for (UIWindowState &window_state : s_windows)
             {
 
-                if (ImGui::Button(window_state.name, ImVec2{window_size.x / (float)s_windows.size(), (float)NAV_BAR_HEIGHT}))
+                if (ImGui::Button(window_state.name, ImVec2{window_size.x / (float)(s_windows.size()+1), (float)NAV_BAR_HEIGHT}))
                 {
                     if (!window_state.on_click)
                     {
@@ -263,6 +263,10 @@ namespace devui
                 }
                 ImGui::SameLine();
             }
+        }
+        if(ImGui::Button("Full Screen"))
+        {
+            static_cast<Window&>(m_game.m_window.getTarget()).setFullscreen();
         }
         int height = ImGui::GetWindowHeight();
         ImGui::End();

@@ -30,6 +30,8 @@ void main() {
     {
         return;
     }
+    
+    
 
     agent.pos = agent.pos + agent.vel * u_dt;
     agents[entity_id] = agent;

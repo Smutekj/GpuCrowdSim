@@ -42,4 +42,5 @@ void main() {
 
     //! combat grid
     insertToCombatGrid(entity_id, agent.team_id);
+    
 }

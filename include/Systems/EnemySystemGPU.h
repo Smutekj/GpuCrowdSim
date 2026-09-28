@@ -18,6 +18,7 @@ DESCRIBED_ENUM(
     InitProjectilesData,
     TestRay,
     SpawnAgents,
+    SpawnStatusEffects,
     SpawnProjectiles,
     SpawnTowers,
     KillAgents,
@@ -25,9 +26,11 @@ DESCRIBED_ENUM(
     UpdateProjectiles,
     UpdateTowers,
     UpdateSprite,
+    UpdateStatusEffect,
     WriteCommand,
     WriteCommandProjectiles,
     WriteCommandSprites,
+    WriteCommandStatusEffects,
     WriteCommandTowers,
     DistributeOnGrid,
     DistributeOnGridTowers,
@@ -78,21 +81,42 @@ struct AgentGPU
 
     alignas(8) Vec2 nav_pos;
 
-    uint32_t target_id = 0;
-    float max_speed = 1.f;
+    uint32_t target_id;
 
-    uint32_t status = 0;
-    uint32_t motion_state = 1;
-    uint32_t team_id = 0;
+    float max_speed;
+    float max_attack_speed;
+    float max_damage;
+    
+    uint32_t status;
+    uint32_t motion_state;
+    uint32_t team_id;
+    
+    float radius;
+    float health;
+    float max_health;
+    float action_time;
 
-    float radius = TILE_DIM/4.f;
-    float health = 100.f;
-    float max_health = 100.f;
-    float action_time = 0.f;
-
-    uint32_t entity_id;
+    uint32_t entity_id; 
     uint32_t generation;
-    int next_list_item;
+    uint32_t next_list_item;
+    uint32_t status_effects_list_head;
+};
+
+struct StatusEffectGPU
+{
+    float duration;
+    float total_duration;   
+
+    uint32_t entity_id;         //! who the effect is applied to 
+    uint32_t applier_entity_id; //! who applied the effect
+    
+    uint32_t type;              //! what the effect is
+
+    float value1;           //! contains necessary values to apply the effect 
+    float value2;           //! contains necessary values to apply the effect 
+
+    uint32_t next_list_item;
+
 };
 
 struct ProjectileGPU
@@ -161,4 +185,5 @@ namespace agents
 
     extern EnemySimulationProperties s_simulation_properties;
     extern bool s_show_targets;
+    extern std::size_t g_entity_count;
 } //! namespace enemies
