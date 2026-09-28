@@ -72,6 +72,7 @@ Agent collideWithTile(ivec2 tile_coord, int tile_type, Agent p)
     float overlap = (agent_out.radius / 2.f - sdf);
     if (overlap > 0.f)
     {
+        agent_out = setStatusBit(agent_out, TOUCHING_WALL_BIT_OFFSET);
         if (vel_in_normal < 0.f)
         {
             //! going into tile
@@ -165,6 +166,7 @@ void main() {
     //! do not navigate when fighting
     float is_fighting = agent.motion_state == AGENT_STATE_FIGHTING ? 1. : 0.;
     acc *= (1.f - is_fighting);
+    float touching_wall = float(getStatusBit(agent, TOUCHING_WALL_BIT_OFFSET));
 
     //! soft repulsion between agents
     for(int diy = -1; diy <= 1; ++ diy)
@@ -195,6 +197,7 @@ void main() {
     //! enviroment force
     acc -= agent.vel * u_slow;
     agent.vel += acc * u_dt;
+    agent.vel *= mix(1., 0.5, is_fighting);
 
     //! apply hard body constraints 
     for(int diy = -1; diy <= 1; ++ diy)
@@ -211,6 +214,8 @@ void main() {
                 vec2 neighbour_pos = collision_grid[neighbour_grid_id].entries[pi].pos;
                 vec2 neighbour_vel = collision_grid[neighbour_grid_id].entries[pi].vel;
                 float neighbour_size = collision_grid[neighbour_grid_id].entries[pi].radius;
+                float neighbour_touches_wall = float(getStatusBit(collision_grid[neighbour_grid_id].entries[pi].entity_id, TOUCHING_WALL_BIT_OFFSET));
+                float neighbour_fighting = float(agents[collision_grid[neighbour_grid_id].entries[pi].entity_id].motion_state == AGENT_STATE_FIGHTING);
                 
                 vec2 dr = agent.pos - neighbour_pos;
                 vec2 dv = agent.vel - neighbour_vel;
@@ -224,7 +229,7 @@ void main() {
                 float a = dot(agent.vel, dr);
                 float b = dot(dv, dr);
                 float f = clamp((diameter - dist)/(diameter*0.1), 0., 1.);
-                float c = mix(b, a, f);
+                float c = mix(b, a, max(neighbour_touches_wall, is_fighting));
 
                 agent.vel -= dr * c / (dist * dist) * (approaching * intersecting);// * smoothstep(0,diameter/10.f,overlap);
             }
@@ -233,6 +238,7 @@ void main() {
 
     //! apply map constraints 
     ivec2 particle_tile_coord = tileCoordAt(agent.pos);
+    agent = unsetStatusBit(agent, TOUCHING_WALL_BIT_OFFSET);
     for(int diy = -1; diy <= 1; ++ diy)
     {
         for(int dix = -1; dix <= 1; ++ dix)

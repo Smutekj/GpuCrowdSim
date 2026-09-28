@@ -34,6 +34,7 @@
 
 static bool s_grabbed_ability = false;
 static ItemLocationId s_grabbed_item_location = {NULL_INVENTORY, NULL_ITEM};
+static bool s_key_pushed[1000];
 
 void drawAnimatedBones(Renderer &canvas, Assets &assets);
 
@@ -473,6 +474,8 @@ void Game::onMouseMotionEvent(const SDL_MouseMotionEvent &motion)
 
 void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
 {
+    s_key_pushed[key.keysym.scancode] = (key.type == SDL_KEYDOWN);
+
     Vec2 mouse_pos = m_window.getMouseInWorld();
     auto key_sym = key.keysym.sym;
     bool key_down = key.type == SDL_KEYDOWN;
@@ -517,7 +520,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         {
             m_messenger.send(StateChangeEvent{.type = StateChangeEventType::Pause});
         }
-        if (key_sym == SDLK_r)
+        if (key_sym == SDLK_SPACE)
         {
             if (!m_shooting_hook)
             {
@@ -569,7 +572,6 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
                 m_materials.at(TileType::Uranium) -= 1;
                 m_materials.at(TileType::Gold) -= 3;
             }
-            createTower(mouse_pos, BuildingType::GunTower);
         }
         if (key_sym == SDLK_c)
         {
@@ -620,13 +622,13 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         {
             AgentGPU a;
             a.team_id = 1;
-            a.max_speed = TILE_DIM*2.f;
-            a.radius = TILE_DIM * 0.2;
-            a.health = 2000;
-            a.max_health = 2000;
+            a.max_speed = TILE_DIM*4.f;
+            a.radius = TILE_DIM * 0.1;
+            a.health = 100;
+            a.max_health = 100;
             a.motion_state = 2;
             a.target_id = 0;
-            agents::addEnemies(mouse_pos, TILE_DIM * 1.f, a, 1);
+            agents::addEnemies(mouse_pos, TILE_DIM * 20.f, a, 1000);
         }
         if (key_sym == SDLK_u)
         {
@@ -841,6 +843,11 @@ void Game::update(float dt)
 
     dt *= m_time_slow_factor * g_game_settings.speed;
     m_dt = dt;
+    
+    if(s_key_pushed[SDL_Scancode::SDL_SCANCODE_B])
+    {
+        createTower(m_window.getMouseInWorld(), BuildingType::GunTower);
+    }
 
     // m_bone_nodes.at(g_tail_bone_head).pos = m_world.get(g_bone_head_id).pos;
     // m_bone_nodes.at(g_tail_bone_head).vel = m_world.get(g_bone_head_id).vel;
@@ -1129,13 +1136,13 @@ void Game::usePlayerAbilities(float dt)
             std::vector<ProjectileGPU> projectiles;
             for (int i = 0; i <= 0; ++i)
             {
-                float angle_spread = 0.f*utils::randf(-0.1f, 0.1f);
+                float angle_spread = utils::randf(-0.1f, 0.1f);
                 Vec2 dir = utils::rotate(m_world.get(m_player_id).orient, angle_spread);
                 ProjectileGPU new_proj;
                 new_proj.pos = m_world.get(m_player_id).pos;
                 new_proj.vel = dir * m_player_projectile_speed;
                 new_proj.damage = m_player_damage;
-                new_proj.radius = TILE_DIM / 12.f;
+                new_proj.radius = TILE_DIM / 16.f;
                 new_proj.hit_points = 1;
                 new_proj.team_id = 0;
                 projectiles.push_back(new_proj);
@@ -3386,52 +3393,48 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
     EntityId new_id = m_world.insertEntity();
 
     TileCoord coords = tileCoordAt(pos);
-    if (tileAt(pos).type != TileType::None)
-    {
-        return NULL_ENTITY;
-    }
 
     SoundSystem::play("Build");
 
     TowerGPU tower;
-    tower.attack_rate = 3;
+    tower.attack_rate = 10;
     tower.range = TILE_DIM * 10.f;
     AgentGPU agent;
     agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f} - WORLD_CENTER;
     agent.radius = TILE_DIM / 2.f;
     agent.team_id = 0;
-    agent.health = 1000;
+    agent.health = 2000;
     agents::insertTower(tower, agent);
 
     // return NULL_ENTITY;
 
-    BuildingComponent b_comp;
-    b_comp.pos = coords;
-    b_comp.size = {1, 1};
-    b_comp.rotates = true;
-    m_world.get(new_id).pos = b_comp.worldPosition();
+    // BuildingComponent b_comp;
+    // b_comp.pos = coords;
+    // b_comp.size = {1, 1};
+    // b_comp.rotates = true;
+    // m_world.get(new_id).pos = b_comp.worldPosition();
 
-    CombatComponent a_comp;
-    a_comp.type = (uint8_t)EnemyType::Tower;
-    a_comp.team_id = 0;
-    // m_enemy_system.insertBuilding(new_id, b_comp, a_comp);
+    // CombatComponent a_comp;
+    // a_comp.type = (uint8_t)EnemyType::Tower;
+    // a_comp.team_id = 0;
+    // // m_enemy_system.insertBuilding(new_id, b_comp, a_comp);
 
-    LightSourceComponent l_comp;
-    l_comp.radius = TILE_DIM * 2.f;
+    // LightSourceComponent l_comp;
+    // l_comp.radius = TILE_DIM * 2.f;
 
-    EntityId gun_id = m_world.insertEntity(new_id);
+    // EntityId gun_id = m_world.insertEntity(new_id);
 
-    ParentOffsetComponent offset_comp;
-    offset_comp.turns_with_parent = true;
+    // ParentOffsetComponent offset_comp;
+    // offset_comp.turns_with_parent = true;
 
-    SpriteComponent s_comp;
-    s_comp.p_canvas = m_layers.getCanvasP("UnitTop");
-    s_comp.sprite = m_assets.atlases.getSpriteDrawable(spriteId("LaserGun"));
-    s_comp.textures = m_assets.atlases.getTextures("LaserGun");
-    m_world.get(gun_id).scale = {b_comp.size.x * TILE_DIM / 2.f, b_comp.size.y * TILE_DIM * s_comp.sprite.getAspect() / 2.f};
-    m_world.insertComponent(gun_id, offset_comp, l_comp);
-    m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
-                                  { m_enemy_system.erase(id); });
+    // SpriteComponent s_comp;
+    // s_comp.p_canvas = m_layers.getCanvasP("UnitTop");
+    // s_comp.sprite = m_assets.atlases.getSpriteDrawable(spriteId("LaserGun"));
+    // s_comp.textures = m_assets.atlases.getTextures("LaserGun");
+    // m_world.get(gun_id).scale = {b_comp.size.x * TILE_DIM / 2.f, b_comp.size.y * TILE_DIM * s_comp.sprite.getAspect() / 2.f};
+    // m_world.insertComponent(gun_id, offset_comp, l_comp);
+    // m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
+    //                               { m_enemy_system.erase(id); });
 
     return new_id;
 }

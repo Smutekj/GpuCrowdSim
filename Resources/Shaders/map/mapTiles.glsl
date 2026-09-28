@@ -71,3 +71,15 @@ int tileTypeAt(vec2 world_pos) {
     ivec2 tile_coord = tileCoordAt(world_pos);
     return chunks[mapIdFromTileCoord(tile_coord)].id;
 }
+
+void setTileTypeAt(vec2 world_pos, int tile_type)
+{
+
+    int map_id = mapIdFromTileCoord(tileCoordAt(world_pos));
+    if(map_id < 0 || map_id >= u_chunk_size*u_chunk_size * u_chunks_in_map_count* u_chunks_in_map_count)
+    {
+        return;
+    }
+    
+    chunks[map_id].id = tile_type;
+}

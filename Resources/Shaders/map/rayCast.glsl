@@ -44,7 +44,7 @@ RayCast rayCast(vec2 start, vec2 dir, float max_distance)
     {
         vec2 v_ur = u_tile_dim * vec2(float(tile_x) + dtile_x, float(tile_y) + dtile_y) - pos - u_origin;
         
-        if (tile != TILE_TYPE_NONE)
+        if (tile != TILE_TYPE_NONE && tile != TILE_TYPE_BUILDING)
         {
             result.hit_point = pos;
             result.ray_length = ray_length;

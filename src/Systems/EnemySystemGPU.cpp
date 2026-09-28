@@ -174,7 +174,7 @@ namespace agents
         : m_slow(10.5f),
           m_max_particle_vel(3.f * TILE_DIM),
           m_max_particle_acc(10000.f),
-          m_repulsion_force(200.0f)
+          m_repulsion_force(2000.0f)
     {
     }
 
@@ -619,6 +619,9 @@ namespace agents
         queue_resources.queue_ssbo.setData(4, &ZERO, offsetof(EventQueueGPU, last));
         glCheckError();
         
+        //! bind map ssbo
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
+        
         PUSH_DEBUG_LITERAL_GL(0, "Preupdate Effects");
         preupdateStatusEffects(dt);
         POP_DEBUG_GL();
@@ -838,7 +841,6 @@ namespace agents
         s_collision_grid_ssbo.bind(COLLISION_GRID_BUFFER_BINDING);
         s_combat_grid_ssbo.bind(COMBAT_GRID_BUFFER_BINDING);
         s_status_effects_array_ssbo.bind(STATUS_EFFECTS_ARRAY_BUFFER_BINDING);
-        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
         //! bind the command dispatch buffer containing alive agents count
         glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_indirect_dispatch_update_command_buffer.getHandle());
 

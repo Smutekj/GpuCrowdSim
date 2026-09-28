@@ -128,6 +128,10 @@ bool getStatusBit(uint entity_id, uint bit_position)
 {
     return (agents[entity_id].status & (1u << bit_position)) != 0u;
 }
+bool getStatusBit(Agent agent, uint bit_position)
+{
+    return (agent.status & (1u << bit_position)) != 0u;
+}
 
 struct Target
 {

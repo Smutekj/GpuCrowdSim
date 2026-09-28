@@ -17,5 +17,5 @@ void main() {
     vec2 world_pos = pathfindingGridPosAt(grid_coord);
 
     int map_tile = tileTypeAt(world_pos + vec2(u_tile_dim/2.f));
-    bfs_grid[grid_id].blocked = uint(map_tile);
+    bfs_grid[grid_id].blocked = uint(map_tile != TILE_TYPE_BUILDING && map_tile != TILE_TYPE_NONE);
 }

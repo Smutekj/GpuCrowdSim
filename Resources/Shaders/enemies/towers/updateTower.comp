@@ -39,7 +39,7 @@ void spawnParticlesOnShooting(Agent agent)
     spawner.pos = agent.pos + agent.orient * agent.radius;
     spawner.lifetime = 0.02;
     spawner.particle_lifetime = 0.5;
-    spawner.particle_lifetime_spread = 0.2;
+    spawner.particle_lifetime_spread = 0.0;
     spawner.color1 = vec4(0,1.2,0.5,1);
     spawner.color2 = vec4(0,0,1,1);
     spawner.scale = vec2(agent.radius/6.f);
@@ -47,8 +47,8 @@ void spawnParticlesOnShooting(Agent agent)
     spawner.angle_spread = 1.42f;
     spawner.angle = atan(agent.orient.y, agent.orient.x);
     spawner.vel = vec2(0.f);
-    spawner.speed = 0.095; 
-    spawner.speed_spread = 0.0125;
+    spawner.speed = 0.015; 
+    spawner.speed_spread = 0.0085;
     spawner.definition_index = 0;
     spawner.timer = 0.;
     spawner.entity_id = NULL_ENTITY_ID;
@@ -126,8 +126,8 @@ void main() {
             new_projectile.target_id      = target.entity_id;
             new_projectile.status         = 0;
             new_projectile.team_id        = entity.team_id;
-            new_projectile.damage         = 100.0;
-            new_projectile.radius         = entity.radius*0.13f;
+            new_projectile.damage         = 20.0;
+            new_projectile.radius         = entity.radius*0.05f;
             new_projectile.hit_points     = 1;
             new_projectile.type           = tower.projectile_type;
             
@@ -160,6 +160,7 @@ void main() {
     {
         eraseEntity(agents[entity_id].entity_id);
         eraseAgent(entity_id);
+        setTileTypeAt(entity.pos, TILE_TYPE_NONE);
         
         ParticleSpawner spawner;
         spawner.pos = entity.pos;

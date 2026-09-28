@@ -6,6 +6,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "../commonBindings.h"
 #include "../enemy.glsl"
+#include "map/mapTiles.glsl"
 #include "tower.glsl"
 #include "render/renderComp.glsl"
 
@@ -32,10 +33,17 @@ void main() {
     {
         return;
     }
+
+    NewTower new_data =  new_towers[agent_id];
+    if(tileTypeAt(new_data.agent.pos) == TILE_TYPE_BUILDING)
+    {
+        return; 
+    }
+    setTileTypeAt(new_data.agent.pos, TILE_TYPE_BUILDING);
     
     EntityId id = insertEntity();
+
     
-    NewTower new_data =  new_towers[agent_id];
     new_data.agent.target_id = NULL_AGENT_ID;
     new_data.agent.entity_id = encodeId(id);
     uint entity_id = insertAgent(new_data.agent);

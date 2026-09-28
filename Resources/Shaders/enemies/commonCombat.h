@@ -24,5 +24,6 @@
 #define COMBAT_STATE_TARGET_VISIBLE             17 
 #define COMBAT_STATE_AVOIDING_STATIC            18
 #define COMBAT_STATE_AVOIDING_STATIC_RIGHT      19
+#define TOUCHING_WALL_BIT_OFFSET                20
 
 #endif //!COMMON_COMBAT_H

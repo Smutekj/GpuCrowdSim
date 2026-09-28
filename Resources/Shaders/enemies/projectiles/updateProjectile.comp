@@ -28,7 +28,7 @@ uniform float u_dt = 0.016;
 
 bool collidesWithTile(ivec2 tile_coord, int tile_type, vec2 pos, float radius)
 {
-    if (tile_type == 0)
+    if (tile_type == TILE_TYPE_NONE || tile_type == TILE_TYPE_BUILDING)
     {
         return false;
     }

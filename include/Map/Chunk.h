@@ -194,7 +194,7 @@ inline Tile &getTileAt(utils::Vector2f pos)
 {
 
     ChunkId id = g_map.chunkIdAt(tileCoordAt(pos));
-    assert(id >= CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT);
+    assert(id <= CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT);
 
     ChunkInfo &chunk_info = g_map.chunks_info.at(id);
     utils::Vector2f ll = chunk_info.lowerLeft();
