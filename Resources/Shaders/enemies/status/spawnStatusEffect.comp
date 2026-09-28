@@ -23,7 +23,7 @@ void main() {
     {
         ParticleSpawner spawner;
         spawner.pos = agents[decodeId(new_effect.entity_id).id].pos;
-        spawner.lifetime = new_effect.duration;
+        spawner.lifetime = new_effect.total_duration;
         spawner.particle_lifetime = 1.0f;
         spawner.particle_lifetime_spread = 0.4;
         spawner.color1 = vec4(1.0,0.3,0.0,0.8);

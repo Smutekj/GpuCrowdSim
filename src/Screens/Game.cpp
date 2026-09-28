@@ -622,11 +622,11 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             a.team_id = 1;
             a.max_speed = TILE_DIM*2.f;
             a.radius = TILE_DIM * 0.2;
-            a.health = 200;
-            a.max_health = 200;
+            a.health = 2000;
+            a.max_health = 2000;
             a.motion_state = 2;
             a.target_id = 0;
-            agents::addEnemies(mouse_pos, TILE_DIM * 40.f, a, 8000);
+            agents::addEnemies(mouse_pos, TILE_DIM * 1.f, a, 1);
         }
         if (key_sym == SDLK_u)
         {
@@ -1129,7 +1129,7 @@ void Game::usePlayerAbilities(float dt)
             std::vector<ProjectileGPU> projectiles;
             for (int i = 0; i <= 0; ++i)
             {
-                float angle_spread = utils::randf(-0.1f, 0.1f);
+                float angle_spread = 0.f*utils::randf(-0.1f, 0.1f);
                 Vec2 dir = utils::rotate(m_world.get(m_player_id).orient, angle_spread);
                 ProjectileGPU new_proj;
                 new_proj.pos = m_world.get(m_player_id).pos;

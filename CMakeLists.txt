@@ -100,7 +100,13 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE CONFIG_TEXTURE_IDS=${TEXTURE_
 target_compile_definitions(${PROJECT_NAME} PRIVATE CONFIG_SPRITE_IDS="${SPRITE_IDS}")
 
 comma_list_length(${FILENAMES}, TEXTURE_IDS_COUNT)
-target_compile_definitions(${PROJECT_NAME} PRIVATE TEXTURE_IDS="${FILENAMES}" TEXTURE_IDS_COUNT=${TEXTURE_IDS_COUNT})
+target_compile_definitions(${PROJECT_NAME} PRIVATE
+    TEXTURE_IDS="${FILENAMES}"
+    TEXTURE_IDS_COUNT=${TEXTURE_IDS_COUNT})
+target_compile_definitions(${PROJECT_NAME} PRIVATE
+    $<$<CONFIG:Debug>:DEBUG>
+    $<$<CONFIG:RelWithDebInfo>:DEBUG>
+)
 
 # set_target_config(main)
 # set_target_compiler_flags(main)

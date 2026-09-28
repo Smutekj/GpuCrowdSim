@@ -76,7 +76,8 @@ void main() {
         
         if(id.generation != entities[entity_index].generation)
         {
-            spawner.timer = spawner.lifetime; 
+            particle_spawners[spawner_id].timer = spawner.lifetime + u_dt; 
+            return;
         }
     }
     
