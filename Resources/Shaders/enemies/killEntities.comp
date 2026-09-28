@@ -45,11 +45,12 @@ void main() {
         spawner.spawn_rate = 500;
         spawner.angle_spread = 3.45f;
         spawner.angle = 0.0f;
-        spawner.vel = agent.vel;
+        spawner.vel = vec2(0.f);
         spawner.speed = 0.105; 
         spawner.speed_spread = 0.0525;
         spawner.definition_index = 0;
         spawner.timer = 0.;
+        spawner.entity_id = NULL_ENTITY_ID;
         insertParticleSpawner(spawner);
         
         Event agent_died_event;
@@ -64,6 +65,11 @@ void main() {
     
     //! zero the status_effects list
     agents[entity_id].status_effects_list_head = NULL_EFFECT_ID;
+    
+    entities[decodeId(agents[entity_id].entity_id).id].pos = agent.pos;
+    entities[decodeId(agents[entity_id].entity_id).id].vel = agent.vel;
+    entities[decodeId(agents[entity_id].entity_id).id].orient = agent.orient;
+    entities[decodeId(agents[entity_id].entity_id).id].scale = vec2(agent.radius);
 
     uint new_agent_id = atomicAdd(alive_out_count, 1);
     alive_out_entity_ids[new_agent_id] = entity_id;

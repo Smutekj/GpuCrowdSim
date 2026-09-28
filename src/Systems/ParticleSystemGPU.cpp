@@ -6,8 +6,10 @@
 #include <ViewMatrix.h>
 
 #include "Assets.h"
-#include "../../Resources/Shaders/particles/commonBindings.h"
 #include "serializers.h"
+#include "EnemySystemGPU.h"
+#include "../../Resources/Shaders/particles/commonBindings.h"
+#include "../../Resources/Shaders/enemies/commonBindings.h"
 
 GPUParticlesManager::GPUParticlesManager(Assets &assets)
 {
@@ -298,6 +300,7 @@ void GPUParticlesManager::update(float dt, EntityArray &entities)
 
     //! update spawners
     glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, m_indirect_dispatch_update_command_buffer);
+    agents::s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
     particles::s_particle_spawners_array.bind(PARTICLE_SPAWNER_ARRAY_BUFFER_BINDING);
     particles::s_particle_spawners_in.bind(PARTICLE_SPAWNERS_IN_BUFFER_BINDING);
     particles::s_particle_spawners_out.bind(PARTICLE_SPAWNERS_OUT_BUFFER_BINDING);

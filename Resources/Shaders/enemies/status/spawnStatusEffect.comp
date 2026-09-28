@@ -26,17 +26,18 @@ void main() {
         spawner.lifetime = new_effect.duration;
         spawner.particle_lifetime = 1.0f;
         spawner.particle_lifetime_spread = 0.4;
-        spawner.color1 = vec4(1.0,0.1,0.3,0.6);
+        spawner.color1 = vec4(1.0,0.3,0.0,0.8);
         spawner.color2 = vec4(1,0,1,1);
         spawner.scale = vec2(0.005f);
         spawner.spawn_rate = 800;
-        spawner.angle_spread = 0.45f;
-        spawner.angle = 0.7f;
+        spawner.angle_spread = 0.25f;
+        spawner.angle = 3.14;
         spawner.vel = vec2(0.f);
         spawner.speed = 0.075; 
         spawner.speed_spread = 0.0525;
         spawner.definition_index = 1;
         spawner.timer = 0.;
+        spawner.entity_id = agents[decodeId(new_effect.entity_id).id].entity_id;
         insertParticleSpawner(spawner);
     }
 

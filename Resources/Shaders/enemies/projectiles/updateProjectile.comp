@@ -88,7 +88,7 @@ void main() {
                     id.generation = agents[neighbour_id].generation;
                     id.id = neighbour_id;
                     StatusEffect slow_effect;
-                    slow_effect.type = SLOW_STATUS_TYPE;
+                    slow_effect.type = BURN_STATUS_TYPE;
                     slow_effect.duration = 3.f;
                     slow_effect.total_duration = 3.f;
                     slow_effect.value1 = 0.8f;

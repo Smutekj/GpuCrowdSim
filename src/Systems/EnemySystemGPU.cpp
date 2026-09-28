@@ -174,7 +174,7 @@ namespace agents
         : m_slow(10.5f),
           m_max_particle_vel(3.f * TILE_DIM),
           m_max_particle_acc(10000.f),
-          m_repulsion_force(0.02f)
+          m_repulsion_force(200.0f)
     {
     }
 
@@ -203,7 +203,7 @@ namespace agents
     };
     std::array<EventQueueResources, EVENT_QUEUE_BUFFERS_COUNT> s_event_queue_resources;
 
-    static GlBuffer s_entity_array_ssbo;
+    GlBuffer s_entity_array_ssbo;
     static GlBuffer s_agents_array_ssbo;
     static GlBuffer s_projectiles_array_ssbo;
     static GlBuffer s_collision_grid_ssbo;

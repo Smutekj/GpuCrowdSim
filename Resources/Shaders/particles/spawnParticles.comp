@@ -5,6 +5,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 precision highp float;
 
 #include "particle.glsl"
+#include "entity.glsl"
 
 
 layout(std430, binding = PARTICLES_OUT_BUFFER_BINDING)buffer ParticlesOut {
@@ -17,7 +18,7 @@ uniform float u_dt;
 float rand(vec2 co){
     return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453);
 }
-Particle spawnParticle(ParticleSpawner spawner, uint index)
+Particle spawnParticle(ParticleSpawner spawner, vec2 orient, uint index)
 {
     Particle p;
 
@@ -29,7 +30,9 @@ Particle spawnParticle(ParticleSpawner spawner, uint index)
     float angle = spawner.angle +
                   (r1 * 2.0 - 1.0) * spawner.angle_spread;
 
-    vec2 dir = vec2(cos(angle), sin(angle));
+    //! rotate from orient by angle
+    mat2 rotation = {vec2(orient.x, orient.y), vec2(-orient.y, orient.x)};
+    vec2 dir = rotation * vec2(cos(angle), sin(angle));
 
     // Random speed.
     float speed = spawner.speed +
@@ -42,7 +45,7 @@ Particle spawnParticle(ParticleSpawner spawner, uint index)
                      * spawner.particle_lifetime_spread;
 
     p.pos = spawner.pos;
-    p.vel = dir * max(0.0, speed);
+    p.vel = spawner.vel + dir * max(0.0, speed);
     p.scale = spawner.scale;
     p.acc = vec2(0.f);
     p.age = 0.;
@@ -62,6 +65,21 @@ void main() {
     uint spawner_id = particle_spawners_in[invocation_id];
     ParticleSpawner spawner = particle_spawners[spawner_id];
     
+    EntityId id = decodeId(spawner.entity_id);
+    uint entity_index = id.id;
+    vec2 orient = vec2(1.,0.);
+    if(entity_index != NULL_ENTITY_ID)
+    {
+        spawner.pos = entities[entity_index].pos;
+        spawner.vel = entities[entity_index].vel;
+        orient = entities[entity_index].orient;
+        
+        if(id.generation != entities[entity_index].generation)
+        {
+            spawner.timer = spawner.lifetime; 
+        }
+    }
+    
     //! spawn particles and update timer
     uint last_count = uint(floor((spawner.timer) * spawner.spawn_rate));
     uint curr_count = uint(floor((spawner.timer + u_dt) * spawner.spawn_rate));
@@ -69,7 +87,7 @@ void main() {
     for(uint i = last_count; i < curr_count; ++i)
     {
         uint new_id =  atomicAdd(particles_out_count, 1);
-        particles_out[new_id] = spawnParticle(spawner, i);
+        particles_out[new_id] = spawnParticle(spawner, orient, i);
     }
     spawner.spawned_count += curr_count - last_count;
     

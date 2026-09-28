@@ -76,9 +76,11 @@ public:
 
     void insert(EntityId owner_id, GPUParticleEmitter particles, GPUParticleUpdateData gpu_data);
     bool erase(EntityId owner_id);
+
     void preUpdate(float dt, EntityArray &entities);
     void update(float dt, EntityArray &entities);
     void postUpdate(float dt, EntityArray &entities);
+
     void draw(Renderer &canvas, View view, Assets &assets);
 
     GPUParticleEmitter *getEmitterP(EntityId owner_id);

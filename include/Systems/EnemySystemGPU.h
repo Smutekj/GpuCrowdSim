@@ -6,6 +6,7 @@ class LayersHolder;
 
 #include <Vector2.h>
 #include <Color.h>
+#include <Buffer.h>
 
 #include "Settings.h"
 #include "Chunk.h"
@@ -186,4 +187,5 @@ namespace agents
     extern EnemySimulationProperties s_simulation_properties;
     extern bool s_show_targets;
     extern std::size_t g_entity_count;
+    extern GlBuffer s_entity_array_ssbo;
 } //! namespace enemies

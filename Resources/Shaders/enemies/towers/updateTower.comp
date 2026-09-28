@@ -46,11 +46,12 @@ void spawnParticlesOnShooting(Agent agent)
     spawner.spawn_rate = 200;
     spawner.angle_spread = 1.42f;
     spawner.angle = atan(agent.orient.y, agent.orient.x);
-    spawner.vel = agent.orient;
-    spawner.speed = 0.195; 
-    spawner.speed_spread = 0.0525;
+    spawner.vel = vec2(0.f);
+    spawner.speed = 0.095; 
+    spawner.speed_spread = 0.0125;
     spawner.definition_index = 0;
     spawner.timer = 0.;
+    spawner.entity_id = NULL_ENTITY_ID;
     insertParticleSpawner(spawner);
 }
 
@@ -176,8 +177,8 @@ void main() {
         spawner.speed_spread = 0.0525;
         spawner.definition_index = 1;
         spawner.timer = 0.;
+        spawner.entity_id = NULL_ENTITY_ID;
         insertParticleSpawner(spawner);
-        
         return;
     }
     
