@@ -16,6 +16,7 @@ out vec2 v_resolution;
 out vec2 v_uv;      
 out vec2 v_tex_coord;      
 out vec4 v_fill_color;
+out float v_radius;
 
 uniform mat4 u_view_projection;
 
@@ -36,4 +37,5 @@ void main()
     v_uv = a_tex_pos;
     v_tex_coord = a_tex_pos;
     v_fill_color = vec4(1.,0.,0.,0.5);
+    v_radius = radius_angle.x;
 }                                             

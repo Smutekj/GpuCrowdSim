@@ -511,7 +511,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             AreaEffectGPU effect;
             effect.pos = mouse_pos;
             effect.scale = {2. * TILE_DIM, 2. * TILE_DIM};
-            effect.radius_angle = {TILE_DIM, 0.f};
+            effect.radius_angle = {2.f*TILE_DIM, 0.f};
             effect.lifetime = 10.f;
             effect.time = 0.f;
             agents::insertAreaEffect(effect);

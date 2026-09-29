@@ -6,6 +6,7 @@ in vec2 v_resolution;
 in vec2 v_tex_coord;
 in vec2 v_uv;
 in vec4 v_fill_color;
+in float v_radius;
 
 uniform float u_time;
 uniform sampler2D u_atlas;
@@ -23,6 +24,9 @@ void main() {
     vec2 uv = vec2((v_uv.x * 2.f - 1.f), (v_uv.y * 2.f - 1.f));
     vec2 uv_world = vec2(uv.x * v_resolution.x / 2.f, uv.y * v_resolution.y / 2.f);
     vec2 size_world = v_resolution / 2.f;
+    
+    float sdf = sdRoundedBox(uv_world, v_resolution/2.f, v_radius);
+    float shape = 1. - smoothstep(-v_resolution.x/10., 0., sdf);
 
-    FragColor = sprite;
+    FragColor = vec4(sprite.rgb * shape * sprite.a, sprite.a * shape);
 }
