@@ -20,6 +20,7 @@ out vec2 v_tex_coord;
 out vec2 v_uv;
 out int v_tile;
 out Neighbours v_neighbours;
+out float v_include_border;
 
 uniform mat4 u_view_projection;
 
@@ -67,15 +68,15 @@ void main() {
     int down_right_id = mapIdFromTileCoord(down_right_coord);
     
     Neighbours neig;
-    neig.up = int(chunks[up_id].id != 0 && chunks[up_id].id != 5);
-    neig.right = int(chunks[right_id].id != 0&& chunks[right_id].id != 5);
-    neig.down = int(chunks[down_id].id != 0 && chunks[down_id].id != 5);
-    neig.left = int(chunks[left_id].id != 0 && chunks[left_id].id != 5);
+    neig.up = int(chunks[up_id].id != TILE_TYPE_NONE && chunks[up_id].id != TILE_TYPE_BUILDING);
+    neig.right = int(chunks[right_id].id != TILE_TYPE_NONE && chunks[right_id].id != TILE_TYPE_BUILDING);
+    neig.down = int(chunks[down_id].id != TILE_TYPE_NONE && chunks[down_id].id != TILE_TYPE_BUILDING);
+    neig.left = int(chunks[left_id].id != TILE_TYPE_NONE && chunks[left_id].id != TILE_TYPE_BUILDING);
     
-    neig.up_right = int(chunks[up_right_id].id != 0 && chunks[up_right_id].id != 5);
-    neig.up_left = int(chunks[up_left_id].id != 0 && chunks[up_left_id].id != 5);
-    neig.down_left = int(chunks[down_left_id].id != 0 && chunks[down_left_id].id != 5);
-    neig.down_right = int(chunks[down_right_id].id != 0 && chunks[down_right_id].id != 5);
+    neig.up_right = int(chunks[up_right_id].id != TILE_TYPE_NONE && chunks[up_right_id].id != TILE_TYPE_BUILDING);
+    neig.up_left = int(chunks[up_left_id].id != TILE_TYPE_NONE && chunks[up_left_id].id != TILE_TYPE_BUILDING);
+    neig.down_left = int(chunks[down_left_id].id != TILE_TYPE_NONE && chunks[down_left_id].id != TILE_TYPE_BUILDING);
+    neig.down_right = int(chunks[down_right_id].id != TILE_TYPE_NONE && chunks[down_right_id].id != TILE_TYPE_BUILDING);
     v_neighbours = neig;
     
     int id = mapIdFromTileCoord(tile_coord);
@@ -86,4 +87,7 @@ void main() {
     vec2 tex_rect_size = tile_atlas[tile_set_id].size;
     v_tex_coord = vec2(tex_rect_pos.x + tex_rect_size.x * a_position.x, tex_rect_pos.y - tex_rect_size.y * (1.0 - a_position.y));
     v_uv = a_position;
+    
+    //! if we are looking from too far away, do not show border
+    v_include_border = float(u_view_projection[0][0] > 0.25);
 }

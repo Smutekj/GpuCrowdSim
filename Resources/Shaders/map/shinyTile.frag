@@ -22,7 +22,7 @@ float roundedBoxSDF(vec2 CenterPosition, vec2 Size, float Radius) {
 
 void main() {
     
-    vec4 tile_color = texture(u_atlas, v_tex_coord);
+    vec4 tile_color = vec4(1.4, 1., 0.1, 0.); //texture(u_atlas, v_tex_coord);
     
     float up = 1 - float(v_neighbours.up);
     float right = 1 - float(v_neighbours.right);
@@ -41,12 +41,12 @@ void main() {
     // Calculate distance to edge.
     // float shape_sdf = roundedBoxSDF(v_uv* u_tile_size - vec2(u_tile_size/2.f), vec2(u_tile_size/2.f), radius);
     float shape_sdf = roundedBoxSDF(uv, vec2(1.0), radius);
-    float shape = 1.0 - smoothstep(- 0.02, 0.0, shape_sdf);
+    float shape = 1.0 - smoothstep(-0.22, 0.0, shape_sdf);
     
-    float non_empty_tile = float(v_tile > 1);
-    float alpha = non_empty_tile * step(0.0, - shape_sdf) * tile_color.a;
+    float non_empty_tile = float(v_tile != TILE_TYPE_NONE  && v_tile != TILE_TYPE_ROCK && v_tile != TILE_TYPE_BUILDING);
+    float alpha = non_empty_tile * step(0.0, - shape_sdf);
     float brightness = dot(tile_color.rgb, vec3(0.2126, 0.7152, 0.0722));
-    float brightness_multiplier = 5.0 * step(0.7, brightness);
+    float brightness_multiplier = 1.0 * step(0.7, brightness);
 
-    FragColor = vec4(brightness_multiplier * tile_color.rgb * alpha, alpha);
+    FragColor = vec4(brightness_multiplier * tile_color.rgb * alpha, 0.);
 }

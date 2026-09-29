@@ -25,9 +25,9 @@ struct StatusEffect{
 layout(std430, binding = STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING) buffer NewStatusEffects
 {
     uint new_status_effects_count;
-    uint paddding1;
-    uint paddding2;
-    uint paddding3;
+    uint new_status_effects_paddding1;
+    uint new_status_effects_paddding2;
+    uint new_status_effects_paddding3;
     StatusEffect new_status_effects[];
 };
 layout(std430, binding = STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING) buffer StatusEffectAliveIn
@@ -45,9 +45,10 @@ layout(std430, binding = STATUS_EFFECTS_ARRAY_BUFFER_BINDING) buffer StatusEffec
     uint status_effects_freelist_head;
     uint status_effects_count;
     uint status_effects_max_count;
-    uint padding;
+    uint statsu_effects_array_padding;
     StatusEffect status_effects[];
 };
+
 
 uint popStatusEffectFreelist()
 {

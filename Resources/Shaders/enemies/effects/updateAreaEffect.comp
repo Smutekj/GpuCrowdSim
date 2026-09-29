@@ -1,0 +1,119 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonBindings.h"
+#include "enemy.glsl"
+#include "entity.glsl"
+#include "combatGrid.glsl"
+#include "commandBuffers.glsl"
+#include "areaEffect.glsl"
+#include "status/statusEffect.glsl"
+
+
+uniform float u_dt;
+
+float sdRoundedBox(vec2 p, vec2 size, float radius) {
+    vec2 d = abs(p) - size + radius;
+    return length(max(d, 0.0f)) + min(max(d.x, d.y), 0.0f) - radius;
+}
+
+bool isInEffect(vec2 pos, float radius, AreaEffect effect)
+{
+    vec2 effect_radius_angle = effect.radius_angle;
+    float effect_radius = effect_radius_angle.x;
+    float effect_angle = effect_radius_angle.y;
+    vec2 effect_scale = effect.scale;
+
+    vec2 dr = pos - effect.pos; 
+    vec2 effect_rotation = vec2(cos(-effect_angle), sin(-effect_angle));
+    dr = vec2(
+        +dr.x * effect_rotation.x + dr.y * effect_rotation.y, 
+        -dr.x * effect_rotation.y + dr.y * effect_rotation.x
+    );
+    
+    float sdf = sdRoundedBox(dr, effect_scale, effect_radius);
+    return sdf < radius;
+}
+
+#line 41 0
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    
+    uint effect_id = area_effects_alive_in[invocation_id];
+    AreaEffect effect = area_effects[effect_id];
+    EntityId id  = decodeId(effect.entity_id);
+    Entity entity = entities[id.id];
+
+    if(id.generation != entity.generation)
+    {
+        //! entity containing this component is dead or has been reused
+        pushAreaEffectFreelist(effect_id);
+        return; 
+    }
+
+    effect.time += u_dt;
+    if(effect.lifetime > 0.f && effect.time >= effect.lifetime)
+    {
+        eraseEntity(effect.entity_id);
+        pushAreaEffectFreelist(effect_id);
+        return; 
+    }
+    if(!isInCombatGrid(entity.pos))
+    {
+        eraseEntity(effect.entity_id);
+        pushAreaEffectFreelist(effect_id);
+        return;
+    }
+    
+    // vec2 scale = unpackHalf2x16(effect.scale);
+    vec2 scale = effect.scale;
+    float max_distance = max(scale.x, scale.y);
+    ivec2 grid_cell_coord = combatGridCoord(entity.pos);
+
+    uint team_id = 1 - effect.team_id;
+    //! apply the effect to all agents of the opposing team on the grid 
+    int max_delta_ind = int(ceil(max_distance/combat_grid_dim));
+    for(int diy = -max_delta_ind; diy <= max_delta_ind; ++diy) 
+    {
+        for(int dix = -max_delta_ind; dix <= max_delta_ind; ++dix) 
+        {
+            ivec2 neighbour_cell_coord = ivec2(grid_cell_coord.x + dix, grid_cell_coord.y + diy);                      
+            
+            if(!isInCombatGrid(neighbour_cell_coord))
+            {
+                continue;
+            }
+            int neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
+            uint curr = combat_grid[neighbour_cell_id].heads[team_id];
+            while(curr != NULL_AGENT_ID)
+            {
+                if(isInEffect(agents[curr].pos, agents[curr].radius, effect))
+                {
+                    
+                    EntityId enemy_id;
+                    enemy_id.id = curr;
+                    enemy_id.generation = agents[curr].generation;
+                    StatusEffect slow_effect;
+                    slow_effect.type = BURN_STATUS_TYPE;
+                    slow_effect.total_duration = 5.1f;
+                    slow_effect.value1 = 25.5f;
+                    slow_effect.applier_entity_id = 50;
+                    slow_effect.entity_id = encodeId(enemy_id);
+                
+                    uint new_count = atomicAdd(new_status_effects_count, 1);
+                    new_status_effects[new_count] = slow_effect;
+                    // agents[curr].health -= 50. * u_dt;
+                }
+                curr = agents[curr].next_list_item;
+            }
+        }
+    }
+
+    area_effects[effect_id] = effect;
+    // add to alive indices 
+    uint new_id = atomicAdd(area_effects_alive_out_count, 1);
+    area_effects_alive_out[new_id] = effect_id;
+}

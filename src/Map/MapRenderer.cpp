@@ -13,7 +13,7 @@
 
 namespace render
 {
-    GLuint s_map_ssbo= 0;
+    GLuint s_map_ssbo = 0;
     GLuint s_tile_vbo = 0;
     GLuint s_tile_vao = 0;
     GLuint s_tileset_ubo = 0;
@@ -304,7 +304,10 @@ namespace render
         bloom_options.data_type = TextureDataTypes::HalfFloat;
         bloom_options.mag_param = TexMappingParam::Linear;
         bloom_options.min_param = TexMappingParam::Linear;
-        s_bloom_effect = std::make_unique<BloomPhysical>(width, height, bloom_options);
+        BloomParams params;
+        params.source_weight = 0.f;
+        params.mip_count = 4;
+        s_bloom_effect = std::make_unique<BloomPhysical>(width, height, bloom_options, params);
 
         struct TileData
         {

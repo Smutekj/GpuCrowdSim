@@ -506,6 +506,16 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
     }
     if (key_sym == SDLK_q)
     {
+        if (!key_down)
+        {
+            AreaEffectGPU effect;
+            effect.pos = mouse_pos;
+            effect.scale = {2. * TILE_DIM, 2. * TILE_DIM};
+            effect.radius_angle = {TILE_DIM, 0.f};
+            effect.lifetime = 10.f;
+            effect.time = 0.f;
+            agents::insertAreaEffect(effect);
+        }
         m_player.m_strafing_left = key_down;
     }
     if (key_sym == SDLK_e)
@@ -622,7 +632,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         {
             AgentGPU a;
             a.team_id = 1;
-            a.max_speed = TILE_DIM*4.f;
+            a.max_speed = TILE_DIM * 4.f;
             a.radius = TILE_DIM * 0.1;
             a.health = 100;
             a.max_health = 100;
@@ -843,8 +853,8 @@ void Game::update(float dt)
 
     dt *= m_time_slow_factor * g_game_settings.speed;
     m_dt = dt;
-    
-    if(s_key_pushed[SDL_Scancode::SDL_SCANCODE_B])
+
+    if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_B])
     {
         createTower(m_window.getMouseInWorld(), BuildingType::GunTower);
     }

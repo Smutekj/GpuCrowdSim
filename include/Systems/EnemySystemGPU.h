@@ -21,6 +21,7 @@ DESCRIBED_ENUM(
     SpawnAgents,
     SpawnStatusEffects,
     SpawnProjectiles,
+    SpawnAreaEffect,
     SpawnTowers,
     KillAgents,
     UpdateAgents,
@@ -28,10 +29,12 @@ DESCRIBED_ENUM(
     UpdateTowers,
     UpdateSprite,
     UpdateStatusEffect,
+    UpdateAreaEffect,
     WriteCommand,
     WriteCommandProjectiles,
     WriteCommandSprites,
     WriteCommandStatusEffects,
+    WriteCommandAreaEffects,
     WriteCommandTowers,
     DistributeOnGrid,
     DistributeOnGridTowers,
@@ -43,6 +46,7 @@ DESCRIBED_ENUM(
     DrawEnemy,
     DrawTargetLine,
     DrawProjectile,
+    DrawAreaEffect,
     DrawTower,
     DrawSprite,
     Count)
@@ -67,7 +71,7 @@ struct SpriteGPU
 
     uint32_t entity_id;
     uint32_t sprite_id;
-    
+
     float time;
     uint32_t data2;
 };
@@ -87,17 +91,17 @@ struct AgentGPU
     float max_speed;
     float max_attack_speed;
     float max_damage;
-    
+
     uint32_t status;
     uint32_t motion_state;
     uint32_t team_id;
-    
+
     float radius;
     float health;
     float max_health;
     float action_time;
 
-    uint32_t entity_id; 
+    uint32_t entity_id;
     uint32_t generation;
     uint32_t next_list_item;
     uint32_t status_effects_list_head;
@@ -106,18 +110,36 @@ struct AgentGPU
 struct StatusEffectGPU
 {
     float duration;
-    float total_duration;   
+    float total_duration;
 
-    uint32_t entity_id;         //! who the effect is applied to 
+    uint32_t entity_id;         //! who the effect is applied to
     uint32_t applier_entity_id; //! who applied the effect
-    
-    uint32_t type;              //! what the effect is
 
-    float value1;           //! contains necessary values to apply the effect 
-    float value2;           //! contains necessary values to apply the effect 
+    uint32_t type; //! what the effect is
+
+    float value1; //! contains necessary values to apply the effect
+    float value2; //! contains necessary values to apply the effect
 
     uint32_t next_list_item;
+};
 
+struct AreaEffectGPU
+{
+    AreaEffectGPU();
+
+    alignas(8) Vec2 pos;
+
+    alignas(8) Vec2 scale;
+    alignas(8) Vec2 radius_angle;
+
+    float time;
+    float lifetime;
+
+    uint32_t status;
+    uint32_t type;
+
+    uint32_t team_id;
+    uint32_t entity_id;
 };
 
 struct ProjectileGPU
@@ -169,7 +191,7 @@ namespace agents
 
     void update(float dt, Vec2 grid_center, Vec2 mouse_pos);
 
-    void draw(Renderer &canvas, LayersHolder& layers, Assets &assets);
+    void draw(Renderer &canvas, LayersHolder &layers, Assets &assets);
 
     void clearEnemies();
 
@@ -178,8 +200,9 @@ namespace agents
     void setAgentPos(uint32_t entity_id, Vec2 pos, Vec2 vel, Vec2 orient);
     void setAgentTarget(uint32_t entity_id, uint32_t target_id);
     void addEnemies(Vec2 pos, float region_size, AgentGPU prototype, int count);
+    void insertAreaEffect(AreaEffectGPU effect);
     void eraseEnemy(uint32_t id);
-    
+
     void parseEvents();
 
     void insertTower(TowerGPU tower, AgentGPU agent);

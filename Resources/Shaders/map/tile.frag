@@ -8,9 +8,9 @@ in vec2 v_tex_coord;
 in vec2 v_uv;
 flat in int v_tile;
 flat in Neighbours v_neighbours;
+in float v_include_border;
 
-uniform ivec2 u_chunk_coord;
-
+uniform float u_smooth_width = 0.12;
 uniform sampler2D u_atlas;
 
 out vec4 FragColor;
@@ -54,31 +54,32 @@ void main() {
     // Calculate distance to edge.
     // float shape_sdf = roundedBoxSDF(v_uv* u_tile_size - vec2(u_tile_size/2.f), vec2(u_tile_size/2.f), radius);
     float shape_sdf = roundedBoxSDF(uv, vec2(1.0), radius * 0.5);
-    float shape = step(0.0, - shape_sdf);
+    float shape = smoothstep(-u_smooth_width/2., 0., -shape_sdf);
     float shape_small_sdf = roundedBoxSDF(uv, vec2(1.0 - width), radius * 0.8 * 0.5);
-    float shape_small = step(0.0, - shape_small_sdf);
+    float shape_small = smoothstep(-u_smooth_width/2.f, u_smooth_width/2.f, -shape_small_sdf);
     
     float border_sdf = max(- shape_small_sdf, shape_sdf);
     float border = (1.0 - shape_small) * shape;
     
-    float non_empty_tile = float(v_tile != 0 && v_tile != 5);
+    float non_empty_tile = float(v_tile != TILE_TYPE_NONE && v_tile != TILE_TYPE_BUILDING);
     float alpha = non_empty_tile * shape * tile_color.a;
     float border_region = right * right_pos + up * up_pos + left * left_pos + down * down_pos -
-    (up * up_pos * right * right_pos +
-        up * up_pos * left * left_pos +
-        down * down_pos * left * left_pos +
-    down * down_pos * right * right_pos);
+                            (up * up_pos * right * right_pos +
+                            up * up_pos * left * left_pos +
+                            down * down_pos * left * left_pos +
+                            down * down_pos * right * right_pos);
     border_region *= border;
     
-    float up_right_circle = 1.0 - step(width, distance(vec2(1.0, 1.0), uv));
-    float up_left_circle = 1.0 - step(width, distance(vec2(- 1.0, 1.0), uv));
-    float down_left_circle = 1.0 - step(width, distance(vec2(- 1.0, - 1.0), uv));
-    float down_right_circle = 1.0 - step(width, distance(vec2(1.0, - 1.0), uv));
+    float up_right_circle = 1.0 - smoothstep(width - u_smooth_width/2., width + u_smooth_width/2., distance(vec2(1.0, 1.0), uv));
+    float up_left_circle = 1.0 - smoothstep(width - u_smooth_width/2., width + u_smooth_width/2., distance(vec2(- 1.0, 1.0), uv));
+    float down_left_circle = 1.0 - smoothstep(width - u_smooth_width/2., width + u_smooth_width/2., distance(vec2(- 1.0, - 1.0), uv));
+    float down_right_circle = 1.0 - smoothstep(width - u_smooth_width/2., width + u_smooth_width/2., distance(vec2(1.0, - 1.0), uv));
     
-    border_region += up_right_circle * up_right_pos +
-    up_left_circle * up_left_pos +
-    down_left_circle * down_left_pos +
-    down_right_circle * down_right_pos;
+    border_region +=    up_right_circle * up_right_pos +
+                        up_left_circle * up_left_pos +
+                        down_left_circle * down_left_pos +
+                        down_right_circle * down_right_pos;
+    border_region *= v_include_border;
     
     FragColor = vec4(mix(tile_color.rgb, vec3(0.7804, 0.7804, 0.7804), border_region) * alpha, alpha);
     

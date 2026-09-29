@@ -1,0 +1,40 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonBindings.h"
+#include "areaEffect.glsl"
+#include "entity.glsl"
+
+#line 12 2 
+void main()
+{
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(area_effects_alive_out_count >= MAX_AREA_EFFECTS_COUNT)
+    {
+        return;
+    }
+    
+    
+    AreaEffect new_effect = new_area_effects[invocation_id];
+    EntityId id = decodeId(new_effect.entity_id);
+    
+    if(id.id == NULL_ENTITY_ID)
+    {
+        //! we do not add this effect to an existing entity -> we create it's own
+        id = insertEntity();
+    }
+    
+    vec2 radius_angle = new_effect.radius_angle;
+    float radius = radius_angle.x;
+    float angle = radius_angle.y;
+    
+    new_effect.entity_id = encodeId(id);
+    entities[id.id].pos = new_effect.pos;
+    entities[id.id].scale = new_effect.scale;
+    entities[id.id].orient = vec2(cos(angle), sin(angle));
+
+    insertAreaEffect(new_effect);
+}

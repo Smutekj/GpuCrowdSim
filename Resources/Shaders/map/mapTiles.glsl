@@ -1,3 +1,6 @@
+#ifndef MAP_TILES_H
+#define MAP_TILES_H
+
 #include "commonBindings.h"
 
 
@@ -83,3 +86,6 @@ void setTileTypeAt(vec2 world_pos, int tile_type)
     
     chunks[map_id].id = tile_type;
 }
+
+
+#endif //MAP_TILES_H
