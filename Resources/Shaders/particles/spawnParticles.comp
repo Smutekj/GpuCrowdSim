@@ -68,17 +68,13 @@ void main() {
     EntityId id = decodeId(spawner.entity_id);
     uint entity_index = id.id;
     vec2 orient = vec2(1.,0.);
-    if(entity_index != NULL_ENTITY_ID)
+    if( entity_index != NULL_ENTITY_ID && 
+        id.generation == entities[entity_index].generation
+    )
     {
         spawner.pos = entities[entity_index].pos;
         spawner.vel = entities[entity_index].vel;
-        orient = entities[entity_index].orient;
-        
-        if(id.generation != entities[entity_index].generation)
-        {
-            particle_spawners[spawner_id].timer = spawner.lifetime + u_dt; 
-            return;
-        }
+        orient = entities[entity_index].orient;    
     }
     
     //! spawn particles and update timer
@@ -87,7 +83,12 @@ void main() {
     spawner.timer += u_dt;
     for(uint i = last_count; i < curr_count; ++i)
     {
-        uint new_id =  atomicAdd(particles_out_count, 1);
+        uint new_id =  atomicAdd(particles_out_count, 1u);
+        if(new_id >= PARTICLES_MAX_COUNT)
+        {
+            atomicAdd(particles_out_count, -1u);
+            break;
+        }
         particles_out[new_id] = spawnParticle(spawner, orient, i);
     }
     spawner.spawned_count += curr_count - last_count;

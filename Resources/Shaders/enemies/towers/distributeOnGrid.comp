@@ -5,13 +5,16 @@ precision highp float;
 #include "../commonBindings.h"
 layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
-#include "../enemy.glsl"
-#include "../collisionGrid.glsl"
-#include "../combatGrid.glsl"
+#include "enemy.glsl"
+#include "collisionGrid.glsl"
+#include "combatGrid.glsl"
 #include "tower.glsl"
 
 layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveTowersIn{
     uint alive_in_count;
+    uint alive_towers_in_padding1;
+    uint alive_towers_in_padding2;
+    uint alive_towers_in_padding3;
     Tower alive_in_towers[];
 };
 

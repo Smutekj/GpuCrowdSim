@@ -61,6 +61,11 @@ int mapTypeAtCoord(ivec2 tile_coord)
 {
     return chunks[mapIdFromTileCoord(tile_coord)].id;
 }
+Tile mapTileAtCoord(ivec2 tile_coord)
+{
+    return chunks[mapIdFromTileCoord(tile_coord)];
+}
+
 
 ivec2 tileCoordAt(vec2 world_pos)
 {

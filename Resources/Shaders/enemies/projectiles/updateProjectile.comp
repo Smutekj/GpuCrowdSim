@@ -14,13 +14,13 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "status/statusEffect.glsl"
 
 layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn {
-    uint alive_in_count;
-    uint alive_in_entity_ids[];
+    uint projectiles_alive_in_count;
+    uint projectiles_alive_in[];
 };
 
 layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer AliveOut {
-    uint alive_out_count;
-    uint alive_out_entity_ids[];
+    uint projectiles_alive_out_count;
+    uint projectiles_alive_out[];
 };
 
 //! simulation parameters
@@ -53,13 +53,13 @@ bool collidesWithTile(ivec2 tile_coord, int tile_type, vec2 pos, float radius)
 void main() {
     uint agent_id = gl_GlobalInvocationID.x;
     
-    uint entity_id = alive_in_entity_ids[agent_id];
+    uint entity_id = projectiles_alive_in[agent_id];
     Projectile projectile = projectiles[entity_id];
     ivec2 grid_coord = collisionGridCoord(projectile.pos);
 
-    for(int diy = -1; diy <= 1; ++ diy)
+    for(int diy = -1; diy <= 1 && projectile.hit_points > 0; ++ diy)
     {
-        for(int dix = -1; dix <= 1; ++ dix)
+        for(int dix = -1; dix <= 1 && projectile.hit_points > 0; ++ dix)
         {
             ivec2 neighbour_grid_coord = ivec2(grid_coord.x + dix, grid_coord.y + diy);
             int neighbour_grid_id = collisionGridCoordToId(neighbour_grid_coord);
@@ -67,7 +67,7 @@ void main() {
             
             //! collide with enemies of the opposing team
             uint neighbour_count = collision_grid[neighbour_grid_id].count;
-            for(int pi = 0; pi < neighbour_count; ++pi)
+            for(int pi = 0; pi < neighbour_count && projectile.hit_points > 0; ++pi)
             {
                 vec2 neighbour_pos = collision_grid[neighbour_grid_id].entries[pi].pos;
                 float neighbour_size = collision_grid[neighbour_grid_id].entries[pi].radius;
@@ -88,19 +88,15 @@ void main() {
                     id.generation = agents[neighbour_id].generation;
                     id.id = neighbour_id;
                     StatusEffect slow_effect;
-                    slow_effect.type = BURN_STATUS_TYPE;
+                    slow_effect.type = STUN_STATUS_TYPE;
                     slow_effect.duration = 0.f;
-                    slow_effect.total_duration = 3.f;
+                    slow_effect.total_duration = 8.f;
                     slow_effect.value1 = 0.8f;
                     slow_effect.applier_entity_id = 1;
                     slow_effect.entity_id = encodeId(id);
 
                     uint new_id = atomicAdd(new_status_effects_count, 1);
                     new_status_effects[new_id] = slow_effect;
-                }
-                if(projectile.hit_points == 0)
-                {
-                    break;
                 }
             }
         }
@@ -125,14 +121,14 @@ void main() {
         }
     }
 
-    if(projectile.hit_points > 0)
+    if(projectile.hit_points <= 0)
     {
-        uint new_id = atomicAdd(alive_out_count, 1);
-        alive_out_entity_ids[new_id] = entity_id;
-    }else{
         eraseEntity(projectile.entity_id);
         pushProjectileFreelist(entity_id);
-        atomicAdd(projectiles_count, -1);
+        atomicAdd(projectiles_count, -1u);
+        return;
     }
+    uint new_id = atomicAdd(projectiles_alive_out_count, 1);
+    projectiles_alive_out[new_id] = entity_id;
     projectiles[entity_id] = projectile;
 }

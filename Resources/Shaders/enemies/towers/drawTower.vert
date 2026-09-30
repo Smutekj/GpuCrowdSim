@@ -2,7 +2,7 @@
 
 precision highp float;   
 
-#include "../enemy.glsl"
+#include "enemy.glsl"
 #include "tower.glsl"
 
 layout(location = 0) in vec2 a_position; 

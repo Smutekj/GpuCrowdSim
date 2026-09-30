@@ -23,7 +23,7 @@ namespace pathfinding
 {
     void init(uint32_t map_width, uint32_t map_height);
 
-    void update(float dt, Vec2 target_pos);
+    void update(Vec2 target_pos);
 
     void draw(Renderer &window);
     

@@ -387,7 +387,7 @@ void Application::loadAssets()
 
     pipelines[(int)ShaderId::SmoothLine] = {
         {ShaderType::Vertex, std::filesystem::path{"general/basictex.vert"}},
-        {ShaderType::Fragment, std::filesystem::path{"general/roundedRect.frag"}},
+        {ShaderType::Fragment, std::filesystem::path{"general/smoothLine.frag"}},
     };
     pipelines[(int)ShaderId::RoundedRect] = {
         {ShaderType::Vertex, std::filesystem::path{"general/blurredRect.vert"}},

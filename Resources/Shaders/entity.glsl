@@ -100,20 +100,8 @@ void eraseEntity(uint entity_id)
         entities[index].generation += 1;
     }
     pushEntityFreelist(index);
-    atomicAdd(entity_alive_count, -1);
+    atomicAdd(entity_alive_count, -1u);
 }
-
-// void cpuEntityInserted(uint cpu_entity_id)
-// {
-//     EntityId new_id = insertEntity();
-//     gpu_entity_ids[cpu_entity_id] = new_id.id;
-// }
-
-// void cpuEntityErased(uint cpu_entity_id)
-// {
-//     uint entity_id = gpu_entity_ids[cpu_entity_id];
-//     eraseEntity(entity_id);
-// }
 
 
 #endif //ENTITY_H

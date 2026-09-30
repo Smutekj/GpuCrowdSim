@@ -27,6 +27,8 @@ void main() {
     ivec2 grid_coord = collisionGridCoord(agent_pos);
     if(!isInCollisionGrid(grid_coord))
     {
+        //! kill the agent if he is somewhere outside of the map
+        agents[entity_id].health = -1.f;
         return;
     }
 
@@ -41,6 +43,11 @@ void main() {
     }
 
     //! combat grid
+    if(!isInCombatGrid(agent.pos))
+    {
+        agents[entity_id].health = -1.f;
+        return;
+    }
     insertToCombatGrid(entity_id, agent.team_id);
     
 }

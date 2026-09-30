@@ -65,7 +65,6 @@ class LayersHolder;
 
 class GPUParticlesManager
 {
-    static inline constexpr uint32_t PARTICLES_MAX_COUNT = 400000;
     static inline constexpr uint32_t PARTICLES_EMITTED_PER_FRAME_MAX_COUNT = 1000;
 
 public:

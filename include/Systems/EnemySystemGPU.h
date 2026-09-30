@@ -22,11 +22,15 @@ DESCRIBED_ENUM(
     SpawnStatusEffects,
     SpawnProjectiles,
     SpawnAreaEffect,
+    SpawnSpawners,
     SpawnTowers,
     KillAgents,
     UpdateAgents,
+    ConstraintAgentsMap,
+    NavigateAgents,
     UpdateProjectiles,
     UpdateTowers,
+    UpdateSpawners,
     UpdateSprite,
     UpdateStatusEffect,
     UpdateAreaEffect,
@@ -36,8 +40,10 @@ DESCRIBED_ENUM(
     WriteCommandStatusEffects,
     WriteCommandAreaEffects,
     WriteCommandTowers,
+    WriteCommandSpawners,
     DistributeOnGrid,
     DistributeOnGridTowers,
+    DistributeOnGridSpawners,
     ZeroGrid,
     ZeroCombatGrid,
     ZeroNewProjectiles,
@@ -175,6 +181,20 @@ struct TowerGPU
     uint32_t entity_generation;
 };
 
+struct SpawnerGPU
+{
+    uint32_t agent_id = 0;
+    uint32_t target_id = 0;
+
+    uint32_t spawn_type = 0;
+    float spawn_rate = 10;
+
+    float timer = 0.f;
+    float lifetime = -1.f;
+
+    uint32_t type = 0;
+};
+
 namespace agents
 {
     struct EnemySimulationProperties
@@ -206,6 +226,7 @@ namespace agents
     void parseEvents();
 
     void insertTower(TowerGPU tower, AgentGPU agent);
+    void insertSpawner(SpawnerGPU spawner, AgentGPU agent);
 
     extern EnemySimulationProperties s_simulation_properties;
     extern bool s_show_targets;

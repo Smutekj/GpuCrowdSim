@@ -1,0 +1,29 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "../commonBindings.h"
+#include "../commandBuffers.glsl"
+#include "spawner.glsl"
+
+layout(std430, binding = ALIVE_IN_BUFFER_BINDING) buffer AliveSpawnersIn {
+    uint alive_in_count;
+    uint alive_spawners_in_padding1;
+    uint alive_spawners_in_padding2;
+    uint alive_spawners_in_padding3;
+    Spawner alive_spawners_in[];
+};
+
+void main()
+{
+    draw_command[TOWERS_DRAW_DISPATCH_BUFFER_ID].count = 6;
+    draw_command[TOWERS_DRAW_DISPATCH_BUFFER_ID].instance_count = alive_in_count;
+    draw_command[TOWERS_DRAW_DISPATCH_BUFFER_ID].first = 0;
+    draw_command[TOWERS_DRAW_DISPATCH_BUFFER_ID].base_instance = 0;
+    
+    dispatch_command[SPAWNERS_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = alive_in_count;
+    dispatch_command[SPAWNERS_COMMAND_DISPATCH_BUFFER_ID].num_groups_y = 1;
+    dispatch_command[SPAWNERS_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
+}

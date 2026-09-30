@@ -137,6 +137,14 @@ namespace devui
             render::getShader(render::MapShaderId::Tiles).setUniform("u_mining_displacement_speed", mining_anim_speed);
         }
     }
+    static void drawMapGenerationUI(Game &m_game)
+    {
+        ImGui::Text("Map");
+        bool value_changed = false;
+
+        value_changed |= ImGui::InputFloat("Cave Size", &world_gen::g_world_gen_properties.cave_size);
+        value_changed |= ImGui::InputFloat("Threshold", &world_gen::g_world_gen_properties.threshold);
+    }
 
     static void drawCombatUI(Game &m_game)
     {
@@ -147,19 +155,24 @@ namespace devui
         ImGui::Checkbox("Show Attack Targets", &m_game.m_enemy_system.m_show_attack_targets);
         ImGui::Checkbox("Show Flowfield", &m_game.m_show_flowfield);
         ImGui::Checkbox("Show Targets GPU", &agents::s_show_targets);
+        ImGui::Text("New Enemies");
+        ImGui::InputInt("Insert Count", &m_game.m_new_enemies_count);
+        ImGui::InputFloat("Insert Density", &m_game.m_new_enemies_insertion_density);
+        ImGui::InputFloat("Enemy Speed", &m_game.m_new_enemy_speed);
+        ImGui::InputFloat("Enemy Radius", &m_game.m_new_enemy_radius);
 
-        value_changed |= ImGui::InputFloat("Repulsion Radius", &m_game.m_boid_repulsion_radius);
-        value_changed |= ImGui::InputFloat("Align Radius", &m_game.m_boid_align_radius);
         value_changed |= ImGui::InputFloat("Repulsion Strength", &agents::s_simulation_properties.m_repulsion_force);
-        value_changed |= ImGui::InputFloat("Align Strength", &m_game.m_boid_align_strength);
-        value_changed |= ImGui::InputFloat("Target Strength", &m_game.m_boid_target_strength);
-        value_changed |= ImGui::InputFloat("Avoid Obstacle Dist", &m_game.m_boid_avoid_obstacle_distance);
-        value_changed |= ImGui::InputFloat("Avoid Obstacle Strength", &m_game.m_boid_avoid_obstacle_strength);
-        value_changed |= ImGui::InputFloat("Avoid Stationary Strength", &m_game.m_enemy_system.m_avoid_stationary_strength);
-        value_changed |= ImGui::InputFloat("Overlap Strength", &m_game.m_enemy_system.m_boid_overlap_strength);
-        value_changed |= ImGui::InputFloat("Overlap Constraint Strength", &m_game.m_enemy_system.m_overlap_constraint_factor);
-
-        value_changed |= ImGui::InputFloat("Break Factor", &m_game.m_enemy_break_factor);
+        value_changed |= ImGui::InputFloat("Slow Factor", &agents::s_simulation_properties.m_slow);
+        // value_changed |= ImGui::InputFloat("Repulsion Radius", &m_game.m_boid_repulsion_radius);
+        // value_changed |= ImGui::InputFloat("Align Radius", &m_game.m_boid_align_radius);
+        // value_changed |= ImGui::InputFloat("Align Strength", &m_game.m_boid_align_strength);
+        // value_changed |= ImGui::InputFloat("Target Strength", &m_game.m_boid_target_strength);
+        // value_changed |= ImGui::InputFloat("Avoid Obstacle Dist", &m_game.m_boid_avoid_obstacle_distance);
+        // value_changed |= ImGui::InputFloat("Avoid Obstacle Strength", &m_game.m_boid_avoid_obstacle_strength);
+        // value_changed |= ImGui::InputFloat("Avoid Stationary Strength", &m_game.m_enemy_system.m_avoid_stationary_strength);
+        // value_changed |= ImGui::InputFloat("Overlap Strength", &m_game.m_enemy_system.m_boid_overlap_strength);
+        // value_changed |= ImGui::InputFloat("Overlap Constraint Strength", &m_game.m_enemy_system.m_overlap_constraint_factor);
+        // value_changed |= ImGui::InputFloat("Break Factor", &m_game.m_enemy_break_factor);
 
         if (value_changed)
         {
@@ -222,6 +235,10 @@ namespace devui
             UIWindowState{
                 .name = "Combat",
                 .draw = drawCombatUI,
+            },
+            UIWindowState{
+                .name = "Map",
+                .draw = drawMapGenerationUI,
             },
             UIWindowState{
                 .name = "Background",

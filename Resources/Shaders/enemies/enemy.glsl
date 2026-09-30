@@ -34,10 +34,11 @@ struct Agent{
     uint status_effects_list_head;
 };
 
-layout(std430, binding = AGENTS_ARRAY_BUFFER_BINDING)buffer AgentsArray{
+layout(std430, binding = AGENTS_ARRAY_BUFFER_BINDING)volatile coherent buffer AgentsArray{
     uint agent_freelist_head;
     uint agents_count;
     uint max_agents_count; 
+    uint agents_padding;
     Agent agents[];
 };
 
@@ -96,7 +97,7 @@ void eraseAgent(uint entity_id)
     agents[entity_id].generation = ((gen == 255) ? 0 : gen + 1);
 
     pushAgentFreelist(entity_id);
-    atomicAdd(agents_count, -1);
+    atomicAdd(agents_count, -1u);
 }
 
 //! ########################################## //!

@@ -127,8 +127,7 @@ uint applyNewStatusEffect(StatusEffect new_effect, uint applier_id, uint entity_
     while(curr != NULL_EFFECT_ID)
     {
         StatusEffect curr_effect = status_effects[curr];
-        if( curr_effect.type == new_effect.type &&
-            curr_effect.applier_entity_id == applier_id)
+        if( curr_effect.type == new_effect.type)
         {
             //! effect by this applier already exists
             //! only reapply the duration

@@ -3,7 +3,7 @@
 
 #include "commonBindings.h"
 
-#define PATHFINDING_BFS_STEP_LOCAL_SIZE_X 32 
+#define PATHFINDING_BFS_STEP_LOCAL_SIZE_X 16 
 
 struct PathfindingGridCell
 {

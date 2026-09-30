@@ -1,0 +1,84 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "../commonBindings.h"
+#include "enemy.glsl"
+#include "map/mapTiles.glsl"
+#include "spawner.glsl"
+#include "render/renderComp.glsl"
+
+struct NewSpawner
+{
+    Agent agent;
+    Spawner spawner;
+};
+
+layout(std430, binding = NEW_SPAWNERS_BUFFER_BINDING) buffer NewSpawners{
+    uint new_spawners_count;
+    uint new_spawners_padding1;
+    uint new_spawners_padding2;
+    uint new_spawners_padding3;
+    NewSpawner new_spawners[];
+};
+
+layout(std430, binding = ALIVE_OUT_BUFFER_BINDING) buffer AliveSpawnersOut{
+    uint alive_spawners_out_count;
+    uint alive_spawners_out_padding1;
+    uint alive_spawners_out_padding2;
+    uint alive_spawners_out_padding3;
+    Spawner alive_spawners_out[];
+};
+
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    
+    NewSpawner new_data =  new_spawners[invocation_id];
+    if(tileTypeAt(new_data.agent.pos) != TILE_TYPE_NONE)
+    {
+        //! do not build if not empty space
+        return; 
+    }
+    
+    uint new_spawner_id = atomicAdd(alive_spawners_out_count, 1u);
+    if(new_spawner_id >= MAX_TOWERS_COUNT)
+    {
+        //! do not spawn if we exceeded the limit
+        atomicAdd(alive_spawners_out_count, -1u);
+        return;
+    }
+
+    setTileTypeAt(new_data.agent.pos, TILE_TYPE_BUILDING);
+    
+    EntityId id = insertEntity();
+    
+    new_data.agent.target_id = NULL_AGENT_ID;
+    new_data.agent.entity_id = encodeId(id);
+    uint entity_id = insertAgent(new_data.agent);
+
+    EntityId agent_id;
+    agent_id.id = entity_id;
+    agent_id.generation = agents[entity_id].generation;
+
+    Spawner new_spawner = new_data.spawner;
+    new_spawner.agent_id = encodeId(agent_id);
+    new_spawner.target_id = 0;
+    
+    SpriteComp sprite; 
+    sprite.sprite_id = 0;
+    sprite.pos = new_data.agent.pos;
+    sprite.scale = vec2(new_data.agent.radius);
+    sprite.orient = vec2(1,0);
+    sprite.time = 0.f;
+    sprite.entity_id = encodeId(id);
+
+    uint new_sprite_id = insertSpriteComp(sprite);
+    uint new_count = atomicAdd(sprite_comps_alive_out_count, 1);
+    sprite_comps_alive_out[new_count] = new_sprite_id;
+    
+    alive_spawners_out[new_spawner_id] = new_spawner;
+    
+}

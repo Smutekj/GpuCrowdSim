@@ -1,0 +1,164 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonCombat.h"
+#include "../map/mapTiles.glsl"
+#include "enemy.glsl"
+#line 12 0
+
+layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn {
+    uint alive_in_count;
+    uint alive_in_entity_ids[];
+};
+
+//! simulation parameters
+uniform float u_max_vel = 1.0;
+uniform float u_max_acc = 2.5;
+uniform float u_dt = 0.016;
+
+struct SDFData
+{
+    vec2 gradient;
+    float sdf;
+};
+SDFData sdgRoundedBox(vec2 p, vec2 b, float radius)
+{
+    vec2 w = abs(p) - b + vec2(radius);
+    vec2 s = vec2(p.x < 0.0 ? -1. : 1., p.y < 0.0 ? -1. : 1.);
+    float g = max(w.x, w.y);
+    vec2 q = max(w, vec2(0.0f));
+    float l = length(q);
+    vec2 side_gradient = (w.x > w.y) ? vec2(s.x, 0.) : vec2(0., s.y);
+    SDFData result;
+    result.sdf = (g > 0.0) ? l - radius : g - radius; 
+    result.gradient = (g > 0.0) ? vec2(q.x * s.x, q.y * s.y) / l : side_gradient;
+    return result;
+};
+    #define TILE_DIR_CENTER  0
+    #define TILE_DIR_UP_RIGHT 1
+    #define TILE_DIR_DOWN_RIGHT 2
+    #define TILE_DIR_DOWN_LEFT 3
+    #define TILE_DIR_UP_LEFT 4
+
+#define SQRT_F 1.41421356f 
+
+vec2 closestPointOnSegment(vec2 pos, vec2 v1, vec2 v2)
+{
+    vec2 t = v2 - v1;
+    
+    vec2 dr1 = pos - v1; 
+    vec2 dr2 = pos - v2; 
+    
+    float dr1_t = dot(dr1, t);
+    float dr2_t = dot(dr2, t);
+    
+    if(dr1_t <= 0.)
+    {
+        //! v1 is closest
+        return v1;
+    }
+    
+    if(dr2_t >= 0.)
+    {
+        return v2;
+    }
+    
+    return v1 + t * dr1_t/dot(t, t);
+}
+
+Agent collideWithTile(ivec2 tile_coord, int tile_type, int tile_dir, Agent p)
+{
+    const vec2 diag_points_norm[5][3] = {
+        {vec2(0.), vec2(0.), vec2(1., 0.)},
+        {vec2(-1., +1.), vec2(+1., -1.), vec2(+1./SQRT_F, +1./SQRT_F)},
+        {vec2(-1., -1.), vec2(+1., +1.), vec2(+1./SQRT_F, -1./SQRT_F)},
+        {vec2(-1., +1.), vec2(+1., -1.), vec2(-1./SQRT_F, -1./SQRT_F)},
+        {vec2(-1., -1.), vec2(+1., +1.), vec2(-1./SQRT_F, +1./SQRT_F)},
+    };
+
+    Agent agent_out = p;
+    vec2 tile_center = vec2(float(tile_coord.x) + 0.5, float(tile_coord.y) + 0.5) * u_tile_dim - u_origin;
+    if (tile_type == TILE_TYPE_NONE)
+    {
+        return agent_out;
+    }
+    if(tile_dir != TILE_DIR_CENTER)
+    {
+        vec2 v1 = diag_points_norm[tile_dir][0];
+        vec2 v2 = diag_points_norm[tile_dir][1];
+        vec2 normal = diag_points_norm[tile_dir][2];
+        
+        vec2 closest_point = closestPointOnSegment(p.pos - tile_center, 0.5*u_tile_dim *v1, 0.5*u_tile_dim* v2);
+        vec2 delta = p.pos - (tile_center + closest_point);
+        float dist = length(delta);
+
+        float penetration = p.radius - dist;
+        if (penetration >= 0.f)
+        {
+            agent_out = setStatusBit( agent_out, TOUCHING_WALL_BIT_OFFSET);
+
+            float vel_in_normal = dot(p.vel, normal);
+            if (vel_in_normal < 0.0)
+            {
+                agent_out.vel -= vel_in_normal * normal;
+            }
+            agent_out.pos += penetration * normal;
+        }
+        return agent_out;
+    }
+
+    
+    SDFData sdf_data = sdgRoundedBox(p.pos - tile_center, vec2(u_tile_dim / 2.f), u_tile_dim/ 8.f);
+    vec2 normal = sdf_data.gradient;
+    float sdf = sdf_data.sdf;
+
+    float vel_in_normal = dot(p.vel, normal);
+    float overlap = (agent_out.radius / 2.f - sdf);
+    if (overlap > 0.f)
+    {
+        agent_out = setStatusBit(agent_out, TOUCHING_WALL_BIT_OFFSET);
+        if (vel_in_normal < 0.f)
+        {
+            //! going into tile
+            agent_out.vel -= vel_in_normal * normal;
+        }
+        agent_out.pos += overlap * normal;
+    }
+    return agent_out;
+}
+
+void main() {
+    uint agent_id = gl_GlobalInvocationID.x;
+    if(agent_id >= alive_in_count)
+    {
+        return;
+    }
+    
+    uint entity_id = alive_in_entity_ids[agent_id];
+    Agent agent = agents[entity_id];
+
+
+    //! apply map constraints 
+    ivec2 particle_tile_coord = tileCoordAt(agent.pos);
+    agent = unsetStatusBit(agent, TOUCHING_WALL_BIT_OFFSET);
+    for(int diy = -1; diy <= 1; ++ diy)
+    {
+        for(int dix = -1; dix <= 1; ++ dix)
+        {
+            ivec2 tile_coord = ivec2(
+                particle_tile_coord.x + dix,
+                particle_tile_coord.y + diy
+                );
+            Tile tile = mapTileAtCoord(tile_coord);
+            agent = collideWithTile(tile_coord, tile.id, tile.dir, agent);
+        }
+    }
+
+
+    
+    agents[entity_id] = agent;
+}

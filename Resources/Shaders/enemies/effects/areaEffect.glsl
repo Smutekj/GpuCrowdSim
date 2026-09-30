@@ -90,7 +90,7 @@ void pushAreaEffectFreelist(uint id)
         uint prev = atomicCompSwap(area_effects_freelist_head, old_head, id);
         if (prev == old_head)
         {
-            atomicAdd(area_effects_count, -1);
+            atomicAdd(area_effects_count, -1u);
             return;
         }
         old_head = prev;

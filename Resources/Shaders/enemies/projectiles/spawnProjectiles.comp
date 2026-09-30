@@ -11,18 +11,22 @@ layout(std430, binding = NEW_PROJECTILES_BUFFER_BINDING )buffer NewProjectiles{
     uint new_projectiles_count;
     uint padding1;
     uint padding2;
+    uint padding3;
     Projectile new_projectiles[];
 };
 
-layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveProjectilesIn{
-    uint alive_in_count;
-    uint alive_in_entity_ids[];
+layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer AliveProjectilesOut{
+    uint projectiles_alive_out_count;
+    uint projectiles_alive_out[];
 };
 
 void main() {
     uint agent_id = gl_GlobalInvocationID.x;
-    if(alive_in_count >= MAX_PROJECTILES_COUNT)
+
+    uint new_agent_id = atomicAdd(projectiles_alive_out_count, 1);
+    if(projectiles_alive_out_count >= MAX_PROJECTILES_COUNT)
     {
+        atomicAdd(projectiles_alive_out_count, -1u);
         return;
     }
     
@@ -32,6 +36,5 @@ void main() {
     projectile.entity_id = encodeId(id);
     uint entity_id = insertProjectile(projectile);
     
-    uint new_agent_id = atomicAdd(alive_in_count, 1);
-    alive_in_entity_ids[new_agent_id] = entity_id;
+    projectiles_alive_out[new_agent_id] = entity_id;
 }

@@ -24,13 +24,16 @@ void main()
     uint entity_id = alive_in_entity_ids[gl_InstanceID];
     Agent p = agents[entity_id];
     Target target = getTarget(p.target_id);
-    if(target.entity_id == NULL_AGENT_ID)
+    vec2 start_pos = p.pos;
+    vec2 end_pos = vec2(0., 0.);
+    vec4 color = vec4(1.);
+    if(target.entity_id != NULL_AGENT_ID)
     {
-        return;
+        end_pos = agents[target.entity_id].pos;
+    }else{
+        color = vec4(0);
     }
 
-    vec2 start_pos = p.pos;
-    vec2 end_pos = agents[target.entity_id].pos;
     vec2 scale = vec2(distance(start_pos, end_pos), 0.0015)/2.f;
     vec2 orient = normalize(end_pos - start_pos);
     
@@ -41,6 +44,6 @@ void main()
     gl_Position = u_view_projection * vec4(transformed_pos + (start_pos + end_pos)/2.f, 0.0, 1.0);
     
     bool is_visible =  getStatusBit(entity_id, COMBAT_STATE_TARGET_VISIBLE);
-    v_fill_color = is_visible ? vec4(1,0,1,1) : vec4(0.1,1.2,0.1,1.);
+    v_fill_color = color * (is_visible ? vec4(1,0,1,1) : vec4(0.1,1.2,0.1,1.));
     v_tex_coord = a_tex_pos;
 }                                             

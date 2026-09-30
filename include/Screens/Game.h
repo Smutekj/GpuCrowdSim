@@ -69,12 +69,12 @@ public:
 
     void handleEvent(const SDL_Event &event) override;
     void handleEventImpl(const SDL_Event &event) {}
-    
-    void onMouseButtonEvent(const SDL_MouseButtonEvent& mouse);
-    void onMouseWheelEvent(const SDL_MouseWheelEvent& wheel);
-    void onMouseMotionEvent(const SDL_MouseMotionEvent& motion);
-    void onKeyboardEvent(const SDL_KeyboardEvent& key);
-    void onWindowEvent(const SDL_WindowEvent & window);
+
+    void onMouseButtonEvent(const SDL_MouseButtonEvent &mouse);
+    void onMouseWheelEvent(const SDL_MouseWheelEvent &wheel);
+    void onMouseMotionEvent(const SDL_MouseMotionEvent &motion);
+    void onKeyboardEvent(const SDL_KeyboardEvent &key);
+    void onWindowEvent(const SDL_WindowEvent &window);
 
     void draw(Renderer &window) override;
 
@@ -137,7 +137,7 @@ public:
     };
     std::vector<TileCoord> getTilesConnectedToPos(Vec2 pos, float min_radius, float max_radius);
     EnemyWave createWave(float t, int c);
-    void spawnWave(EnemyWave wave, const std::vector<TileCoord> &spawn_coords, std::unordered_set<EntityId>& ids);
+    void spawnWave(EnemyWave wave, const std::vector<TileCoord> &spawn_coords, std::unordered_set<EntityId> &ids);
 
     // void createEnemyWave(Vec2 pos);
 
@@ -208,7 +208,7 @@ public:
     int m_left_move = 0;
     int m_up_move = 0;
     int m_down_move = 0;
-    
+
     bool m_show_flowfield = false;
 
     std::tuple<
@@ -302,4 +302,9 @@ public:
     TimedEventId m_spawner_id;
 
     EnumeratedArray<uint32_t, TileType, (int)TileType::Count> m_materials;
+
+    int m_new_enemies_count = 100;
+    float m_new_enemies_insertion_density = 150;
+    float m_new_enemy_speed = TILE_DIM * 5.f;
+    float m_new_enemy_radius = TILE_DIM * 0.4f;
 };

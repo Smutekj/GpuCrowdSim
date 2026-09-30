@@ -1,0 +1,45 @@
+#version 460
+
+precision highp float;
+
+#include "../commonBindings.h"
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "enemy.glsl"
+#include "collisionGrid.glsl"
+#include "combatGrid.glsl"
+#include "spawner.glsl"
+
+layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveSpawnersIn{
+    uint alive_in_count;
+    uint alive_spawners_in_padding1;
+    uint alive_spawners_in_padding2;
+    uint alive_spawners_in_padding3;
+    Spawner alive_in_spawners[];
+};
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+
+    uint agent_id = decodeId(alive_in_spawners[invocation_id].agent_id).id;
+    Agent agent = agents[agent_id];
+    vec2 agent_pos = agent.pos;
+    ivec2 grid_coord = collisionGridCoord(agent_pos);
+    if(!isInCollisionGrid(grid_coord))
+    {
+        return;
+    }
+    
+    int grid_id = collisionGridId(agent_pos);
+    uint entry_id = atomicAdd(collision_grid[grid_id].count, 1);
+    if (entry_id < MAX_ENTRIES_PER_COLLISION_GRID_CELL)
+    {
+        collision_grid[grid_id].entries[entry_id].pos = agent.pos;
+        collision_grid[grid_id].entries[entry_id].vel = agent.vel;
+        collision_grid[grid_id].entries[entry_id].radius = 2.f*agent.radius;
+        collision_grid[grid_id].entries[entry_id].entity_id = agent_id;
+    }
+
+    //! combat grid
+    insertToCombatGrid(agent_id, agent.team_id);
+}

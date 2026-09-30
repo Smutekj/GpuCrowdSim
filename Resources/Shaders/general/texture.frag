@@ -1,4 +1,4 @@
-#version 300 es
+#version 460
 
 precision highp float;                     
 in highp vec2 v_tex_coord;

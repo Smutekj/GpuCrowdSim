@@ -29,6 +29,7 @@ void main() {
     uint entity_id = alive_in_entity_ids[agent_id];
     Agent agent = agents[entity_id];
     
+    
     if(agent.health <= 0)
     {
         eraseEntity(agent.entity_id);
@@ -59,7 +60,6 @@ void main() {
         pushEvent(agent_died_event);
         
         return;
-        
     }
     
     
@@ -73,5 +73,4 @@ void main() {
 
     uint new_agent_id = atomicAdd(alive_out_count, 1);
     alive_out_entity_ids[new_agent_id] = entity_id;
-    
 }

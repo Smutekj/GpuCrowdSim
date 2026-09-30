@@ -130,6 +130,11 @@ Game::Game(Renderer &window,
     utils::seed(seed);
 
     loadChunksAroundPlayer(m_player.pos, utils::Vector2f{50, 50});
+    smoothWorld();
+    for (ChunkId chunk_id = 0; chunk_id < CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT; ++chunk_id)
+    {
+        g_map.changed_chunk_ids.push_back(chunk_id);
+    }
 
     initializeLayers();
     registerSystems();
@@ -245,6 +250,7 @@ void Game::initializeLayers()
     particles::init(m_assets);
     pathfinding::init(512, 512);
     std::get<LightSourceSystem>(m_systems).initializeBuffer(render::getLightBuffer());
+
 
     m_layers = {};
 
@@ -511,7 +517,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             AreaEffectGPU effect;
             effect.pos = mouse_pos;
             effect.scale = {2. * TILE_DIM, 2. * TILE_DIM};
-            effect.radius_angle = {2.f*TILE_DIM, 0.f};
+            effect.radius_angle = {2.f * TILE_DIM, 0.f};
             effect.lifetime = 10.f;
             effect.time = 0.f;
             agents::insertAreaEffect(effect);
@@ -614,6 +620,12 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             // m_time_slow_factor = 1.f - m_time_slow_factor;
             generateWorld();
             loadChunksAroundPlayer(m_player.pos, m_camera.getView().getSize() * 50);
+            smoothWorld();
+            for (ChunkId chunk_id = 0; chunk_id < CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT; ++chunk_id)
+            {
+                g_map.changed_chunk_ids.push_back(chunk_id);
+            }
+
         }
         if (key_sym == SDLK_l)
         {
@@ -632,13 +644,16 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         {
             AgentGPU a;
             a.team_id = 1;
-            a.max_speed = TILE_DIM * 4.f;
-            a.radius = TILE_DIM * 0.1;
+            a.max_speed = m_new_enemy_speed;
+            a.radius = m_new_enemy_radius;
             a.health = 100;
             a.max_health = 100;
             a.motion_state = 2;
             a.target_id = 0;
-            agents::addEnemies(mouse_pos, TILE_DIM * 20.f, a, 1000);
+            agents::addEnemies(mouse_pos,
+                               std::sqrt(m_new_enemies_count / m_new_enemies_insertion_density),
+                               a,
+                               m_new_enemies_count);
         }
         if (key_sym == SDLK_u)
         {
@@ -1011,13 +1026,18 @@ void Game::update(float dt)
         // ((system.updateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())), ...);
     };
     std::apply(update_system, m_systems);
-    m_enemy_system.update(dt, m_world.getEntities());
-    m_world.checkEntities();
+    // m_enemy_system.update(dt, m_world.getEntities());
+    // m_world.checkEntities();
 
     m_particles_manager.update(dt, m_world.getEntities());
     agents::setAgentPos(0, m_player.pos, m_player.vel, m_player.orient);
     agents::update(dt, m_player.pos, mouse_pos);
-    pathfinding::update(dt, m_player.pos);
+    static bool first = true;
+    if(first)
+    {
+        pathfinding::update({0.f});
+        first = false;
+    }
     agents::parseEvents();
 
     //! post update
@@ -1089,7 +1109,7 @@ void Game::update(float dt)
             Vec2 pos = m_player.pos + utils::randf(radius, 2.f * radius) * utils::angle2dir(utils::randf(0.f, 6.28f));
             AgentGPU a;
             a.team_id = 1;
-            a.max_speed = 0.22f;
+            a.max_speed = 0.02f;
             a.radius = TILE_DIM * 0.15f;
             a.health = 40;
             a.target_id = 0;
@@ -1264,8 +1284,6 @@ void Game::draw(Renderer &window)
 
     m_layers.setView(m_camera.getView());
     m_player.draw(m_layers, m_assets);
-    drawBones(m_layers, m_assets);
-    drawAnimatedBones(m_layers.getCanvas("UnitTop"), m_assets);
 
     Vec2 mouse_pos = m_window.getMouseInWorld();
     if (m_player_mining)
@@ -1328,7 +1346,7 @@ void Game::draw(Renderer &window)
 
     // std::get<NavigationSystem>(m_systems).draw(m_layers.getCanvas("UnitTop"), m_world.getEntities());
     // m_particles_manager.draw(m_layers.getCanvas("Bloom"), m_camera.getView(), m_assets);
-    m_enemy_system.draw(m_layers, m_assets);
+    // m_enemy_system.draw(m_layers, m_assets);
     // drawPathfinder(m_player.pos, m_layers.getCanvas("UnitTop"), m_assets);
 
     // m_shiny_particles_manager.draw(m_layers.getCanvas("Bloom"), m_camera.getView(), m_assets);
@@ -3454,6 +3472,23 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id, BuildingType type)
     // EntityId new_id = m_world.insertEntity();
 
     TileCoord coords = tileCoordAt(pos);
+
+    SoundSystem::play("Build");
+
+    SpawnerGPU spawner;
+    spawner.spawn_rate = 5;
+    spawner.lifetime = 100.f;
+    spawner.timer = 0.f;
+    AgentGPU agent;
+    agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f} - WORLD_CENTER;
+    agent.radius = TILE_DIM / 2.f;
+    agent.team_id = 1;
+    agent.health = 2000;
+    agents::insertSpawner(spawner, agent);
+    return NULL_ENTITY;
+
+
+    
     // if (tileAt(pos).type != TileType::None)
     // {
     //     return NULL_ENTITY;
@@ -3479,16 +3514,16 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id, BuildingType type)
     // s_comp.p_canvas = m_layers.getCanvasP("UnitTop");
     // s_comp.sprite = m_assets.atlases.getSpriteDrawable(spriteId("Station"));
     // s_comp.textures = m_assets.atlases.getTextures("Station");
-    TowerGPU tower;
-    tower.attack_rate = 3;
-    tower.range = TILE_DIM * 10.f;
-    AgentGPU agent;
-    agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f} - WORLD_CENTER;
-    agent.radius = TILE_DIM / 2.f;
-    agent.team_id = 1;
-    agent.health = 1000;
-    agents::insertTower(tower, agent);
-    return NULL_ENTITY;
+    // TowerGPU tower;
+    // tower.attack_rate = 3;
+    // tower.range = TILE_DIM * 10.f;
+    // AgentGPU agent;
+    // agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f} - WORLD_CENTER;
+    // agent.radius = TILE_DIM / 2.f;
+    // agent.team_id = 1;
+    // agent.health = 1000;
+    // agents::insertTower(tower, agent);
+    // return NULL_ENTITY;
 
     // auto spawn_wave = [=, this](float t, int c)
     // {

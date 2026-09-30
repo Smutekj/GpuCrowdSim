@@ -101,7 +101,9 @@ namespace pathfinding
 
     void init(uint32_t map_width, uint32_t map_height)
     {
+        glCheckError();
         loadShaders();
+        glCheckError();
         initVertexArray();
 
         s_map_size = {map_width, map_height};
@@ -118,7 +120,7 @@ namespace pathfinding
         s_grid_ubo.initialize(GlBufferType::UBO, sizeof(GridDimensions));
     }
 
-    void update(float dt, Vec2 target)
+    void update(Vec2 target)
     {
         NVTX3_FUNC_RANGE();
 
@@ -171,7 +173,7 @@ namespace pathfinding
 
         nvtx3::push_range("Iterate Bfs");
         glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_command_buffer_ssbo.getHandle());
-        for (uint32_t gen = 0; gen < 200; ++gen)
+        for (uint32_t gen = 0; gen < 500; ++gen)
         {
             s_frontier_in_ssbo.bind(FRONTIER_IN_BUFFER_BINDING);
             s_frontier_out_ssbo.bind(FRONTIER_OUT_BUFFER_BINDING);
@@ -264,6 +266,7 @@ namespace pathfinding
                      sizeof(VERTEX_RECT),
                      VERTEX_RECT,
                      GL_STATIC_DRAW);
+        glCheckError();
         std::size_t offset = 0;
         std::size_t attrib_id = 0;
         for (auto attrib : layout.vertex_attirbutes)

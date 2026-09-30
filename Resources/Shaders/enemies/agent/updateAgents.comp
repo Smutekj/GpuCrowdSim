@@ -35,54 +35,6 @@ uniform float u_max_vel = 1.0;
 uniform float u_max_acc = 2.5;
 uniform float u_dt = 0.016;
 
-struct SDFData
-{
-    vec2 gradient;
-    float sdf;
-};
-SDFData sdgRoundedBox(vec2 p, vec2 b, float radius)
-{
-    vec2 w = abs(p) - b + vec2(radius);
-    vec2 s = vec2(p.x < 0.0 ? -1. : 1., p.y < 0.0 ? -1. : 1.);
-    float g = max(w.x, w.y);
-    vec2 q = max(w, vec2(0.0f));
-    float l = length(q);
-    vec2 side_gradient = (w.x > w.y) ? vec2(s.x, 0.) : vec2(0., s.y);
-    SDFData result;
-    result.sdf = (g > 0.0) ? l - radius : g - radius; 
-    result.gradient = (g > 0.0) ? vec2(q.x * s.x, q.y * s.y) / l : side_gradient;
-    return result;
-};
-
-
-Agent collideWithTile(ivec2 tile_coord, int tile_type, Agent p)
-{
-    if (tile_type == 0)
-    {
-        return p;
-    }
-    Agent agent_out = p;
-    vec2 tile_center = vec2(float(tile_coord.x) + 0.5, float(tile_coord.y) + 0.5) * u_tile_dim - u_origin;
-    
-    SDFData sdf_data = sdgRoundedBox(p.pos - tile_center, vec2(u_tile_dim / 2.f), u_tile_dim/ 8.f);
-    vec2 normal = sdf_data.gradient;
-    float sdf = sdf_data.sdf;
-
-    float vel_in_normal = dot(p.vel, normal);
-    float overlap = (agent_out.radius / 2.f - sdf);
-    if (overlap > 0.f)
-    {
-        agent_out = setStatusBit(agent_out, TOUCHING_WALL_BIT_OFFSET);
-        if (vel_in_normal < 0.f)
-        {
-            //! going into tile
-            agent_out.vel -= vel_in_normal * normal;
-        }
-        agent_out.pos += overlap * normal;
-    }
-    return agent_out;
-}
-
 void main() {
     uint agent_id = gl_GlobalInvocationID.x;
     if(agent_id >= alive_in_count)
@@ -144,23 +96,20 @@ void main() {
     vec2 acc = vec2(0.f);
     //! navigation towards target
     Target target = getTarget(agent.target_id);
-    if(target.entity_id != NULL_AGENT_ID)
+    if(target.entity_id != NULL_AGENT_ID && agent.motion_state == AGENT_STATE_CHASING)
     {
         agent.nav_pos = agents[target.entity_id].pos;
-        if(agent.motion_state == AGENT_STATE_CHASING)
+        bool target_visible = getStatusBit(entity_id, COMBAT_STATE_TARGET_VISIBLE);
+        vec2 nav_dir = agent.nav_pos - agent.pos;
+        if(!target_visible)
         {
-            bool target_visible = getStatusBit(entity_id, COMBAT_STATE_TARGET_VISIBLE);
-            vec2 nav_dir = agent.nav_pos - agent.pos;
-            if(!target_visible)
-            {
-                //! follow flow field
-                uint pf_grid_id = pathfindingGridAt(agent.pos);
-                nav_dir = pathfinding_grid[pf_grid_id].dir_to_target;
-                agent.nav_pos = agent.pos + nav_dir;
-            }
-            nav_dir = normalize(nav_dir);
-            acc += nav_dir*(speed * u_slow) - agent.vel;
-        }   
+            //! follow flow field
+            uint pf_grid_id = pathfindingGridAt(agent.pos);
+            nav_dir = pathfinding_grid[pf_grid_id].dir_to_target;
+            agent.nav_pos = agent.pos + nav_dir;
+        }
+        nav_dir = normalize(nav_dir);
+        acc += nav_dir*(speed * u_slow) - agent.vel;
      }
     
     //! do not navigate when fighting
@@ -198,8 +147,13 @@ void main() {
     acc -= agent.vel * u_slow;
     agent.vel += acc * u_dt;
     agent.vel *= mix(1., 0.5, is_fighting);
+    float new_speed = length(agent.vel);
+    if (new_speed > speed)
+    {
+        agent.vel *= (speed  / new_speed);
+    }
 
-    //! apply hard body constraints 
+    // //! apply hard body constraints 
     for(int diy = -1; diy <= 1; ++ diy)
     {
         for(int dix = -1; dix <= 1; ++ dix)
@@ -229,35 +183,13 @@ void main() {
                 float a = dot(agent.vel, dr);
                 float b = dot(dv, dr);
                 float f = clamp((diameter - dist)/(diameter*0.1), 0., 1.);
-                float c = mix(b, a, max(neighbour_touches_wall, is_fighting));
+                // float c = mix(b, a, max(neighbour_touches_wall, is_fighting));
+                float c = b;
 
                 agent.vel -= dr * c / (dist * dist) * (approaching * intersecting);// * smoothstep(0,diameter/10.f,overlap);
             }
         }        
     }
-
-    //! apply map constraints 
-    ivec2 particle_tile_coord = tileCoordAt(agent.pos);
-    agent = unsetStatusBit(agent, TOUCHING_WALL_BIT_OFFSET);
-    for(int diy = -1; diy <= 1; ++ diy)
-    {
-        for(int dix = -1; dix <= 1; ++ dix)
-        {
-            ivec2 tile_coord = ivec2(
-                particle_tile_coord.x + dix,
-                particle_tile_coord.y + diy
-                );
-            int tile_id = mapTypeAtCoord(tile_coord);
-            agent = collideWithTile(tile_coord, tile_id, agent);
-        }
-    }
-
-    float new_speed = length(agent.vel);
-    if (new_speed > speed)
-    {
-        agent.vel *= (speed  / new_speed);
-    }
-
     
     //! shoot projectile
     agent.action_time += u_dt * is_fighting;
@@ -280,7 +212,6 @@ void main() {
         
         uint new_proj_id = atomicAdd(new_projectiles_count, 1);
         new_projectiles[new_proj_id] = new_projectile;
-        atomicAdd(dispatch_command[NEW_PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_x, 1);
     }
 
         //! turn towards it's nav position 

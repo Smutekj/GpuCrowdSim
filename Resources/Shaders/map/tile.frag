@@ -7,6 +7,7 @@ precision highp float;
 in vec2 v_tex_coord;
 in vec2 v_uv;
 flat in int v_tile;
+flat in int v_tile_dir;
 flat in Neighbours v_neighbours;
 in float v_include_border;
 
@@ -80,6 +81,8 @@ void main() {
                         down_left_circle * down_left_pos +
                         down_right_circle * down_right_pos;
     border_region *= v_include_border;
+    
+    tile_color.rgb = mix(tile_color.rgb, vec3(1.,0.,0.),  float(v_tile_dir != 0));
     
     FragColor = vec4(mix(tile_color.rgb, vec3(0.7804, 0.7804, 0.7804), border_region) * alpha, alpha);
     

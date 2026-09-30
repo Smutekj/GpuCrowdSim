@@ -79,8 +79,6 @@ uint insertSpriteComp(SpriteComp new_value)
     sprite_comps[new_id] = new_value;
     atomicAdd(sprite_comps_count, 1);
 
-    uint new_count = atomicAdd(sprite_comps_alive_in_count, 1);
-    sprite_comps_alive_in[new_count] = new_id;
     return new_id;
 }
 

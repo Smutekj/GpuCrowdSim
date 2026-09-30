@@ -5,6 +5,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 precision highp float;
 
 #include "particle.glsl"
+#include "entity.glsl"
 
 uniform float u_dt;
 
@@ -14,12 +15,18 @@ void main() {
     uint spawner_id = particle_spawners_in[invocation_id];
     ParticleSpawner spawner = particle_spawners[spawner_id];
     
-    //! kill spawner if it's lifetime is over
-    if(spawner.lifetime > 0 && spawner.timer >= spawner.lifetime)
+    EntityId id = decodeId(spawner.entity_id);
+    uint entity_index = id.id;
+
+    bool lifetime_is_over = spawner.lifetime >= 0. && spawner.timer >= spawner.lifetime;
+    bool entity_has_died = id.generation != entities[entity_index].generation ;
+    if(entity_has_died || lifetime_is_over)
     {
         pushParticleSpawnerFreelist(spawner_id);
-        return;            
+        atomicAdd(particle_spawners_count, -1u);
+        return;
     }
+
     uint new_id = atomicAdd(particle_spawners_out_count, 1);
     particle_spawners_out[new_id] = spawner_id;
 }

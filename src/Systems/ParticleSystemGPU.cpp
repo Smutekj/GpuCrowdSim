@@ -214,17 +214,13 @@ namespace particles
         }
     }
 
-    struct ParticleSpawnerGpu
-    {
-    };
-
     void init(Assets &assets)
     {
 
         loadShaders();
 
         //! create buffers
-        s_particle_spawners_array.initialize(GlBufferType::SSBO, 16 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(ParticleSpawnerGpu));
+        s_particle_spawners_array.initialize(GlBufferType::SSBO, 16 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(GPUParticleEmitter));
         s_particle_spawners_in.initialize(GlBufferType::SSBO, 4 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(uint32_t));
         s_particle_spawners_out.initialize(GlBufferType::SSBO, 4 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(uint32_t));
     }
@@ -311,6 +307,7 @@ void GPUParticlesManager::update(float dt, EntityArray &entities)
     glCheckError();
 
     //! kill spawners
+    agents::s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
     particles::s_shaders.getShader(ParticlesShaderId::KillSpawner).use();
     glDispatchComputeIndirect(12 * PARTICLE_SPAWNERS_COMMAND_DISPATCH_BUFFER_ID);
     glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);

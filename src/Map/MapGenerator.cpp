@@ -8,11 +8,11 @@
 using Vec2 = utils::Vector2f;
 
 struct osn_context *ctx = nullptr;
+namespace world_gen
+{
+    WorldGenerationProperties g_world_gen_properties;
+}
 
-static std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord,
-                                                   Vec2 planet_center,
-                                                   float planet_radius,
-                                                   float cave_dimension);
 void addNodes(MapChunk &chunk, ChunkInfo info, utils::Vector2f planet_center, float planet_radius);
 
 static void generatePlanet(Vec2 planet_center,
@@ -21,7 +21,8 @@ static void generatePlanet(Vec2 planet_center,
 static std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord,
                                                    Vec2 planet_center,
                                                    float planet_radius,
-                                                   float cave_dimension)
+                                                   float cave_dimension,
+                                                   float threshold)
 {
     Vec2 chunk_center = CHUNK_DIM * Vec2{coord} + TILE_DIM * Vec2{CHUNK_SIZE / 2 + 0.5f, CHUNK_SIZE / 2 + 0.5f};
     MapChunk chunk;
@@ -29,9 +30,6 @@ static std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord,
     info.coords = coord;
 
     chunk.tiles.fill({.type = TileType::Rock});
-
-
-    float threshold = 0.1;
 
     float cave_size = cave_dimension;
     info.coords = coord;
@@ -43,7 +41,7 @@ static std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord,
             float dist_to_center = utils::dist(center, planet_center);
 
             float value = open_simplex_noise2(ctx, (double)center.x / (cave_size), (double)center.y / (cave_size));
-            value += 0.5 * open_simplex_noise2(ctx, 2. * (double)center.x / (cave_size) + 0.5f, 2. * (double)center.y / (cave_size) + 0.1f);
+            // value += 0.5 * open_simplex_noise2(ctx, 2. * (double)center.x / (cave_size) + 0.5f, 2. * (double)center.y / (cave_size) + 0.1f);
 
             TileType &tile_type = chunk.tiles.at(yi * CHUNK_SIZE + xi).type;
             if (tile_type == TileType::Rock &&
@@ -62,7 +60,7 @@ static std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord,
             }
         }
     }
-    
+
     addNodes(chunk, info, chunk_center, CHUNK_DIM);
 
     return {chunk, info};
@@ -156,7 +154,6 @@ void addNodes(MapChunk &chunk, ChunkInfo info, utils::Vector2f planet_center, fl
 
 void generateWorld()
 {
-
     constexpr int CHUNK_COUNT = CHUNKS_IN_MAP_COUNT;
     constexpr int CENTER_CHUNK = chunkCoordAt({0.f, 0.f}).x;
 
@@ -172,9 +169,33 @@ void generateWorld()
             MapChunk chunk;
             ChunkInfo info;
             ChunkCoord coords = {ix + CENTER_CHUNK, iy + CENTER_CHUNK};
-            chunk = generateCave(coords, planet_center, planet_radius, 0.44f).first;
+            chunk = generateCave(coords,
+                                 planet_center,
+                                 planet_radius,
+                                 world_gen::g_world_gen_properties.cave_size,
+                                 world_gen::g_world_gen_properties.threshold)
+                        .first;
 
             saveChunk(chunk, coords);
+        }
+    }
+}
+
+template <class Callback>
+void forEachTile(Callback callback)
+{
+
+    for (ChunkId chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
+    {
+        MapChunk &chunk = g_map.chunks.at(chunk_id);
+        ChunkCoord chunk_coords = g_map.chunks_info.at(chunk_id).coords;
+        for (int yi = 0; yi < CHUNK_SIZE; ++yi)
+        {
+            for (int xi = 0; xi < CHUNK_SIZE; ++xi)
+            {
+                TileCoord tile_coord = {chunk_coords.x * CHUNK_SIZE + xi, chunk_coords.y * CHUNK_SIZE + yi};
+                callback(tile_coord);
+            }
         }
     }
 }
@@ -208,20 +229,80 @@ void smoothWorld()
                 Tile &r = g_map.tileAt(right_pos);
                 Tile &d = g_map.tileAt(down_pos);
                 Tile &u = g_map.tileAt(up_pos);
-                if (c.type == TileType::None && c.dir == TileDir::Center)
+                bool l_none = l.type == TileType::None;
+                bool r_none = r.type == TileType::None;
+                bool u_none = u.type == TileType::None;
+                bool d_none = d.type == TileType::None;
+                if (c.type != TileType::None && c.dir == TileDir::Center)
                 {
-                    if (u.type == TileType::None &&
-                        r.type == TileType::None &&
-                        d.type == TileType::Rock && d.dir == TileDir::Center &&
-                        l.type == TileType::Rock && l.dir == TileDir::Center)
+                    if (u_none && r_none && !d_none && !l_none)
                     {
                         c.dir = TileDir::UpRight;
+                        c.type = TileType::Rock;
+                    }
+                    if (u_none && l_none && !d_none && !r_none)
+                    {
+                        c.dir = TileDir::UpLeft;
+                        c.type = TileType::Rock;
+                    }
+                    if (d_none && r_none && !u_none && !l_none)
+                    {
+                        c.dir = TileDir::DownRight;
+                        c.type = TileType::Rock;
+                    }
+                    if (d_none && l_none && !u_none && !r_none)
+                    {
+                        c.dir = TileDir::DownLeft;
                         c.type = TileType::Rock;
                     }
                 }
             }
         }
     }
+
+    auto remove_tight_halls = [](TileCoord center_pos)
+    {
+        TileCoord left_pos = {center_pos.x - 1, center_pos.y};
+        TileCoord right_pos = {center_pos.x + 1, center_pos.y};
+        TileCoord down_pos = {center_pos.x, center_pos.y - 1};
+        TileCoord up_pos = {center_pos.x, center_pos.y + 1};
+
+        if (center_pos.x <= g_map.lower_left_coord.x * CHUNK_SIZE + 1 ||
+            center_pos.y <= g_map.lower_left_coord.y * CHUNK_SIZE + 1||
+            center_pos.x >= (g_map.lower_left_coord.x + CHUNKS_IN_MAP_COUNT) * CHUNK_SIZE - 2 ||
+            center_pos.y >= (g_map.lower_left_coord.y + CHUNKS_IN_MAP_COUNT) * CHUNK_SIZE - 2
+        )
+        {
+            return;
+        }
+
+        Tile &c = g_map.tileAt(center_pos);
+        Tile &l = g_map.tileAt(left_pos);
+        Tile &r = g_map.tileAt(right_pos);
+        Tile &d = g_map.tileAt(down_pos);
+        Tile &u = g_map.tileAt(up_pos);
+        bool l_none = l.type == TileType::None;
+        bool r_none = r.type == TileType::None;
+        bool u_none = u.type == TileType::None;
+        bool d_none = d.type == TileType::None;
+        if (c.type != TileType::None)
+        {
+            if ((u_none && d_none) || (l_none && r_none))
+            {
+                c.type = TileType::None;
+                c.dir= TileDir::Center;
+            }
+        }
+        if (c.type == TileType::None)
+        {
+            if ((!u_none && !d_none) || (!l_none && !r_none))
+            {
+                c.type = TileType::Rock;
+                c.dir= TileDir::Center;
+            }
+        }
+    };
+    forEachTile(remove_tight_halls);
 }
 
 static void generatePlanet(Vec2 planet_center, float planet_radius)

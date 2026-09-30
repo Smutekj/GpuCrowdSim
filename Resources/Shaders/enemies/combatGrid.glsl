@@ -1,3 +1,6 @@
+#ifndef COMBAT_GRID_H
+#define COMBAT_GRID_H
+
 #include "commonCombat.h"
 #include "commonBindings.h"
 #include "enemy.glsl"
@@ -166,3 +169,5 @@ uint findLowestHealthAgent(uint entity_id, uint team_id, float max_distance)
     }
     return closest_agent;
 }
+
+#endif //COMBAT_GRID_H

@@ -5,7 +5,7 @@ precision highp float;
 layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "../commonBindings.h"
-#include "../enemy.glsl"
+#include "enemy.glsl"
 #include "map/mapTiles.glsl"
 #include "tower.glsl"
 #include "render/renderComp.glsl"
@@ -16,29 +16,41 @@ struct NewTower
     Tower tower;
 };
 
-layout(std430, binding = NEW_AGENTS_BUFFER_BINDING )buffer NewTowers{
+layout(std430, binding = NEW_AGENTS_BUFFER_BINDING ) buffer NewTowers{
     uint new_towers_count;
+    uint new_towers_padding1;
+    uint new_towers_padding2;
+    uint new_towers_padding3;
     NewTower new_towers[];
 };
 
-layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveTowersIn{
-    uint alive_towers_in_count;
-    Tower alive_towers_in[];
+layout(std430, binding = ALIVE_OUT_BUFFER_BINDING) buffer AliveTowersOut{
+    uint alive_towers_out_count;
+    uint alive_towers_out_padding1;
+    uint alive_towers_out_padding2;
+    uint alive_towers_out_padding3;
+    Tower alive_towers_out[];
 };
 
 
 void main() {
     uint agent_id = gl_GlobalInvocationID.x;
-    if(alive_towers_in_count >= MAX_TOWERS_COUNT)
+    
+    NewTower new_data =  new_towers[agent_id];
+    if(tileTypeAt(new_data.agent.pos) != TILE_TYPE_NONE)
     {
+        //! do not build if not empty space
+        return; 
+    }
+    
+    uint new_tower_id = atomicAdd(alive_towers_out_count, 1u);
+    if(new_tower_id >= MAX_TOWERS_COUNT)
+    {
+        //! do not spawn if we exceeded the limit
+        atomicAdd(alive_towers_out_count, -1u);
         return;
     }
 
-    NewTower new_data =  new_towers[agent_id];
-    if(tileTypeAt(new_data.agent.pos) == TILE_TYPE_BUILDING)
-    {
-        return; 
-    }
     setTileTypeAt(new_data.agent.pos, TILE_TYPE_BUILDING);
     
     EntityId id = insertEntity();
@@ -63,9 +75,11 @@ void main() {
     sprite.orient = vec2(1,0);
     sprite.time = 0.f;
     sprite.entity_id = encodeId(id);
-    insertSpriteComp(sprite);
+
+    uint new_sprite_id = insertSpriteComp(sprite);
+    uint new_count = atomicAdd(sprite_comps_alive_out_count, 1);
+    sprite_comps_alive_out[new_count] = new_sprite_id;
     
-    uint new_tower_id = atomicAdd(alive_towers_in_count, 1);
-    alive_towers_in[new_tower_id] = new_tower;
+    alive_towers_out[new_tower_id] = new_tower;
     
 }

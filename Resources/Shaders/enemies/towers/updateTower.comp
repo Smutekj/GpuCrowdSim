@@ -5,22 +5,28 @@ precision highp float;
 layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "../commonBindings.h"
-#include "../enemy.glsl"
+#include "enemy.glsl"
 #include "../../map/rayCast.glsl"
 #include "../projectiles/projectile.glsl"
-#include "../combatGrid.glsl"
-#include "../commandBuffers.glsl"
+#include "combatGrid.glsl"
+#include "commandBuffers.glsl"
 #include "../particles/particle.glsl"
 #include "tower.glsl"
 
 
 layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveTowersIn{
     uint alive_towers_in_count;
+    uint alive_towers_in_padding1;
+    uint alive_towers_in_padding2;
+    uint alive_towers_in_padding3;
     Tower alive_towers_in[];
 };
 
 layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer AliveTowersOut{
     uint alive_towers_out_count;
+    uint alive_towers_out_padding1;
+    uint alive_towers_out_padding2;
+    uint alive_towers_out_padding3;
     Tower alive_towers_out[];
 };
 
@@ -28,6 +34,7 @@ layout(std430, binding = NEW_PROJECTILES_BUFFER_BINDING )buffer NewProjectiles{
     uint new_projectiles_count;
     uint padding1;
     uint padding2;
+    uint padding3;
     Projectile new_projectiles[];
 };
 
@@ -133,7 +140,6 @@ void main() {
             
             uint new_proj_id = atomicAdd(new_projectiles_count, 1);
             new_projectiles[new_proj_id] = new_projectile;
-            atomicAdd(dispatch_command[NEW_PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_x, 1);
             
             spawnParticlesOnShooting(entity);
         }
@@ -155,10 +161,11 @@ void main() {
         entity.orient = rotation * entity.orient;
     }
     
+    uint entity_index = decodeId(entity.entity_id).id;
     agents[entity_id] = entity;
     if(agents[entity_id].health <= 0)
     {
-        eraseEntity(agents[entity_id].entity_id);
+        eraseEntity(entity_index);
         eraseAgent(entity_id);
         setTileTypeAt(entity.pos, TILE_TYPE_NONE);
         
@@ -183,9 +190,9 @@ void main() {
         return;
     }
     
-    entities[decodeId(entity.entity_id).id].pos = entity.pos;
-    entities[decodeId(entity.entity_id).id].scale = vec2(entity.radius);
-    entities[decodeId(entity.entity_id).id].orient = entity.orient;
+    entities[entity_index].pos = entity.pos;
+    entities[entity_index].scale = vec2(entity.radius);
+    entities[entity_index].orient = entity.orient;
 
     // add to alive towers
     uint new_tower_id = atomicAdd(alive_towers_out_count, 1);

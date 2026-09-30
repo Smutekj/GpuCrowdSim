@@ -105,7 +105,7 @@ void main() {
                 
                     uint new_count = atomicAdd(new_status_effects_count, 1);
                     new_status_effects[new_count] = slow_effect;
-                    // agents[curr].health -= 50. * u_dt;
+                    agents[curr].health -= 20. * u_dt;
                 }
                 curr = agents[curr].next_list_item;
             }

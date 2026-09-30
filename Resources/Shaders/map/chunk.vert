@@ -19,6 +19,7 @@ layout(std140, binding = TILE_ATLAS_UNIFORM_BINDING)uniform TileRects {
 out vec2 v_tex_coord;
 out vec2 v_uv;
 out int v_tile;
+out int v_tile_dir;
 out Neighbours v_neighbours;
 out float v_include_border;
 
@@ -82,6 +83,7 @@ void main() {
     int id = mapIdFromTileCoord(tile_coord);
     int tile_set_id = chunks[id].id;
     v_tile = tile_set_id;
+    v_tile_dir = chunks[id].dir;
     
     vec2 tex_rect_pos = tile_atlas[tile_set_id].pos;
     vec2 tex_rect_size = tile_atlas[tile_set_id].size;
