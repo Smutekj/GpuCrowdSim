@@ -127,7 +127,9 @@ void main() {
         part_spawner.definition_index = 1;
         part_spawner.timer = 0.;
         part_spawner.entity_id = NULL_ENTITY_ID;
-        insertParticleSpawner(part_spawner);
+        
+        uint new_count = atomicAdd(new_particle_spawners_count, 1u);
+        new_particle_spawners[new_count] = part_spawner;
         return;
     }
     

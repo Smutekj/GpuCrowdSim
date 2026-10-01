@@ -15,11 +15,6 @@ layout(std430, binding = ALIVE_IN_BUFFER_BINDING) buffer AliveProjectiles {
 void main()
 {
     //! projectiles
-    draw_command[PROJECTILES_DRAW_DISPATCH_BUFFER_ID].count = 6;
-    draw_command[PROJECTILES_DRAW_DISPATCH_BUFFER_ID].instance_count = alive_projectiles_in_count;
-    draw_command[PROJECTILES_DRAW_DISPATCH_BUFFER_ID].first = 0;
-    draw_command[PROJECTILES_DRAW_DISPATCH_BUFFER_ID].base_instance = 0;
-
     dispatch_command[PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = alive_projectiles_in_count;
     dispatch_command[PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_y = 1;
     dispatch_command[PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;

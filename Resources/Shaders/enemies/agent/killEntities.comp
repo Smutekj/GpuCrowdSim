@@ -19,6 +19,7 @@ layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer AliveOut{
     uint alive_out_entity_ids[];
 };
 
+
 void main() {
     uint agent_id = gl_GlobalInvocationID.x;
     if(agent_id >= alive_in_count)
@@ -51,7 +52,10 @@ void main() {
         spawner.definition_index = 0;
         spawner.timer = 0.;
         spawner.entity_id = NULL_ENTITY_ID;
-        insertParticleSpawner(spawner);
+        
+        uint new_count = atomicAdd(new_particle_spawners_count, 1u);
+        new_particle_spawners[new_count] = spawner;
+
         
         Event agent_died_event;
         agent_died_event.type = entity_id;

@@ -51,7 +51,9 @@ void spawnParticlesOnShooting(Agent agent)
     spawner.speed_spread = 0.0525;
     spawner.definition_index = 0;
     spawner.timer = 0.;
-    insertParticleSpawner(spawner);
+
+    uint new_count = atomicAdd(new_particle_spawners_count, 1u);
+    new_particle_spawners[new_count] = spawner;
 }
 
 void main() {

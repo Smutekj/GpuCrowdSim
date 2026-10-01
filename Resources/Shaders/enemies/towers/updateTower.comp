@@ -59,7 +59,9 @@ void spawnParticlesOnShooting(Agent agent)
     spawner.definition_index = 0;
     spawner.timer = 0.;
     spawner.entity_id = NULL_ENTITY_ID;
-    insertParticleSpawner(spawner);
+
+    uint new_count = atomicAdd(new_particle_spawners_count, 1u);
+    new_particle_spawners[new_count] = spawner;
 }
 
 void main() {
@@ -133,8 +135,8 @@ void main() {
             new_projectile.target_id      = target.entity_id;
             new_projectile.status         = 0;
             new_projectile.team_id        = entity.team_id;
-            new_projectile.damage         = 20.0;
-            new_projectile.radius         = entity.radius*0.05f;
+            new_projectile.damage         = tower.damage;
+            new_projectile.radius         = entity.radius*0.15f;
             new_projectile.hit_points     = 1;
             new_projectile.type           = tower.projectile_type;
             
@@ -186,7 +188,9 @@ void main() {
         spawner.definition_index = 1;
         spawner.timer = 0.;
         spawner.entity_id = NULL_ENTITY_ID;
-        insertParticleSpawner(spawner);
+        
+        uint new_count = atomicAdd(new_particle_spawners_count, 1u);
+        new_particle_spawners[new_count] = spawner;
         return;
     }
     

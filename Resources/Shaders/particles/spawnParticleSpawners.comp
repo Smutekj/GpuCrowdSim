@@ -1,0 +1,26 @@
+#version 460
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+precision highp float;
+
+#include "particle.glsl"
+#include "entity.glsl"
+
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    
+    uint new_count = atomicAdd(particle_spawners_out_count, 1u);
+    if(new_count >= MAX_PARTICLE_SPAWNERS_COUNT)
+    {
+        atomicAdd(particle_spawners_out_count, -1u);
+        return;
+    }
+
+    ParticleSpawner spawner = new_particle_spawners[invocation_id];
+    spawner.timer = 0.;
+
+    uint new_id = insertParticleSpawner(spawner);
+    particle_spawners_out[new_count] = new_id;
+}

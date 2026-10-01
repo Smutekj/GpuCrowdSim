@@ -79,14 +79,14 @@ void main() {
         vec2 cast_target = agents[target.entity_id].pos;
         float vision_range = 10.f * u_tile_dim;
         float target_distance2 = dot(cast_target - agent.pos, cast_target - agent.pos);
-        if(target_distance2 < u_tile_dim * u_tile_dim * 16.f)
+        if(target_distance2 < u_tile_dim * u_tile_dim * 1.f)
         {
             agent.motion_state = AGENT_STATE_FIGHTING;
         }else{
             agent.motion_state = AGENT_STATE_CHASING;
         }
     }
-    // if(needs_new_target)
+    if(needs_new_target)
     {
         // ! try finding new target
         uint new_target_id = findFirstEnemy(entity_id, 1 - agent.team_id, u_tile_dim*4.f);

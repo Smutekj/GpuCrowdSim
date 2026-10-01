@@ -80,10 +80,19 @@ layout(std430, binding = PARTICLE_SPAWNERS_OUT_BUFFER_BINDING)buffer ParticleSpa
     uint particle_spawners_out[];
 };
 
+layout(std430, binding = PARTICLE_SPAWNERS_IN_BUFFER_BINDING)buffer NewParticleSpawners{
+    uint new_particle_spawners_count;
+    uint new_particle_spawners_padding1;
+    uint new_particle_spawners_padding2;
+    uint new_particle_spawners_padding3;
+    ParticleSpawner new_particle_spawners[];
+};
+
 layout(std430, binding = PARTICLE_SPAWNER_ARRAY_BUFFER_BINDING)buffer ParticleSpawnersArray{
     uint particle_spawners_freelist_head;
     uint particle_spawners_count;
     uint max_particle_spawners_count; 
+    uint particle_spawners_padding1;
     ParticleSpawner particle_spawners[];
 };
 
@@ -126,14 +135,11 @@ uint insertParticleSpawner(ParticleSpawner new_particle_spawner)
     
     if(new_id == NULL_PARTICLE_SPAWNER_ID)
     {
-        new_id = atomicAdd(max_particle_spawners_count, 1) + 1;
+        new_id = atomicAdd(max_particle_spawners_count, 1u) + 1u;
     }  
 
     particle_spawners[new_id] = new_particle_spawner;
-    atomicAdd(particle_spawners_count, 1);
-    
-    uint new_count = atomicAdd(particle_spawners_out_count, 1);
-    particle_spawners_out[new_count] = new_id;
+    atomicAdd(particle_spawners_count, 1u);
     
     return new_id;
 }

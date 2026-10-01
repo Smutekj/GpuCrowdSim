@@ -12,12 +12,18 @@ layout(std430, binding = 1)buffer ParticleOwners {
 
 layout(std430, binding = PARTICLES_IN_BUFFER_BINDING)buffer ParticlesIn {
     uint particles_max_count_in;
+    uint particles_in_padding1;
+    uint particles_in_padding2;
+    uint particles_in_padding3;
     Particle particles_in[];
 };
 
 //! particles that survive into next frames
 layout(std430, binding = PARTICLES_OUT_BUFFER_BINDING)buffer ParticlesOut {
     uint particles_max_count_out;
+    uint particles_out_padding1;
+    uint particles_out_padding2;
+    uint particles_out_padding3;
     Particle particles_out[];
 };
 

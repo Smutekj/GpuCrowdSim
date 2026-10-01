@@ -8,6 +8,7 @@ struct Tower{
     
     float range;
     float attack_speed;
+    float damage;
 
     uint projectile_type;
 

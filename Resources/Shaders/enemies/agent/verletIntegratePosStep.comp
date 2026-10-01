@@ -24,13 +24,6 @@ void main() {
     
     uint entity_id = alive_in_entity_ids[agent_id];
     Agent agent = agents[entity_id];
-
-    ivec2 grid_coord = collisionGridCoord(agent.pos);
-    if(!isInCollisionGrid(grid_coord))
-    {
-        return;
-    }
-    
     
 
     agent.pos = agent.pos + agent.vel * u_dt;

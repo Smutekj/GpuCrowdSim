@@ -82,7 +82,7 @@ void main() {
                         down_right_circle * down_right_pos;
     border_region *= v_include_border;
     
-    tile_color.rgb = mix(tile_color.rgb, vec3(1.,0.,0.),  float(v_tile_dir != 0));
+    tile_color.rgb = mix(tile_color.rgb, vec3(1.,0.,0.),  float(v_tile_dir != TILE_TYPE_NONE));
     
     FragColor = vec4(mix(tile_color.rgb, vec3(0.7804, 0.7804, 0.7804), border_region) * alpha, alpha);
     

@@ -114,3 +114,11 @@ private:
     GlBuffer m_tex_atlases_ubo;
     TextureArray m_textures = {};
 };
+
+namespace particles{
+
+    void init(Assets& assets);
+    
+    extern GlBuffer s_new_particle_spawners;
+
+}// namespace particles

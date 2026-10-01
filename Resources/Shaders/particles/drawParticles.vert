@@ -17,6 +17,9 @@ layout(std430, binding = 1)buffer ParticleOwners {
 //! particles that survive into next frame
 layout(std430, binding = PARTICLES_IN_BUFFER_BINDING)buffer ParticlesIn {
     uint particles_max_count;
+    uint particles_in_padding1;
+    uint particles_in_padding2;
+    uint particles_in_padding3;
     Particle particles[];
 };
 

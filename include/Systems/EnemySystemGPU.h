@@ -51,6 +51,7 @@ DESCRIBED_ENUM(
     DrawTargetLine,
     DrawProjectile,
     DrawAreaEffect,
+    DrawCollisionGrid,
     DrawTower,
     DrawSprite,
     Count)
@@ -172,6 +173,7 @@ struct TowerGPU
 
     float range = TILE_DIM * 10.f;
     float attack_rate = 1.f;
+    float damage = 20.f;
 
     uint32_t projectile_type = 0;
 
@@ -228,6 +230,7 @@ namespace agents
 
     extern EnemySimulationProperties s_simulation_properties;
     extern bool s_show_targets;
+    extern bool g_draw_collision_grid;
     extern std::size_t g_entity_count;
     extern GlBuffer s_entity_array_ssbo;
 } //! namespace enemies

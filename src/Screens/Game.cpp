@@ -1033,9 +1033,9 @@ void Game::update(float dt)
     agents::setAgentPos(0, m_player.pos, m_player.vel, m_player.orient);
     agents::update(dt, m_player.pos, mouse_pos);
     static bool first = true;
-    if(first)
+    // if(first)
     {
-        pathfinding::update({0.f});
+        pathfinding::update(m_player.pos);
         first = false;
     }
     agents::parseEvents();
@@ -3425,9 +3425,10 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
     SoundSystem::play("Build");
 
     TowerGPU tower;
-    tower.attack_rate = 10;
+    tower.attack_rate = 5;
     tower.range = TILE_DIM * 10.f;
     tower.sprite_id = 0;
+    tower.damage = 40.f;
     AgentGPU agent;
     agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f} - WORLD_CENTER;
     agent.radius = TILE_DIM / 2.f;

@@ -39,10 +39,26 @@ int collisionGridCoordToId(ivec2 grid_coord)
     return grid_coord.x + grid_coord.y * collision_grid_size.x;
 }
 
+ivec2 collisionGridIdToCoord(uint grid_id)
+{
+    return ivec2(
+        grid_id % collision_grid_size.x,
+        grid_id / collision_grid_size.x
+    );
+}
+
 bool isInCollisionGrid(ivec2 grid_coord)
 {
     return  grid_coord.x >= 0 &&
             grid_coord.y >= 0 && 
             grid_coord.x < collision_grid_size.x &&
             grid_coord.y < collision_grid_size.y;
+}
+
+vec2 collisionGridPosAt(ivec2 grid_coord)
+{
+    return vec2(
+        grid_coord.x * collision_grid_dim + collision_grid_lower_left.x,
+        grid_coord.y * collision_grid_dim + collision_grid_lower_left.y
+    );
 }

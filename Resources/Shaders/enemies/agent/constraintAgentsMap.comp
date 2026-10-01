@@ -82,34 +82,34 @@ Agent collideWithTile(ivec2 tile_coord, int tile_type, int tile_dir, Agent p)
 
     Agent agent_out = p;
     vec2 tile_center = vec2(float(tile_coord.x) + 0.5, float(tile_coord.y) + 0.5) * u_tile_dim - u_origin;
-    if (tile_type == TILE_TYPE_NONE)
+    if (tile_type == TILE_TYPE_NONE && tile_dir == TILE_DIR_CENTER)
     {
         return agent_out;
     }
-    if(tile_dir != TILE_DIR_CENTER)
-    {
-        vec2 v1 = diag_points_norm[tile_dir][0];
-        vec2 v2 = diag_points_norm[tile_dir][1];
-        vec2 normal = diag_points_norm[tile_dir][2];
+    // if(tile_type == TILE_TYPE_NONE && tile_dir != TILE_DIR_CENTER)
+    // {
+    //     vec2 v1 = diag_points_norm[tile_dir][0];
+    //     vec2 v2 = diag_points_norm[tile_dir][1];
+    //     vec2 normal = diag_points_norm[tile_dir][2];
         
-        vec2 closest_point = closestPointOnSegment(p.pos - tile_center, 0.5*u_tile_dim *v1, 0.5*u_tile_dim* v2);
-        vec2 delta = p.pos - (tile_center + closest_point);
-        float dist = length(delta);
+    //     vec2 closest_point = closestPointOnSegment(p.pos - tile_center, 0.5*u_tile_dim *v1, 0.5*u_tile_dim* v2);
+    //     vec2 delta = p.pos - (tile_center + closest_point);
+    //     float dist = length(delta);
 
-        float penetration = p.radius - dist;
-        if (penetration >= 0.f)
-        {
-            agent_out = setStatusBit( agent_out, TOUCHING_WALL_BIT_OFFSET);
+    //     float penetration = p.radius - dist;
+    //     if (penetration >= 0.f)
+    //     {
+    //         agent_out = setStatusBit( agent_out, TOUCHING_WALL_BIT_OFFSET);
 
-            float vel_in_normal = dot(p.vel, normal);
-            if (vel_in_normal < 0.0)
-            {
-                agent_out.vel -= vel_in_normal * normal;
-            }
-            agent_out.pos += penetration * normal;
-        }
-        return agent_out;
-    }
+    //         float vel_in_normal = dot(p.vel, normal);
+    //         if (vel_in_normal < 0.0)
+    //         {
+    //             agent_out.vel -= vel_in_normal * normal;
+    //         }
+    //         agent_out.pos += penetration * normal;
+    //     }
+    //     return agent_out;
+    // }
 
     
     SDFData sdf_data = sdgRoundedBox(p.pos - tile_center, vec2(u_tile_dim / 2.f), u_tile_dim/ 8.f);

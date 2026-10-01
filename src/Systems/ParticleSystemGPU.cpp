@@ -11,6 +11,8 @@
 #include "../../Resources/Shaders/particles/commonBindings.h"
 #include "../../Resources/Shaders/enemies/commonBindings.h"
 
+static inline constexpr uint32_t ZERO = 0u;
+
 GPUParticlesManager::GPUParticlesManager(Assets &assets)
 {
     initialize(assets);
@@ -83,17 +85,16 @@ void GPUParticlesManager::initialize(Assets &assets)
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_owners_ssbo);
     glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(m_gpu_data.at(0)) * 1000, nullptr, GL_STREAM_DRAW);
 
-    constexpr GLuint ZERO = 0u;
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_particles_in_ssbo);
-    glBufferData(GL_SHADER_STORAGE_BUFFER, 4u + sizeof(GPUParticle) * PARTICLES_MAX_COUNT, nullptr, GL_STATIC_DRAW);
+    glBufferData(GL_SHADER_STORAGE_BUFFER, 16u + sizeof(GPUParticle) * PARTICLES_MAX_COUNT, nullptr, GL_STATIC_DRAW);
     glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(GLuint), &ZERO);
 
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_particles_out_ssbo);
-    glBufferData(GL_SHADER_STORAGE_BUFFER, 4u + sizeof(GPUParticle) * PARTICLES_MAX_COUNT, nullptr, GL_STATIC_DRAW);
+    glBufferData(GL_SHADER_STORAGE_BUFFER, 16u + sizeof(GPUParticle) * PARTICLES_MAX_COUNT, nullptr, GL_STATIC_DRAW);
     glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(GLuint), &ZERO);
 
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_particles_emitted_ssbo);
-    glBufferData(GL_SHADER_STORAGE_BUFFER, 4u + sizeof(GPUParticle) * PARTICLES_EMITTED_PER_FRAME_MAX_COUNT, nullptr, GL_STREAM_DRAW);
+    glBufferData(GL_SHADER_STORAGE_BUFFER, 16u + sizeof(GPUParticle) * PARTICLES_EMITTED_PER_FRAME_MAX_COUNT, nullptr, GL_STREAM_DRAW);
     glCheckError();
 
     struct
@@ -112,14 +113,14 @@ void GPUParticlesManager::initialize(Assets &assets)
 
     struct
     {
-        GLuint x;
-        GLuint y;
-        GLuint z;
-    } update_dispatch_command_buffer;
-    glBindBuffer(GL_DRAW_INDIRECT_BUFFER, m_indirect_dispatch_update_command_buffer);
-    glBufferData(GL_DRAW_INDIRECT_BUFFER,
+        GLuint x = 0;
+        GLuint y = 1;
+        GLuint z = 1;
+    } update_dispatch_command_buffer[PARTICLES_COMMAND_DISPATCH_BUFFER_SIZE];
+    glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, m_indirect_dispatch_update_command_buffer);
+    glBufferData(GL_DISPATCH_INDIRECT_BUFFER,
                  PARTICLES_COMMAND_DISPATCH_BUFFER_SIZE * sizeof(update_dispatch_command_buffer),
-                 nullptr,
+                 &update_dispatch_command_buffer,
                  GL_STATIC_DRAW);
     glCheckError();
 
@@ -149,6 +150,7 @@ DESCRIBED_ENUM(
     ParticlesShaderId,
     uint8_t,
     SpawnParticles,
+    SpawnParticleSpawners,
     UpdateAndKillParticle,
     WriteCommand,
     WriteCommandSpawners,
@@ -167,6 +169,7 @@ namespace particles
     GlBuffer s_particle_spawners_array;
     GlBuffer s_particle_spawners_in;
     GlBuffer s_particle_spawners_out;
+    GlBuffer s_new_particle_spawners;
 
     static void loadShaders()
     {
@@ -176,6 +179,9 @@ namespace particles
         //! load shaders
         pipelines[(int)ParticlesShaderId::SpawnParticles] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"spawnParticles.comp"}},
+        };
+        pipelines[(int)ParticlesShaderId::SpawnParticleSpawners] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"spawnParticleSpawners.comp"}},
         };
         pipelines[(int)ParticlesShaderId::UpdateAndKillParticle] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"updateParticles.comp"}},
@@ -223,6 +229,7 @@ namespace particles
         s_particle_spawners_array.initialize(GlBufferType::SSBO, 16 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(GPUParticleEmitter));
         s_particle_spawners_in.initialize(GlBufferType::SSBO, 4 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(uint32_t));
         s_particle_spawners_out.initialize(GlBufferType::SSBO, 4 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(uint32_t));
+        s_new_particle_spawners.initialize(GlBufferType::SSBO, 16 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(GPUParticleEmitter));
     }
 
 };
@@ -232,6 +239,7 @@ void GPUParticlesManager::preUpdate(float dt, EntityArray &entities)
 }
 void GPUParticlesManager::update(float dt, EntityArray &entities)
 {
+    glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, sizeof("Particles Update"), "Particles Update");
     m_emitted_particles_count = 0;
 
     auto emitters = m_emitters.getSpan();
@@ -335,12 +343,37 @@ void GPUParticlesManager::update(float dt, EntityArray &entities)
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PARTICLES_COMMAND_DISPATCH_BUFFER_BINDING, 0);
     glBindBufferBase(GL_UNIFORM_BUFFER, PARTICLE_SPRITE_ATLAS_UNIFORM_BINDING, 0);
     glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, 0);
+    
+    glPopDebugGroup();
 }
 
 void GPUParticlesManager::postUpdate(float dt, EntityArray &entities)
 {
+    glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, sizeof("Particles Postupdate"), "Particles Postupdate");
+    //! populate the command buffer
+    glCopyNamedBufferSubData(
+        particles::s_new_particle_spawners.getHandle(),
+        m_indirect_dispatch_update_command_buffer,
+        0,
+        12 * NEW_PARTICLE_SPAWNERS_COMMAND_DISPATCH_BUFFER_ID + 0,
+        4);
+    glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, m_indirect_dispatch_update_command_buffer);
+
+    particles::s_new_particle_spawners.bind(PARTICLE_SPAWNERS_IN_BUFFER_BINDING);
+    particles::s_particle_spawners_out.bind(PARTICLE_SPAWNERS_OUT_BUFFER_BINDING);
+    particles::s_particle_spawners_array.bind(PARTICLE_SPAWNER_ARRAY_BUFFER_BINDING);
+    particles::s_shaders.getShader(ParticlesShaderId::SpawnParticleSpawners).use();
+    glDispatchComputeIndirect(12 * NEW_PARTICLE_SPAWNERS_COMMAND_DISPATCH_BUFFER_ID);
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+    particles::s_new_particle_spawners.setData(
+        4,
+        &ZERO,
+        0);
+
     std::swap(m_particles_in_ssbo, m_particles_out_ssbo);
     swapBuffers(particles::s_particle_spawners_in, particles::s_particle_spawners_out);
+
+    glPopDebugGroup();
 }
 
 void GPUParticlesManager::draw(Renderer &canvas, View view, Assets &assets)

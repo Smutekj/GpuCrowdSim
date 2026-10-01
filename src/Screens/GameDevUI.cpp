@@ -155,6 +155,7 @@ namespace devui
         ImGui::Checkbox("Show Attack Targets", &m_game.m_enemy_system.m_show_attack_targets);
         ImGui::Checkbox("Show Flowfield", &m_game.m_show_flowfield);
         ImGui::Checkbox("Show Targets GPU", &agents::s_show_targets);
+        ImGui::Checkbox("Show Collision Grid", &agents::g_draw_collision_grid);
         ImGui::Text("New Enemies");
         ImGui::InputInt("Insert Count", &m_game.m_new_enemies_count);
         ImGui::InputFloat("Insert Density", &m_game.m_new_enemies_insertion_density);

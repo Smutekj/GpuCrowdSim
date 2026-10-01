@@ -19,10 +19,6 @@ layout (std430, binding = ALIVE_OUT_BUFFER_BINDING) buffer FilteredStatusEffects
 
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
-    if(status_effects_alive_in_count >= MAX_STATUS_EFFECTS_COUNT)
-    {
-        return;
-    }
     
     StatusEffect new_effect = new_status_effects[invocation_id];
     uint agent_index = decodeId(new_effect.entity_id).id;

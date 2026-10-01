@@ -125,13 +125,4 @@ private:
 };
 
 
-namespace particles{
-
-    void init(Assets& assets);
-    
-    extern GlBuffer s_particle_spawners_array;
-    extern GlBuffer s_particle_spawners_out;
-    extern GlBuffer s_particle_spawners_in;
-
-}// namespace particles
     

@@ -13,6 +13,9 @@ layout(std430, binding = 1)buffer ParticleOwners {
 //! particles that survive into next frame
 layout(std430, binding = PARTICLES_OUT_BUFFER_BINDING)buffer ParticlesOut {
     uint particles_out_count;
+    uint particles_out_padding1;
+    uint particles_out_padding2;
+    uint particles_out_padding3;
     Particle particles_out[];
 };
 
