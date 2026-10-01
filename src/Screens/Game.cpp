@@ -1033,7 +1033,7 @@ void Game::update(float dt)
     agents::setAgentPos(0, m_player.pos, m_player.vel, m_player.orient);
     agents::update(dt, m_player.pos, mouse_pos);
     static bool first = true;
-    // if(first)
+    if(first)
     {
         pathfinding::update(m_player.pos);
         first = false;

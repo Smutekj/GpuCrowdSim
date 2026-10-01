@@ -162,6 +162,10 @@ namespace devui
         ImGui::InputFloat("Enemy Speed", &m_game.m_new_enemy_speed);
         ImGui::InputFloat("Enemy Radius", &m_game.m_new_enemy_radius);
 
+        if(ImGui::Button("Recompile Shaders"))
+        {
+            agents::recompileShaders();
+        }
         value_changed |= ImGui::InputFloat("Repulsion Strength", &agents::s_simulation_properties.m_repulsion_force);
         value_changed |= ImGui::InputFloat("Slow Factor", &agents::s_simulation_properties.m_slow);
         // value_changed |= ImGui::InputFloat("Repulsion Radius", &m_game.m_boid_repulsion_radius);

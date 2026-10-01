@@ -67,27 +67,23 @@ void main() {
             
             //! collide with enemies of the opposing team
             uint neighbour_count = collision_grid[neighbour_grid_id].count;
-            for(int pi = 0; pi < neighbour_count && projectile.hit_points > 0; ++pi)
+            uint curr = collision_grid[neighbour_grid_id].head;
+            while(curr != NULL_AGENT_ID && projectile.hit_points > 0)
             {
-                vec2 neighbour_pos = collision_grid[neighbour_grid_id].entries[pi].pos;
-                float neighbour_size = collision_grid[neighbour_grid_id].entries[pi].radius;
-                uint neighbour_id = collision_grid[neighbour_grid_id].entries[pi].entity_id;
-                neighbour_id &= (~(1 << 31));
+                Agent neighbour = agents[curr];
                 
-                float collision_radius = neighbour_size + projectile.radius;
-                vec2 dr = neighbour_pos - projectile.pos;
-                float neighbour_dist2 = dot(neighbour_pos - projectile.pos, neighbour_pos - projectile.pos);
-
+                float collision_radius = neighbour.radius + projectile.radius;
+                vec2 dr = neighbour.pos - projectile.pos;
+                float neighbour_dist2 = dot(neighbour.pos - projectile.pos, neighbour.pos - projectile.pos);
                 if( neighbour_dist2 < collision_radius * collision_radius &&
-                    projectile.team_id != agents[neighbour_id].team_id)
+                    projectile.team_id != neighbour.team_id)
                 {
                     projectile.hit_points -= 1;
-                    agents[neighbour_id].health -= projectile.damage; 
-                    // agents[neighbour_id].vel += normalize(dr);
+                    agents[curr].health -= projectile.damage; 
                     
                     EntityId id;
-                    id.generation = agents[neighbour_id].generation;
-                    id.id = neighbour_id;
+                    id.generation = neighbour.generation;
+                    id.id = curr;
                     StatusEffect slow_effect;
                     slow_effect.type = SLOW_STATUS_TYPE;
                     slow_effect.duration = 0.f;
@@ -99,6 +95,7 @@ void main() {
                     uint new_count = atomicAdd(new_status_effects_count, 1);
                     new_status_effects[new_count] = slow_effect;
                 }
+                curr = neighbour.type;
             }
         }
     }

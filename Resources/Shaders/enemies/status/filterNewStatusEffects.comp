@@ -45,7 +45,7 @@ void main() {
         curr = curr_effect.next_list_item;        
     }
     
-    
+
     uint new_id = atomicAdd(filtered_status_effects_count, 1u);
     filtered_status_effects[new_id] = new_effect;
 }

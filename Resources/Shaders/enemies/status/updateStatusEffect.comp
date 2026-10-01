@@ -26,6 +26,7 @@ void main()
         //! entity containing this component is dead or has been reused
         pushStatusEffectFreelist(comp_id);
         atomicAdd(status_effects_count, -1u);
+        status_effects[comp_id].value2 = 0.69f;
         return; 
     }
     
@@ -35,6 +36,7 @@ void main()
         //! effect has expired
         pushStatusEffectFreelist(comp_id);
         atomicAdd(status_effects_count, -1u);
+        status_effects[comp_id].value2 = 1.53f;
         return;
     }
 

@@ -173,7 +173,7 @@ namespace pathfinding
 
         nvtx3::push_range("Iterate Bfs");
         glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_command_buffer_ssbo.getHandle());
-        for (uint32_t gen = 0; gen < 200; ++gen)
+        for (uint32_t gen = 0; gen < 500; ++gen)
         {
             s_frontier_in_ssbo.bind(FRONTIER_IN_BUFFER_BINDING);
             s_frontier_out_ssbo.bind(FRONTIER_OUT_BUFFER_BINDING);

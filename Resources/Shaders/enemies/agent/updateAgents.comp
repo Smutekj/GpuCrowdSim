@@ -91,11 +91,11 @@ void main() {
     float speed = agent.max_speed * slow_factor *(1. - float(rooted)) * (1. - float(stunned));
     agent.health -= burn_damage;
     
+    Target target = getTarget(agent.target_id);
 
     ivec2 grid_coord = collisionGridCoord(agent.pos);
     vec2 acc = vec2(0.f);
     //! navigation towards target
-    Target target = getTarget(agent.target_id);
     if(target.entity_id != NULL_AGENT_ID && agent.motion_state == AGENT_STATE_CHASING)
     {
         agent.nav_pos = agents[target.entity_id].pos;
@@ -117,19 +117,8 @@ void main() {
     float is_fighting = agent.motion_state == AGENT_STATE_FIGHTING ? 1. : 0.;
     acc *= (1.f - is_fighting);
     float touching_wall = float(getStatusBit(agent, TOUCHING_WALL_BIT_OFFSET));
+    vec2 old_vel = agent.vel;
 
-    
-    //! enviroment force
-    // acc -= agent.vel * u_slow;
-    // agent.vel += acc * u_dt;
-    // agent.vel = ;//mix(1., 0.4, is_fighting);
-    // float new_speed = length(agent.vel);
-    // if (new_speed > speed)
-    // {
-    //     agent.vel *= (speed  / new_speed);
-    // }
-
-    // //! apply hard body constraints 
     for(int diy = -1; diy <= 1; ++ diy)
     {
         for(int dix = -1; dix <= 1; ++ dix)
@@ -138,35 +127,73 @@ void main() {
             int neighbour_grid_id = collisionGridCoordToId(neighbour_grid_coord);
             neighbour_grid_id = clamp(neighbour_grid_id, 0, collision_grid_size.x * collision_grid_size.y - 1);
 
-            const CollisionGridNeighbours grid_neighbours = collision_grid[neighbour_grid_id];
-            uint part_count = grid_neighbours.count;
-            for(int pi = 0; pi < part_count; ++ pi)
+            const CollisionGridCellList grid_neighbours = collision_grid[neighbour_grid_id];
+            uint curr = grid_neighbours.head;
+            while(curr != NULL_AGENT_ID)
             {
-                vec2 neighbour_pos = grid_neighbours.entries[pi].pos;
-                vec2 neighbour_vel = grid_neighbours.entries[pi].vel;
-                float neighbour_size = grid_neighbours.entries[pi].radius;
-                float neighbour_static = float(grid_neighbours.entries[pi].entity_id & (1 << 31));
+                Agent neighbour = agents[curr];
                 
-                vec2 dr = agent.pos - neighbour_pos;
-                vec2 dv = agent.vel - neighbour_vel;
-                float dist2 = dot(dr,dr) + 0.0000001f;
-                float diameter = neighbour_size + agent.radius;
+                vec2 dr = agent.pos - neighbour.pos;
+                float dist2 = dot(dr,dr) + 0.00001 * float(curr == entity_id);
+                float diameter = neighbour.radius + agent.radius;
                 float overlap = diameter*diameter - dist2;
-                float vel_in_neighbour = dot(agent.vel, dr);
-                float approaching = 1. - step(0., vel_in_neighbour);
+
+                float norm_dist2 = dist2 / (diameter * diameter);
+                vec2 norm_dr = dr / diameter;
+                agent.vel += (u_repulsion * norm_dr / (norm_dist2 *norm_dist2) - u_slow * old_vel)*u_dt;
+                
+                curr = neighbour.type;
+            }
+        }        
+    } 
+    
+    //! enviroment force
+    // acc -= agent.vel * u_slow;
+    // agent.vel += acc * u_dt;
+    // agent.vel = ;//mix(1., 0.4, is_fighting);
+    float new_speed = length(agent.vel);
+    if (new_speed > speed)
+    {
+        agent.vel *= (speed  / new_speed);
+    }
+    for(int diy = -1; diy <= 1; ++ diy)
+    {
+        for(int dix = -1; dix <= 1; ++ dix)
+        {
+            ivec2 neighbour_grid_coord = ivec2(grid_coord.x + dix, grid_coord.y + diy);
+            int neighbour_grid_id = collisionGridCoordToId(neighbour_grid_coord);
+            neighbour_grid_id = clamp(neighbour_grid_id, 0, collision_grid_size.x * collision_grid_size.y - 1);
+
+            const CollisionGridCellList grid_neighbours = collision_grid[neighbour_grid_id];
+            uint curr = grid_neighbours.head;
+            while(curr != NULL_AGENT_ID)
+            {
+                Agent neighbour = agents[curr];
+                
+                vec2 dr = agent.pos - neighbour.pos;
+                vec2 dv = agent.vel - neighbour.vel;
+                float dist2 = dot(dr,dr);
+                float diameter = neighbour.radius + agent.radius;
+                float overlap = diameter*diameter - dist2;
                 float intersecting = step(0., overlap);
                 
-                float b = dot(dv, dr);
-                float c = mix(b, vel_in_neighbour, neighbour_static);
+                float vel_in_neighbour = dot(agent.vel, dr);
+                float approaching = 1. - step(0., vel_in_neighbour);
 
-                agent.vel -= dr * vel_in_neighbour / (dist2) * (approaching * intersecting);// * smoothstep(0,diameter/10.f,overlap);
+                if(curr != entity_id)
+                {
+                    agent.vel -= dr * vel_in_neighbour / (dist2) * (approaching * intersecting);
+                    agent.health *= (1. - step(diameter * diameter * 0.9999f, overlap));
+                }
+                
+                curr = neighbour.type;
             }
         }        
     }
-    
+
     //! shoot projectile
     agent.action_time += u_dt * is_fighting;
-    if(agent.action_time >= 1.f && target.entity_id != NULL_AGENT_ID)
+    if(agent.action_time >= 0.2f && target.entity_id != NULL_AGENT_ID)
     {
         agent.action_time = 0.f;
 
@@ -183,6 +210,7 @@ void main() {
         new_projectile.hit_points     = 1;
         new_projectile.type           = 0;
         
+        agent.health = 0.;
         uint new_proj_id = atomicAdd(new_projectiles_count, 1);
         new_projectiles[new_proj_id] = new_projectile;
     }

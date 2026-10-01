@@ -235,10 +235,10 @@ namespace agents
     constexpr uint32_t ZERO = 0;
 
     EnemySimulationProperties::EnemySimulationProperties()
-        : m_slow(10.5f),
+        : m_slow(2.5f),
           m_max_particle_vel(3.f * TILE_DIM),
           m_max_particle_acc(10000.f),
-          m_repulsion_force(100.0f)
+          m_repulsion_force(7.0f)
     {
     }
 
@@ -323,7 +323,7 @@ namespace agents
     constexpr float COMBAT_GRID_DIM = TILE_DIM * 2.f;
 
     constexpr int COLLISION_GRID_SIZE = 512;
-    constexpr float COLLISION_GRID_DIM = TILE_DIM/2.f;
+    constexpr float COLLISION_GRID_DIM = TILE_DIM / 2.f;
     using CollisionGridGPU = std::array<CollisionGridCell, COLLISION_GRID_SIZE * COLLISION_GRID_SIZE>;
 
     struct CombatGridCellGPU
@@ -426,7 +426,7 @@ namespace agents
         s_alive_out_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) + MAX_AGENTS_COUNT * sizeof(uint32_t));
 
         s_projectiles_array_ssbo.initialize(GlBufferType::SSBO, sizeof(ProjectilesDataGPU));
-        s_new_projectiles_ssbo.initialize(GlBufferType::SSBO, 4 * sizeof(uint32_t) + MAX_PROJECTILES_COUNT * sizeof(ProjectileGPU));
+        s_new_projectiles_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_PROJECTILES_COUNT * sizeof(ProjectileGPU));
         s_alive_projectiles_in_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) + MAX_PROJECTILES_COUNT * sizeof(uint32_t));
         s_alive_projectiles_out_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) + MAX_PROJECTILES_COUNT * sizeof(uint32_t));
 
@@ -449,7 +449,7 @@ namespace agents
         s_alive_towers_in_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_TOWERS_COUNT * sizeof(TowerGPU));
         s_alive_towers_out_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_TOWERS_COUNT * sizeof(TowerGPU));
 
-        s_sprite_comps_array_ssbo.initialize(GlBufferType::SSBO, 4 * sizeof(uint32_t) + MAX_SPRITE_COMPS_COUNT * sizeof(SpriteGPU));
+        s_sprite_comps_array_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_SPRITE_COMPS_COUNT * sizeof(SpriteGPU));
         s_sprite_comps_alive_in_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) + MAX_SPRITE_COMPS_COUNT * sizeof(uint32_t));
         s_sprite_comps_alive_out_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) + MAX_SPRITE_COMPS_COUNT * sizeof(uint32_t));
 
@@ -645,6 +645,12 @@ namespace agents
         pipelines[(int)EnemiesShaderId::UpdateAgents] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"agent/updateAgents.comp"}},
         };
+        pipelines[(int)EnemiesShaderId::NavigateAgents] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"agent/navigateAgents.comp"}},
+        };
+        // pipelines[(int)EnemiesShaderId::CollideAgents] = {
+        //     {ShaderType::Compute, absolute_path / std::filesystem::path{"agent/collideAgents.comp"}},
+        // };
         pipelines[(int)EnemiesShaderId::ConstraintAgentsMap] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"agent/constraintAgentsMap.comp"}},
         };
@@ -690,6 +696,9 @@ namespace agents
         pipelines[(int)EnemiesShaderId::WriteCommandStatusEffects] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"status/writeCommand.comp"}},
         };
+        pipelines[(int)EnemiesShaderId::ResetStatusEffectList] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"status/resetStatusEffectList.comp"}},
+        };
         pipelines[(int)EnemiesShaderId::UpdateStatusEffect] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"status/updateStatusEffect.comp"}},
         };
@@ -707,10 +716,10 @@ namespace agents
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"effects/drawAreaEffect.frag"}},
         };
 
-        pipelines[(int)EnemiesShaderId::DrawCollisionGrid] = {
-            {ShaderType::Vertex, absolute_path / std::filesystem::path{"drawCollisionGridCell.vert"}},
-            {ShaderType::Fragment, absolute_path / std::filesystem::path{"drawGridCell.frag"}},
-        };
+        // pipelines[(int)EnemiesShaderId::DrawCollisionGrid] = {
+        //     {ShaderType::Vertex, absolute_path / std::filesystem::path{"drawCollisionGridCell.vert"}},
+        //     {ShaderType::Fragment, absolute_path / std::filesystem::path{"drawGridCell.frag"}},
+        // };
 
         int i = 0;
         for (auto &pipeline : pipelines)
@@ -808,16 +817,16 @@ namespace agents
         PREUPDATE_STAGE(Projectiles);
         PREUPDATE_STAGE(Sprites);
 
-        UPDATE_STAGE(AreaEffects);
         UPDATE_STAGE(StatusEffects);
+        UPDATE_STAGE(AreaEffects);
         UPDATE_STAGE(Agents);
         UPDATE_STAGE(Towers);
         UPDATE_STAGE(Spawners);
         UPDATE_STAGE(Projectiles);
         UPDATE_STAGE(Sprites);
 
-        POSTUPDATE_STAGE(AreaEffects);
         POSTUPDATE_STAGE(StatusEffects);
+        POSTUPDATE_STAGE(AreaEffects);
         POSTUPDATE_STAGE(Agents);
         POSTUPDATE_STAGE(Towers);
         POSTUPDATE_STAGE(Spawners);
@@ -875,8 +884,14 @@ namespace agents
             4);
         s_status_effects_alive_out_ssbo.setData(4, &ZERO, 0);
 
-        //! bind the command dispatch buffer containing alive counts
         glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_indirect_dispatch_update_command_buffer.getHandle());
+        glCheckError();
+        s_shaders.getShader(EnemiesShaderId::ResetStatusEffectList).use();
+        glDispatchComputeIndirect(STATUS_EFFECTS_COMMAND_DISPATCH_BUFFER_OFFSET);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        glCheckError();
+
+        //! bind the command dispatch buffer containing alive counts
         glCheckError();
         s_shaders.getShader(EnemiesShaderId::UpdateStatusEffect).setUniform("u_dt", dt);
         s_shaders.getShader(EnemiesShaderId::UpdateStatusEffect).use();
@@ -1098,15 +1113,32 @@ namespace agents
         nvtx3::pop_range();
 
         //! Agents Update Step
-        nvtx3::push_range("Update Step");
         pathfinding::getPathfindingGridBuffer().bind(PATHFINDING_GRID_BUFFER_BINDING);
         pathfinding::getPathfindingGridDimensionUniform().bind(BFS_GRID_DIMENSIONS_UNIFORM_BINDING);
+        // nvtx3::push_range("Navigate agents");
+        // s_shaders.getShader(EnemiesShaderId::NavigateAgents).setUniform("u_dt", dt);
+        // s_shaders.getShader(EnemiesShaderId::NavigateAgents).setUniform("u_slow", s_simulation_properties.m_slow);
+        // s_shaders.getShader(EnemiesShaderId::NavigateAgents).use();
+        // glDispatchComputeIndirect(AGENTS_COMMAND_DISPATCH_BUFFER_OFFSET);
+        // glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        // nvtx3::pop_range();
+
+        // nvtx3::push_range("Collide agents");
+        // s_shaders.getShader(EnemiesShaderId::CollideAgents).setUniform("u_dt", dt);
+        // s_shaders.getShader(EnemiesShaderId::CollideAgents).setUniform("u_repulsion", s_simulation_properties.m_repulsion_force);
+        // s_shaders.getShader(EnemiesShaderId::CollideAgents).setUniform("u_slow", s_simulation_properties.m_slow);
+        // s_shaders.getShader(EnemiesShaderId::CollideAgents).use();
+        // glDispatchComputeIndirect(AGENTS_COMMAND_DISPATCH_BUFFER_OFFSET);
+        // glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        // nvtx3::pop_range();
+
+        nvtx3::push_range("Update Step");
         s_new_projectiles_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
         s_status_effects_array_ssbo.bind(STATUS_EFFECTS_ARRAY_BUFFER_BINDING);
         glCheckError();
         ShaderProgram &simulate_particles_shader = s_shaders.getShader(EnemiesShaderId::UpdateAgents);
-        simulate_particles_shader.setUniform("u_repulsion", s_simulation_properties.m_repulsion_force);
         simulate_particles_shader.setUniform("u_slow", s_simulation_properties.m_slow);
+        simulate_particles_shader.setUniform("u_repulsion", s_simulation_properties.m_repulsion_force);
         simulate_particles_shader.setUniform("u_max_vel", s_simulation_properties.m_max_particle_vel);
         simulate_particles_shader.setUniform("u_max_acc", s_simulation_properties.m_max_particle_acc);
         simulate_particles_shader.setUniform("u_dt", dt);
@@ -1115,11 +1147,14 @@ namespace agents
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
         nvtx3::pop_range();
 
+
+        nvtx3::push_range("Constraints Map");
         s_shaders.getShader(EnemiesShaderId::ConstraintAgentsMap).setUniform("u_dt", dt);
         s_shaders.getShader(EnemiesShaderId::ConstraintAgentsMap).setUniform("u_max_vel", s_simulation_properties.m_max_particle_vel);
         s_shaders.getShader(EnemiesShaderId::ConstraintAgentsMap).use();
         glDispatchComputeIndirect(AGENTS_COMMAND_DISPATCH_BUFFER_OFFSET);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        nvtx3::pop_range();
 
         //! Agents Verlet intergration
         nvtx3::push_range("Integrate");
@@ -1434,29 +1469,29 @@ namespace agents
         glDrawArraysIndirect(GL_TRIANGLES, (void *)PROJECTILES_DRAW_DISPATCH_BUFFER_OFFSET);
 
         window.getTarget().bind();
-        glCopyNamedBufferSubData(
-            s_alive_towers_in_ssbo.getHandle(),
-            s_indirect_draw_command_buffer.getHandle(),
-            0,
-            TOWERS_DRAW_DISPATCH_BUFFER_OFFSET + offsetof(DrawDispatchCommand, instance_count),
-            4);
-        s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
-        s_alive_towers_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
-        s_sprite_atlas_ubo.bind(TOWERS_TILE_ATLAS_UNIFORM_BINDING);
-        assets.atlases.getTexture(TextureId::GameThings).bind();
-        ShaderProgram &tower_shader = s_shaders.getShader(EnemiesShaderId::DrawTower);
-        tower_shader.setUniform("u_view_projection", getMatrix(window.m_view));
-        tower_shader.use();
-        glBindVertexArray(s_particles_vao);
-        glDrawArraysIndirect(GL_TRIANGLES, (void *)TOWERS_DRAW_DISPATCH_BUFFER_OFFSET);
-
-        // s_sprite_comps_array_ssbo.bind(SPRITE_COMPS_ARRAY_BUFFER_BINDING);
-        // s_sprite_comps_alive_in_ssbo.bind(SPRITES_ALIVE_IN_BUFFER_BINDING);
+        // glCopyNamedBufferSubData(
+        //     s_alive_towers_in_ssbo.getHandle(),
+        //     s_indirect_draw_command_buffer.getHandle(),
+        //     0,
+        //     TOWERS_DRAW_DISPATCH_BUFFER_OFFSET + offsetof(DrawDispatchCommand, instance_count),
+        //     4);
+        // s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
+        // s_alive_towers_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
         // s_sprite_atlas_ubo.bind(TOWERS_TILE_ATLAS_UNIFORM_BINDING);
         // assets.atlases.getTexture(TextureId::GameThings).bind();
-        // s_shaders.getShader(EnemiesShaderId::DrawSprite).setUniform("u_view_projection", getMatrix(window.m_view));
-        // s_shaders.getShader(EnemiesShaderId::DrawSprite).use();
-        // glDrawArraysIndirect(GL_TRIANGLES, (void *)SPRITES_DRAW_DISPATCH_BUFFER_OFFSET);
+        // ShaderProgram &tower_shader = s_shaders.getShader(EnemiesShaderId::DrawTower);
+        // tower_shader.setUniform("u_view_projection", getMatrix(window.m_view));
+        // tower_shader.use();
+        // glBindVertexArray(s_particles_vao);
+        // glDrawArraysIndirect(GL_TRIANGLES, (void *)TOWERS_DRAW_DISPATCH_BUFFER_OFFSET);
+
+        s_sprite_comps_array_ssbo.bind(SPRITE_COMPS_ARRAY_BUFFER_BINDING);
+        s_sprite_comps_alive_in_ssbo.bind(SPRITES_ALIVE_IN_BUFFER_BINDING);
+        s_sprite_atlas_ubo.bind(TOWERS_TILE_ATLAS_UNIFORM_BINDING);
+        assets.atlases.getTexture(TextureId::GameThings).bind();
+        s_shaders.getShader(EnemiesShaderId::DrawSprite).setUniform("u_view_projection", getMatrix(window.m_view));
+        s_shaders.getShader(EnemiesShaderId::DrawSprite).use();
+        glDrawArraysIndirect(GL_TRIANGLES, (void *)SPRITES_DRAW_DISPATCH_BUFFER_OFFSET);
 
         glCopyNamedBufferSubData(
             s_area_effects_alive_in_ssbo.getHandle(),
@@ -1532,7 +1567,7 @@ namespace agents
             p.pos = spawn_pos;
             bool no_overlap =
                 std::none_of(begin(spawn_positions), end(spawn_positions), [spawn_pos, prototype](Vec2 pos)
-                             { return utils::dot(pos - spawn_pos, pos - spawn_pos) <= prototype.radius *prototype.radius; });
+                             { return utils::dot(pos - spawn_pos, pos - spawn_pos) <= prototype.radius * prototype.radius; });
             if (tileAt(p.pos).type == TileType::None && no_overlap)
             {
                 s_new_agents_gpu_data.new_agents.at(old_count + added_count) = p;
@@ -1619,7 +1654,6 @@ namespace agents
             uint32_t i = (event_queue.first + event_id) % ((uint32_t)event_queue.events.size());
             EventGPU event = event_queue.events[i];
             SoundSystem::play(utils::randomValue(std::vector<std::string>{"Pop0", "Pop1", "Pop2"}));
-            LOGI("GPU event received");
         }
         g_entity_count = event_queue.padding1;
         event_queue.first = event_queue.last;
@@ -1629,6 +1663,11 @@ namespace agents
     {
         s_new_area_effects.area_effects[s_new_area_effects.count] = effect;
         s_new_area_effects.count++;
+    }
+
+    void recompileShaders()
+    {
+        s_shaders.refresh();
     }
 
 } //! namespace agents

@@ -18,6 +18,23 @@ layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveTowersIn{
     Tower alive_in_towers[];
 };
 
+void insertToCollisionGrid(uint entity_id, vec2 pos)
+{
+    int cell_id = collisionGridId(pos);
+    while(true)
+    {
+        uint old_head = atomicAdd(collision_grid[cell_id].head, 0);
+        agents[entity_id].type = old_head;
+        uint prev = atomicCompSwap(collision_grid[cell_id].head, old_head, entity_id);
+        if(prev == old_head)
+        {
+            atomicAdd(collision_grid[cell_id].count, 1);
+            return;
+        }
+        old_head = prev;
+    }
+}
+
 void main() {
     uint agent_id = gl_GlobalInvocationID.x;
 
@@ -30,15 +47,20 @@ void main() {
         return;
     }
     
-    int grid_id = collisionGridId(agent_pos);
-    uint entry_id = atomicAdd(collision_grid[grid_id].count, 1);
-    if (entry_id < MAX_ENTRIES_PER_COLLISION_GRID_CELL)
-    {
-        collision_grid[grid_id].entries[entry_id].pos = agent.pos;
-        collision_grid[grid_id].entries[entry_id].vel = agent.vel;
-        collision_grid[grid_id].entries[entry_id].radius = 2.f*agent.radius;
-        collision_grid[grid_id].entries[entry_id].entity_id = entity_id;
-    }
+    insertToCollisionGrid(entity_id, agent_pos);
+    // int grid_id = collisionGridId(agent_pos);
+    // uint entry_id = atomicAdd(collision_grid[grid_id].count, 1);
+    // if (entry_id < MAX_ENTRIES_PER_COLLISION_GRID_CELL)
+    // {
+    //     collision_grid[grid_id].entries[entry_id].pos = agent.pos;
+    //     collision_grid[grid_id].entries[entry_id].vel = agent.vel;
+    //     collision_grid[grid_id].entries[entry_id].radius = 2.f*agent.radius;
+    //     collision_grid[grid_id].entries[entry_id].entity_id = entity_id;
+    // }else{
+    //     //! no more space left -> we unde the add
+    //     atomicAdd(collision_grid[grid_id].count, -1u);
+    // }
+
 
     //! combat grid
     insertToCombatGrid(entity_id, agent.team_id);

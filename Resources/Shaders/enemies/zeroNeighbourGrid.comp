@@ -10,6 +10,7 @@ void main() {
     uint grid_id = gl_GlobalInvocationID.x;
 
     collision_grid[grid_id].count =  0;    
+    collision_grid[grid_id].head =  NULL_AGENT_ID;    
 }
 
 

@@ -14,6 +14,7 @@ struct Agent{
     vec2 nav_pos;
     
     uint target_id;
+    uint type;
 
     float max_speed;
     float max_attack_speed;

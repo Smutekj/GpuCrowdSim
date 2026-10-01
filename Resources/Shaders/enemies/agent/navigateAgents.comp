@@ -1,0 +1,54 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonCombat.h"
+#include "enemy.glsl"
+#include "../pathfinding/pathfinding.glsl"
+
+layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn {
+    uint alive_in_count;
+    uint alive_in_entity_ids[];
+};
+
+//! simulation parameters
+uniform float u_slow = 0.5;
+uniform float u_dt = 0.016;
+
+void main() {
+    uint agent_id = gl_GlobalInvocationID.x;
+    if(agent_id >= alive_in_count)
+    {
+        return;
+    }
+    
+    uint entity_id = alive_in_entity_ids[agent_id];
+    Agent agent = agents[entity_id];
+
+    float is_fighting = agent.motion_state == AGENT_STATE_FIGHTING ? 1. : 0.;
+    float touching_wall = float(getStatusBit(agent, TOUCHING_WALL_BIT_OFFSET));
+    float speed = agent.max_speed;
+
+    Target target = getTarget(agent.target_id);
+    if(target.entity_id != NULL_AGENT_ID && agent.motion_state == AGENT_STATE_CHASING)
+    {
+        agent.nav_pos = agents[target.entity_id].pos;
+        bool target_visible = getStatusBit(entity_id, COMBAT_STATE_TARGET_VISIBLE);
+        vec2 nav_dir = agent.nav_pos - agent.pos;
+        if(!target_visible)
+        {
+            //! follow flow field
+            uint pf_grid_id = pathfindingGridAt(agent.pos);
+            nav_dir = pathfinding_grid[pf_grid_id].dir_to_target;
+            agent.nav_pos = agent.pos + nav_dir;
+        }
+        nav_dir = normalize(nav_dir);
+        // acc += nav_dir*(speed * u_slow) - agent.vel;
+        agent.vel = nav_dir*speed;
+    }
+
+    agents[entity_id] = agent;
+}

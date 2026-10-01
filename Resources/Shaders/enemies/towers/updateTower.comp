@@ -163,11 +163,12 @@ void main() {
         entity.orient = rotation * entity.orient;
     }
     
+    agents[entity_id].status_effects_list_head = NULL_EFFECT_ID;
     uint entity_index = decodeId(entity.entity_id).id;
     agents[entity_id] = entity;
     if(agents[entity_id].health <= 0)
     {
-        eraseEntity(entity_index);
+        eraseEntity(entity.entity_id);
         eraseAgent(entity_id);
         setTileTypeAt(entity.pos, TILE_TYPE_NONE);
         

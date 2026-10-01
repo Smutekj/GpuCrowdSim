@@ -1,0 +1,83 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonCombat.h"
+#include "enemy.glsl"
+#include "collisionGrid.glsl"
+#include "commandBuffers.glsl"
+
+layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn {
+    uint alive_in_count;
+    uint alive_in_entity_ids[];
+};
+
+struct PairlistEntry
+{
+    uint agent_id1;
+    uint agent_id2;
+};
+
+layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer Pairlist {
+    uint pairlist_count;
+    PairlistEntry pairlist[];
+};
+
+void insertPairsFromCell(Agent agent, uint entity_id, uint neighbour_grid_id)
+{
+    const CollisionGridNeighbours grid_neighbours = collision_grid[neighbour_grid_id];
+    uint part_count = grid_neighbours.count;
+    for(int pi = 0; pi < part_count; ++ pi)
+    {
+        vec2 neighbour_pos = grid_neighbours.entries[pi].pos;
+        float neighbour_size = grid_neighbours.entries[pi].radius;
+        uint neighbour_id =  grid_neighbours.entries[pi].entity_id & (~(1 << 31));
+
+        vec2 dr = agent.pos - neighbour_pos;
+        float dist2 = dot(dr,dr);
+        float diameter = neighbour_size + agent.radius;
+        float overlap = diameter*diameter - dist2;
+        if(overlap > 0.)
+        {
+            uint new_count = atomicAdd(pairlist_count, 1u);
+            PairlistEntry new_entry = {
+                min(neighbour_id, entity_id),
+                max(neighbour_id, entity_id)
+            };
+            pairlist[new_count] = new_entry;
+        }
+    }
+
+}
+
+void main() {
+    uint agent_id = gl_GlobalInvocationID.x;
+    if(agent_id >= alive_in_count)
+    {
+        return;
+    }
+    
+    uint entity_id = alive_in_entity_ids[agent_id];
+    Agent agent = agents[entity_id];
+
+    ivec2 grid_coord = collisionGridCoord(agent.pos);
+    
+    ivec2 neighbour_deltas[4] = {
+        {0, 1},
+        {1, 1},
+        {1, 0},
+        {1, -1}
+    };
+    
+    for(int i = 0; i < 4; ++i)
+    {
+        ivec2 di = neighbour_deltas[i];
+        ivec2 neighbour_grid_coord = ivec2(grid_coord.x + di.x, grid_coord.y + di.y);
+        int neighbour_grid_id = collisionGridCoordToId(neighbour_grid_coord);
+        neighbour_grid_id = clamp(neighbour_grid_id, 0, collision_grid_size.x * collision_grid_size.y - 1);
+        insertPairsFromCell(agent, entity_id, neighbour_grid_id);
+    }
+}

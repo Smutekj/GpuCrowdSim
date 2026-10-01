@@ -57,6 +57,7 @@ void main() {
     
     new_data.agent.target_id = NULL_AGENT_ID;
     new_data.agent.entity_id = encodeId(id);
+    new_data.agent.status_effects_list_head = NULL_EFFECT_ID;
     uint entity_id = insertAgent(new_data.agent);
 
     EntityId agent_id;
@@ -66,6 +67,7 @@ void main() {
     Spawner new_spawner = new_data.spawner;
     new_spawner.agent_id = encodeId(agent_id);
     new_spawner.target_id = 0;
+    new_spawner.timer = 0.;
     
     SpriteComp sprite; 
     sprite.sprite_id = 0;

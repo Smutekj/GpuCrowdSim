@@ -75,7 +75,8 @@ void main() {
     if(agent_generation != entity.generation)
     {
         //! entity containing this component is dead or has been reused
-          return; 
+        setTileTypeAt(entity.pos, TILE_TYPE_NONE);
+        return; 
     }
     
     //! spawn enemies
@@ -102,11 +103,12 @@ void main() {
                          -sin(angle_change), cos(angle_change));
     entity.orient = rotation * entity.orient;
     
-    //! kill the thing
+    agents[agent_index].status_effects_list_head = NULL_EFFECT_ID;
     agents[agent_index] = entity;
+    //! kill the thing
     if(agents[agent_index].health <= 0)
     {
-        eraseEntity(entity_index);
+        eraseEntity(entity.entity_id);
         eraseAgent(agent_index);
         setTileTypeAt(entity.pos, TILE_TYPE_NONE);
         
@@ -136,6 +138,7 @@ void main() {
     entities[entity_index].pos = entity.pos;
     entities[entity_index].scale = vec2(entity.radius);
     entities[entity_index].orient = entity.orient;
+    
 
     // add to alive spawners
     uint new_spawner_id = atomicAdd(alive_spawners_out_count, 1);

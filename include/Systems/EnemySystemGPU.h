@@ -25,12 +25,15 @@ DESCRIBED_ENUM(
     SpawnSpawners,
     SpawnTowers,
     KillAgents,
+    NavigateAgents,
+    CollideAgents,
     UpdateAgents,
     ConstraintAgentsMap,
     UpdateProjectiles,
     UpdateTowers,
     UpdateSpawners,
     UpdateSprite,
+    ResetStatusEffectList,
     UpdateStatusEffect,
     UpdateAreaEffect,
     WriteCommand,
@@ -92,6 +95,7 @@ struct AgentGPU
     alignas(8) Vec2 nav_pos;
 
     uint32_t target_id;
+    uint32_t type;
 
     float max_speed;
     float max_attack_speed;
@@ -227,6 +231,8 @@ namespace agents
 
     void insertTower(TowerGPU tower, AgentGPU agent);
     void insertSpawner(SpawnerGPU spawner, AgentGPU agent);
+    
+    void recompileShaders();
 
     extern EnemySimulationProperties s_simulation_properties;
     extern bool s_show_targets;

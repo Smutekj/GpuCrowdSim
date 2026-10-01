@@ -1,5 +1,5 @@
-#ifndef TOWER_H
-#define TOWER_H
+#ifndef SPAWNER_H
+#define SPAWNER_H
 
 
 struct Spawner
@@ -17,4 +17,4 @@ struct Spawner
 };
 
 
-#endif //TOWER_H
+#endif //SPAWNER_H

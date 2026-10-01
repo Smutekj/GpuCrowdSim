@@ -8,13 +8,20 @@ struct CollisionGridEntry {
     uint entity_id;
 };
 
+struct CollisionGridCellList {
+    uint count;
+    uint head;
+};
 struct CollisionGridNeighbours {
     uint count;
     CollisionGridEntry entries[MAX_ENTRIES_PER_COLLISION_GRID_CELL];
 };
 
+// layout(std430, binding = COLLISION_GRID_BUFFER_BINDING)buffer CollisionGrid {
+//     CollisionGridNeighbours collision_grid[];
+// };
 layout(std430, binding = COLLISION_GRID_BUFFER_BINDING)buffer CollisionGrid {
-    CollisionGridNeighbours collision_grid[];
+    CollisionGridCellList collision_grid[];
 };
 
 layout(std140, binding = COLLISION_GRID_DIMENSIONS_UNIFORM_BINDING)uniform CollisionGridDimensions{
