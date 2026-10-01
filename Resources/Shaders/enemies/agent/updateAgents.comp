@@ -118,29 +118,29 @@ void main() {
     float touching_wall = float(getStatusBit(agent, TOUCHING_WALL_BIT_OFFSET));
 
     //! soft repulsion between agents
-    for(int diy = -1; diy <= 1; ++ diy)
-    {
-        for(int dix = -1; dix <= 1; ++ dix)
-        {
-            ivec2 neighbour_grid_coord = ivec2(grid_coord.x + dix, grid_coord.y + diy);
-            int neighbour_grid_id = collisionGridCoordToId(neighbour_grid_coord);
-            neighbour_grid_id = clamp(neighbour_grid_id, 0, collision_grid_size.x * collision_grid_size.y - 1);
+    // for(int diy = -1; diy <= 1; ++ diy)
+    // {
+    //     for(int dix = -1; dix <= 1; ++ dix)
+    //     {
+    //         ivec2 neighbour_grid_coord = ivec2(grid_coord.x + dix, grid_coord.y + diy);
+    //         int neighbour_grid_id = collisionGridCoordToId(neighbour_grid_coord);
+    //         neighbour_grid_id = clamp(neighbour_grid_id, 0, collision_grid_size.x * collision_grid_size.y - 1);
             
-            //! repulsion
-            uint neighbour_count = collision_grid[neighbour_grid_id].count;
-            for(int pi = 0; pi < neighbour_count; ++pi)
-            {
-                vec2 neighbour_pos = collision_grid[neighbour_grid_id].entries[pi].pos;
-                float neighbour_size = collision_grid[neighbour_grid_id].entries[pi].radius;
+    //         //! repulsion
+    //         uint neighbour_count = collision_grid[neighbour_grid_id].count;
+    //         for(int pi = 0; pi < neighbour_count; ++pi)
+    //         {
+    //             vec2 neighbour_pos = collision_grid[neighbour_grid_id].entries[pi].pos;
+    //             float neighbour_size = collision_grid[neighbour_grid_id].entries[pi].radius;
                 
-                vec2 dr = neighbour_pos - agent.pos;
-                float r2 = (dot(dr, dr) + u_offset) / (agent.radius * agent.radius);
-                float r4 = r2 * r2;
-                vec2 force = - u_repulsion * dr / r4;
-                acc += force;
-            }
-        }
-    }
+    //             vec2 dr = neighbour_pos - agent.pos;
+    //             float r2 = (dot(dr, dr) + u_offset) / (agent.radius * agent.radius);
+    //             float r4 = r2 * r2;
+    //             vec2 force = - u_repulsion * dr / r4;
+    //             acc += force;
+    //         }
+    //     }
+    // }
     
     
     //! enviroment force
@@ -162,31 +162,32 @@ void main() {
             int neighbour_grid_id = collisionGridCoordToId(neighbour_grid_coord);
             neighbour_grid_id = clamp(neighbour_grid_id, 0, collision_grid_size.x * collision_grid_size.y - 1);
 
-            uint part_count = collision_grid[neighbour_grid_id].count;
+            const CollisionGridNeighbours grid_neighbours = collision_grid[neighbour_grid_id];
+            uint part_count = grid_neighbours.count;
             for(int pi = 0; pi < part_count; ++ pi)
             {
-                vec2 neighbour_pos = collision_grid[neighbour_grid_id].entries[pi].pos;
-                vec2 neighbour_vel = collision_grid[neighbour_grid_id].entries[pi].vel;
-                float neighbour_size = collision_grid[neighbour_grid_id].entries[pi].radius;
-                float neighbour_touches_wall = float(getStatusBit(collision_grid[neighbour_grid_id].entries[pi].entity_id, TOUCHING_WALL_BIT_OFFSET));
-                float neighbour_fighting = float(agents[collision_grid[neighbour_grid_id].entries[pi].entity_id].motion_state == AGENT_STATE_FIGHTING);
+                vec2 neighbour_pos = grid_neighbours.entries[pi].pos;
+                vec2 neighbour_vel = grid_neighbours.entries[pi].vel;
+                float neighbour_size = grid_neighbours.entries[pi].radius;
+                // float neighbour_touches_wall = float(getStatusBit(grid_neighbours.entries[pi].entity_id, TOUCHING_WALL_BIT_OFFSET));
+                // float neighbour_fighting = float(agents[grid_neighbours.entries[pi].entity_id].motion_state == AGENT_STATE_FIGHTING);
                 
                 vec2 dr = agent.pos - neighbour_pos;
                 vec2 dv = agent.vel - neighbour_vel;
-                float dist = length(dr) + 0.0000001f;
+                float dist2 = dot(dr,dr) + 0.0000001f;
                 float diameter = neighbour_size + agent.radius;
-                float overlap = diameter - dist;
+                float overlap = diameter*diameter - dist2;
                 float vel_in_neighbour = dot(dv, dr);
                 float approaching = 1. - step(0., vel_in_neighbour);
                 float intersecting = step(0., overlap);
                 
                 float a = dot(agent.vel, dr);
                 float b = dot(dv, dr);
-                float f = clamp((diameter - dist)/(diameter*0.1), 0., 1.);
+                float f = clamp((overlap)/(diameter * diameter*0.1), 0., 1.);
                 // float c = mix(b, a, max(neighbour_touches_wall, is_fighting));
                 float c = b;
 
-                agent.vel -= dr * c / (dist * dist) * (approaching * intersecting);// * smoothstep(0,diameter/10.f,overlap);
+                agent.vel -= dr * c / (dist2) * (approaching * intersecting);// * smoothstep(0,diameter/10.f,overlap);
             }
         }        
     }

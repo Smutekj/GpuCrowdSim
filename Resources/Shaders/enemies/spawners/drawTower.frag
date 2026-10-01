@@ -30,5 +30,5 @@ void main() {
     float outline = smoothstep(-v_outline_width, -v_outline_width * 0.3f, sdf) - smoothstep(-v_outline_width * 0.7f, 0.0f, sdf);
     vec4 result = mix(sprite, vec4(1,0,1,1),outline);
 
-    FragColor = result;
+    FragColor = v_fill_color * result;
 }

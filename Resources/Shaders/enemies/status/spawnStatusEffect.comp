@@ -9,17 +9,36 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "../particles/particle.glsl"
 
 void main() {
-    uint agent_id = gl_GlobalInvocationID.x;
+    uint invocation_id = gl_GlobalInvocationID.x;
     if(status_effects_alive_in_count >= MAX_STATUS_EFFECTS_COUNT)
     {
         return;
     }
     
-    StatusEffect new_effect = new_status_effects[agent_id];
-    uint new_effect_id = applyNewStatusEffect(new_effect, new_effect.applier_entity_id, new_effect.entity_id);
+    StatusEffect new_effect = new_status_effects[invocation_id];
+    new_effect.duration = 0.;
+    uint agent_index = decodeId(new_effect.entity_id).id;
+
+    uint new_effect_id = insertStatusEffect(new_effect);
+    uint new_count = atomicAdd(status_effects_alive_out_count, 1);
+    status_effects_alive_out[new_count] = new_effect_id;
+
+    //! add the status effects id to the status_effect_list of the applied entity
+    //! maybe add some upper limit on tries? (but it should almost always be 1-2 at max...) 
+    while (true)
+    {
+        uint old_head = atomicAdd(agents[agent_index].status_effects_list_head, 0);
+        status_effects[new_effect_id].next_list_item = old_head;
+        uint prev = atomicCompSwap(agents[agent_index].status_effects_list_head, old_head, new_effect_id);
+        if (prev == old_head)
+        {
+            break;
+        }
+        old_head = prev;
+    }
     
-    if( new_effect.type == BURN_STATUS_TYPE &&
-        new_effect_id != NULL_EFFECT_ID)
+    //! add some nice effects for some effects
+    if(new_effect.type == BURN_STATUS_TYPE)
     {
         ParticleSpawner spawner;
         spawner.pos = agents[decodeId(new_effect.entity_id).id].pos;
@@ -37,7 +56,7 @@ void main() {
         spawner.speed_spread = 0.0525;
         spawner.definition_index = 1;
         spawner.timer = 0.;
-        spawner.entity_id = agents[decodeId(new_effect.entity_id).id].entity_id;
+        spawner.entity_id = agents[agent_index].entity_id;
         insertParticleSpawner(spawner);
     }
 

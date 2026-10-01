@@ -29,7 +29,6 @@ void main() {
     uint entity_id = alive_in_entity_ids[agent_id];
     Agent agent = agents[entity_id];
     
-    
     if(agent.health <= 0)
     {
         eraseEntity(agent.entity_id);
@@ -58,6 +57,8 @@ void main() {
         agent_died_event.type = entity_id;
         agent_died_event.pos = agent.pos;
         pushEvent(agent_died_event);
+        
+        event_queue_padding1 = alive_in_count;
         
         return;
     }

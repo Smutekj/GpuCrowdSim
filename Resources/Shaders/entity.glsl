@@ -88,6 +88,8 @@ void eraseEntity(uint entity_id)
     if(generation != entities[index].generation)
     {
         //! entity has already been erased
+        entities[index].orient.y = 0.69;
+        entities[index].orient.x = 0.69;
         return;
     }
 

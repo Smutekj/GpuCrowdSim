@@ -303,8 +303,8 @@ public:
 
     EnumeratedArray<uint32_t, TileType, (int)TileType::Count> m_materials;
 
-    int m_new_enemies_count = 100;
+    int m_new_enemies_count = 15000;
     float m_new_enemies_insertion_density = 150;
-    float m_new_enemy_speed = TILE_DIM * 5.f;
-    float m_new_enemy_radius = TILE_DIM * 0.4f;
+    float m_new_enemy_speed = TILE_DIM * 4.f;
+    float m_new_enemy_radius = TILE_DIM * 0.3f;
 };

@@ -40,19 +40,19 @@ layout(std430, binding = NEW_AGENTS_BUFFER_BINDING)buffer NewAgents{
 Agent spawnAgent(Agent spawner_entity, Spawner spawner, uint index)
 {
     Agent new_agent; 
-    new_agent.pos = spawner_entity.pos;
+    new_agent.pos = spawner_entity.pos + vec2(0.05, 0.);
     new_agent.vel = vec2(1., 0.);
     new_agent.orient = vec2(1.,0.);
     new_agent.team_id = spawner_entity.team_id;
     new_agent.health = 20.;
     new_agent.max_health = 20.;
     new_agent.target_id = 0;
-    new_agent.max_speed = 0.08;
+    new_agent.max_speed = 0.18;
     new_agent.max_attack_speed = 2.;
     new_agent.max_damage = 20.;
     new_agent.motion_state = 2;
     new_agent.status = 0;
-    new_agent.radius = 0.0625;
+    new_agent.radius = 0.0225;
     new_agent.action_time = 0.;
     new_agent.next_list_item = NULL_AGENT_ID;
     new_agent.status_effects_list_head = NULL_EFFECT_ID;

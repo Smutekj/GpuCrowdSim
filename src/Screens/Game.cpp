@@ -1438,7 +1438,7 @@ void Game::drawUI()
     Text fps("Frame: " + std::to_string(s_frame_time));
     fps.setScale(0.5, 0.5);
     fps.setFont(m_assets.fonts.at("Arial").get());
-    fps.m_color = {0, 255, 0, 255};
+    fps.m_color = {255, 0, 0, 255};
     fps.m_edge_color = {0, 0, 0, 255};
     fps.setPosition(window_size.x * 4.f / 5.f, window_size.y * 4.f / 5.f);
     float line_height = fps.getFont()->getLineHeight() * 0.6;
@@ -3427,6 +3427,7 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
     TowerGPU tower;
     tower.attack_rate = 10;
     tower.range = TILE_DIM * 10.f;
+    tower.sprite_id = 0;
     AgentGPU agent;
     agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f} - WORLD_CENTER;
     agent.radius = TILE_DIM / 2.f;
@@ -3476,7 +3477,7 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id, BuildingType type)
     SoundSystem::play("Build");
 
     SpawnerGPU spawner;
-    spawner.spawn_rate = 5;
+    spawner.spawn_rate = 2;
     spawner.lifetime = 100.f;
     spawner.timer = 0.f;
     AgentGPU agent;

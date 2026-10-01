@@ -4,6 +4,7 @@ precision highp float;
 
 #include "enemy.glsl"
 #include "tower.glsl"
+#include "commonCombat.h"
 
 layout(location = 0) in vec2 a_position; 
 layout(location = 1) in vec2 a_tex_pos; 
@@ -11,6 +12,9 @@ layout(location = 1) in vec2 a_tex_pos;
 
 layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveTowersIn {
     uint alive_towers_in_count;
+    uint padding1;
+    uint padding2;
+    uint padding3;
     Tower alive_towers_in[];
 };
 
@@ -51,7 +55,7 @@ void main()
     
     v_resolution = vec2(2.f*p.radius);
     v_uv = a_tex_pos;
-    v_fill_color = p.team_id == 0 ? vec4(0,1,1,1) : vec4(1.,0.2,0.1,1.);
+    v_fill_color = getStatusBit(p, BURN_STATUS_BIT_OFFSET) ? vec4(1.,0.,0.,1.) : vec4(1.);
     v_corner_radius = 0.1;
     v_outline_width = p.radius * 0.15f;
     
