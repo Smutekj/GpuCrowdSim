@@ -227,10 +227,6 @@
       "path": "Textures/Animations/LongShield.png",
       "json_path": "Textures/Animations/LongShield.json"
     },
-    "Ships": {
-      "path": "Textures/Atlases/Ships.png",
-      "json_path": "Textures/Atlases/Ships.json"
-    },
     "UI": {
       "path": "Textures/Atlases/UI.png",
       "json_path": "Textures/Atlases/UI.json"

@@ -12,6 +12,7 @@
 #include "Window.h"
 #include "FluidSystem.h"
 #include "EnemySystemGPU.h"
+#include "PathfindingGPU.h"
 
 
 namespace devui
@@ -156,6 +157,7 @@ namespace devui
         ImGui::Checkbox("Show Flowfield", &m_game.m_show_flowfield);
         ImGui::Checkbox("Show Targets GPU", &agents::s_show_targets);
         ImGui::Checkbox("Show Collision Grid", &agents::g_draw_collision_grid);
+        ImGui::Checkbox("Update Flowfield", &m_game.m_continous_flowfield_update);
         ImGui::Text("New Enemies");
         ImGui::InputInt("Insert Count", &m_game.m_new_enemies_count);
         ImGui::InputFloat("Insert Density", &m_game.m_new_enemies_insertion_density);
@@ -165,6 +167,7 @@ namespace devui
         if(ImGui::Button("Recompile Shaders"))
         {
             agents::recompileShaders();
+            pathfinding::recompileShaders();
         }
         value_changed |= ImGui::InputFloat("Repulsion Strength", &agents::s_simulation_properties.m_repulsion_force);
         value_changed |= ImGui::InputFloat("Slow Factor", &agents::s_simulation_properties.m_slow);

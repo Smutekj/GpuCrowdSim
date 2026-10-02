@@ -3,8 +3,8 @@
     {
       "filename": "LaserGun",
       "frame": {
-        "x": 3,
-        "y": 3,
+        "x": 2,
+        "y": 2,
         "w": 450,
         "h": 121
       },
@@ -26,24 +26,24 @@
       }
     },
     {
-      "filename": "Boss1",
+      "filename": "PlayerShip1",
       "frame": {
-        "x": 3,
-        "y": 130,
-        "w": 225,
-        "h": 398
+        "x": 2,
+        "y": 127,
+        "w": 395,
+        "h": 396
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 225,
-        "h": 398
+        "w": 395,
+        "h": 396
       },
       "sourceSize": {
-        "w": 225,
-        "h": 398
+        "w": 395,
+        "h": 396
       },
       "pivot": {
         "x": 0.5,
@@ -51,74 +51,24 @@
       }
     },
     {
-      "filename": "FuelPickup",
+      "filename": "PlayerShip2",
       "frame": {
-        "x": 459,
-        "y": 3,
-        "w": 329,
-        "h": 334
+        "x": 456,
+        "y": 2,
+        "w": 328,
+        "h": 255
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 329,
-        "h": 334
+        "w": 328,
+        "h": 255
       },
       "sourceSize": {
-        "w": 329,
-        "h": 334
-      },
-      "pivot": {
-        "x": 0.5,
-        "y": 0.5
-      }
-    },
-    {
-      "filename": "RewardIconGold",
-      "frame": {
-        "x": 3,
-        "y": 534,
-        "w": 300,
-        "h": 300
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 300,
-        "h": 300
-      },
-      "sourceSize": {
-        "w": 300,
-        "h": 300
-      },
-      "pivot": {
-        "x": 0.5,
-        "y": 0.5
-      }
-    },
-    {
-      "filename": "Sun",
-      "frame": {
-        "x": 309,
-        "y": 343,
-        "w": 300,
-        "h": 300
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 300,
-        "h": 300
-      },
-      "sourceSize": {
-        "w": 300,
-        "h": 300
+        "w": 328,
+        "h": 255
       },
       "pivot": {
         "x": 0.5,
@@ -128,8 +78,8 @@
     {
       "filename": "TeslaGun",
       "frame": {
-        "x": 309,
-        "y": 649,
+        "x": 401,
+        "y": 261,
         "w": 300,
         "h": 121
       },
@@ -151,36 +101,11 @@
       }
     },
     {
-      "filename": "TurretPlatform",
+      "filename": "PlayerShip3",
       "frame": {
-        "x": 794,
-        "y": 3,
-        "w": 300,
-        "h": 259
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 300,
-        "h": 259
-      },
-      "sourceSize": {
-        "w": 300,
-        "h": 259
-      },
-      "pivot": {
-        "x": 0.5,
-        "y": 0.5
-      }
-    },
-    {
-      "filename": "Magnet",
-      "frame": {
-        "x": 794,
-        "y": 268,
-        "w": 300,
+        "x": 2,
+        "y": 527,
+        "w": 294,
         "h": 300
       },
       "rotated": false,
@@ -188,11 +113,11 @@
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 300,
+        "w": 294,
         "h": 300
       },
       "sourceSize": {
-        "w": 300,
+        "w": 294,
         "h": 300
       },
       "pivot": {
@@ -201,74 +126,24 @@
       }
     },
     {
-      "filename": "RewardIconSilver",
+      "filename": "PlayerShip4",
       "frame": {
-        "x": 3,
-        "y": 840,
-        "w": 300,
-        "h": 300
+        "x": 300,
+        "y": 527,
+        "w": 269,
+        "h": 275
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 300,
-        "h": 300
+        "w": 269,
+        "h": 275
       },
       "sourceSize": {
-        "w": 300,
-        "h": 300
-      },
-      "pivot": {
-        "x": 0.5,
-        "y": 0.5
-      }
-    },
-    {
-      "filename": "RewardIconBronze",
-      "frame": {
-        "x": 309,
-        "y": 776,
-        "w": 300,
-        "h": 300
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 300,
-        "h": 300
-      },
-      "sourceSize": {
-        "w": 300,
-        "h": 300
-      },
-      "pivot": {
-        "x": 0.5,
-        "y": 0.5
-      }
-    },
-    {
-      "filename": "MetalBox1",
-      "frame": {
-        "x": 615,
-        "y": 574,
-        "w": 256,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 256,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 256,
-        "h": 256
+        "w": 269,
+        "h": 275
       },
       "pivot": {
         "x": 0.5,
@@ -278,8 +153,8 @@
     {
       "filename": "Station",
       "frame": {
-        "x": 615,
-        "y": 836,
+        "x": 788,
+        "y": 2,
         "w": 256,
         "h": 256
       },
@@ -294,106 +169,6 @@
       "sourceSize": {
         "w": 256,
         "h": 256
-      },
-      "pivot": {
-        "x": 0.5,
-        "y": 0.5
-      }
-    },
-    {
-      "filename": "RocketPickup",
-      "frame": {
-        "x": 234,
-        "y": 130,
-        "w": 200,
-        "h": 203
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 200,
-        "h": 203
-      },
-      "sourceSize": {
-        "w": 200,
-        "h": 203
-      },
-      "pivot": {
-        "x": 0.5,
-        "y": 0.5
-      }
-    },
-    {
-      "filename": "MoneyPickup",
-      "frame": {
-        "x": 877,
-        "y": 574,
-        "w": 200,
-        "h": 203
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 200,
-        "h": 203
-      },
-      "sourceSize": {
-        "w": 200,
-        "h": 203
-      },
-      "pivot": {
-        "x": 0.5,
-        "y": 0.5
-      }
-    },
-    {
-      "filename": "ShieldPickup",
-      "frame": {
-        "x": 877,
-        "y": 783,
-        "w": 200,
-        "h": 203
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 200,
-        "h": 203
-      },
-      "sourceSize": {
-        "w": 200,
-        "h": 203
-      },
-      "pivot": {
-        "x": 0.5,
-        "y": 0.5
-      }
-    },
-    {
-      "filename": "RepairPickup",
-      "frame": {
-        "x": 1100,
-        "y": 3,
-        "w": 200,
-        "h": 200
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 200,
-        "h": 200
-      },
-      "sourceSize": {
-        "w": 200,
-        "h": 200
       },
       "pivot": {
         "x": 0.5,
@@ -403,8 +178,8 @@
     {
       "filename": "Bomb",
       "frame": {
-        "x": 1100,
-        "y": 209,
+        "x": 705,
+        "y": 262,
         "w": 200,
         "h": 200
       },
@@ -428,8 +203,8 @@
     {
       "filename": "SatelliteBody",
       "frame": {
-        "x": 1100,
-        "y": 415,
+        "x": 573,
+        "y": 466,
         "w": 200,
         "h": 200
       },
@@ -444,31 +219,6 @@
       "sourceSize": {
         "w": 200,
         "h": 200
-      },
-      "pivot": {
-        "x": 0.5,
-        "y": 0.5
-      }
-    },
-    {
-      "filename": "BoomSign",
-      "frame": {
-        "x": 1083,
-        "y": 621,
-        "w": 200,
-        "h": 176
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 200,
-        "h": 176
-      },
-      "sourceSize": {
-        "w": 200,
-        "h": 176
       },
       "pivot": {
         "x": 0.5,
@@ -478,8 +228,8 @@
     {
       "filename": "Rocket",
       "frame": {
-        "x": 615,
-        "y": 343,
+        "x": 401,
+        "y": 386,
         "w": 160,
         "h": 97
       },
@@ -503,8 +253,8 @@
     {
       "filename": "Arrow",
       "frame": {
-        "x": 1083,
-        "y": 803,
+        "x": 573,
+        "y": 670,
         "w": 150,
         "h": 150
       },
@@ -526,24 +276,24 @@
       }
     },
     {
-      "filename": "Coin",
+      "filename": "EnemyLaser",
       "frame": {
-        "x": 877,
-        "y": 992,
-        "w": 127,
-        "h": 128
+        "x": 909,
+        "y": 262,
+        "w": 84,
+        "h": 104
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 127,
-        "h": 128
+        "w": 84,
+        "h": 104
       },
       "sourceSize": {
-        "w": 127,
-        "h": 128
+        "w": 84,
+        "h": 104
       },
       "pivot": {
         "x": 0.5,
@@ -551,24 +301,24 @@
       }
     },
     {
-      "filename": "Star",
+      "filename": "EnemyShip",
       "frame": {
-        "x": 1010,
-        "y": 992,
-        "w": 128,
-        "h": 128
+        "x": 727,
+        "y": 670,
+        "w": 75,
+        "h": 99
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 128,
-        "h": 128
+        "w": 75,
+        "h": 99
       },
       "sourceSize": {
-        "w": 128,
-        "h": 128
+        "w": 75,
+        "h": 99
       },
       "pivot": {
         "x": 0.5,
@@ -576,24 +326,24 @@
       }
     },
     {
-      "filename": "SatelliteWing",
+      "filename": "EnemyBomber",
       "frame": {
-        "x": 309,
-        "y": 1082,
-        "w": 120,
-        "h": 48
+        "x": 909,
+        "y": 370,
+        "w": 84,
+        "h": 82
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 120,
-        "h": 48
+        "w": 84,
+        "h": 82
       },
       "sourceSize": {
-        "w": 120,
-        "h": 48
+        "w": 84,
+        "h": 82
       },
       "pivot": {
         "x": 0.5,
@@ -604,11 +354,11 @@
   "meta": {
     "app": "http://free-tex-packer.com",
     "version": "0.6.7",
-    "image": "GameThings.png",
+    "image": "GameThings2.png",
     "format": "RGBA8888",
     "size": {
-      "w": 1303,
-      "h": 1143
+      "w": 1046,
+      "h": 829
     },
     "scale": 1
   }

@@ -1,0 +1,47 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1)in;
+
+#include "commonBindings.h"
+#include "pathfinding.glsl"
+#include "../map/mapTiles.glsl"
+
+void main() {
+    ivec2 grid_coord = ivec2(gl_GlobalInvocationID.x, gl_GlobalInvocationID.y);
+    uint grid_id = pathfindingGridCoordToId(grid_coord);
+    
+    BfsGridCell cell = bfs_grid[grid_id];
+    bool is_frontier = (cell.blocked >> 31) != 0;
+    bool is_blocked = (cell.blocked  & (~(1 << 31))) != 0;
+    if(!is_frontier || is_blocked)
+    {
+        return;
+    }
+
+    
+    int neighbour_delta_ids[4] = {
+        -int(u_pathfinding_grid_size),
+        +int(u_pathfinding_grid_size),        
+        +1,        
+        -1        
+    };
+    
+    for(int i = 0; i < 4; ++i)
+    {
+        int neighbour_grid_id = grid_id + neighbour_delta_ids[i];
+
+        uint new_g_value = bfs_grid[grid_id].g_value + 1000u;
+        uint old_g_value = atomicMin(bfs_grid[neighbour_grid_id].g_value, new_g_value);
+        if(new_g_value < old_g_value)
+        {
+            //! put neighbour on frontier list
+            uint new_block_value = bfs_grid[neighbour_grid_id].blocked | ((1 << 31));
+            atomicCompExchange(bfs_grid[neighbour_grid_id].blocked,  new_block_value);
+        }
+    }
+    
+    //! remove from frontier cells
+    bfs_grid[grid_id].blocked &= (~(1 << 31));
+}

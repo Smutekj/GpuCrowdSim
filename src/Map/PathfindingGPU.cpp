@@ -9,8 +9,10 @@
 
 #include "MapRenderer.h"
 #include "serializers.h"
+#include "EnemySystemGPU.h"
 #include "../Resources/Shaders/pathfinding/commonBindings.h"
 #include "../Resources/Shaders/map/commonBindings.h"
+#include "../Resources/Shaders/enemies/commonBindings.h"
 
 namespace pathfinding
 {
@@ -41,7 +43,9 @@ namespace pathfinding
 
     static Vec2i s_map_size;
 
-    static ShaderProgramHolder s_shaders;
+    static ShaderProgramHolder s_shaders = ShaderProgramHolder(
+        {std::filesystem::path{RESOURCES_DIR} / "Shaders/",
+         std::filesystem::path{RESOURCES_DIR} / "Shaders/enemies/"});
 
     struct BfsGridCellGPU
     {
@@ -54,6 +58,7 @@ namespace pathfinding
     {
         alignas(8) Vec2 dir;
         uint32_t prev;
+        float bias;
     };
 
     static void initVertexArray();
@@ -62,14 +67,23 @@ namespace pathfinding
         std::filesystem::path absolute_path = {std::string{RESOURCES_DIR} + "Shaders/pathfinding/"};
 
         std::array<std::vector<ShaderRepresentation>, (int)PathfindingShaderId::Count> pipelines;
+        pipelines[(int)PathfindingShaderId::BiasWithAgents] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"biasBfsGridWithAgents.comp"}},
+        };
         pipelines[(int)PathfindingShaderId::InitBfsGrid] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"initBfsGrid.comp"}},
+        };
+        pipelines[(int)PathfindingShaderId::SetTarget] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"setTarget.comp"}},
         };
         pipelines[(int)PathfindingShaderId::StepBfs] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"bfsFrontierStep.comp"}},
         };
         pipelines[(int)PathfindingShaderId::ConstructField] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"finalizeFlowfield.comp"}},
+        };
+        pipelines[(int)PathfindingShaderId::FinalizeFlowfield] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"finalizeFlowfield2.comp"}},
         };
         pipelines[(int)PathfindingShaderId::WriteCommand] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"writeCommand.comp"}},
@@ -103,7 +117,6 @@ namespace pathfinding
     {
         glCheckError();
         loadShaders();
-        glCheckError();
         initVertexArray();
 
         s_map_size = {map_width, map_height};
@@ -118,95 +131,144 @@ namespace pathfinding
         s_command_buffer_ssbo.initialize(GlBufferType::SSBO, sizeof(ComputeDispatchIndirectCommand));
 
         s_grid_ubo.initialize(GlBufferType::UBO, sizeof(GridDimensions));
-    }
-
-    void update(Vec2 target)
-    {
-        NVTX3_FUNC_RANGE();
 
         //! set grid dimensions data
         Vec2 grid_lower_left = Vec2{0.f} - Vec2{s_map_size} * TILE_DIM / 2.f;
-        Vec2i target_grid_coord = {
-            std::floor((target.x - grid_lower_left.x) / TILE_DIM),
-            std::floor((target.y - grid_lower_left.y) / TILE_DIM)};
-        uint32_t target_grid_id = target_grid_coord.x + target_grid_coord.y * s_map_size.x;
-
         GridDimensions grid_dims = {
             .lower_left = grid_lower_left,
             .size = (uint32_t)s_map_size.x,
             .dim = TILE_DIM,
         };
+        s_grid_ubo.bind(GlBufferType::UBO, BFS_GRID_DIMENSIONS_UNIFORM_BINDING);
         s_grid_ubo.setData(sizeof(GridDimensions), &grid_dims, 0);
 
-        nvtx3::push_range("Pathfinding");
+        uint32_t dispatch_local_size[3] = {s_map_size.x / 16u, s_map_size.y / 16u, 0u};
+        agents::s_indirect_dispatch_update_command_buffer.bind(GlBufferType::SSBO, AGENT_COMMAND_DISPATCH_BUFFER_BINDING);
+        agents::s_indirect_dispatch_update_command_buffer.setData(
+            sizeof(dispatch_local_size),
+            dispatch_local_size,
+            12 * RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID);
+        glCheckError();
+    }
+
+    void reset()
+    {
+        glMemoryBarrier(GL_COMMAND_BARRIER_BIT);
+        
+        glCheckError();
+        glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, agents::s_indirect_dispatch_update_command_buffer.getHandle());
 
         nvtx3::push_range("Init Bfs Grid");
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
         s_grid_ubo.bind(BFS_GRID_DIMENSIONS_UNIFORM_BINDING);
         s_bfs_grid_ssbo.bind(BFS_GRID_BUFFER_BINDING);
+        s_frontier_in_ssbo.bind(FRONTIER_IN_BUFFER_BINDING);
+        s_pathfinding_grid_ssbo.bind(PATHFINDING_GRID_BUFFER_BINDING);
         s_shaders.getShader(PathfindingShaderId::InitBfsGrid).use();
-        glDispatchCompute(s_map_size.x / 16, s_map_size.y / 16, 1);
+        glDispatchComputeIndirect(12 * RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
         glCheckError();
-        nvtx3::pop_range();
 
-        //! set Target by zeroing the g_value at the target cell and adding the target cell to the frontier queue
-        constexpr uint32_t ZERO = 0;
-        s_bfs_grid_ssbo.setData(sizeof(uint32_t), &ZERO, target_grid_id * sizeof(BfsGridCellGPU) + offsetof(BfsGridCellGPU, g_value));
-        // s_bfs_grid_ssbo.setData(sizeof(uint32_t), &ZERO, target_grid_id * sizeof(BfsGridCellGPU) + offsetof(BfsGridCellGPU, last_generation));
+        //! we run Set Target only when InitBfsGrid was run
+        glCopyNamedBufferSubData(
+            agents::s_indirect_dispatch_update_command_buffer.getHandle(),
+            agents::s_indirect_dispatch_update_command_buffer.getHandle(),
+            12 * RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID + 8,
+            12 * TOWERS_COMMAND_DISPATCH_BUFFER_ID + 8,
+            4);
+        
+        //! copy the alive_in count into command dispatch buffer
+        agents::s_alive_towers_in_ssbo.bind(21);
+            glCopyNamedBufferSubData(
+            agents::s_alive_towers_in_ssbo.getHandle(),
+            agents::s_indirect_dispatch_update_command_buffer.getHandle(),
+            0,
+            12 * TOWERS_COMMAND_DISPATCH_BUFFER_ID,
+            4);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_COMMAND_BARRIER_BIT);
 
-        struct
-        {
-            uint32_t count = 1;
-            uint32_t target_id;
-        } frontier_init_data;
-        frontier_init_data.target_id = target_grid_id;
-        s_frontier_in_ssbo.setData(sizeof(frontier_init_data), &frontier_init_data, 0);
-        s_frontier_out_ssbo.setData(sizeof(uint32_t), &ZERO, 0);
-        ComputeDispatchIndirectCommand first_command = {
-            .num_groups_x = 1,
-            .num_groups_y = 1,
-            .num_groups_z = 1,
-        };
-        s_command_buffer_ssbo.setData(sizeof(first_command), &first_command, 0);
-        s_command_buffer_ssbo.bind(BFS_COMMAND_DISPATCH_BUFFER_BINDING);
+        constexpr uint32_t ZERO = 0u;
+        s_frontier_in_ssbo.bind(FRONTIER_IN_BUFFER_BINDING);
+        s_frontier_out_ssbo.bind(FRONTIER_OUT_BUFFER_BINDING);
+        agents::s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
+        //! set Target by zeroing the g_value at the target cells and adding them to the frontier queue
+        s_shaders.getShader(PathfindingShaderId::SetTarget).use();
+        glDispatchComputeIndirect(12 * TOWERS_COMMAND_DISPATCH_BUFFER_ID);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
 
-        nvtx3::push_range("Iterate Bfs");
+        //! reset the z-value of the command buffer to 0
+        agents::s_indirect_dispatch_update_command_buffer.bind(GlBufferType::SSBO, AGENT_COMMAND_DISPATCH_BUFFER_BINDING);
+        agents::s_indirect_dispatch_update_command_buffer.setData(
+            4,
+            &ZERO,
+            12 * RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID + 8);
+        constexpr uint32_t ONE = 1u;
+        agents::s_indirect_dispatch_update_command_buffer.setData(
+            4,
+            &ONE,
+            12 * TOWERS_COMMAND_DISPATCH_BUFFER_ID + 8);
+
+        glCheckError();
+    }
+
+    void update(Vec2 target)
+    {
+        NVTX3_FUNC_RANGE();
+        reset();
+
+        nvtx3::push_range("Pathfinding");
+        s_grid_ubo.bind(BFS_GRID_DIMENSIONS_UNIFORM_BINDING);
+        s_bfs_grid_ssbo.bind(BFS_GRID_BUFFER_BINDING);
+        s_pathfinding_grid_ssbo.bind(PATHFINDING_GRID_BUFFER_BINDING);
+
+        s_frontier_in_ssbo.bind(FRONTIER_IN_BUFFER_BINDING);
+        s_frontier_out_ssbo.bind(FRONTIER_OUT_BUFFER_BINDING);
+
+        s_command_buffer_ssbo.bind(GlBufferType::SSBO, BFS_COMMAND_DISPATCH_BUFFER_BINDING);
         glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_command_buffer_ssbo.getHandle());
-        for (uint32_t gen = 0; gen < 500; ++gen)
+        nvtx3::push_range("Iterate Bfs");
+        for (uint32_t gen = 0; gen < 10; ++gen)
         {
             s_frontier_in_ssbo.bind(FRONTIER_IN_BUFFER_BINDING);
             s_frontier_out_ssbo.bind(FRONTIER_OUT_BUFFER_BINDING);
+
+            s_shaders.getShader(PathfindingShaderId::WriteCommand).use();
+            glDispatchCompute(1, 1, 1);
+            glMemoryBarrier(GL_COMMAND_BARRIER_BIT | GL_SHADER_STORAGE_BUFFER);
+
             // s_shaders.getShader(PathfindingShaderId::StepBfs).setUniform("u_current_gen", gen);
             s_shaders.getShader(PathfindingShaderId::StepBfs).use();
             glDispatchComputeIndirect(0);
             glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
             glCheckError();
 
-            // glCopyNamedBufferSubData(
-            //         s_frontier_out_ssbo.getHandle(),
-            //         s_command_buffer_ssbo.getHandle(),
-            //         0,
-            //         0,
-            //         4
-            // );
-            s_shaders.getShader(PathfindingShaderId::WriteCommand).use();
-            glDispatchCompute(1, 1, 1);
-            glMemoryBarrier(GL_COMMAND_BARRIER_BIT);
             // glCheckError();
             swapBuffers(s_frontier_in_ssbo, s_frontier_out_ssbo);
         }
-        s_frontier_in_ssbo.setData(sizeof(uint32_t), &ZERO, 0);
-        s_frontier_out_ssbo.setData(sizeof(uint32_t), &ZERO, 0);
         nvtx3::pop_range();
 
         nvtx3::push_range("Construct Flowfield");
         s_pathfinding_grid_ssbo.bind(PATHFINDING_GRID_BUFFER_BINDING);
         s_shaders.getShader(PathfindingShaderId::ConstructField).use();
-        glDispatchCompute(s_map_size.x * s_map_size.y, 1, 1);
+        glDispatchCompute(s_map_size.x / 16, s_map_size.y / 16, 1);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
         glCheckError();
         nvtx3::pop_range();
+
+        // glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, agents::s_indirect_dispatch_update_command_buffer.getHandle());
+        // agents::s_alive_in_ssbo.bind(20);
+        // agents::s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
+        // s_shaders.getShader(PathfindingShaderId::BiasWithAgents).use();
+        // glDispatchComputeIndirect(12 * AGENTS_COMMAND_DISPATCH_BUFFER_ID);
+        // glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        // glCheckError();
+        // nvtx3::pop_range();
+
+        // s_shaders.getShader(PathfindingShaderId::FinalizeFlowfield).use();
+        // glDispatchCompute(s_map_size.x * s_map_size.y, 1, 1);
+        // glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        // glCheckError();
+        // nvtx3::pop_range();
 
         s_bfs_grid_ssbo.unbind();
         s_frontier_in_ssbo.unbind();
@@ -296,6 +358,11 @@ namespace pathfinding
     GlBuffer &getPathfindingGridDimensionUniform()
     {
         return s_grid_ubo;
+    }
+
+    void recompileShaders()
+    {
+        s_shaders.refresh();
     }
 
 }

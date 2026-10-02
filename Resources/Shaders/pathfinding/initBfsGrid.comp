@@ -8,6 +8,12 @@ layout(local_size_x = 16, local_size_y = 16, local_size_z = 1)in;
 #include "pathfinding.glsl"
 #include "../map/mapTiles.glsl"
 
+
+layout(std430, binding = FRONTIER_IN_BUFFER_BINDING) buffer FrontierIn{
+    uint frontier_in_count;
+    uint frontier_in_grid_ids[];
+};
+
 void main() {
     ivec2 grid_coord = ivec2(gl_GlobalInvocationID.x, gl_GlobalInvocationID.y);
     uint grid_id = pathfindingGridCoordToId(grid_coord);
@@ -17,5 +23,18 @@ void main() {
     vec2 world_pos = pathfindingGridPosAt(grid_coord);
 
     int map_tile = tileTypeAt(world_pos + vec2(u_tile_dim/2.f));
-    bfs_grid[grid_id].blocked = uint(map_tile != TILE_TYPE_BUILDING && map_tile != TILE_TYPE_NONE);
+
+    uint value = 0;
+    if(map_tile != TILE_TYPE_NONE)
+    {
+        value = UINT_MAX; 
+    }
+    if(map_tile == TILE_TYPE_BUILDING)
+    {
+        value = 0;
+    }
+    bfs_grid[grid_id].blocked = value;
+    pathfinding_grid[grid_id].bias = 0.;
+    
+    frontier_in_count = 0;
 }

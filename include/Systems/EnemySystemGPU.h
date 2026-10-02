@@ -233,10 +233,14 @@ namespace agents
     void insertSpawner(SpawnerGPU spawner, AgentGPU agent);
     
     void recompileShaders();
-
+    
     extern EnemySimulationProperties s_simulation_properties;
     extern bool s_show_targets;
     extern bool g_draw_collision_grid;
     extern std::size_t g_entity_count;
+    extern GlBuffer s_alive_in_ssbo;
     extern GlBuffer s_entity_array_ssbo;
+    extern GlBuffer s_agents_array_ssbo;
+    extern GlBuffer s_alive_towers_in_ssbo;
+    extern GlBuffer s_indirect_dispatch_update_command_buffer;
 } //! namespace enemies

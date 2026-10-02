@@ -9,6 +9,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "map/mapTiles.glsl"
 #include "tower.glsl"
 #include "render/renderComp.glsl"
+#include "commandBuffers.glsl"
 
 struct NewTower
 {
@@ -52,6 +53,9 @@ void main() {
     }
 
     setTileTypeAt(new_data.agent.pos, TILE_TYPE_BUILDING);
+    //! tell the pathfinding to recalculate
+    dispatch_command[RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
+
     
     EntityId id = insertEntity();
 

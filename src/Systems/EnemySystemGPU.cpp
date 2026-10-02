@@ -57,9 +57,9 @@
 //! Command Dispatch offsets
 struct ComputeDispatchCommand
 {
-    GLuint x = 0;
-    GLuint y = 1;
-    GLuint z = 1;
+    uint32_t x = 0;
+    uint32_t y = 1;
+    uint32_t z = 1;
 };
 //! GENERATES OFFSET VALUES INTO DISPATCH COMMAND BUFFER
 #define X(buffer_name) constexpr GLintptr buffer_name##_OFFSET = buffer_name##_ID * sizeof(ComputeDispatchCommand);
@@ -270,11 +270,11 @@ namespace agents
     std::array<EventQueueResources, EVENT_QUEUE_BUFFERS_COUNT> s_event_queue_resources;
 
     GlBuffer s_entity_array_ssbo;
-    static GlBuffer s_agents_array_ssbo;
+    GlBuffer s_agents_array_ssbo;
     static GlBuffer s_projectiles_array_ssbo;
     static GlBuffer s_collision_grid_ssbo;
     static GlBuffer s_combat_grid_ssbo;
-    static GlBuffer s_alive_in_ssbo;
+    GlBuffer s_alive_in_ssbo;
     static GlBuffer s_alive_out_ssbo;
     static GlBuffer s_new_agents_ssbo;
     static GlBuffer s_new_projectiles_ssbo;
@@ -297,7 +297,7 @@ namespace agents
     static GlBuffer s_spawners_alive_out_ssbo;
 
     static GlBuffer s_new_towers_ssbo;
-    static GlBuffer s_alive_towers_in_ssbo;
+    GlBuffer s_alive_towers_in_ssbo;
     static GlBuffer s_alive_towers_out_ssbo;
     static GlBuffer s_alive_repairers_in_ssbo;
     static GlBuffer s_alive_repairers_out_ssbo;
@@ -315,7 +315,7 @@ namespace agents
     static GLuint s_particles_vbo;
 
     static GlBuffer s_indirect_draw_command_buffer;
-    static GlBuffer s_indirect_dispatch_update_command_buffer;
+    GlBuffer s_indirect_dispatch_update_command_buffer;
 
     static Vec2 s_grid_center;
 
@@ -459,6 +459,9 @@ namespace agents
         };
         SpriteAtlas s_sprite_atlas;
         s_sprite_atlas.tex_rects[0] = assets.atlases.getNormalizedRect(spriteId("LaserGun"));
+        s_sprite_atlas.tex_rects[1] = assets.atlases.getNormalizedRect(spriteId("PlayerShip2"));
+        s_sprite_atlas.tex_rects[2] = assets.atlases.getNormalizedRect(spriteId("PlayerShip1"));
+        s_sprite_atlas.tex_rects[3] = assets.atlases.getNormalizedRect(spriteId("PlayerShip3"));
 
         s_combat_grid_dimensions_ubo.initialize(GlBufferType::UBO, sizeof(GridDimensionsGPU));
         s_collision_grid_dimensions_ubo.initialize(GlBufferType::UBO, sizeof(GridDimensionsGPU));
@@ -555,6 +558,8 @@ namespace agents
         LABEL_BUFFER(s_sprite_atlas_ubo);
         LABEL_BUFFER(s_indirect_draw_command_buffer);
         LABEL_BUFFER(s_indirect_dispatch_update_command_buffer);
+        
+        glCheckError();
     }
 
     void loadShaders()
@@ -1192,6 +1197,8 @@ namespace agents
             NEW_AGENTS_COMMAND_DISPATCH_BUFFER_OFFSET + offsetof(ComputeDispatchCommand, x),
             4);
 
+        s_sprite_comps_array_ssbo.bind(SPRITE_COMPS_ARRAY_BUFFER_BINDING);
+        s_sprite_comps_alive_out_ssbo.bind(SPRITES_ALIVE_OUT_BUFFER_BINDING);
         s_new_agents_ssbo.bind(NEW_AGENTS_BUFFER_BINDING);
         s_shaders.getShader(EnemiesShaderId::SpawnAgents).use();
         glDispatchComputeIndirect(NEW_AGENTS_COMMAND_DISPATCH_BUFFER_OFFSET);
@@ -1335,6 +1342,7 @@ namespace agents
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_new_towers_ssbo.bind(NEW_AGENTS_BUFFER_BINDING);
         s_alive_towers_out_ssbo.bind(ALIVE_OUT_BUFFER_BINDING);
+        s_indirect_dispatch_update_command_buffer.bind(GlBufferType::SSBO, AGENT_COMMAND_DISPATCH_BUFFER_BINDING);
         s_shaders.getShader(EnemiesShaderId::SpawnTowers).use();
         glDispatchCompute(s_new_towers_gpu_data.count, 1, 1);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
@@ -1430,16 +1438,16 @@ namespace agents
         setBlendParams(bp);
         window.getTarget().bind();
 
-        ShaderProgram &draw_enemy_shader = s_shaders.getShader(EnemiesShaderId::DrawEnemy);
-        draw_enemy_shader.setUniform("u_view_projection", getMatrix(window.m_view));
-        draw_enemy_shader.use();
+        // ShaderProgram &draw_enemy_shader = s_shaders.getShader(EnemiesShaderId::DrawEnemy);
+        // draw_enemy_shader.setUniform("u_view_projection", getMatrix(window.m_view));
+        // draw_enemy_shader.use();
 
         s_indirect_draw_command_buffer.bind();
 
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
-        glBindVertexArray(s_particles_vao);
-        glDrawArraysIndirect(GL_TRIANGLES, (void *)AGENTS_DRAW_DISPATCH_BUFFER_OFFSET);
+        // glBindVertexArray(s_particles_vao);
+        // glDrawArraysIndirect(GL_TRIANGLES, (void *)AGENTS_DRAW_DISPATCH_BUFFER_OFFSET);
 
         if (s_show_targets)
         {

@@ -1,0 +1,46 @@
+#version 460
+
+precision highp float;
+
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "pathfinding.glsl"
+#include "../map/mapTiles.glsl"
+#include "../enemies/enemy.glsl"
+#include "../enemies/towers/tower.glsl"
+
+layout(std430, binding = 21)buffer AliveTowersIn{
+    uint alive_towers_in_count;
+    uint alive_towers_in_padding1;
+    uint alive_towers_in_padding2;
+    uint alive_towers_in_padding3;
+    Tower alive_towers_in[];
+};
+
+layout(std430, binding = FRONTIER_IN_BUFFER_BINDING) buffer FrontierIn{
+    uint frontier_in_count;
+    uint frontier_in_grid_ids[];
+};
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    
+    Tower tower = alive_towers_in[invocation_id];
+    Agent agent = agents[decodeId(tower.entity_id).id];
+    
+    ivec2 grid_coord = pathfindingGridCoordAt(agent.pos);
+    if(isAtPathfindingGridBorder(grid_coord))
+    {
+        return;
+    }
+    uint grid_id = pathfindingGridCoordToId(grid_coord);
+
+    bfs_grid[grid_id].g_value = 0;
+
+    uint new_frontier_id = atomicAdd(frontier_in_count, 1);
+    frontier_in_grid_ids[new_frontier_id] = grid_id;
+    
+    // frontier_in_count = 1;
+    // frontier_in_grid_ids[0] = grid_id;
+}

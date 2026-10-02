@@ -6,6 +6,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "commonBindings.h"
 #include "enemy.glsl"
+#include "render/renderComp.glsl"
 
 layout(std430, binding = NEW_AGENTS_BUFFER_BINDING )buffer NewAgents{
     uint new_agents_count;
@@ -36,6 +37,18 @@ void main() {
     agent.entity_id = encodeId(id);
     agent.status_effects_list_head = NULL_EFFECT_ID;
     uint entity_id = insertAgent(agent);
+    
+    SpriteComp sprite; 
+    sprite.sprite_id = 1;
+    sprite.pos = agent.pos;
+    sprite.scale = vec2(agent.radius);
+    sprite.orient = vec2(1,0);
+    sprite.time = 0.f;
+    sprite.entity_id = encodeId(id);
+    
+    uint new_sprite_id = insertSpriteComp(sprite);
+    uint new_sprites_count = atomicAdd(sprite_comps_alive_out_count, 1);
+    sprite_comps_alive_out[new_sprites_count] = new_sprite_id;
     
     alive_out_entity_ids[new_agent_id] = entity_id;
 }

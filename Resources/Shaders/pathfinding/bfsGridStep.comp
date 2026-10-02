@@ -1,0 +1,54 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1)in;
+
+#include "commonBindings.h"
+#include "pathfinding.glsl"
+#include "../map/mapTiles.glsl"
+
+void main() {
+    ivec2 grid_coord = ivec2(gl_GlobalInvocationID.x, gl_GlobalInvocationID.y);
+    uint grid_id = pathfindingGridCoordToId(grid_coord);
+    
+    BfsGridCell cell = bfs_grid[grid_id];
+    bool is_blocked = (cell.blocked  & (~(3u << 30u))) != 0;
+    bool is_frontier = (cell.blocked & (1u << 31u)) != 0;
+    bool is_visited = (cell.blocked  & (1u << 30u)) != 0;
+    if(!is_frontier || is_blocked || is_visited)
+    {
+        return;
+    }
+
+    
+    int neighbour_delta_ids[4] = {
+        -int(u_pathfinding_grid_size),
+        +int(u_pathfinding_grid_size),        
+        +1,        
+        -1        
+    };
+    
+    for(int i = 0; i < 4; ++i)
+    {
+        int neighbour_grid_id = grid_id + neighbour_delta_ids[i];
+
+        uint new_g_value = bfs_grid[grid_id].g_value + 1000u;
+        uint old_g_value = atomicMin(bfs_grid[neighbour_grid_id].g_value, new_g_value);
+        if(new_g_value < old_g_value)
+        {
+            //! put neighbour on frontier list
+            uint old_block_value = atomicAdd(bfs_grid[neighbour_grid_id].blocked , 0u);
+            uint new_block_value = bfs_grid[neighbour_grid_id].blocked | (1 << 31);
+            uint exchanged_block_value = atomicCompExchange(bfs_grid[neighbour_grid_id].blocked, old_block_value, new_block_value);
+            if(exchanged_block_value == old_block_value)
+            {
+                //! we gave the cell on frontier
+            }
+        }
+    }
+    
+    //! remove from frontier cells
+    bfs_grid[grid_id].blocked &= (~(1 << 31));
+    bfs_grid[grid_id].visited &= (~(1 << 30));
+}

@@ -171,6 +171,7 @@ void main() {
         eraseEntity(entity.entity_id);
         eraseAgent(entity_id);
         setTileTypeAt(entity.pos, TILE_TYPE_NONE);
+        dispatch_command[RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
         
         ParticleSpawner spawner;
         spawner.pos = entity.pos;

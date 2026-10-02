@@ -3,12 +3,13 @@
 
 #include "commonBindings.h"
 
-#define PATHFINDING_BFS_STEP_LOCAL_SIZE_X 64 
+#define PATHFINDING_BFS_STEP_LOCAL_SIZE_X 64
 
 struct PathfindingGridCell
 {
     vec2 dir_to_target;
     uint prev;
+    float bias;
 };
 
 layout(std430, binding = PATHFINDING_GRID_BUFFER_BINDING ) buffer PathfindingGridData{
@@ -21,7 +22,6 @@ layout(std430, binding = PATHFINDING_GRID_BUFFER_BINDING ) buffer PathfindingGri
 struct BfsGridCell
 {
     uint g_value;
-    // uint last_generation;
     uint blocked;
 };
 
@@ -72,6 +72,14 @@ uint pathfindingGridAt(vec2 pos)
     );
     return pathfindingGridCoordToId(grid_coord);
 }
+ivec2 pathfindingGridCoordAt(vec2 pos)
+{
+    return ivec2(
+        floor((pos.x - u_pathfinding_grid_lower_left.x)/u_pathfinding_grid_cell_dim),
+        floor((pos.y - u_pathfinding_grid_lower_left.y)/u_pathfinding_grid_cell_dim)
+    );
+}
+
 
 vec2 pathfindingGridPosAt(ivec2 grid_coord)
 {

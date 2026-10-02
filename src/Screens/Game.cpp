@@ -1033,7 +1033,7 @@ void Game::update(float dt)
     agents::setAgentPos(0, m_player.pos, m_player.vel, m_player.orient);
     agents::update(dt, m_player.pos, mouse_pos);
     static bool first = true;
-    if(first)
+    if(first || m_continous_flowfield_update)
     {
         pathfinding::update(m_player.pos);
         first = false;
@@ -3418,7 +3418,6 @@ EntityId Game::createPlayer()
 
 EntityId Game::createTower(Vec2 pos, BuildingType type)
 {
-    EntityId new_id = m_world.insertEntity();
 
     TileCoord coords = tileCoordAt(pos);
 
@@ -3435,8 +3434,10 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
     agent.team_id = 0;
     agent.health = 2000;
     agents::insertTower(tower, agent);
+    
 
-    // return NULL_ENTITY;
+    return NULL_ENTITY;
+    // EntityId new_id = m_world.insertEntity();
 
     // BuildingComponent b_comp;
     // b_comp.pos = coords;
@@ -3466,7 +3467,7 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
     // m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
     //                               { m_enemy_system.erase(id); });
 
-    return new_id;
+    // return new_id;
 }
 
 EntityId Game::createBuilding(Vec2 pos, uint8_t team_id, BuildingType type)

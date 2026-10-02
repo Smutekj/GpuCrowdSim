@@ -29,8 +29,9 @@ void main() {
     int grid_id = int(frontier_in_grid_ids[invocation_id]);
     ivec2 grid_coord = pathfindingGridIdToCoord(grid_id);
     
-    if(bfs_grid[grid_id].blocked != 0)
+    if(bfs_grid[grid_id].blocked == UINT_MAX)
     {
+        //! cell is blocked
         return;
     }
     if(isAtPathfindingGridBorder(grid_coord))
@@ -80,3 +81,70 @@ void main() {
     }
     
 }
+
+
+// #define LOCAL_SIZE PATHFINDING_BFS_STEP_LOCAL_SIZE_X
+// #define MAX_PER_THREAD 8
+
+// shared uint s_count;
+// shared uint s_global_base;
+// shared uint s_ids[LOCAL_SIZE * MAX_PER_THREAD];
+
+// void pushLocal(uint id)
+// {
+//     uint slot = atomicAdd(s_count, 1u);   // shared atomic: much cheaper than global
+//     s_ids[slot] = id;
+// }
+
+// void relax(uint from_g, int neighbour_id, uint cost)
+// {
+//     uint new_g = from_g + cost;
+//     uint old_g = atomicMin(bfs_grid[neighbour_id].g_value, new_g);
+//     if (new_g < old_g)
+//         pushLocal(uint(neighbour_id));
+// }
+
+// void main()
+// {
+//     if (gl_LocalInvocationIndex == 0u) s_count = 0u;
+//     barrier();
+
+//     uint invocation_id = gl_GlobalInvocationID.x;
+
+//     // IMPORTANT: no early `return` before barrier() -- use a flag instead
+//     bool is_active = invocation_id < frontier_in_count;
+//     int grid_id = 0;
+//     if (is_active)
+//     {
+//         grid_id = int(frontier_in_grid_ids[invocation_id]);
+//         ivec2 grid_coord = pathfindingGridIdToCoord(grid_id);
+//         if (bfs_grid[grid_id].blocked == UINT_MAX || isAtPathfindingGridBorder(grid_coord))
+//             is_active = false;
+//     }
+
+//     if (is_active)
+//     {
+//         int size = int(u_pathfinding_grid_size);
+//         uint g = bfs_grid[grid_id].g_value;
+
+//         relax(g, grid_id - size, 1000u);
+//         relax(g, grid_id + size, 1000u);
+//         relax(g, grid_id + 1,    1000u);
+//         relax(g, grid_id - 1,    1000u);
+//         relax(g, grid_id - 1 - size, 1414u);
+//         relax(g, grid_id - 1 + size, 1414u);
+//         relax(g, grid_id + 1 - size, 1414u);
+//         relax(g, grid_id + 1 + size, 1414u);
+//     }
+
+//     barrier();
+
+//     // One global atomic per work group
+//     if (gl_LocalInvocationIndex == 0u)
+//         s_global_base = atomicAdd(frontier_out_count, s_count);
+//     barrier();
+
+//     // Cooperative, coalesced copy-out
+//     for (uint i = gl_LocalInvocationIndex; i < s_count; i += LOCAL_SIZE)
+//         frontier_out_grid_ids[s_global_base + i] = s_ids[i];
+// }

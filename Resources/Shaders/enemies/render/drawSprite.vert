@@ -37,6 +37,6 @@ void main()
     
     v_resolution = vec2(2.f * comp.scale);
     v_uv = a_tex_pos;
-    v_tex_coord = vec2(tex_rect_pos.x + tex_rect_size.x * a_tex_pos.x, tex_rect_pos.y - tex_rect_size.y * (1.0 - a_tex_pos.y));
+    v_tex_coord = vec2(tex_rect_pos.x + tex_rect_size.x * a_tex_pos.x, 1. - tex_rect_pos.y - tex_rect_size.y * (1.0 - a_tex_pos.y));
     v_fill_color = comp.color;
 }                                             

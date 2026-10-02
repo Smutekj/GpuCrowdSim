@@ -24,5 +24,5 @@ void main() {
     vec2 uv_world = vec2(uv.x * v_resolution.x / 2.f, uv.y * v_resolution.y / 2.f);
     vec2 size_world = v_resolution / 2.f;
 
-    FragColor = sprite;
+    FragColor = vec4(sprite.rgb * sprite.a, sprite.a);
 }

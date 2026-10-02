@@ -91,6 +91,8 @@ void main() {
     float speed = agent.max_speed * slow_factor *(1. - float(rooted)) * (1. - float(stunned));
     agent.health -= burn_damage;
     
+    vec2 old_vel = agent.vel;
+    
     Target target = getTarget(agent.target_id);
 
     ivec2 grid_coord = collisionGridCoord(agent.pos);
@@ -109,15 +111,14 @@ void main() {
             agent.nav_pos = agent.pos + nav_dir;
         }
         nav_dir = normalize(nav_dir);
-        // acc += nav_dir*(speed * u_slow) - agent.vel;
-        agent.vel = nav_dir*speed;
+        agent.vel += nav_dir*(speed * u_slow)*u_dt;
+        // agent.vel = nav_dir*speed;
      }
     
     //! do not navigate when fighting
     float is_fighting = agent.motion_state == AGENT_STATE_FIGHTING ? 1. : 0.;
     acc *= (1.f - is_fighting);
     float touching_wall = float(getStatusBit(agent, TOUCHING_WALL_BIT_OFFSET));
-    vec2 old_vel = agent.vel;
 
     for(int diy = -1; diy <= 1; ++ diy)
     {
@@ -140,12 +141,14 @@ void main() {
 
                 float norm_dist2 = dist2 / (diameter * diameter);
                 vec2 norm_dr = dr / diameter;
-                agent.vel += (u_repulsion * norm_dr / (norm_dist2 *norm_dist2) - u_slow * old_vel)*u_dt;
+                agent.vel += (u_repulsion * norm_dr / (norm_dist2 *norm_dist2))*u_dt;
                 
                 curr = neighbour.type;
             }
         }        
     } 
+    
+    agent.vel -= agent.vel * u_slow * u_dt;
     
     //! enviroment force
     // acc -= agent.vel * u_slow;
