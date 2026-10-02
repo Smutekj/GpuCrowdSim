@@ -213,7 +213,7 @@ void main() {
         new_projectile.hit_points     = 1;
         new_projectile.type           = 0;
         
-        agent.health = 0.;
+        // agent.health = 0.;
         uint new_proj_id = atomicAdd(new_projectiles_count, 1);
         new_projectiles[new_proj_id] = new_projectile;
     }

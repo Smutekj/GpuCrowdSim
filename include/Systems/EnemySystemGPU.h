@@ -24,10 +24,12 @@ DESCRIBED_ENUM(
     SpawnAreaEffect,
     SpawnSpawners,
     SpawnTowers,
+    SpawnLights,
     KillAgents,
     NavigateAgents,
     CollideAgents,
     UpdateAgents,
+    UpdateLights,
     ConstraintAgentsMap,
     UpdateProjectiles,
     UpdateTowers,
@@ -43,6 +45,7 @@ DESCRIBED_ENUM(
     WriteCommandAreaEffects,
     WriteCommandTowers,
     WriteCommandSpawners,
+    WriteCommandLights,
     DistributeOnGrid,
     DistributeOnGridTowers,
     DistributeOnGridSpawners,
@@ -57,6 +60,7 @@ DESCRIBED_ENUM(
     DrawCollisionGrid,
     DrawTower,
     DrawSprite,
+    DrawLight,
     Count)
 
 struct EntityGPU
@@ -199,6 +203,15 @@ struct SpawnerGPU
     uint32_t type = 0;
 };
 
+struct LightGPU
+{
+    alignas(16) Color color = Color{10, 10, 10, 1};
+    alignas(8) Vec2 pos;
+
+    float radius;
+    uint32_t entity_id;
+};
+
 namespace agents
 {
     struct EnemySimulationProperties
@@ -216,6 +229,7 @@ namespace agents
     void update(float dt, Vec2 grid_center, Vec2 mouse_pos);
 
     void draw(Renderer &canvas, LayersHolder &layers, Assets &assets);
+    void drawLights();
 
     void clearEnemies();
 
@@ -231,9 +245,10 @@ namespace agents
 
     void insertTower(TowerGPU tower, AgentGPU agent);
     void insertSpawner(SpawnerGPU spawner, AgentGPU agent);
-    
+
     void recompileShaders();
     
+
     extern EnemySimulationProperties s_simulation_properties;
     extern bool s_show_targets;
     extern bool g_draw_collision_grid;

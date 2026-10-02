@@ -1062,6 +1062,7 @@ void Game::update(float dt)
     m_world.insertQueuedEntities();
     m_world.eraseQueuedEntities();
     m_world.checkEntities();
+    
 
     //! mining (or some other action)
     if (m_player_mining && m_player_holds_left)
@@ -1202,6 +1203,7 @@ void Game::usePlayerAbilities(float dt)
 
 void Game::draw(Renderer &window)
 {
+        
     auto tic = utils::timeNow();
     auto old_view = m_camera.getView();
     m_window.m_view = m_camera.getView();
@@ -1352,6 +1354,7 @@ void Game::draw(Renderer &window)
     // m_shiny_particles_manager.draw(m_layers.getCanvas("Bloom"), m_camera.getView(), m_assets);
     m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
     agents::draw(m_window, m_layers, m_assets);
+    agents::drawLights();
     m_layers.drawInto(m_window);
     m_particles_manager.draw(m_window, m_camera.getView(), m_assets);
 
@@ -3424,7 +3427,7 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
     SoundSystem::play("Build");
 
     TowerGPU tower;
-    tower.attack_rate = 5;
+    tower.attack_rate = 1;
     tower.range = TILE_DIM * 10.f;
     tower.sprite_id = 0;
     tower.damage = 40.f;

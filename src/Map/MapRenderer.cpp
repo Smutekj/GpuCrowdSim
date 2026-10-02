@@ -79,6 +79,7 @@ namespace render
         canvas.getTarget().bind();
         BlendParams blend = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha, BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
         setBlendParams(blend);
+        glViewport(0, 0, canvas.getTargetSize().x, canvas.getTargetSize().y);
 
         // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(g_map.chunks), g_map.chunks.data());
         //! update tile_ssbo but only for changed chunks

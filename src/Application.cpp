@@ -169,7 +169,7 @@ void Application::iterate()
     active_screen.update(m_dt);
     m_messenger.distributeMessages();
 
-    m_window.clear({0, 0, 0, 1});
+    m_window_canvas.clear({0, 0, 0, 1});
     active_screen.draw(m_window_canvas);
 
     SDL_GL_SwapWindow(m_window.getHandle());

@@ -66,6 +66,7 @@ namespace render
    FrameBuffer &getLightBuffer();
    View getLightBufferView();
 
+   extern GLint s_lights_canvas_target_id;
    extern LightProperties s_light_properties;
    extern GLuint s_map_ssbo;
    extern std::array<Rectf, (int)TileType::Count> g_tile_atlas;

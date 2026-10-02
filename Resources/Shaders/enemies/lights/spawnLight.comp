@@ -1,0 +1,33 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "../commonBindings.h"
+#include "enemy.glsl"
+#include "map/mapTiles.glsl"
+#include "light.glsl"
+#include "render/renderComp.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ALIVE_OUT_BUFFER(light, Light, ALIVE_OUT_BUFFER_BINDING, ) 
+MAKE_NEW_OBJECTS_BUFFER(light, Light, NEW_LIGHTS_BUFFER_BINDING, readonly) 
+
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    
+    Light new_light =  new_lights[invocation_id];
+    
+    uint new_light_count  = atomicAdd(lights_alive_out_count, 1u);
+    if(new_light_count >= MAX_TOWERS_COUNT)
+    {
+        //! do not spawn if we exceeded the limit
+        atomicAdd(lights_alive_out_count, -1u);
+        return;
+    }
+
+    uint new_light_id = insertLight(new_light);
+    lights_alive_out[new_light_count] = new_light_id;
+}

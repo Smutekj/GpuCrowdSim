@@ -8,8 +8,10 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "enemy.glsl"
 #include "map/mapTiles.glsl"
 #include "tower.glsl"
+#include "lights/light.glsl"
 #include "render/renderComp.glsl"
 #include "commandBuffers.glsl"
+#include "bufferMacros.glsl"
 
 struct NewTower
 {
@@ -33,6 +35,7 @@ layout(std430, binding = ALIVE_OUT_BUFFER_BINDING) buffer AliveTowersOut{
     Tower alive_towers_out[];
 };
 
+MAKE_NEW_OBJECTS_BUFFER(light, Light, NEW_LIGHTS_BUFFER_BINDING, ) 
 
 void main() {
     uint agent_id = gl_GlobalInvocationID.x;
@@ -79,6 +82,14 @@ void main() {
     sprite.orient = vec2(1,0);
     sprite.time = 0.f;
     sprite.entity_id = encodeId(id);
+    
+    Light light;
+    light.pos = new_data.agent.pos;
+    light.radius = 0.1f;
+    light.color = vec4(400.,100., 100., 1.);
+    light.entity_id = encodeId(id);
+    uint new_light_index = atomicAdd(new_lights_count, 1u);
+    new_lights[new_light_index] = light;
 
     uint new_sprite_id = insertSpriteComp(sprite);
     uint new_count = atomicAdd(sprite_comps_alive_out_count, 1);

@@ -1,0 +1,42 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonBindings.h"
+#include "entityId.glsl"
+#include "entity.glsl"
+#include "light.glsl"
+#include "commandBuffers.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ALIVE_IN_BUFFER(light, Light, ALIVE_IN_BUFFER_BINDING, )
+MAKE_ALIVE_OUT_BUFFER(light, Light, ALIVE_OUT_BUFFER_BINDING, )
+
+uniform float u_dt;
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    
+    uint comp_id =  lights_alive_in[invocation_id];
+    Light comp =  lights[comp_id];
+    EntityId id = decodeId(comp.entity_id);
+    Entity entity = entities[id.id];
+
+
+    if(id.generation != entity.generation)
+    {
+        //! entity containing this component is dead or has been reused
+        pushLightFreelist(comp_id);
+        return; 
+    }
+    
+    //! read data from entity
+    comp.pos = entity.pos;
+
+    lights[comp_id] = comp;
+
+    uint new_alive_index = atomicAdd(lights_alive_out_count, 1);
+    lights_alive_out[new_alive_index] = comp_id;
+}
