@@ -24,6 +24,8 @@ namespace pathfinding
         uint32_t num_groups_z;
     };
 
+    inline static constexpr uint32_t ZERO = 0u;
+
     GlBuffer s_frontier_in_ssbo;
     GlBuffer s_frontier_out_ssbo;
     GlBuffer s_bfs_grid_ssbo;
@@ -50,7 +52,7 @@ namespace pathfinding
     struct BfsGridCellGPU
     {
         uint32_t g_value;
-        // uint32_t last_generation;
+        uint32_t prev;
         uint32_t blocked;
     };
 
@@ -76,8 +78,17 @@ namespace pathfinding
         pipelines[(int)PathfindingShaderId::SetTarget] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"setTarget.comp"}},
         };
+        pipelines[(int)PathfindingShaderId::SetTargetTheta] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"setTargetTheta.comp"}},
+        };
         pipelines[(int)PathfindingShaderId::StepBfs] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"bfsFrontierStep.comp"}},
+        };
+        pipelines[(int)PathfindingShaderId::StepBfsThetaRelax] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"bfsFrontierStepThetaRelax.comp"}},
+        };
+        pipelines[(int)PathfindingShaderId::StepBfsThetaResolve] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"bfsFrontierStepThetaResolve.comp"}},
         };
         pipelines[(int)PathfindingShaderId::ConstructField] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"finalizeFlowfield.comp"}},
@@ -125,7 +136,8 @@ namespace pathfinding
         s_pathfinding_grid_ssbo.initialize(GlBufferType::SSBO, pathfinding_grid_size_bytes);
         std::size_t bfs_grid_size_bytes = (std::size_t)(map_width * map_height) * sizeof(BfsGridCellGPU);
         s_bfs_grid_ssbo.initialize(GlBufferType::SSBO, bfs_grid_size_bytes);
-        std::size_t frontier_size_bytes = (std::size_t)(map_width * map_height) * sizeof(uint32_t);
+        // std::size_t frontier_size_bytes = 4 + (std::size_t)(map_width * map_height) * sizeof(uint32_t);
+        std::size_t frontier_size_bytes = 16 + (std::size_t)(map_width * map_height) * 8 * sizeof(uint32_t);
         s_frontier_in_ssbo.initialize(GlBufferType::SSBO, frontier_size_bytes);
         s_frontier_out_ssbo.initialize(GlBufferType::SSBO, frontier_size_bytes);
         s_command_buffer_ssbo.initialize(GlBufferType::SSBO, sizeof(ComputeDispatchIndirectCommand));
@@ -154,7 +166,7 @@ namespace pathfinding
     void reset()
     {
         glMemoryBarrier(GL_COMMAND_BARRIER_BIT);
-        
+
         glCheckError();
         glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, agents::s_indirect_dispatch_update_command_buffer.getHandle());
 
@@ -176,10 +188,10 @@ namespace pathfinding
             12 * RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID + 8,
             12 * TOWERS_COMMAND_DISPATCH_BUFFER_ID + 8,
             4);
-        
+
         //! copy the alive_in count into command dispatch buffer
         agents::s_alive_towers_in_ssbo.bind(21);
-            glCopyNamedBufferSubData(
+        glCopyNamedBufferSubData(
             agents::s_alive_towers_in_ssbo.getHandle(),
             agents::s_indirect_dispatch_update_command_buffer.getHandle(),
             0,
@@ -187,12 +199,12 @@ namespace pathfinding
             4);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_COMMAND_BARRIER_BIT);
 
-        constexpr uint32_t ZERO = 0u;
         s_frontier_in_ssbo.bind(FRONTIER_IN_BUFFER_BINDING);
         s_frontier_out_ssbo.bind(FRONTIER_OUT_BUFFER_BINDING);
         agents::s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         //! set Target by zeroing the g_value at the target cells and adding them to the frontier queue
-        s_shaders.getShader(PathfindingShaderId::SetTarget).use();
+        // s_shaders.getShader(PathfindingShaderId::SetTarget).use();
+        s_shaders.getShader(PathfindingShaderId::SetTargetTheta).use();
         glDispatchComputeIndirect(12 * TOWERS_COMMAND_DISPATCH_BUFFER_ID);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
 
@@ -213,6 +225,7 @@ namespace pathfinding
 
     void update(Vec2 target)
     {
+        glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, sizeof("Pathfinding"), "Pathfinding");
         NVTX3_FUNC_RANGE();
         reset();
 
@@ -236,8 +249,17 @@ namespace pathfinding
             glDispatchCompute(1, 1, 1);
             glMemoryBarrier(GL_COMMAND_BARRIER_BIT | GL_SHADER_STORAGE_BUFFER);
 
-            // s_shaders.getShader(PathfindingShaderId::StepBfs).setUniform("u_current_gen", gen);
-            s_shaders.getShader(PathfindingShaderId::StepBfs).use();
+            // s_shaders.getShader(PathfindingShaderId::StepBfs).use();
+            // glDispatchComputeIndirect(0);
+            // glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+            // glCheckError();
+
+            s_shaders.getShader(PathfindingShaderId::StepBfsThetaRelax).use();
+            glDispatchComputeIndirect(0);
+            glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+            glCheckError();
+
+            s_shaders.getShader(PathfindingShaderId::StepBfsThetaResolve).use();
             glDispatchComputeIndirect(0);
             glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
             glCheckError();
@@ -279,6 +301,8 @@ namespace pathfinding
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, 0);
 
         nvtx3::pop_range();
+
+        glPopDebugGroup();
     }
 
     void draw(Renderer &window)

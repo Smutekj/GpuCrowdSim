@@ -1,0 +1,156 @@
+#version 460
+
+precision highp float;
+
+#include "pathfinding.glsl"
+
+layout(local_size_x = PATHFINDING_BFS_STEP_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonBindings.h"
+
+
+layout(std430, binding = FRONTIER_IN_BUFFER_BINDING) buffer FrontierIn{
+    uint frontier_in_count;
+    uint frontier_in_padding1;
+    uint frontier_in_padding2;
+    uint frontier_in_padding3;
+    FrontierEntry frontier_in[];
+};
+
+bool lineOfSight(ivec2 start_grid_coords, ivec2 end_grid_coords)
+{
+    if(start_grid_coords == end_grid_coords)
+    {
+        return true;
+    }
+
+    ivec2 dir = end_grid_coords - start_grid_coords;
+
+    int dx = dir.x > 0 ? 1 : -1;
+    int dy = dir.y > 0 ? 1 : -1;
+    
+    ivec2 delta_coords = ivec2(0);
+    int tile_id = start_grid_coords.x + start_grid_coords.y * int(u_pathfinding_grid_size);
+    
+    uint steps_count =  uint(abs(dir.x) + abs(dir.y));
+    for(uint step_id = 1u; step_id < steps_count; ++step_id)
+    {
+        // ivec2 tile_center = (vec2(tile_coords) + vec2(0.5))* u_pathfinding_grid_cell_dim;
+        // float step_x = dir.y * (tile_center.x + 0.5 * delta_cell.x - start_center.x);
+        // float step_y = dir.x * (tile_center.y + 0.5 * delta_cell.y - start_center.y);
+        
+        int step_x = (2 * delta_coords.x + dx) * dir.y;
+        int step_y = (2 * delta_coords.y + dy) * dir.x;
+
+        if(abs(step_x) < abs(step_y))
+        {
+            delta_coords.x += dx;
+            tile_id += dx;
+        }
+        else if(abs(step_y) < abs(step_x))
+        {
+            delta_coords.y += dy;
+            tile_id += dy * int(u_pathfinding_grid_size);
+        }
+        else if(abs(step_x) == abs(step_y))
+        {
+            //! corner crossing --> at least one cell needs to be open 
+            int tile_id_1 = tile_id + dx;
+            int tile_id_2 = tile_id + dy * int(u_pathfinding_grid_size);
+            if(bfs_grid[tile_id_1].blocked == UINT_MAX && bfs_grid[tile_id_2].blocked == UINT_MAX)
+            {
+                return false;
+            }
+
+            delta_coords += ivec2(dx, dy);
+            tile_id += dx + dy * int(u_pathfinding_grid_size);
+            step_id += 1;
+        }
+        
+        if(bfs_grid[tile_id].blocked != 0)
+        {
+            return false; 
+        }
+    }
+
+    return true;
+}
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= frontier_in_count)
+    {
+        return;
+    }
+    
+    FrontierEntry frontier = frontier_in[invocation_id];
+
+    int grid_id = int(frontier.grid_id); 
+    ivec2 grid_coords = pathfindingGridIdToCoord(grid_id);
+    
+    if(bfs_grid[grid_id].blocked == UINT_MAX)
+    {
+        //! cell is blocked
+        return;
+    }
+    if(isAtPathfindingGridBorder(grid_coords))
+    {
+        return;
+    }
+
+    ivec2 neighbour_delta_coords[4] = {
+        ivec2(0,+1),        
+        ivec2(0,-1),
+        ivec2(+1,0),
+        ivec2(-1,0)        
+    };
+
+    int neighbour_delta_ids[4] = {
+        +int(u_pathfinding_grid_size),        
+        -int(u_pathfinding_grid_size),
+        +1,        
+        -1        
+    };
+    
+    int neighbour_delta_ids_diag[4] = {
+        -1 - int(u_pathfinding_grid_size),        
+        -1 + int(u_pathfinding_grid_size),        
+        +1 - int(u_pathfinding_grid_size),        
+        +1 + int(u_pathfinding_grid_size)
+    };
+
+    uint parent_id =  bfs_grid[grid_id].prev;
+
+    for(int i = 0; i < 4; ++i)
+    {
+        int neighbour_grid_id = grid_id + neighbour_delta_ids[i];
+        ivec2 neighbour_grid_coords = grid_coords + neighbour_delta_coords[i];
+
+        ivec2 parent_grid_coords = ivec2(parent_id%u_pathfinding_grid_size, parent_id/u_pathfinding_grid_size);
+        
+        uint new_g_value = frontier.g_value + 1000u;
+        if(lineOfSight(parent_grid_coords, neighbour_grid_coords))
+        {
+            new_g_value = frontier.parents_g_value + uint(1000.f * length(vec2(parent_grid_coords- neighbour_grid_coords)));
+
+            frontier_in[invocation_id].parent_ids[i] = parent_id;
+            frontier_in[invocation_id].parent_g_values[i] = frontier.parents_g_value;
+        }
+        else
+        {
+            frontier_in[invocation_id].parent_ids[i] = grid_id;
+            frontier_in[invocation_id].parent_g_values[i] = frontier.g_value;
+        }
+
+        uint old_g_value = atomicMin(bfs_grid[neighbour_grid_id].g_value, new_g_value);
+        if(new_g_value < old_g_value)
+        {
+            frontier_in[invocation_id].g_values[i] = new_g_value;
+        }
+        else
+        {
+            frontier_in[invocation_id].g_values[i] = UINT_MAX;
+        }
+    }
+    
+}

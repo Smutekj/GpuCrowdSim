@@ -11,6 +11,7 @@ layout(local_size_x = 16, local_size_y = 16, local_size_z = 1)in;
 void main() {
     ivec2 grid_coord = ivec2(int(gl_GlobalInvocationID.x), int(gl_GlobalInvocationID.y));
     uint grid_id = pathfindingGridCoordToId(grid_coord);
+    
 
     ivec2 neighbour_delta_ids[8] = {
         ivec2(0, -1),
@@ -46,9 +47,13 @@ void main() {
         }
     }
 
+    pathfinding_grid[grid_id].prev = bfs_grid[grid_id].prev;
     int prev_grid_id = int(pathfinding_grid[grid_id].prev);
     ivec2 prev_grid_coord = pathfindingGridIdToCoord(prev_grid_id);
-    vec2 dir = vec2(float(prev_grid_coord.x - grid_coord.x), float(prev_grid_coord.y - grid_coord.y));
-    pathfinding_grid[grid_id].dir_to_target = normalize(dir);
+    if(pathfinding_grid[grid_id].prev != grid_id)
+    {
+        vec2 dir = vec2(float(prev_grid_coord.x - grid_coord.x), float(prev_grid_coord.y - grid_coord.y));
+        pathfinding_grid[grid_id].dir_to_target = normalize(dir);
+    }
 
 }

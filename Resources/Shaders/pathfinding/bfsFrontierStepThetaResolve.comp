@@ -1,0 +1,89 @@
+#version 460
+
+precision highp float;
+
+#include "pathfinding.glsl"
+
+layout(local_size_x = PATHFINDING_BFS_STEP_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonBindings.h"
+
+layout(std430, binding = FRONTIER_IN_BUFFER_BINDING) buffer FrontierIn{
+    uint frontier_in_count;
+    uint frontier_in_padding1;
+    uint frontier_in_padding2;
+    uint frontier_in_padding3;
+    FrontierEntry frontier_in[];
+};
+
+layout(std430, binding = FRONTIER_OUT_BUFFER_BINDING) buffer FrontierOut{
+    uint frontier_out_count;
+    uint frontier_out_padding1;
+    uint frontier_out_padding2;
+    uint frontier_out_padding3;
+    FrontierEntry frontier_out[];
+};
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= frontier_in_count)
+    {
+        return;
+    }
+    
+    FrontierEntry frontier = frontier_in[invocation_id];
+    int grid_id = int(frontier.grid_id);
+    ivec2 grid_coords = pathfindingGridIdToCoord(grid_id);
+    
+    if(bfs_grid[grid_id].blocked == UINT_MAX)
+    {
+        //! cell is blocked
+        return;
+    }
+    if(isAtPathfindingGridBorder(grid_coords))
+    {
+        return;
+    }
+
+    ivec2 neighbour_delta_coords[4] = {
+        ivec2(0,+1),        
+        ivec2(0,-1),
+        ivec2(+1,0),
+        ivec2(-1,0)        
+    };
+
+    int neighbour_delta_ids[4] = {
+        +int(u_pathfinding_grid_size),        
+        -int(u_pathfinding_grid_size),
+        +1,        
+        -1        
+    };
+
+    for(int i = 0; i < 4; ++i)
+    {
+        int neighbour_grid_id = grid_id + neighbour_delta_ids[i];
+        uint new_g_value = frontier.g_values[i];
+        if(new_g_value == UINT_MAX)
+        {
+            //! no improvement
+            continue;
+        }
+        if(new_g_value != bfs_grid[neighbour_grid_id].g_value)
+        {
+            continue;
+        }
+
+        //!this neighbour is the one with the correct best g_value calculated in relax pass 
+        FrontierEntry new_frontier_entry;
+        new_frontier_entry.grid_id = neighbour_grid_id;
+        new_frontier_entry.parents_g_value = frontier.parent_g_values[i];
+        new_frontier_entry.g_value = new_g_value;
+
+        uint slot = atomicAdd(frontier_out_count, 1u);
+        frontier_out[slot] = new_frontier_entry; 
+        
+        bfs_grid[neighbour_grid_id].prev = frontier.parent_ids[i];
+           
+        
+    }
+}

@@ -3,7 +3,7 @@
 
 #include "commonBindings.h"
 
-#define PATHFINDING_BFS_STEP_LOCAL_SIZE_X 64
+#define PATHFINDING_BFS_STEP_LOCAL_SIZE_X 1
 
 struct PathfindingGridCell
 {
@@ -22,6 +22,7 @@ layout(std430, binding = PATHFINDING_GRID_BUFFER_BINDING ) buffer PathfindingGri
 struct BfsGridCell
 {
     uint g_value;
+    uint prev;
     uint blocked;
 };
 
@@ -34,6 +35,16 @@ layout(std140, binding = BFS_GRID_DIMENSIONS_UNIFORM_BINDING) uniform Pathfindin
 
 layout(std430, binding = BFS_GRID_BUFFER_BINDING ) buffer BfsGridData{
     BfsGridCell bfs_grid[];
+};
+
+struct FrontierEntry
+{
+    uint grid_id;
+    uint parents_g_value;
+    uint g_value;
+    uint parent_ids[4];
+    uint parent_g_values[4];
+    uint g_values[4];
 };
 
 ivec2 pathfindingGridIdToCoord(uint grid_id)

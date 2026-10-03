@@ -7,14 +7,30 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "commonBindings.h"
 #include "pathfinding.glsl"
 
+// layout(std430, binding = FRONTIER_IN_BUFFER_BINDING) buffer FrontierIn{
+//     uint frontier_in_count;
+//     uint frontier_in_grid_ids[];
+// };
+
+// layout(std430, binding = FRONTIER_OUT_BUFFER_BINDING) buffer FrontierOut{
+//     uint frontier_out_count;
+//     uint frontier_out_grid_ids[];
+// };
+
 layout(std430, binding = FRONTIER_IN_BUFFER_BINDING) buffer FrontierIn{
     uint frontier_in_count;
-    uint frontier_in_grid_ids[];
+    uint frontier_in_padding1;
+    uint frontier_in_padding2;
+    uint frontier_in_padding3;
+    FrontierEntry frontier_in[];
 };
 
 layout(std430, binding = FRONTIER_OUT_BUFFER_BINDING) buffer FrontierOut{
     uint frontier_out_count;
-    uint frontier_out_grid_ids[];
+    uint frontier_out_padding1;
+    uint frontier_out_padding2;
+    uint frontier_out_padding3;
+    FrontierEntry frontier_out[];
 };
 
 struct ComputeDispatchIndirectCommand {

@@ -11,14 +11,19 @@ layout(local_size_x = 16, local_size_y = 16, local_size_z = 1)in;
 
 layout(std430, binding = FRONTIER_IN_BUFFER_BINDING) buffer FrontierIn{
     uint frontier_in_count;
-    uint frontier_in_grid_ids[];
+    FrontierEntry frontier_in[];
 };
+// layout(std430, binding = FRONTIER_IN_BUFFER_BINDING) buffer FrontierIn{
+//     uint frontier_in_count;
+//     uint frontier_in_grid_ids[];
+// };
 
 void main() {
     ivec2 grid_coord = ivec2(gl_GlobalInvocationID.x, gl_GlobalInvocationID.y);
     uint grid_id = pathfindingGridCoordToId(grid_coord);
     
     bfs_grid[grid_id].g_value = UINT_MAX;
+    bfs_grid[grid_id].prev = grid_id;
     
     vec2 world_pos = pathfindingGridPosAt(grid_coord);
 
