@@ -3,6 +3,11 @@
 
 #include "commonBindings.h"
 
+#define TILE_DIR_CENTER  0
+#define TILE_DIR_UP_RIGHT 1
+#define TILE_DIR_DOWN_RIGHT 2
+#define TILE_DIR_DOWN_LEFT 3
+#define TILE_DIR_UP_LEFT 4
 
 struct Tile {
     int id;

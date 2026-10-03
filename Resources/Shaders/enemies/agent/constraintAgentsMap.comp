@@ -38,11 +38,6 @@ SDFData sdgRoundedBox(vec2 p, vec2 b, float radius)
     result.gradient = (g > 0.0) ? vec2(q.x * s.x, q.y * s.y) / l : side_gradient;
     return result;
 };
-    #define TILE_DIR_CENTER  0
-    #define TILE_DIR_UP_RIGHT 1
-    #define TILE_DIR_DOWN_RIGHT 2
-    #define TILE_DIR_DOWN_LEFT 3
-    #define TILE_DIR_UP_LEFT 4
 
 #define SQRT_F 1.41421356f 
 

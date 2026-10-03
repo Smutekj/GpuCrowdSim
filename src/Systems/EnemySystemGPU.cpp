@@ -1545,16 +1545,11 @@ namespace agents
                    window.getTargetSize().x,
                    window.getTargetSize().y);
 
-        // ShaderProgram &draw_enemy_shader = s_shaders.getShader(EnemiesShaderId::DrawEnemy);
-        // draw_enemy_shader.setUniform("u_view_projection", getMatrix(window.m_view));
-        // draw_enemy_shader.use();
-
+        glBindVertexArray(s_particles_vao);
         s_indirect_draw_command_buffer.bind();
 
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
-        // glBindVertexArray(s_particles_vao);
-        // glDrawArraysIndirect(GL_TRIANGLES, (void *)AGENTS_DRAW_DISPATCH_BUFFER_OFFSET);
 
         if (s_show_targets)
         {

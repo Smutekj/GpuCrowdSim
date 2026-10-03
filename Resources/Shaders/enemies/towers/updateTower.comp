@@ -121,7 +121,7 @@ void main() {
     if(target.entity_id != NULL_AGENT_ID && target_visible)
     {
         //! shoot projectile
-        entity.action_time = entity.action_time + u_dt;
+        entity.action_time += u_dt;
         float attack_cooldown = 1. / tower.attack_speed;
         if(entity.action_time > attack_cooldown)
         {
@@ -131,12 +131,12 @@ void main() {
             
             Projectile new_projectile;
             new_projectile.pos            = entity.pos;
-            new_projectile.vel            = target_dr * 0.8;
+            new_projectile.vel            = target_dr * 0.6;
             new_projectile.target_id      = target.entity_id;
             new_projectile.status         = 0;
             new_projectile.team_id        = entity.team_id;
             new_projectile.damage         = tower.damage;
-            new_projectile.radius         = entity.radius*0.15f;
+            new_projectile.radius         = entity.radius*0.08f;
             new_projectile.hit_points     = 1;
             new_projectile.type           = tower.projectile_type;
             

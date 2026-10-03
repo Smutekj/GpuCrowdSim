@@ -26,9 +26,11 @@ layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer AliveOut {
 //! simulation parameters
 uniform float u_dt = 0.016;
 
-bool collidesWithTile(ivec2 tile_coord, int tile_type, vec2 pos, float radius)
+bool collidesWithTile(ivec2 tile_coord, Tile tile, vec2 pos, float radius)
 {
-    if (tile_type == TILE_TYPE_NONE || tile_type == TILE_TYPE_BUILDING)
+    int tile_type = tile.id;
+    int tile_dir = tile.dir;
+    if (tile_type == TILE_TYPE_NONE || tile_type == TILE_TYPE_BUILDING || tile_dir != TILE_DIR_CENTER)
     {
         return false;
     }
@@ -113,8 +115,8 @@ void main() {
                 particle_tile_coord.x + dix,
                 particle_tile_coord.y + diy
                 );
-            int tile_id = mapTypeAtCoord(tile_coord);
-            bool hits_wall = collidesWithTile(tile_coord, tile_id, projectile.pos, projectile.radius);
+            Tile tile = mapTileAtCoord(tile_coord);
+            bool hits_wall = collidesWithTile(tile_coord, tile, projectile.pos, projectile.radius);
             projectile.hit_points = projectile.hit_points * (1 - int(hits_wall));            
         }
     }

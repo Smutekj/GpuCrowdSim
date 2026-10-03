@@ -196,7 +196,8 @@ void main() {
 
     //! shoot projectile
     agent.action_time += u_dt * is_fighting;
-    if(agent.action_time >= 0.2f && target.entity_id != NULL_AGENT_ID)
+    float action_cooldown = 1.f / agent.max_attack_speed;
+    if(agent.action_time >= action_cooldown && target.entity_id != NULL_AGENT_ID)
     {
         agent.action_time = 0.f;
 
@@ -208,8 +209,8 @@ void main() {
         new_projectile.target_id      = 0;
         new_projectile.status         = 0;
         new_projectile.team_id        = agent.team_id;
-        new_projectile.damage         = 20.0;
-        new_projectile.radius         = agent.radius*0.3f;
+        new_projectile.damage         = agent.max_damage;
+        new_projectile.radius         = agent.radius*0.095f;
         new_projectile.hit_points     = 1;
         new_projectile.type           = 0;
         

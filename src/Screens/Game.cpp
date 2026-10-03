@@ -645,6 +645,8 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             AgentGPU a;
             a.team_id = 1;
             a.max_speed = m_new_enemy_speed;
+            a.max_attack_speed = 1.f;
+            a.max_damage = 10.f;
             a.radius = m_new_enemy_radius;
             a.health = 100;
             a.max_health = 100;
@@ -3427,10 +3429,10 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
     SoundSystem::play("Build");
 
     TowerGPU tower;
-    tower.attack_rate = 1;
+    tower.attack_rate = 2;
     tower.range = TILE_DIM * 10.f;
     tower.sprite_id = 0;
-    tower.damage = 40.f;
+    tower.damage = 50.f;
     AgentGPU agent;
     agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f} - WORLD_CENTER;
     agent.radius = TILE_DIM / 2.f;

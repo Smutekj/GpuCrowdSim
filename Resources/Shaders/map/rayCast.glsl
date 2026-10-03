@@ -34,7 +34,8 @@ RayCast rayCast(vec2 start, vec2 dir, float max_distance)
     ivec2 start_coord = tileCoordAt(start);
     int tile_x = start_coord.x;
     int tile_y = start_coord.y;
-    int tile = mapTypeAtCoord(start_coord);
+    Tile tile = mapTileAtCoord(start_coord);
+
 
     float gradient = dir.y / dir.x;
     float inv_gradient = dir.x / dir.y;
@@ -44,11 +45,14 @@ RayCast rayCast(vec2 start, vec2 dir, float max_distance)
     {
         vec2 v_ur = u_tile_dim * vec2(float(tile_x) + dtile_x, float(tile_y) + dtile_y) - pos - u_origin;
         
-        if (tile != TILE_TYPE_NONE && tile != TILE_TYPE_BUILDING)
+        bool is_transparent = (tile.id == TILE_TYPE_NONE ||
+                                tile.id == TILE_TYPE_BUILDING ||
+                                tile.dir != TILE_DIR_CENTER);
+        if (!is_transparent)
         {
             result.hit_point = pos;
             result.ray_length = ray_length;
-            result.hit_tile_id = tile;
+            result.hit_tile_id = tile.id;
             result.hit_coord = ivec2(tile_x, tile_y);
             return result;
         }
@@ -66,7 +70,7 @@ RayCast rayCast(vec2 start, vec2 dir, float max_distance)
             tile_x += dx;
         }
 
-        tile = mapTypeAtCoord(ivec2(tile_x, tile_y));
+        tile = mapTileAtCoord(ivec2(tile_x, tile_y));
         ray_length = length(pos - start);
     }
     result.ray_length = max_distance;
