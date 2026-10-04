@@ -1,0 +1,29 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "enemy.glsl"
+#include "bufferMacros.glsl"
+
+
+layout(std430, binding = 20)readonly buffer SortedAgentIds{
+   uint sorted_agent_ids[];
+};
+layout(std430, binding = 21)buffer InvertedAgentIds{
+    uint inverted_agent_count; 
+   uint agent_id2sorted_id[];
+};
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= inverted_agent_count)
+    {
+        return;
+    }
+    
+    agent_id2sorted_id[sorted_agent_ids[invocation_id]] = invocation_id;
+}
+

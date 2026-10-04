@@ -1,0 +1,178 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "bufferMacros.glsl"
+#include "commonCombat.h"
+#include "../pathfinding/pathfinding.glsl"
+#include "enemy.glsl"
+#include "collisionGrid.glsl"
+#include "projectiles/projectile.glsl"
+#include "commandBuffers.glsl"
+#include "status/statusEffect.glsl"
+
+layout(std430, binding = ALIVE_IN_BUFFER_BINDING)readonly buffer AliveIn {
+    uint alive_in_count;
+    uint alive_in_entity_ids[];
+};
+
+layout(std430, binding = NEW_PROJECTILES_BUFFER_BINDING )buffer NewProjectiles{
+    uint new_projectiles_count;
+    uint padding1;
+    uint padding2;
+    Projectile new_projectiles[];
+};
+
+//! simulation parameters
+uniform float u_slow = 0.5;
+uniform float u_turn_speed = 4.f;
+uniform float u_dt = 0.016;
+
+
+void main() {
+    uint agent_id = gl_GlobalInvocationID.x;
+    if(agent_id >= alive_in_count)
+    {
+        return;
+    }
+    
+    uint entity_id = alive_in_entity_ids[agent_id];
+    Agent agent = agents[entity_id];
+    vec2 agent_pos = agent.pos;
+    vec2 agent_vel = agent.vel;
+    float agent_radius = agent.radius;
+    float agent_health = agent.health;
+    float agent_action_time = agent.action_time;
+    uint agent_status = agent.status;
+
+    agent_status &= (~(1u<<BURN_STATUS_BIT_OFFSET)) & (~(1u<<STUN_STATUS_BIT_OFFSET)) & (~(1u<<SLOW_STATUS_BIT_OFFSET));
+    //! apply status effects
+    float burn_damage = 0.f;
+    float stun_factor = 0.f;
+    float slow_factor = 1.f;
+    bool stunned = false;
+    bool rooted = false; 
+
+    uint curr_status_index = agent.status_effects_list_head;
+    /* while(curr_status_index != NULL_EFFECT_ID)    
+    {
+        StatusEffect current_effect = status_effects[curr_status_index];
+        switch(current_effect.type) 
+        {
+            case STUN_STATUS_TYPE:                        
+            {
+                setStatusBit(entity_id, STUN_STATUS_BIT_OFFSET);
+                stunned = true;
+                break;
+            }
+            case BURN_STATUS_TYPE:                        
+            {
+                setStatusBit(entity_id, BURN_STATUS_BIT_OFFSET);
+                burn_damage += current_effect.value1 * u_dt;
+                break;
+            }
+            case SLOW_STATUS_TYPE:                        
+            {
+                setStatusBit(entity_id, SLOW_STATUS_BIT_OFFSET);
+                slow_factor *= 1. - current_effect.value1;
+                break;
+            }
+            case ROOT_STATUS_TYPE:                        
+            {
+                setStatusBit(entity_id, ROOT_STATUS_BIT_OFFSET);
+                rooted = true;
+                break;
+            }
+        }
+        curr_status_index = current_effect.next_list_item;
+    } */
+    float speed = agent.max_speed * slow_factor *(1. - float(rooted)) * (1. - float(stunned));
+    agent_health  -= burn_damage;
+    
+    Target target = getTarget(agent.target_id);
+
+    vec2 acc = vec2(0.f);
+    //! navigation towards target
+    if(target.entity_id != NULL_AGENT_ID && agent.motion_state == AGENT_STATE_CHASING)
+    {
+        agent.nav_pos = agents[target.entity_id].pos;
+        bool target_visible = (agent_status & (1u << COMBAT_STATE_TARGET_VISIBLE)) != 0u;
+        vec2 nav_dir = agent.nav_pos - agent_pos;
+        if(!target_visible)
+        {
+            //! follow flow field
+            uint pf_grid_id = pathfindingGridAt(agent_pos);
+            nav_dir = pathfinding_grid[pf_grid_id].dir_to_target;
+            agent.nav_pos = agent_pos + nav_dir;
+        }
+        nav_dir = normalize(nav_dir);
+        agent_vel += nav_dir*(speed * u_slow)*u_dt;
+     }
+    
+    
+    //! kill overlapping agents
+    ivec2 grid_coord = collisionGridCoord(agent_pos);
+    int grid_id = collisionGridCoordToId(grid_coord);
+    grid_id = clamp(grid_id, 0, collision_grid_size.x * collision_grid_size.y - 1);
+    const CollisionGridCellList grid_neighbours = collision_grid[grid_id];
+    uint curr = grid_neighbours.head;
+    while(curr != NULL_AGENT_ID)
+    {
+        vec2 neighbour_pos = agents[curr].pos;
+        float neighbour_radius = agents[curr].radius;
+        
+        vec2 dr = agent_pos - neighbour_pos;
+        float dist2 = dot(dr,dr);
+        float diameter = neighbour_radius + agent_radius;
+        float overlap = diameter*diameter - dist2;
+        if(curr != entity_id)
+        {
+            agent_health *= (1. - step(diameter * diameter * 0.9999f, overlap));
+        }
+        curr = agents[curr].type;
+    }
+    
+
+    //! do not navigate when fighting
+    float is_fighting = agent.motion_state == AGENT_STATE_FIGHTING ? 1. : 0.;
+    //! shoot projectile
+    agent_action_time += u_dt * is_fighting;
+    float action_cooldown = 1.f / agent.max_attack_speed;
+    if(agent_action_time >= action_cooldown && target.entity_id != NULL_AGENT_ID)
+    {
+        agent_action_time = 0.f;
+
+        vec2 target_dr = normalize(agents[target.entity_id].pos - agent_pos);
+        
+        Projectile new_projectile;
+        new_projectile.pos = agent.pos;
+        new_projectile.vel            = target_dr * CONFIG_TILE_DIM * 5.0;
+        new_projectile.target_id      = 0;
+        new_projectile.status         = 0;
+        new_projectile.team_id        = agent.team_id;
+        new_projectile.damage         = agent.max_damage;
+        new_projectile.radius         = agent_radius*0.095f;
+        new_projectile.hit_points     = 1;
+        new_projectile.type           = 0;
+        
+        // agent.health = 0.;
+        uint new_proj_id = atomicAdd(new_projectiles_count, 1);
+        new_projectiles[new_proj_id] = new_projectile;
+    }
+
+    //! turn towards it's nav position 
+    vec2 target_dir = normalize(agent.nav_pos - agent_pos);
+    agent.orient += u_turn_speed*(2.f*target_dir - agent.orient)*u_dt;
+    agent.orient = normalize(agent.orient);
+    
+
+    agents[entity_id].orient = agent.orient;
+    agents[entity_id].vel = agent_vel;
+    agents[entity_id].health = agent_health;
+    agents[entity_id].action_time = agent_action_time;
+    agents[entity_id].status = agent_status;
+    
+}

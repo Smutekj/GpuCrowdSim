@@ -35,7 +35,7 @@ struct Agent{
     uint status_effects_list_head;
 };
 
-layout(std430, binding = AGENTS_ARRAY_BUFFER_BINDING)volatile coherent buffer AgentsArray{
+layout(std430, binding = AGENTS_ARRAY_BUFFER_BINDING) buffer AgentsArray{
     uint agent_freelist_head;
     uint agents_count;
     uint max_agents_count; 

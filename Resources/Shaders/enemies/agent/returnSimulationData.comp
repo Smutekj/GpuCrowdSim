@@ -8,11 +8,11 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 #include "enemy.glsl"
 #include "bufferMacros.glsl"
 
-
 struct SimulationAgent
 {
     vec4 pos_vel;
     float radius;
+    float speed;
     uint agent_id;
 };
 
@@ -29,9 +29,6 @@ void main() {
     }
     
     SimulationAgent sim_agent = simulation_agents[invocation_id];
-    Agent agent = agents[sim_agent.agent_id];
-    agent.pos = sim_agent.pos_vel.xy;
-    agent.vel = sim_agent.pos_vel.zw;
-    
-    agents[sim_agent.agent_id] = agent;
+    agents[sim_agent.agent_id].pos = sim_agent.pos_vel.xy;
+    agents[sim_agent.agent_id].vel = sim_agent.pos_vel.zw;
 }

@@ -17,6 +17,7 @@ struct SimulationAgent
 {
     vec4 pos_vel;
     float radius;
+    float speed;
     uint agent_id;
 };
 
@@ -36,6 +37,7 @@ void main() {
     SimulationAgent sim_agent;
     sim_agent.pos_vel = vec4(agent.pos, agent.vel);
     sim_agent.radius = agent.radius;
+    sim_agent.speed = agent.max_speed;
     sim_agent.agent_id = sorted_agent_ids[invocation_id];
     
     simulation_agents[invocation_id] = sim_agent;

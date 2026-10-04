@@ -21,10 +21,12 @@ DESCRIBED_ENUM(
     RadixSortCount,
     RadixSortScan,
     RadixSortScatter,
+    InvertSortedAgents,
     ExtractSimulationData,
     FillAgentCollisionGrid,
     SimulateAgents,
     ReturnSimulationData,
+    UpdateAgentsSimple,
 
     RadixSortCountInds,
     RadixSortScanInds,
@@ -266,7 +268,6 @@ namespace agents
 
     void recompileShaders();
     void radixSort(uint32_t keyBits, float dt);
-    
 
     extern EnemySimulationProperties s_simulation_properties;
     extern bool s_show_targets;
