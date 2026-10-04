@@ -11,7 +11,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "render/renderComp.glsl"
 #include "bufferMacros.glsl"
 
-MAKE_ALIVE_OUT_BUFFER(light, Light, ALIVE_OUT_BUFFER_BINDING, ) 
+MAKE_ALIVE_IDS_OUT_BUFFER(light, Light, ALIVE_OUT_BUFFER_BINDING, ) 
 MAKE_NEW_OBJECTS_BUFFER(light, Light, NEW_LIGHTS_BUFFER_BINDING, readonly) 
 
 

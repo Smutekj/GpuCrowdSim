@@ -7,9 +7,9 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 
 #include "enemy.glsl"
 #include "collisionGrid.glsl"
-#include "combatGrid.glsl"
+#include "combatGridHelpers.glsl"
 
-layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn{
+layout(std430, binding = ALIVE_IN_BUFFER_BINDING) readonly buffer AliveIn{
     uint alive_in_count;
     uint alive_in_entity_ids[];
 };
@@ -25,7 +25,7 @@ void insertToCollisionGrid(uint entity_id, vec2 pos)
         uint prev = atomicCompSwap(collision_grid[cell_id].head, old_head, entity_id);
         if(prev == old_head)
         {
-            atomicAdd(collision_grid[cell_id].count, 1);
+            atomicAdd(collision_grid[cell_id].count, 1u);
             return;
         }
         old_head = prev;

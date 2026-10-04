@@ -124,7 +124,7 @@ Game::Game(Renderer &window,
 {
     // SoundSystem::setMasterVolume(0.f);
     LOGD("WINDOW SIZE %d : %d", window.getTargetSize().x, window.getTargetSize().y);
-    auto seed = time(NULL);
+    uint64_t seed = 0u; //time(NULL);
     LOGI("Seed: %ld", seed);
     srand(seed);
     utils::seed(seed);
@@ -651,7 +651,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             a.health = 100;
             a.max_health = 100;
             a.motion_state = 2;
-            a.target_id = 0;
+            a.target_id = 1;
             agents::addEnemies(mouse_pos,
                                std::sqrt(m_new_enemies_count / m_new_enemies_insertion_density),
                                a,
@@ -1032,7 +1032,7 @@ void Game::update(float dt)
     // m_world.checkEntities();
 
     m_particles_manager.update(dt, m_world.getEntities());
-    agents::setAgentPos(0, m_player.pos, m_player.vel, m_player.orient);
+    agents::setAgentPos(1, m_player.pos, m_player.vel, m_player.orient);
     agents::update(dt, m_player.pos, mouse_pos);
     static bool first = true;
     if(first || m_continous_flowfield_update)
@@ -1115,7 +1115,7 @@ void Game::update(float dt)
             a.max_speed = 0.02f;
             a.radius = TILE_DIM * 0.15f;
             a.health = 40;
-            a.target_id = 0;
+            a.target_id = 1;
             agents::addEnemies(pos, TILE_DIM * 10.25f, a, 200);
             a.max_speed = 0.10f;
             a.radius = TILE_DIM * 0.3f;

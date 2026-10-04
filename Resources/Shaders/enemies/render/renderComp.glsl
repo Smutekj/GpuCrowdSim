@@ -74,10 +74,10 @@ uint insertSpriteComp(SpriteComp new_value)
     uint new_id = popSpriteCompFreelist();
     if (new_id == 0)
     {
-        new_id = atomicAdd(sprite_comps_max_count, 1) + 1;
+        new_id = atomicAdd(sprite_comps_max_count, 1u) + 1u;
     }
     sprite_comps[new_id] = new_value;
-    atomicAdd(sprite_comps_count, 1);
+    atomicAdd(sprite_comps_count, 1u);
 
     return new_id;
 }

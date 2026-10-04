@@ -32,7 +32,7 @@ void main() {
     Tower tower = alive_towers_in[invocation_id];
     Agent agent = agents[decodeId(tower.entity_id).id];
     
-    ivec2 grid_coord = pathfindingGridCoordAt(agent.pos);
+    ivec2 grid_coord = pathfindingGridCoordAt(vec2(0.));
     if(isAtPathfindingGridBorder(grid_coord))
     {
         return;

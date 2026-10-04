@@ -1,0 +1,49 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "collisionGrid.glsl"
+
+struct AgentCollisionCell
+{
+    uint start_agent_id;
+    uint end_agent_id;
+};
+
+layout (std430, binding = 0) readonly buffer SortedKeysIn{
+    uint sorted_agent_grid_ids[];
+};
+layout (std430, binding = 1) buffer AgentsCollisionGrid{
+    AgentCollisionCell agent_collision_grid[];
+};
+layout (std430, binding = 2) readonly buffer Hist{
+    uint u_num_groups;
+    uint u_count;
+    uint u_num_entries;
+    uint hist[];
+};
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= u_count)
+    {
+        return;
+    }
+    
+    
+    uint agent_grid_id = sorted_agent_grid_ids[invocation_id];
+    
+    if(invocation_id == 0u || sorted_agent_grid_ids[invocation_id - 1u] != agent_grid_id) 
+    {
+        agent_collision_grid[agent_grid_id].start_agent_id = invocation_id;
+    }
+    if(invocation_id == u_count - 1u || sorted_agent_grid_ids[invocation_id + 1u] != agent_grid_id) 
+    {
+        agent_collision_grid[agent_grid_id].end_agent_id = invocation_id + 1u;
+    }
+}
+
+

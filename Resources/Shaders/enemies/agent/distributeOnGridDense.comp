@@ -1,0 +1,89 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "bufferMacros.glsl"
+#include "agent.glsl"
+#include "collisionGrid.glsl"
+#include "combatGrid.glsl"
+
+MAKE_ALIVE_IN_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, );
+
+
+void insertToCollisionGrid(uint entity_id, vec2 pos)
+{
+    int cell_id = collisionGridId(pos);
+    while(true)
+    {
+        uint old_head = atomicAdd(collision_grid[cell_id].head, 0);
+        agents_alive_in[entity_id].type = old_head;
+        uint prev = atomicCompSwap(collision_grid[cell_id].head, old_head, entity_id);
+        if(prev == old_head)
+        {
+            atomicAdd(collision_grid[cell_id].count, 1);
+            return;
+        }
+        old_head = prev;
+    }
+}
+
+void pushToCombatCellList(uint entity_id, int cell_id, uint team_id)
+{
+    while(true)
+    {
+        uint old_head = atomicAdd(combat_grid[cell_id].heads[team_id], 0);
+        agents_alive_in[entity_id].next_list_item = old_head;
+        uint prev = atomicCompSwap(combat_grid[cell_id].heads[team_id], old_head, entity_id);
+        if(prev == old_head)
+        {
+            atomicAdd(combat_grid[cell_id].counts[team_id], 1);
+            return;
+        }
+        old_head = prev;
+    }
+}
+
+void insertToCombatGrid(uint entity_id, uint team_id)
+{
+    vec2 pos = agents_alive_in[entity_id].pos;
+    if(!isInCombatGrid(pos))
+    {
+        return;
+    }
+    
+    int grid_cell_id = combatGridId(pos);
+    pushToCombatCellList(entity_id, grid_cell_id, team_id);
+}
+
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= agents_alive_in_count)
+    {
+        return;
+    }
+
+    Agent agent = agents_alive_in[invocation_id];
+    vec2 agent_pos = agent.pos;
+    ivec2 grid_coord = collisionGridCoord(agent_pos);
+    if(!isInCollisionGrid(grid_coord))
+    {
+        //! kill the agent if he is somewhere outside of the map
+        agents_alive_in[invocation_id].health = -1.f;
+        return;
+    }
+
+    insertToCollisionGrid(invocation_id, agent_pos);
+
+    //! combat grid
+    if(!isInCombatGrid(agent.pos))
+    {
+        agents_alive_in[invocation_id].health = -1.f;
+        return;
+    }
+    insertToCombatGrid(invocation_id, agent.team_id);
+    
+}

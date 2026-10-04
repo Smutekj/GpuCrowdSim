@@ -14,9 +14,27 @@ class LayersHolder;
 DESCRIBED_ENUM(
     EnemiesShaderId,
     uint8_t,
-    InitEntityArray,
-    InitAgentsData,
     InitProjectilesData,
+
+    ScatterCellIds,
+    WriteCommandRadix,
+    RadixSortCount,
+    RadixSortScan,
+    RadixSortScatter,
+    ExtractSimulationData,
+    FillAgentCollisionGrid,
+    SimulateAgents,
+    ReturnSimulationData,
+
+    RadixSortCountInds,
+    RadixSortScanInds,
+    RadixSortScatterInds,
+
+    ScatterAgents,
+    DistributeOnGridDense,
+    CollectAgents,
+    UpdateAgentsDense,
+
     SpawnAgents,
     SpawnStatusEffects,
     FilterNewStatusEffects,
@@ -247,6 +265,7 @@ namespace agents
     void insertSpawner(SpawnerGPU spawner, AgentGPU agent);
 
     void recompileShaders();
+    void radixSort(uint32_t keyBits, float dt);
     
 
     extern EnemySimulationProperties s_simulation_properties;

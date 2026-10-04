@@ -9,7 +9,7 @@ layout(location = 0) in vec2 a_position;
 layout(location = 1) in vec2 a_tex_pos; 
 
 
-MAKE_ALIVE_IN_BUFFER(light, Light, ALIVE_IN_BUFFER_BINDING, )
+MAKE_ALIVE_IDS_IN_BUFFER(light, Light, ALIVE_IN_BUFFER_BINDING, )
 
 out vec2 v_resolution;
 out vec2 v_uv;      

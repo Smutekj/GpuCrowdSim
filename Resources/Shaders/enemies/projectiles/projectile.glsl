@@ -67,7 +67,7 @@ uint insertProjectile(Projectile new_projectile)
     
     if(new_id == NULL_PROJECTILE_ID)
     {
-        new_id = atomicAdd(max_projectiles_count, 1);
+        new_id = atomicAdd(max_projectiles_count, 1u) + 1u;
     }  
 
     new_projectile.type = NULL_PROJECTILE_ID;

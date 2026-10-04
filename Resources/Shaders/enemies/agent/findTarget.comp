@@ -8,7 +8,7 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 #include "commonCombat.h"
 #include "../map/rayCast.glsl"
 #include "enemy.glsl"
-#include "combatGrid.glsl"
+#include "combatGridHelpers.glsl"
 
 layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn {
     uint alive_in_count;
@@ -39,7 +39,7 @@ void main() {
     bool needs_new_target = false;
     Target target = getTarget(agent.target_id);
     if(target.entity_id == NULL_AGENT_ID ||
-            target.generation != agents[target.entity_id].generation
+        target.generation != agents[target.entity_id].generation
     )
     {
         //! target does not exist or has died
@@ -86,7 +86,7 @@ void main() {
             agent.motion_state = AGENT_STATE_CHASING;
         }
     }
-    if(needs_new_target)
+    // if(needs_new_target)
     {
         // ! try finding new target
         uint new_target_id = findFirstEnemy(entity_id, 1 - agent.team_id, u_tile_dim*5.f);

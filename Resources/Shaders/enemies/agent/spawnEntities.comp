@@ -6,6 +6,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "commonBindings.h"
 #include "enemy.glsl"
+#include "enemyArray.glsl"
 #include "render/renderComp.glsl"
 
 layout(std430, binding = NEW_AGENTS_BUFFER_BINDING )buffer NewAgents{
@@ -24,14 +25,14 @@ layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer AliveOut{
 void main() {
     uint agent_id = gl_GlobalInvocationID.x;
 
-    uint new_agent_id = atomicAdd(alive_out_count, 1u);
-    if(new_agent_id >= MAX_AGENTS_COUNT)
+    uint old_count = atomicAdd(agents_count, 1u);
+    if(old_count >= MAX_AGENTS_COUNT - 1u)
     {
-        atomicAdd(alive_out_count, -1u);
         return;
     }
     
     EntityId id = insertEntity();
+
 
     Agent agent = new_agents[agent_id];
     agent.entity_id = encodeId(id);
@@ -47,8 +48,9 @@ void main() {
     sprite.entity_id = encodeId(id);
     
     uint new_sprite_id = insertSpriteComp(sprite);
-    uint new_sprites_count = atomicAdd(sprite_comps_alive_out_count, 1);
+    uint new_sprites_count = atomicAdd(sprite_comps_alive_out_count, 1u);
     sprite_comps_alive_out[new_sprites_count] = new_sprite_id;
     
+    uint new_agent_id = atomicAdd(alive_out_count, 1u);
     alive_out_entity_ids[new_agent_id] = entity_id;
 }

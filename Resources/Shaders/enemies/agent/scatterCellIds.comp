@@ -1,0 +1,39 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "enemy.glsl"
+#include "collisionGrid.glsl"
+
+layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn {
+    uint alive_in_count;
+    uint alive_in_entity_ids[];
+};
+
+layout(std430, binding = 20) writeonly buffer KeysIn {
+    uint keys_in[];
+};
+
+layout(std430, binding = 21) writeonly buffer ValsIn{
+    uint vals_in[];
+};
+
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= alive_in_count)
+    {
+        return;
+    }
+    
+    uint agent_id = alive_in_entity_ids[invocation_id];
+    Agent agent = agents[agent_id];
+    
+    ivec2 grid_coord = collisionGridCoord(agent.pos);
+    uint grid_id = collisionGridCoordToId(grid_coord);
+    keys_in[invocation_id] = grid_id;
+    vals_in[invocation_id] = agent_id;
+}

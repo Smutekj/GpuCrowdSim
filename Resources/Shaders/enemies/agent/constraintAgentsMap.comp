@@ -107,7 +107,7 @@ Agent collideWithTile(ivec2 tile_coord, int tile_type, int tile_dir, Agent p)
     }
 
     
-    SDFData sdf_data = sdgRoundedBox(p.pos - tile_center, vec2(u_tile_dim / 2.f), u_tile_dim/ 8.f);
+    SDFData sdf_data = sdgRoundedBox(p.pos - tile_center, vec2(u_tile_dim / 2.f), 0.);
     vec2 normal = sdf_data.gradient;
     float sdf = sdf_data.sdf;
 

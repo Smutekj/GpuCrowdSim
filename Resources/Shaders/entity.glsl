@@ -69,11 +69,11 @@ EntityId insertEntity()
     
     if(new_id == NULL_ENTITY_ID)
     {
-        new_id = atomicAdd(entity_max_alive_count, 1);
+        new_id = atomicAdd(entity_max_alive_count, 1u) + 1u;
     }  
 
     entities[new_id].next_list_item = NULL_ENTITY_ID;
-    atomicAdd(entity_alive_count, 1);
+    atomicAdd(entity_alive_count, 1u);
     
     EntityId id;
     id.id = new_id;

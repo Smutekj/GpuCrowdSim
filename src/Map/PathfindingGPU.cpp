@@ -81,6 +81,9 @@ namespace pathfinding
         pipelines[(int)PathfindingShaderId::SetTargetTheta] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"setTargetTheta.comp"}},
         };
+        pipelines[(int)PathfindingShaderId::SetTargetThetaUnits] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"setTargetThetaUnits.comp"}},
+        };
         pipelines[(int)PathfindingShaderId::StepBfs] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"bfsFrontierStep.comp"}},
         };
@@ -207,6 +210,9 @@ namespace pathfinding
         s_shaders.getShader(PathfindingShaderId::SetTargetTheta).use();
         glDispatchComputeIndirect(12 * TOWERS_COMMAND_DISPATCH_BUFFER_ID);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        // s_shaders.getShader(PathfindingShaderId::SetTargetThetaUnits).use();
+        // glDispatchCompute(1,1,1);
+        // glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
 
         //! reset the z-value of the command buffer to 0
         agents::s_indirect_dispatch_update_command_buffer.bind(GlBufferType::SSBO, AGENT_COMMAND_DISPATCH_BUFFER_BINDING);
@@ -240,7 +246,7 @@ namespace pathfinding
         s_command_buffer_ssbo.bind(GlBufferType::SSBO, BFS_COMMAND_DISPATCH_BUFFER_BINDING);
         glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_command_buffer_ssbo.getHandle());
         nvtx3::push_range("Iterate Bfs");
-        for (uint32_t gen = 0; gen < 10; ++gen)
+        for (uint32_t gen = 0; gen < 5; ++gen)
         {
             s_frontier_in_ssbo.bind(FRONTIER_IN_BUFFER_BINDING);
             s_frontier_out_ssbo.bind(FRONTIER_OUT_BUFFER_BINDING);

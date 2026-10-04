@@ -1,0 +1,119 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "collisionGrid.glsl"
+
+struct SimulationAgent
+{
+    vec4 pos_vel;
+    float radius;
+    uint agent_id;
+};
+
+layout(std430, binding = 0) readonly buffer SimulationAgentsIn{
+    uint simulation_agents_count_in;
+    SimulationAgent simulation_agents_in[];
+};
+layout(std430, binding = 1) writeonly buffer SimulationAgentsOut{
+    uint simulation_agents_count_out;
+    SimulationAgent simulation_agents_out[];
+};
+
+struct AgentCollisionCell
+{
+    uint start_agent_id;
+    uint end_agent_id;
+};
+
+layout (std430, binding = 2) readonly buffer AgentsCollisionGrid{
+    AgentCollisionCell agent_collision_grid[];
+};
+
+uniform float u_dt;
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= simulation_agents_count_in)
+    {
+        return;
+    }
+    
+    SimulationAgent agent = simulation_agents_in[invocation_id];
+    
+    vec2 pos = agent.pos_vel.xy;
+    vec2 vel = agent.pos_vel.zw;
+
+    ivec2 grid_coord = collisionGridCoord(pos);
+    uint grid_id = collisionGridCoordToId(grid_coord);
+    if(!isInCollisionGrid(grid_coord))
+    {
+        simulation_agents_out[invocation_id] = agent;
+        return;
+    }
+    
+    for(int diy = -1; diy <= 1; ++ diy)
+    {
+        for(int dix = -1; dix <= 1; ++ dix)
+        {
+            uint neighbour_grid_id = grid_id + dix + diy * int(collision_grid_size.x);
+
+            uint neighbour_start = agent_collision_grid[neighbour_grid_id].start_agent_id;
+            uint neighbour_end = agent_collision_grid[neighbour_grid_id].end_agent_id;
+            
+            for(uint neighbour_id = neighbour_start; neighbour_id < neighbour_end; ++neighbour_id)
+            {
+                SimulationAgent neighbour = simulation_agents_in[neighbour_id];
+                
+                vec2 dr = agent.pos_vel.xy - neighbour.pos_vel.xy;
+                float dist2 = dot(dr,dr) + 0.00001 * float(invocation_id == neighbour_id);
+                float diameter = neighbour.radius + agent.radius;
+                float overlap = diameter*diameter - dist2;
+
+                float norm_dist2 = dist2 / (diameter * diameter);
+                vec2 norm_dr = dr / diameter;
+                agent.pos_vel.zw += (7.* norm_dr / (norm_dist2 *norm_dist2))*u_dt;
+            }
+        }        
+    }
+    
+    for(int diy = -1; diy <= 1; ++diy)
+    {
+        for(int dix = -1; dix <= 1; ++dix)
+        {
+            uint neighbour_grid_id = grid_id + dix + diy * int(collision_grid_size.x);
+
+            uint neighbour_start = agent_collision_grid[neighbour_grid_id].start_agent_id;
+            uint neighbour_end = agent_collision_grid[neighbour_grid_id].end_agent_id;
+            
+            for(uint neighbour_id = neighbour_start; neighbour_id < neighbour_end; ++neighbour_id)
+            {
+                SimulationAgent neighbour = simulation_agents_in[neighbour_id];
+                
+                vec2 dr = pos - neighbour.pos_vel.xy;
+                vec2 dv = agent.pos_vel.zw - neighbour.pos_vel.zw;
+                float dist2 = dot(dr,dr) + float(neighbour_id == invocation_id) * 0.000001f;
+                dist2 = clamp(dist2, 0., collision_grid_size.x * collision_grid_dim * collision_grid_size.x * collision_grid_dim);
+                float diameter = agent.radius + neighbour.radius;
+                float overlap = diameter*diameter - dist2;
+                float intersecting = step(0., overlap);
+                
+                float vel_in_neighbour = dot(dv, dr);
+                float approaching = 1. - step(0., vel_in_neighbour);
+
+                agent.pos_vel.zw -= dr * vel_in_neighbour / (dist2) * (approaching * intersecting);
+            }
+        }
+    }
+
+    // if(isnan(agent.pos_vel.z) || isnan(agent.pos_vel).w)
+    // {
+    //     simulation_agents_out[invocation_id] = simulation_agents_in[invocation_id];
+    //     return;
+    // }
+    
+    simulation_agents_out[invocation_id] = agent;
+}

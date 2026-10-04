@@ -1,0 +1,43 @@
+#version 430
+// Pass 2: in-place exclusive prefix sum over hist[0 .. 16*numGroups).
+// Dispatch with ONE workgroup; it walks the array in chunks of 1024
+// and carries the running total. Plenty fast for up to ~1M+ elements
+// (16*4096 entries = 64 chunks).
+layout(local_size_x = 1024) in;
+
+layout(std430, binding = 4) buffer Hist 
+{
+    uint uNumGroups;
+    uint uCount;
+    uint uNumEntries;
+    uint hist[];
+};
+
+shared uint s[1024];
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint carry = 0u;
+
+    for (uint base = 0u; base < uNumEntries; base += 1024u) {
+        uint idx = base + tid;
+        uint v = (idx < uNumEntries) ? hist[idx] : 0u;
+
+        s[tid] = v;
+        barrier();
+
+        // Hillis-Steele inclusive scan
+        for (uint off = 1u; off < 1024u; off <<= 1u) {
+            uint t = (tid >= off) ? s[tid - off] : 0u;
+            barrier();
+            s[tid] += t;
+            barrier();
+        }
+
+        if (idx < uNumEntries) hist[idx] = carry + s[tid] - v;  // exclusive
+
+        uint total = s[1023];
+        barrier();
+        carry += total;
+    }
+}

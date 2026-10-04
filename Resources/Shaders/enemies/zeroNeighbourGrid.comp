@@ -6,11 +6,24 @@ layout(local_size_x = 64, local_size_y = 1, local_size_z = 1)in;
 
 #include "collisionGrid.glsl"
 
+struct AgentCollisionCell
+{
+    uint start_agent_id;
+    uint end_agent_id;
+};
+
+layout (std430, binding = COMBAT_GRID_BUFFER_BINDING) writeonly buffer AgentsCollisionGrid{
+    AgentCollisionCell agent_collision_grid[];
+};
+
 void main() {
     uint grid_id = gl_GlobalInvocationID.x;
 
-    collision_grid[grid_id].count =  0;    
-    collision_grid[grid_id].head =  NULL_AGENT_ID;    
+    collision_grid[grid_id].count = 0u;    
+    collision_grid[grid_id].head = NULL_AGENT_ID;    
+    
+    agent_collision_grid[grid_id].start_agent_id = 0u;
+    agent_collision_grid[grid_id].end_agent_id = 0u;
 }
 
 

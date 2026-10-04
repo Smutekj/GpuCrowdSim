@@ -16,6 +16,7 @@ DESCRIBED_ENUM(
     FinalizeFlowfield,
     SetTarget,
     SetTargetTheta,
+    SetTargetThetaUnits,
     InitBfsGrid,
     StepBfs,
     StepBfsThetaRelax,

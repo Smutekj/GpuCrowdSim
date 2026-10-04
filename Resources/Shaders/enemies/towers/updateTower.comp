@@ -6,9 +6,10 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "../commonBindings.h"
 #include "enemy.glsl"
+#include "enemyArray.glsl"
 #include "../../map/rayCast.glsl"
 #include "../projectiles/projectile.glsl"
-#include "combatGrid.glsl"
+#include "combatGridHelpers.glsl"
 #include "commandBuffers.glsl"
 #include "../particles/particle.glsl"
 #include "tower.glsl"
@@ -123,7 +124,7 @@ void main() {
         //! shoot projectile
         entity.action_time += u_dt;
         float attack_cooldown = 1. / tower.attack_speed;
-        if(entity.action_time > attack_cooldown)
+        if(entity.action_time > 0.2)
         {
             entity.action_time = 0.f;
 
