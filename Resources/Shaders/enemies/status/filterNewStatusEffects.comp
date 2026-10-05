@@ -5,9 +5,13 @@ precision highp float;
 layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "commonBindings.h"
+#include "agent.glsl"
 #include "statusEffect.glsl"
 #include "bufferMacros.glsl"
 
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ARRAY_BUFFER_BINDING, );
+MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, readonly);
 layout (std430, binding = ALIVE_OUT_BUFFER_BINDING) buffer FilteredStatusEffectsOut
 {
     uint filtered_status_effects_count;
@@ -23,7 +27,6 @@ void main() {
     StatusEffect new_effect = new_status_effects[invocation_id];
     uint agent_index = decodeId(new_effect.entity_id).id;
     uint agent_generation = decodeId(new_effect.entity_id).generation;
-    uint curr = agents[agent_index].status_effects_list_head;
     
     //! agent has died in before the effect was processed
     if(agent_generation != agents[agent_index].generation)
@@ -31,10 +34,11 @@ void main() {
         return;
     }
     
+    uint curr = agents[agent_index].status_effects_list_head;
     while(curr != NULL_EFFECT_ID)
     {
         StatusEffect curr_effect = status_effects[curr];
-        if( curr_effect.type == new_effect.type)
+        if(curr_effect.type == new_effect.type)
         {
             //! effect by this applier already exists
             //! only reapply the duration

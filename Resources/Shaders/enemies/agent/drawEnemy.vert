@@ -2,16 +2,16 @@
 
 precision highp float;   
 
-#include "commonCombat.h"
-#include "enemy.glsl"
+#include "commonBindings.h"
+#include "agent.glsl"
+#include "bufferMacros.glsl"
 
 layout(location = 0) in vec2 a_position; 
 layout(location = 1) in vec2 a_tex_pos; 
 
-layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn {
-    uint alive_in_count;
-    uint alive_in_entity_ids[];
-};
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
 
 
 out vec2 v_resolution;
@@ -27,8 +27,9 @@ uniform float u_outline_width = 0.f;
 
 void main()                                   
 {                                     
-    uint entity_id = alive_in_entity_ids[gl_InstanceID];
+    uint entity_id = agents_alive_in[gl_InstanceID];
     Agent p = agents[entity_id];
+    p.pos += entity_id == 1 ? vec2(1000., 1000.) : vec2(0.);
     
     vec2 scaled_pos = p.radius * a_position;
     vec2 transformed_pos = vec2(p.orient.x * scaled_pos.x - p.orient.y * scaled_pos.y,
@@ -37,10 +38,12 @@ void main()
     gl_Position = u_view_projection * vec4(transformed_pos + p.pos, 0.0, 1.0);
     
     // Target target = getTarget(p.target_id);
-    // bool is_visible =  getStatusBit(entity_id, COMBAT_STATE_TARGET_VISIBLE);
+    bool is_visible =  getBit(p.status, COMBAT_STATE_TARGET_VISIBLE);
+    bool is_fighting =  getMotionState(p.status) == AGENT_STATE_FIGHTING;
     v_resolution = vec2(2.f*p.radius);
     v_uv = a_tex_pos;
-    v_fill_color =  vec4(0.1,1.2,0.1,1.);
+    v_fill_color =  is_fighting ? vec4(0.,1.,1.,1.): vec4(0.1,1.2,0.1,1.);
+    v_fill_color = entity_id == 1 ? vec4(0.) : vec4(0.);
     v_corner_radius = 0.5;
     v_outline_width = p.radius * 0.25f;
     v_tex_coord = a_tex_pos;

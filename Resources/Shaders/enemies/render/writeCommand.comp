@@ -5,8 +5,11 @@ precision highp float;
 layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "../commonBindings.h"
-#include "../commandBuffers.glsl"
+#include "commandBuffers.glsl"
 #include "renderComp.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ALIVE_IDS_IN_BUFFER(sprite_comp, SpriteComp, SPRITES_ALIVE_IN_BUFFER_BINDING, readonly);
 
 void main()
 {

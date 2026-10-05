@@ -4,13 +4,21 @@ precision highp float;
 
 layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
-#include "commonBindings.h"
+#include "../commonBindings.h"
 #include "statusEffect.glsl"
-#include "../particles/particleSpawner.glsl"
+#include "agent.glsl"
+#include "particles/particleSpawner.glsl"
 #include "bufferMacros.glsl"
 
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IDS_OUT_BUFFER(status_effect, StatusEffect, ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, writeonly);
 
+#include "statusEffectArray.glsl"
+
+#line 22 1
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     
@@ -50,15 +58,15 @@ void main() {
         spawner.lifetime = new_effect.total_duration;
         spawner.particle_lifetime = 0.7f;
         spawner.particle_lifetime_spread = 0.2;
-        spawner.color1 = vec4(1.0,0.4,0.0,0.3);
+        spawner.color1 = vec4(0.9,0.3,0.01,0.17);
         spawner.color2 = vec4(1,0,1,1);
-        spawner.scale = vec2(0.012f);
-        spawner.spawn_rate = 200;
-        spawner.angle_spread = 0.25f;
+        spawner.scale = vec2(0.01f);
+        spawner.spawn_rate = 90;
+        spawner.angle_spread = 0.55f;
         spawner.angle = 3.14;
         spawner.vel = vec2(0.f);
-        spawner.speed = 0.065; 
-        spawner.speed_spread = 0.0325;
+        spawner.speed = 0.035; 
+        spawner.speed_spread = 0.015;
         spawner.definition_index = 0;
         spawner.timer = 0.;
         spawner.entity_id = agents[agent_index].entity_id;

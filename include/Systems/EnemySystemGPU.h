@@ -14,7 +14,6 @@ class LayersHolder;
 DESCRIBED_ENUM(
     EnemiesShaderId,
     uint8_t,
-    InitProjectilesData,
 
     ScatterCellIds,
     WriteCommandRadix,

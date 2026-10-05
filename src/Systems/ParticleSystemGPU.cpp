@@ -84,18 +84,23 @@ void GPUParticlesManager::initialize(Assets &assets)
 
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_owners_ssbo);
     glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(m_gpu_data.at(0)) * 1000, nullptr, GL_STREAM_DRAW);
+    glObjectLabel(GL_BUFFER, m_owners_ssbo, sizeof("particles_owners"), "particles_owners");
 
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_particles_in_ssbo);
     glBufferData(GL_SHADER_STORAGE_BUFFER, 16u + sizeof(GPUParticle) * PARTICLES_MAX_COUNT, nullptr, GL_STATIC_DRAW);
     glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(GLuint), &ZERO);
+    glObjectLabel(GL_BUFFER, m_particles_in_ssbo, sizeof("particles_in_ssbo"), "particles_in_ssbo");
 
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_particles_out_ssbo);
     glBufferData(GL_SHADER_STORAGE_BUFFER, 16u + sizeof(GPUParticle) * PARTICLES_MAX_COUNT, nullptr, GL_STATIC_DRAW);
     glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(GLuint), &ZERO);
+    glObjectLabel(GL_BUFFER, m_particles_out_ssbo, sizeof("particles_out_ssbo"), "particles_out_ssbo");
 
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_particles_emitted_ssbo);
     glBufferData(GL_SHADER_STORAGE_BUFFER, 16u + sizeof(GPUParticle) * PARTICLES_EMITTED_PER_FRAME_MAX_COUNT, nullptr, GL_STREAM_DRAW);
+    glObjectLabel(GL_BUFFER, m_particles_emitted_ssbo, sizeof("particles_emitted_ssbo"), "particles_emitted_ssbo");
     glCheckError();
+    
 
     struct
     {
@@ -221,6 +226,11 @@ namespace particles
         }
     }
 
+#define STRINGIFY2(X) #X
+#define STRINGIFYA(X) STRINGIFY2(X)
+#define LABEL_BUFFER(buffer_name) \
+    glObjectLabel(GL_BUFFER, buffer_name.getHandle(), sizeof(STRINGIFY2(buffer_name)), STRINGIFY2(buffer_name));
+    
     void init(Assets &assets)
     {
 
@@ -231,6 +241,11 @@ namespace particles
         s_particle_spawners_in.initialize(GlBufferType::SSBO, 4 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(uint32_t));
         s_particle_spawners_out.initialize(GlBufferType::SSBO, 4 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(uint32_t));
         s_new_particle_spawners.initialize(GlBufferType::SSBO, 16 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(GPUParticleEmitter));
+        
+        LABEL_BUFFER(s_particle_spawners_array);
+        LABEL_BUFFER(s_particle_spawners_in);
+        LABEL_BUFFER(s_particle_spawners_out);
+        LABEL_BUFFER(s_new_particle_spawners);
     }
 
 };

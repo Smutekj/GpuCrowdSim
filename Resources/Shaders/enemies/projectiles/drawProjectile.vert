@@ -3,14 +3,13 @@
 precision highp float;   
 
 #include "projectile.glsl"
+#include "bufferMacros.glsl"
 
 layout(location = 0) in vec2 a_position; 
 layout(location = 1) in vec2 a_tex_pos; 
 
-layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn {
-    uint alive_in_count;
-    uint alive_in_entity_ids[];
-};
+MAKE_ARRAY_BUFFER(projectile, Projectile, PROJECTILES_ARRAY_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IDS_IN_BUFFER(projectile, Projectile, ALIVE_IN_BUFFER_BINDING, readonly);
 
 
 out vec2 v_resolution;
@@ -25,7 +24,7 @@ uniform float u_outline_width = 0.f;
 
 void main()                                   
 {                                     
-    uint entity_id = alive_in_entity_ids[gl_InstanceID];
+    uint entity_id = projectiles_alive_in[gl_InstanceID];
     Projectile p = projectiles[entity_id];
     
     vec2 orient = normalize(p.vel);
@@ -37,7 +36,7 @@ void main()
     
     v_resolution = vec2(2.f*p.radius);
     v_uv = a_tex_pos;
-    v_fill_color = 4.f*(p.team_id == 0 ? u_fill_color : vec4(1.,0.2,0.1,1.));
+    v_fill_color = 4.f*(p.team_id == 0 ? u_fill_color : vec4(2.,0.2,0.1,1.));
     v_corner_radius = 0.5;
     v_outline_width = p.radius * 0.15f;
 }                                             

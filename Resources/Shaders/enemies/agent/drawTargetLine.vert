@@ -2,16 +2,16 @@
 
 precision highp float;   
 
-#include "commonCombat.h"
-#include "enemy.glsl"
+#include "commonBindings.h"
+#include "agent.glsl"
+#include "bufferMacros.glsl"
 
 layout(location = 0) in vec2 a_position; 
 layout(location = 1) in vec2 a_tex_pos; 
 
-layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn {
-    uint alive_in_count;
-    uint alive_in_entity_ids[];
-};
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
 
 out vec2 v_resolution;
 out vec2 v_tex_coord;      
@@ -43,7 +43,7 @@ void main()
     
     gl_Position = u_view_projection * vec4(transformed_pos + (start_pos + end_pos)/2.f, 0.0, 1.0);
     
-    bool is_visible =  getStatusBit(entity_id, COMBAT_STATE_TARGET_VISIBLE);
+    bool is_visible =  getBit(p.status, COMBAT_STATE_TARGET_VISIBLE);
     v_fill_color = color * (is_visible ? vec4(1,0,1,1) : vec4(0.1,1.2,0.1,1.));
     v_tex_coord = a_tex_pos;
 }                                             

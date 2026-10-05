@@ -5,22 +5,18 @@ precision highp float;
 layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "commonBindings.h"
-#include "enemy.glsl"
-#include "enemyArray.glsl"
+#include "agent.glsl"
 #include "render/renderComp.glsl"
+#include "bufferMacros.glsl"
 
-layout(std430, binding = NEW_AGENTS_BUFFER_BINDING )buffer NewAgents{
-    uint new_agents_count;
-    uint new_agents_padding1;
-    uint new_agents_padding2;
-    uint new_agents_padding3;
-    Agent new_agents[];
-};
+MAKE_NEW_OBJECTS_BUFFER(agent, Agent, NEW_AGENTS_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IDS_OUT_BUFFER(sprite_comp, SpriteComp, SPRITES_ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_ARRAY_BUFFER(sprite_comp, SpriteComp, SPRITE_COMPS_ARRAY_BUFFER_BINDING, );
 
-layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer AliveOut{
-    uint alive_out_count;
-    uint alive_out_entity_ids[];
-};
+#include "agentArray.glsl"
+#include "render/renderCompArray.glsl"
 
 void main() {
     uint agent_id = gl_GlobalInvocationID.x;
@@ -51,6 +47,6 @@ void main() {
     uint new_sprites_count = atomicAdd(sprite_comps_alive_out_count, 1u);
     sprite_comps_alive_out[new_sprites_count] = new_sprite_id;
     
-    uint new_agent_id = atomicAdd(alive_out_count, 1u);
-    alive_out_entity_ids[new_agent_id] = entity_id;
+    uint new_agent_id = atomicAdd(agents_alive_out_count, 1u);
+    agents_alive_out[new_agent_id] = entity_id;
 }

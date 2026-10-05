@@ -7,6 +7,13 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "commonBindings.h"
 #include "areaEffect.glsl"
 #include "entity.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ARRAY_BUFFER(area_effect, AreaEffect, AREA_EFFECTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IDS_OUT_BUFFER(area_effect, AreaEffect, ALIVE_OUT_BUFFER_BINDING, );
+MAKE_NEW_OBJECTS_BUFFER(area_effect, AreaEffect,  NEW_AREA_EFFECTS_BUFFER_BINDING, readonly);
+
+#include "areaEffectArray.glsl"
 
 #line 12 2 
 void main()

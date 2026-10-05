@@ -2,10 +2,7 @@
 #define STATUS_EFFECT_H
 
 #include "entityId.glsl"
-#include "entity.glsl"
-#include "commonBindings.h"
 #include "commonCombat.h"
-#include "enemy.glsl"
 
 struct StatusEffect{
     float duration;
@@ -21,78 +18,5 @@ struct StatusEffect{
 
     uint next_list_item;
 };
-
-layout(std430, binding = STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING) buffer NewStatusEffects
-{
-    uint new_status_effects_count;
-    uint new_status_effects_paddding1;
-    uint new_status_effects_paddding2;
-    uint new_status_effects_paddding3;
-    StatusEffect new_status_effects[];
-};
-layout(std430, binding = STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING) buffer StatusEffectAliveIn
-{
-    uint status_effects_alive_in_count;
-    uint status_effects_alive_in[];
-};
-layout(std430, binding = STATUS_EFFECTS_ALIVE_OUT_BUFFER_BINDING) buffer StatusEffectAliveOut
-{
-    uint status_effects_alive_out_count;
-    uint status_effects_alive_out[];
-};
-layout(std430, binding = STATUS_EFFECTS_ARRAY_BUFFER_BINDING) buffer StatusEffectArray
-{
-    uint status_effects_freelist_head;
-    uint status_effects_count;
-    uint status_effects_max_count;
-    uint statsu_effects_array_padding;
-    StatusEffect status_effects[];
-};
-
-
-uint popStatusEffectFreelist()
-{
-    uint old_head = atomicAdd(status_effects_freelist_head, 0);
-    while (old_head != NULL_EFFECT_ID)
-    {
-        uint next_head = status_effects[old_head].type;
-        uint prev = atomicCompSwap(status_effects_freelist_head, old_head, next_head);
-        if (prev == old_head)
-        {
-            return old_head;
-        }
-        old_head = prev;
-    }
-    return NULL_EFFECT_ID;
-}
-void pushStatusEffectFreelist(uint id)
-{
-    while (true)
-    {
-        uint old_head = atomicAdd(status_effects_freelist_head, 0);
-        status_effects[id].type = old_head;
-        uint prev = atomicCompSwap(status_effects_freelist_head, old_head, id);
-        if (prev == old_head)
-        {
-            return;
-        }
-        old_head = prev;
-    }
-}
-uint insertStatusEffect(StatusEffect new_value)
-{
-    uint new_id = popStatusEffectFreelist();
-    if (new_id == 0)
-    {
-        new_id = atomicAdd(status_effects_max_count, 1) + 1;
-    }
-    status_effects[new_id] = new_value;
-
-    atomicAdd(status_effects_count, 1);
-
-    return new_id;
-}
-
-
 
 #endif //STATUS_EFFECT

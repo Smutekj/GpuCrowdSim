@@ -5,41 +5,22 @@ precision highp float;
 layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "../commonBindings.h"
-#include "enemy.glsl"
-#include "enemyArray.glsl"
-#include "../../map/rayCast.glsl"
-#include "../projectiles/projectile.glsl"
-#include "combatGridHelpers.glsl"
+#include "agent.glsl"
+#include "map/rayCast.glsl"
+#include "projectiles/projectile.glsl"
 #include "commandBuffers.glsl"
-#include "../particles/particleSpawner.glsl"
+#include "particles/particleSpawner.glsl"
 #include "tower.glsl"
 #include "bufferMacros.glsl"
 
+MAKE_ALIVE_IN_BUFFER(tower, Tower, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_OUT_BUFFER(tower, Tower, ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, writeonly);
 
-layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveTowersIn{
-    uint alive_towers_in_count;
-    uint alive_towers_in_padding1;
-    uint alive_towers_in_padding2;
-    uint alive_towers_in_padding3;
-    Tower alive_towers_in[];
-};
-
-layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer AliveTowersOut{
-    uint alive_towers_out_count;
-    uint alive_towers_out_padding1;
-    uint alive_towers_out_padding2;
-    uint alive_towers_out_padding3;
-    Tower alive_towers_out[];
-};
-
-layout(std430, binding = NEW_PROJECTILES_BUFFER_BINDING )buffer NewProjectiles{
-    uint new_projectiles_count;
-    uint padding1;
-    uint padding2;
-    uint padding3;
-    Projectile new_projectiles[];
-};
+#include "combatGridHelpers.glsl"
+#include "agentArray.glsl"
 
 uniform float u_dt;
 
@@ -70,7 +51,7 @@ void spawnParticlesOnShooting(Agent agent)
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     
-    Tower tower =  alive_towers_in[invocation_id];
+    Tower tower =  towers_alive_in[invocation_id];
     uint entity_id = tower.entity_id;
     Agent entity = agents[tower.entity_id];
 
@@ -204,6 +185,6 @@ void main() {
     entities[entity_index].orient = entity.orient;
 
     // add to alive towers
-    uint new_tower_id = atomicAdd(alive_towers_out_count, 1);
-    alive_towers_out[new_tower_id] = tower;
+    uint new_tower_id = atomicAdd(towers_alive_out_count, 1);
+    towers_alive_out[new_tower_id] = tower;
 }

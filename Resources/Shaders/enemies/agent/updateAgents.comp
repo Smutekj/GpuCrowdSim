@@ -17,6 +17,7 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 #include "status/statusEffect.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ARRAY_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, );
 
@@ -53,7 +54,7 @@ void main() {
     bool rooted = false; 
 
     uint curr_status_index = agent.status_effects_list_head;
-    /* while(curr_status_index != NULL_EFFECT_ID)    
+    while(curr_status_index != NULL_EFFECT_ID)    
     {
         StatusEffect current_effect = status_effects[curr_status_index];
         switch(current_effect.type) 
@@ -84,8 +85,9 @@ void main() {
             }
         }
         curr_status_index = current_effect.next_list_item;
-    } */
-    float speed = agent.max_speed * slow_factor *(1. - float(rooted)) * (1. - float(stunned));
+    }
+    float is_fighting = agent_motion_state == AGENT_STATE_FIGHTING ? 1. : 0.;
+    float speed = agent.max_speed * slow_factor *(1. - float(rooted)) * (1. - float(stunned))* mix(1., 0.2, is_fighting);
     agent_health  -= burn_damage;
     
     Target target = getTarget(agent.target_id);
@@ -108,10 +110,12 @@ void main() {
             nav_dir = pathfinding_grid[pf_grid_id].dir_to_target;
         }
         agent_vel += nav_dir*(speed * u_slow)*u_dt;
+     }else if(target.entity_id != NULL_AGENT_ID){
+        nav_dir = agents[target.entity_id].pos - agent.pos;
      }
+    nav_dir = normalize(nav_dir);
     
     //! do not navigate when fighting
-    float is_fighting = agent_motion_state == AGENT_STATE_FIGHTING ? 1. : 0.;
     acc *= (1.f - is_fighting);
 
     for(int diy = -1; diy <= 1; ++ diy)
@@ -240,6 +244,7 @@ void main() {
 
     agents[entity_id].pos = agent_pos;
     agents[entity_id].vel = agent_vel;
+    agents[entity_id].orient = agent.orient;
     agents[entity_id].health = agent_health;
     agents[entity_id].action_time = agent_action_time;
     agents[entity_id].status = agent_status;

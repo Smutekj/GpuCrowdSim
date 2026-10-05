@@ -6,19 +6,13 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "commonBindings.h"
 #include "projectile.glsl"
+#include "bufferMacros.glsl"
 
-layout(std430, binding = NEW_PROJECTILES_BUFFER_BINDING )buffer NewProjectiles{
-    uint new_projectiles_count;
-    uint padding1;
-    uint padding2;
-    uint padding3;
-    Projectile new_projectiles[];
-};
+MAKE_ARRAY_BUFFER(projectile, Projectile, PROJECTILES_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IDS_OUT_BUFFER(projectile, Projectile, ALIVE_OUT_BUFFER_BINDING, );
+MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, readonly);
 
-layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer AliveProjectilesOut{
-    uint projectiles_alive_out_count;
-    uint projectiles_alive_out[];
-};
+#include "projectileArray.glsl"
 
 void main() {
     uint agent_id = gl_GlobalInvocationID.x;

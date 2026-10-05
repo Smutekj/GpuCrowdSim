@@ -5,13 +5,21 @@ precision highp float;
 layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "commonBindings.h"
-#include "enemy.glsl"
+#include "agent.glsl"
 #include "entity.glsl"
 #include "combatGrid.glsl"
 #include "commandBuffers.glsl"
 #include "areaEffect.glsl"
 #include "status/statusEffect.glsl"
+#include "bufferMacros.glsl"
 
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(area_effect, AreaEffect, AREA_EFFECTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IDS_IN_BUFFER(area_effect, AreaEffect, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IDS_OUT_BUFFER(area_effect, AreaEffect, ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, writeonly);
+
+#include "areaEffectArray.glsl"
 
 uniform float u_dt;
 

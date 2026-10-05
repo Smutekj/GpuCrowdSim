@@ -2,11 +2,15 @@
 
 precision highp float;   
 
-#include "renderComp.glsl"
 
 layout(location = 0) in vec2 a_position; 
 layout(location = 1) in vec2 a_tex_pos; 
 
+#include "renderComp.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ARRAY_BUFFER(sprite_comp, SpriteComp, SPRITE_COMPS_ARRAY_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IDS_IN_BUFFER(sprite_comp, SpriteComp, SPRITES_ALIVE_OUT_BUFFER_BINDING, readonly);
 
 layout(std140, binding = TOWERS_TILE_ATLAS_UNIFORM_BINDING)uniform TileRects {
     vec4 tile_atlas[TOWERS_TILE_ATLAS_SIZE];

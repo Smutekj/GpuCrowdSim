@@ -8,20 +8,19 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "commonCombat.h"
 #include "commandBuffers.glsl"
 #include "../map/mapTiles.glsl"
-#include "enemy.glsl"
+#include "agent.glsl"
 #include "projectile.glsl"
 #include "collisionGrid.glsl"
 #include "status/statusEffect.glsl"
+#include "bufferMacros.glsl"
 
-layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn {
-    uint projectiles_alive_in_count;
-    uint projectiles_alive_in[];
-};
+MAKE_ARRAY_BUFFER(projectile, Projectile, PROJECTILES_ARRAY_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IDS_IN_BUFFER(projectile, Projectile, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IDS_OUT_BUFFER(projectile, Projectile, ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, writeonly);
 
-layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer AliveOut {
-    uint projectiles_alive_out_count;
-    uint projectiles_alive_out[];
-};
+#include "projectileArray.glsl"
 
 //! simulation parameters
 uniform float u_dt = 0.016;
