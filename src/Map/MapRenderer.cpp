@@ -72,6 +72,8 @@ namespace render
                    Renderer &shiny_canvas,
                    Assets &assets)
     {
+        glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, sizeof("Map Render"), "Map Render");
+        
         glm::mat4 view_mat = getMatrix(canvas.m_view);
         ShaderProgram &chunk_shader = s_shaders.getShader(MapShaderId::Tiles);
         chunk_shader.setUniform("u_view_projection", view_mat);
@@ -149,6 +151,8 @@ namespace render
         glBindVertexArray(0);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, 0);
         glBindBufferBase(GL_UNIFORM_BUFFER, 3, 0);
+        
+        glPopDebugGroup();
     }
 
     void moveLightBuffer(Vec2i dr_tiles)
@@ -179,6 +183,7 @@ namespace render
                       Renderer &canvas,
                       Assets &assets)
     {
+        glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, sizeof("Lights Render"), "Lights Render");
 
         RenderTarget *p_window_target = &canvas.getTarget();
         View old_view = canvas.m_view;
@@ -286,6 +291,8 @@ namespace render
         canvas.m_view = old_view;
         setBlendParams(old_blend);
         glCheckError();
+        
+        glPopDebugGroup();
     }
 
     void updateTileMapOnGpu()

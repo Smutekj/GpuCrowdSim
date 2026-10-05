@@ -28,10 +28,12 @@ void main() {
     
     uint entity_id = alive_in_entity_ids[agent_id];
     Agent agent = agents[entity_id];
+    uint agent_status = agent.status; 
+    uint agent_motion_state = getMotionState(agent_status);
 
     ivec2 grid_coord = collisionGridCoord(agent.pos);
-    float is_fighting = agent.motion_state == AGENT_STATE_FIGHTING ? 1. : 0.;
-    float touching_wall = float(getStatusBit(agent, TOUCHING_WALL_BIT_OFFSET));
+    float is_fighting = agent_motion_state == AGENT_STATE_FIGHTING ? 1. : 0.;
+    float touching_wall = float(getBit(agent_status, TOUCHING_WALL_BIT_OFFSET));
 
     vec2 old_vel = agent.vel;
     //! soft body repulsion
@@ -108,5 +110,7 @@ void main() {
         }        
     }
     
-    agents[entity_id] = agent;
+    agents[entity_id].vel = agent_vel;
+    agents[entity_id].pos = agent_pos;
+    agents[entity_id].health = agent_health;
 }

@@ -5,10 +5,15 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 precision highp float;
 
 #include "particle.glsl"
+#include "particleSpawner.glsl"
 #include "entity.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ALIVE_IDS_IN_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, readonly);
+MAKE_ARRAY_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_ARRAY_BUFFER_BINDING, );
 
 
-layout(std430, binding = PARTICLES_OUT_BUFFER_BINDING)buffer ParticlesOut {
+layout(std430, binding = PARTICLES_OUT_BUFFER_BINDING)writeonly buffer ParticlesOut {
     uint particles_out_count;
     uint particles_out_padding1;
     uint particles_out_padding2;
@@ -50,12 +55,11 @@ Particle spawnParticle(ParticleSpawner spawner, vec2 orient, uint index)
     p.pos = spawner.pos;
     p.vel = spawner.vel + dir * max(0.0, speed);
     p.scale = spawner.scale;
-    p.acc = vec2(0.f);
     p.age = 0.;
     p.life_time = max(0.0, lifetime);
 
-    p.color1 = spawner.color1;
-    p.color2 = spawner.color2;
+    p.color1 = packUnorm4x8(spawner.color1);
+    p.color2 = packUnorm4x8(spawner.color2);
 
     p.owner_id = spawner.definition_index;
 
@@ -65,7 +69,7 @@ Particle spawnParticle(ParticleSpawner spawner, vec2 orient, uint index)
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     
-    uint spawner_id = particle_spawners_in[invocation_id];
+    uint spawner_id = particle_spawners_alive_in[invocation_id];
     ParticleSpawner spawner = particle_spawners[spawner_id];
     
     EntityId id = decodeId(spawner.entity_id);

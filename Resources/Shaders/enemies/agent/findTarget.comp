@@ -5,32 +5,35 @@ precision highp float;
 #include "commonBindings.h"
 layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
 
+#include "bufferMacros.glsl"
 #include "commonCombat.h"
+#include "agent.glsl"
 #include "../map/rayCast.glsl"
-#include "enemy.glsl"
-#include "combatGridHelpers.glsl"
 
-layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn {
-    uint alive_in_count;
-    uint alive_in_entity_ids[];
-};
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
+
+#include "combatGridHelpers.glsl"
 
 //! simulation parameters
 uniform float u_dt = 0.016;
 uniform float u_vision_range = 0.625;
 
 void main() {
-    uint agent_id = gl_GlobalInvocationID.x;
-    if(agent_id >= alive_in_count)
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= agents_alive_in_count)
     {
         return;
     }
     
-    uint entity_id = alive_in_entity_ids[agent_id];
-    Agent agent = agents[entity_id];
-    ivec2 grid_coord = combatGridCoord(agent.pos);
+    uint agent_id = agents_alive_in[invocation_id];
+    Agent agent = agents[agent_id];
+    uint agent_status = agent.status;
+    uint agent_motion_state = getMotionState(agent_status);
+    uint agent_target_id = agent.target_id;
+    vec2 agent_pos = agent.pos;
 
-    if(entity_id == 0)
+    if(agent_id == 1)
     {
         //! thats the player
         return;
@@ -44,7 +47,7 @@ void main() {
     {
         //! target does not exist or has died
         needs_new_target = true; 
-        agent.motion_state = AGENT_STATE_CHASING;
+        agent_motion_state = AGENT_STATE_CHASING;
     }
     else
     {
@@ -69,8 +72,8 @@ void main() {
         if(!target_visible || !target_in_vision_range)
         {
             needs_new_target = true;
-            agent.motion_state = AGENT_STATE_CHASING;
-            agent = unsetStatusBit(agent, COMBAT_STATE_TARGET_VISIBLE);
+            agent_motion_state = AGENT_STATE_CHASING;
+            agent_status = unsetBit(agent_status, COMBAT_STATE_TARGET_VISIBLE);
         }
     }
     if(!needs_new_target)
@@ -81,30 +84,32 @@ void main() {
         float target_distance2 = dot(cast_target - agent.pos, cast_target - agent.pos);
         if(target_distance2 < u_tile_dim * u_tile_dim * 4.f)
         {
-            agent.motion_state = AGENT_STATE_FIGHTING;
+            agent_motion_state = AGENT_STATE_FIGHTING;
         }else{
-            agent.motion_state = AGENT_STATE_CHASING;
+            agent_motion_state = AGENT_STATE_CHASING;
         }
     }
     // if(needs_new_target)
     {
         // ! try finding new target
-        uint new_target_id = findFirstEnemy(entity_id, 1 - agent.team_id, u_tile_dim*5.f);
+        uint new_target_id = findFirstEnemy(agent_id, 1 - agent.team_id, u_tile_dim*5.f);
         if(new_target_id != NULL_AGENT_ID)
         {
             target.entity_id = new_target_id;
             target.generation = agents[new_target_id].generation;
-            agent.target_id = targetId(target);
+            agent_target_id = targetId(target);
         }
 
         if(new_target_id == NULL_AGENT_ID)
         {
             // agent.target_id = NULL_AGENT_ID;
             //! no target found -> become idle?
-            agent.motion_state = AGENT_STATE_CHASING;
+            agent_motion_state = AGENT_STATE_CHASING;
         }
     }
     
+    agent_status = setMotionState(agent_status, agent_motion_state);
 
-    agents[entity_id] = agent;
+    agents[agent_id].status = agent_status;
+    agents[agent_id].target_id = agent_target_id;
 }

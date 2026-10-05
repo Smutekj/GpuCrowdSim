@@ -1,6 +1,7 @@
 #version 460
 
-layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+#include "commonBindings.h"
+layout(local_size_x = PARTICLES_WORK_GROUP_SIZE, local_size_y = 1, local_size_z = 1)in;
 
 precision highp float;
 
@@ -10,7 +11,7 @@ layout(std430, binding = 1)buffer ParticleOwners {
     ParticlesDefinition owners[];
 };
 
-layout(std430, binding = PARTICLES_IN_BUFFER_BINDING)buffer ParticlesIn {
+layout(std430, binding = PARTICLES_IN_BUFFER_BINDING)readonly buffer ParticlesIn {
     uint particles_max_count_in;
     uint particles_in_padding1;
     uint particles_in_padding2;
@@ -19,7 +20,7 @@ layout(std430, binding = PARTICLES_IN_BUFFER_BINDING)buffer ParticlesIn {
 };
 
 //! particles that survive into next frames
-layout(std430, binding = PARTICLES_OUT_BUFFER_BINDING)buffer ParticlesOut {
+layout(std430, binding = PARTICLES_OUT_BUFFER_BINDING) writeonly buffer ParticlesOut {
     uint particles_max_count_out;
     uint particles_out_padding1;
     uint particles_out_padding2;
@@ -46,12 +47,17 @@ void main() {
     }
     
     Particle p_out = p_in;
-    p_out.vel += (p_out.acc  - owner.slow_factor*p_in.vel + owner.force) * u_dt;
+    p_out.vel += (- owner.slow_factor*p_in.vel + owner.force) * u_dt;
     p_out.pos += p_out.vel * u_dt;
     p_out.scale += owner.size_change_speed * u_dt ;
     p_out.angle += owner.angle_vel * u_dt;
-    p_out.color1.a += owner.alpha_change_speed1 * u_dt;
-    p_out.color2.a += owner.alpha_change_speed2 * u_dt;
+    
+    vec4 particle_color1 = unpackUnorm4x8(p_out.color1);
+    vec4 particle_color2 = unpackUnorm4x8(p_out.color2);
+    particle_color1.a += owner.alpha_change_speed1 * u_dt;
+    particle_color2.a += owner.alpha_change_speed2 * u_dt;
+    p_out.color1 = packUnorm4x8(particle_color1);
+    p_out.color2 = packUnorm4x8(particle_color2);
     
     uint new_part_id = atomicAdd(particles_max_count_out, 1);
     particles_out[new_part_id] = p_out;

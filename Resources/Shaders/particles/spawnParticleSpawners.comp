@@ -4,17 +4,22 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 precision highp float;
 
-#include "particle.glsl"
-#include "entity.glsl"
+#include "particleSpawner.glsl"
+#include "bufferMacros.glsl"
 
+MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IDS_OUT_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_OUT_BUFFER_BINDING, writeonly);
+MAKE_ARRAY_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_ARRAY_BUFFER_BINDING, );
+
+#include "particleSpawnerArray.glsl"
 
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     
-    uint new_count = atomicAdd(particle_spawners_out_count, 1u);
+    uint new_count = atomicAdd(particle_spawners_alive_out_count, 1u);
     if(new_count >= MAX_PARTICLE_SPAWNERS_COUNT)
     {
-        atomicAdd(particle_spawners_out_count, -1u);
+        atomicAdd(particle_spawners_alive_out_count, -1u);
         return;
     }
 
@@ -22,5 +27,5 @@ void main() {
     spawner.timer = 0.;
 
     uint new_id = insertParticleSpawner(spawner);
-    particle_spawners_out[new_count] = new_id;
+    particle_spawners_alive_out[new_count] = new_id;
 }

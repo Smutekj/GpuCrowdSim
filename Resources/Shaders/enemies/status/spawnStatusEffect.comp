@@ -6,7 +6,10 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "commonBindings.h"
 #include "statusEffect.glsl"
-#include "../particles/particle.glsl"
+#include "../particles/particleSpawner.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, writeonly);
 
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
@@ -45,18 +48,18 @@ void main() {
         ParticleSpawner spawner;
         spawner.pos = agents[decodeId(new_effect.entity_id).id].pos;
         spawner.lifetime = new_effect.total_duration;
-        spawner.particle_lifetime = 1.0f;
-        spawner.particle_lifetime_spread = 0.4;
-        spawner.color1 = vec4(1.0,0.3,0.0,0.8);
+        spawner.particle_lifetime = 0.7f;
+        spawner.particle_lifetime_spread = 0.2;
+        spawner.color1 = vec4(1.0,0.4,0.0,0.3);
         spawner.color2 = vec4(1,0,1,1);
-        spawner.scale = vec2(0.005f);
-        spawner.spawn_rate = 800;
+        spawner.scale = vec2(0.012f);
+        spawner.spawn_rate = 200;
         spawner.angle_spread = 0.25f;
         spawner.angle = 3.14;
         spawner.vel = vec2(0.f);
-        spawner.speed = 0.075; 
-        spawner.speed_spread = 0.0525;
-        spawner.definition_index = 1;
+        spawner.speed = 0.065; 
+        spawner.speed_spread = 0.0325;
+        spawner.definition_index = 0;
         spawner.timer = 0.;
         spawner.entity_id = agents[agent_index].entity_id;
 

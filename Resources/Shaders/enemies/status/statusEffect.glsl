@@ -94,26 +94,5 @@ uint insertStatusEffect(StatusEffect new_value)
 }
 
 
-void pushStatusEffectToList(uint status_effect_id)
-{
-    StatusEffect effect = status_effects[status_effect_id];
-    uint index = decodeId(effect.entity_id).id;
-
-    //! add the status effects id to the status_effect_list of the applied entity
-    //! maybe add some upper limit on tries? (but it should almost always be 1-2 at max...) 
-    while (true)
-    {
-        uint old_head = atomicAdd(agents[index].status_effects_list_head, 0);
-        status_effects[status_effect_id].next_list_item = old_head;
-        uint prev = atomicCompSwap(agents[index].status_effects_list_head, old_head, status_effect_id);
-        if (prev == old_head)
-        {
-            return ;
-        }
-        old_head = prev;
-    }
-}
-
-
 
 #endif //STATUS_EFFECT

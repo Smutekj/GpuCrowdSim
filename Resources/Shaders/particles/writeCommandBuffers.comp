@@ -9,6 +9,9 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 layout(std430, binding = PARTICLES_OUT_BUFFER_BINDING)readonly buffer ParticlesOut {
     uint particles_count_out;
+    uint padding1;
+    uint padding2;
+    uint padding3;
     Particle particles_out[];
 };
 
@@ -19,7 +22,7 @@ void main()
     draw_command[PARTICLE_DRAW_DISPATCH_BUFFER_ID].first = 0;
     draw_command[PARTICLE_DRAW_DISPATCH_BUFFER_ID].base_instance = 0;
     
-    dispatch_command[PARTICLE_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = particles_count_out; //(particles_count_out + 63) / 64;
+    dispatch_command[PARTICLE_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = (particles_count_out + PARTICLES_WORK_GROUP_SIZE - 1) / PARTICLES_WORK_GROUP_SIZE;
     dispatch_command[PARTICLE_COMMAND_DISPATCH_BUFFER_ID].num_groups_y = 1;
     dispatch_command[PARTICLE_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
 }

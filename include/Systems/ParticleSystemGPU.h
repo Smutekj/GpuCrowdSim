@@ -17,12 +17,11 @@ struct GPUParticle
 {
     alignas(8) Vec2 pos;
     alignas(8) Vec2 vel;
-    alignas(8) Vec2 acc;
 
     alignas(8) Vec2 size;
 
-    alignas(16) Color color1;
-    alignas(16) Color color2;
+    ColorByte color1;
+    ColorByte color2;
 
     float angle = 0.f;
     float v1 = 0.5f;

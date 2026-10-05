@@ -229,7 +229,6 @@ public:
         m_systems;
 
     collisions::CollisionSystem m_collision_system;
-
     EnemySystem m_enemy_system;
     friend EnemySystem;
 

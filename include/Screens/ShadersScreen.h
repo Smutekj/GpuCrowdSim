@@ -26,8 +26,8 @@ struct EmitterParameters
 
     float angle = 0;
     float angle_spread = 2.f * std::numbers::pi_v<float>;
-    Color start_color1 = {1, 1, 1, 1};
-    Color start_color2 = {0, 0, 0, 0};
+    ColorByte start_color1 = {255, 255, 255, 255};
+    ColorByte start_color2 = {0, 0, 0, 0};
 
     float v1;
     float v2;

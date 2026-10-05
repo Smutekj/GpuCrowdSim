@@ -61,7 +61,7 @@ void main() {
         pushAreaEffectFreelist(effect_id);
         return; 
     }
-    if(!isInCombatGrid(entity.pos))
+    if(!isInCombatGrid(effect.pos))
     {
         eraseEntity(effect.entity_id);
         pushAreaEffectFreelist(effect_id);
@@ -71,7 +71,7 @@ void main() {
     // vec2 scale = unpackHalf2x16(effect.scale);
     vec2 scale = effect.scale;
     float max_distance = max(scale.x, scale.y);
-    ivec2 grid_cell_coord = combatGridCoord(entity.pos);
+    ivec2 grid_cell_coord = combatGridCoord(effect.pos);
 
     uint team_id = 1 - effect.team_id;
     //! apply the effect to all agents of the opposing team on the grid 
@@ -103,10 +103,9 @@ void main() {
                     slow_effect.applier_entity_id = 50;
                     slow_effect.entity_id = encodeId(enemy_id);
                 
-                    uint new_count = atomicAdd(new_status_effects_count, 1);
-                    new_status_effects[new_count] = slow_effect;
+                    uint new_slot= atomicAdd(new_status_effects_count, 1u);
+                    new_status_effects[new_slot] = slow_effect;
 
-                    agents[curr].health -= 20. * u_dt;
                 }
                 curr = agents[curr].next_list_item;
             }

@@ -124,7 +124,7 @@ Game::Game(Renderer &window,
 {
     // SoundSystem::setMasterVolume(0.f);
     LOGD("WINDOW SIZE %d : %d", window.getTargetSize().x, window.getTargetSize().y);
-    uint64_t seed = 0u; //time(NULL);
+    uint64_t seed = 0u; // time(NULL);
     LOGI("Seed: %ld", seed);
     srand(seed);
     utils::seed(seed);
@@ -250,7 +250,6 @@ void Game::initializeLayers()
     particles::init(m_assets);
     pathfinding::init(512, 512);
     std::get<LightSourceSystem>(m_systems).initializeBuffer(render::getLightBuffer());
-
 
     m_layers = {};
 
@@ -625,7 +624,6 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             {
                 g_map.changed_chunk_ids.push_back(chunk_id);
             }
-
         }
         if (key_sym == SDLK_l)
         {
@@ -650,7 +648,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             a.radius = m_new_enemy_radius;
             a.health = 100;
             a.max_health = 100;
-            a.motion_state = 2;
+            a.status |= (1u << 24u);
             a.target_id = 1;
             agents::addEnemies(mouse_pos,
                                std::sqrt(m_new_enemies_count / m_new_enemies_insertion_density),
@@ -1035,7 +1033,7 @@ void Game::update(float dt)
     agents::setAgentPos(1, m_player.pos, m_player.vel, m_player.orient);
     agents::update(dt, m_player.pos, mouse_pos);
     static bool first = true;
-    if(first || m_continous_flowfield_update)
+    if (first || m_continous_flowfield_update)
     {
         pathfinding::update(m_player.pos);
         first = false;
@@ -1064,7 +1062,6 @@ void Game::update(float dt)
     m_world.insertQueuedEntities();
     m_world.eraseQueuedEntities();
     m_world.checkEntities();
-    
 
     //! mining (or some other action)
     if (m_player_mining && m_player_holds_left)
@@ -1205,7 +1202,7 @@ void Game::usePlayerAbilities(float dt)
 
 void Game::draw(Renderer &window)
 {
-        
+
     auto tic = utils::timeNow();
     auto old_view = m_camera.getView();
     m_window.m_view = m_camera.getView();
@@ -1363,10 +1360,6 @@ void Game::draw(Renderer &window)
     if (m_show_flowfield)
     {
         pathfinding::draw(m_window);
-    }
-    if (m_simulate_water)
-    {
-        fluids::draw(m_window);
     }
     if (m_show_paths)
     {
@@ -1628,9 +1621,8 @@ EntityId Game::createEnemy(GameObjectSpec spec, EnemyType type, EntityId attack_
             const Entity &entity = m_world.get(owner_id);
 
             particle.pos = pos + utils::randf(0, TILE_DIM / 16.f) * utils::angle2dir(utils::randf(0, 6.28f));
-            particle.acc = {0.f};
-            particle.color1 = Color{1.0f, 0.4f, 0.1l, 0.3f};
-            particle.color2 = Color{1.0f, 0.3f, 0.1f, 0.0f};
+            particle.color1 = ColorByte{255, 110, 10, 60};
+            particle.color2 = ColorByte{255, 79, 20, 0};
             particle.size = {TILE_DIM * 0.10f};
             particle.angle = utils::randf(0, 6.f);
             particle.vel = utils::randf(0.3f * TILE_DIM, TILE_DIM * 0.5f) * utils::rotate(entity.orient, utils::randf(-3.14f / 4.f, 3.14f / 4.f));
@@ -1857,30 +1849,30 @@ EntityId Game::shootLaserRay(GameObjectSpec spec, uint8_t team_id, EntityId pare
 
     m_world.insertComponent(new_id, s_comp, l_comp);
 
-    GPUParticleEmitter emitter;
-    emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
-    {
-        GPUParticle particle;
-        const Entity &entity = m_world.get(owner_id);
+    // GPUParticleEmitter emitter;
+    // emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
+    // {
+    //     GPUParticle particle;
+    //     const Entity &entity = m_world.get(owner_id);
 
-        particle.pos = pos - entity.orient * 1.3f * entity.scale.x;
-        particle.acc = {0.f};
-        particle.color1 = Color{1.0f, 0.4f, 0.1l, 0.1f};
-        particle.color2 = Color{1.0f, 0.3f, 0.1f, 0.0f};
-        particle.size = {TILE_DIM * 0.20f};
-        particle.angle = utils::randf(0, 6.f);
-        particle.vel = 0.8f * entity.vel + utils::randf(1 * TILE_DIM, TILE_DIM * 2.f) * utils::rotate(-entity.orient, utils::randf(-3.14f / 4.f, 3.14f / 4.f));
-        particle.v1 = 0.5;
-        particle.v2 = particle.size.x * 0.1f;
-        particle.life_time = 0.4f;
-        return particle;
-    };
-    emitter.spawn_period = 0.01f;
-    GPUParticleUpdateData gpu_data;
-    gpu_data.sprite_id = m_assets.atlases.getSpriteAtlasIndex(spriteId("fire_01"));
-    gpu_data.angle_vel = 10.f;
-    emitter.spawn_period = 0.002;
-    // m_particles_manager.insert(m_player_id, emitter, gpu_data);
+    //     particle.pos = pos - entity.orient * 1.3f * entity.scale.x;
+    //     particle.acc = {0.f};
+    //     particle.color1 = Color{1.0f, 0.4f, 0.1l, 0.1f};
+    //     particle.color2 = Color{1.0f, 0.3f, 0.1f, 0.0f};
+    //     particle.size = {TILE_DIM * 0.20f};
+    //     particle.angle = utils::randf(0, 6.f);
+    //     particle.vel = 0.8f * entity.vel + utils::randf(1 * TILE_DIM, TILE_DIM * 2.f) * utils::rotate(-entity.orient, utils::randf(-3.14f / 4.f, 3.14f / 4.f));
+    //     particle.v1 = 0.5;
+    //     particle.v2 = particle.size.x * 0.1f;
+    //     particle.life_time = 0.4f;
+    //     return particle;
+    // };
+    // emitter.spawn_period = 0.01f;
+    // GPUParticleUpdateData gpu_data;
+    // gpu_data.sprite_id = m_assets.atlases.getSpriteAtlasIndex(spriteId("fire_01"));
+    // gpu_data.angle_vel = 10.f;
+    // emitter.spawn_period = 0.002;
+    // // m_particles_manager.insert(m_player_id, emitter, gpu_data);
 
     return new_id;
 }
@@ -3383,9 +3375,8 @@ EntityId Game::createPlayer()
         const Entity &entity = m_world.get(owner_id);
 
         particle.pos = pos + entity.orient * entity.scale.x / 2.f;
-        particle.acc = {0.f};
-        particle.color1 = Color{2.2f, 0.1f, 0.1f, 1.0f};
-        particle.color2 = Color{2.5f, 1.5f, 0.1f, 1.0f};
+        particle.color1 = ColorByte{255, 25, 25, 255};
+        particle.color2 = ColorByte{255, 255, 20, 255};
         particle.size = {TILE_DIM * 0.07f};
         particle.vel = utils::randf(TILE_DIM, TILE_DIM * 2.f) * utils::rotate(entity.orient, utils::randf(-3.14f / 2.f, 3.14f / 2.f));
         particle.v1 = 0.5;
@@ -3401,9 +3392,8 @@ EntityId Game::createPlayer()
         const Entity &entity = m_world.get(owner_id);
 
         particle.pos = pos - entity.orient * 1.3f * entity.scale.x;
-        particle.acc = {0.f};
-        particle.color1 = Color{1.0f, 0.4f, 0.1l, 0.1f};
-        particle.color2 = Color{1.0f, 0.3f, 0.1f, 0.0f};
+        particle.color1 = ColorByte{250, 155, 10, 25};
+        particle.color2 = ColorByte{0, 0, 20, 0};
         particle.size = {TILE_DIM * 0.20f};
         particle.angle = utils::randf(0, 6.f);
         particle.vel = 0.8f * entity.vel + utils::randf(1 * TILE_DIM, TILE_DIM * 2.f) * utils::rotate(-entity.orient, utils::randf(-3.14f / 4.f, 3.14f / 4.f));
@@ -3439,7 +3429,6 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
     agent.team_id = 0;
     agent.health = 2000;
     agents::insertTower(tower, agent);
-    
 
     return NULL_ENTITY;
     // EntityId new_id = m_world.insertEntity();
@@ -3495,8 +3484,6 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id, BuildingType type)
     agents::insertSpawner(spawner, agent);
     return NULL_ENTITY;
 
-
-    
     // if (tileAt(pos).type != TileType::None)
     // {
     //     return NULL_ENTITY;
@@ -3594,9 +3581,8 @@ void Game::createBluePlasmaBall(EntityId bullet_id, uint8_t team_id, GameWorld &
         const Entity &entity = m_world.get(owner_id);
 
         particle.pos = pos - entity.orient * 1.3f * entity.scale.x;
-        particle.acc = {0.f};
-        particle.color1 = Color{0.0f, 1.4f, 2.1f, 0.1f};
-        particle.color2 = Color{0.0f, 0.3f, 0.1f, 0.0f};
+        particle.color1 = ColorByte{1, 155, 80, 60};
+        particle.color2 = ColorByte{0, 0, 20, 0};
         particle.size = {TILE_DIM * 0.10f};
         particle.angle = utils::randf(0, 6.f);
         particle.vel = 0.5f * entity.vel + utils::randf(1 * TILE_DIM, TILE_DIM * 2.f) * utils::rotate(-entity.vel, utils::randf(-3.14f / 4.f, 3.14f / 4.f));
@@ -3639,9 +3625,8 @@ void Game::createRedPlasmaBall(EntityId bullet_id, uint8_t team_id, GameWorld &w
         const Entity &entity = m_world.get(owner_id);
 
         particle.pos = pos - entity.orient * 1.3f * entity.scale.x;
-        particle.acc = {0.f};
-        particle.color1 = Color{2.0f, 0.4f, 0.1f, 0.1f};
-        particle.color2 = Color{0.0f, 0.3f, 4.1f, 0.0f};
+        particle.color1 = ColorByte{255, 110, 10, 60};
+        particle.color2 = ColorByte{255, 79, 20, 0};
         particle.size = {TILE_DIM * 0.10f};
         particle.angle = utils::randf(0, 6.f);
         particle.vel = 0.5f * entity.vel + utils::randf(1 * TILE_DIM, TILE_DIM * 2.f) * utils::rotate(-entity.vel, utils::randf(-3.14f / 4.f, 3.14f / 4.f));

@@ -151,7 +151,6 @@ std::function<GPUParticle(Vec2 pos, EntityId owner_id, float time)> ShadersScree
         float offset_angle = params.offset_angle + utils::randf(-params.offset_angle_spread / 2.f, params.offset_angle_spread / 2.f);
         particle.pos = pos + offset_radius * utils::angle2dir(offset_angle);
 
-        particle.acc = {0.f};
         particle.color1 = params.start_color1;
         particle.color2 = params.start_color2;
 

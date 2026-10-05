@@ -8,23 +8,15 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 #include "bufferMacros.glsl"
 #include "commonCombat.h"
 #include "../pathfinding/pathfinding.glsl"
-#include "enemy.glsl"
+#include "agent.glsl"
 #include "collisionGrid.glsl"
 #include "projectiles/projectile.glsl"
 #include "commandBuffers.glsl"
 #include "status/statusEffect.glsl"
 
-layout(std430, binding = ALIVE_IN_BUFFER_BINDING)readonly buffer AliveIn {
-    uint alive_in_count;
-    uint alive_in_entity_ids[];
-};
-
-layout(std430, binding = NEW_PROJECTILES_BUFFER_BINDING )buffer NewProjectiles{
-    uint new_projectiles_count;
-    uint padding1;
-    uint padding2;
-    Projectile new_projectiles[];
-};
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, );
 
 //! simulation parameters
 uniform float u_slow = 0.5;
@@ -34,12 +26,12 @@ uniform float u_dt = 0.016;
 
 void main() {
     uint agent_id = gl_GlobalInvocationID.x;
-    if(agent_id >= alive_in_count)
+    if(agent_id >= agents_alive_in_count)
     {
         return;
     }
     
-    uint entity_id = alive_in_entity_ids[agent_id];
+    uint entity_id = agents_alive_in[agent_id];
     Agent agent = agents[entity_id];
     vec2 agent_pos = agent.pos;
     vec2 agent_vel = agent.vel;
@@ -47,6 +39,7 @@ void main() {
     float agent_health = agent.health;
     float agent_action_time = agent.action_time;
     uint agent_status = agent.status;
+    uint agent_motion_state = getMotionState(agent_status);
 
     agent_status &= (~(1u<<BURN_STATUS_BIT_OFFSET)) & (~(1u<<STUN_STATUS_BIT_OFFSET)) & (~(1u<<SLOW_STATUS_BIT_OFFSET));
     //! apply status effects
@@ -96,19 +89,20 @@ void main() {
 
     vec2 acc = vec2(0.f);
     //! navigation towards target
-    if(target.entity_id != NULL_AGENT_ID && agent.motion_state == AGENT_STATE_CHASING)
+    vec2 nav_dir = vec2(1.,0.);
+    if(agent_motion_state == AGENT_STATE_CHASING)
     {
-        agent.nav_pos = agents[target.entity_id].pos;
-        bool target_visible = (agent_status & (1u << COMBAT_STATE_TARGET_VISIBLE)) != 0u;
-        vec2 nav_dir = agent.nav_pos - agent_pos;
-        if(!target_visible)
+        bool target_visible = getBit(agent_status, COMBAT_STATE_TARGET_VISIBLE);
+        if(target_visible && target.entity_id != NULL_AGENT_ID) 
         {
-            //! follow flow field
+            nav_dir = agents[target.entity_id].pos - agent.pos;
+        }
+        else
+        {
+            //! follow the flow field
             uint pf_grid_id = pathfindingGridAt(agent_pos);
             nav_dir = pathfinding_grid[pf_grid_id].dir_to_target;
-            agent.nav_pos = agent_pos + nav_dir;
         }
-        nav_dir = normalize(nav_dir);
         agent_vel += nav_dir*(speed * u_slow)*u_dt;
      }
     
@@ -137,7 +131,7 @@ void main() {
     
 
     //! do not navigate when fighting
-    float is_fighting = agent.motion_state == AGENT_STATE_FIGHTING ? 1. : 0.;
+    float is_fighting = agent_motion_state == AGENT_STATE_FIGHTING ? 1. : 0.;
     //! shoot projectile
     agent_action_time += u_dt * is_fighting;
     float action_cooldown = 1.f / agent.max_attack_speed;
@@ -164,8 +158,7 @@ void main() {
     }
 
     //! turn towards it's nav position 
-    vec2 target_dir = normalize(agent.nav_pos - agent_pos);
-    agent.orient += u_turn_speed*(2.f*target_dir - agent.orient)*u_dt;
+    agent.orient += u_turn_speed*(2.f*nav_dir - agent.orient)*u_dt;
     agent.orient = normalize(agent.orient);
     
 

@@ -11,9 +11,11 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "../projectiles/projectile.glsl"
 #include "combatGridHelpers.glsl"
 #include "commandBuffers.glsl"
-#include "../particles/particle.glsl"
+#include "../particles/particleSpawner.glsl"
 #include "tower.glsl"
+#include "bufferMacros.glsl"
 
+MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, writeonly);
 
 layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveTowersIn{
     uint alive_towers_in_count;

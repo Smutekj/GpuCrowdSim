@@ -231,8 +231,8 @@ namespace pathfinding
 
     void update(Vec2 target)
     {
-        glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, sizeof("Pathfinding"), "Pathfinding");
         NVTX3_FUNC_RANGE();
+        glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, sizeof("Pathfinding"), "Pathfinding");
         reset();
 
         nvtx3::push_range("Pathfinding");

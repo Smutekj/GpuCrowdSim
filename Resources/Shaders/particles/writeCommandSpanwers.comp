@@ -4,14 +4,18 @@ precision highp float;
 
 layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
-#include "particle.glsl"
+#include "particleSpawner.glsl"
 #include "commandBuffers.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ALIVE_IDS_IN_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IDS_OUT_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_OUT_BUFFER_BINDING, writeonly);
 
 void main()
 {
-    dispatch_command[PARTICLE_SPAWNERS_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = particle_spawners_in_count;
+    dispatch_command[PARTICLE_SPAWNERS_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = particle_spawners_alive_in_count;
     dispatch_command[PARTICLE_SPAWNERS_COMMAND_DISPATCH_BUFFER_ID].num_groups_y = 1;
     dispatch_command[PARTICLE_SPAWNERS_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
     
-    particle_spawners_out_count = 0;
+    particle_spawners_alive_out_count = 0;
 }

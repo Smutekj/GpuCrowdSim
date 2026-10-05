@@ -6,37 +6,20 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "../commonBindings.h"
 #include "../map/mapTiles.glsl"
-#include "enemy.glsl"
-#include "enemyArray.glsl"
-#include "combatGridHelpers.glsl"
+#include "entity.glsl"
+#include "agent.glsl"
 #include "commandBuffers.glsl"
-#include "../particles/particle.glsl"
 #include "spawner.glsl"
+#include "../particles/particleSpawner.glsl"
+#include "bufferMacros.glsl"
 
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IN_BUFFER(spawner, Spawner, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_OUT_BUFFER(spawner, Spawner, ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_NEW_OBJECTS_BUFFER(agent, Agent, NEW_AGENTS_BUFFER_BINDING, writeonly);
+MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, writeonly);
 
-layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveSpawnersIn{
-    uint alive_spawners_in_count;
-    uint alive_spawners_in_padding1;
-    uint alive_spawners_in_padding2;
-    uint alive_spawners_in_padding3;
-    Spawner alive_spawners_in[];
-};
-
-layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer AliveSpawnersOut{
-    uint alive_spawners_out_count;
-    uint alive_spawners_out_padding1;
-    uint alive_spawners_out_padding2;
-    uint alive_spawners_out_padding3;
-    Spawner alive_spawners_out[];
-};
-
-layout(std430, binding = NEW_AGENTS_BUFFER_BINDING)buffer NewAgents{
-    uint new_agents_count;
-    uint new_agents_padding1;
-    uint new_agents_padding2;
-    uint new_agents_padding3;
-    Agent new_agents[];
-};
+#include "agentArray.glsl"
 
 Agent spawnAgent(Agent spawner_entity, Spawner spawner, uint index)
 {
@@ -51,8 +34,7 @@ Agent spawnAgent(Agent spawner_entity, Spawner spawner, uint index)
     new_agent.max_speed = 0.18;
     new_agent.max_attack_speed = 2.;
     new_agent.max_damage = 20.;
-    new_agent.motion_state = 2;
-    new_agent.status = 0;
+    new_agent.status = setMotionState(0u, AGENT_STATE_CHASING);
     new_agent.radius = 0.0225;
     new_agent.action_time = 0.;
     new_agent.next_list_item = NULL_AGENT_ID;
@@ -66,7 +48,7 @@ uniform float u_dt;
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     
-    Spawner spawner =  alive_spawners_in[invocation_id];
+    Spawner spawner =  spawners_alive_in[invocation_id];
     EntityId id = decodeId(spawner.agent_id);
     uint agent_index = id.id; 
     uint agent_generation = id.generation; 
@@ -142,6 +124,6 @@ void main() {
     
 
     // add to alive spawners
-    uint new_spawner_id = atomicAdd(alive_spawners_out_count, 1);
-    alive_spawners_out[new_spawner_id] = spawner;
+    uint new_spawner_id = atomicAdd(spawners_alive_out_count, 1);
+    spawners_alive_out[new_spawner_id] = spawner;
 }

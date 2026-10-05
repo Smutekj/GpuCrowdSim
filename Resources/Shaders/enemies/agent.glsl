@@ -1,6 +1,8 @@
 #ifndef ENEMY_H
 #define ENEMY_H
 
+#include "commonCombat.h"
+
 struct Agent{
     vec2 pos;
     vec2 vel;
@@ -35,6 +37,27 @@ struct Agent{
 //! ########## HELPER FUNCITONS ############## //!
 //! ########################################## //!
 
+uint setBit(uint bit_field, uint bit_position)
+{
+    return  bit_field | (1u << bit_position);
+}
+uint unsetBit(uint bit_field, uint bit_position)
+{
+    return  bit_field & (~(1u << bit_position));
+}
+bool getBit(uint bit_field, uint bit_position)
+{
+    return  (bit_field & (1u << bit_position)) != 0u;
+}
+
+uint getMotionState(uint status)
+{
+    return bitfieldExtract(status, MOTION_STATE_BIT_OFFSET, MOTION_STATE_BIT_COUNT);
+}
+uint setMotionState(uint status, uint new_motion_state)
+{
+    return bitfieldInsert(status, new_motion_state, MOTION_STATE_BIT_OFFSET, MOTION_STATE_BIT_COUNT);
+}
 
 Agent setStatusBit(Agent agent, uint bit_position)
 {

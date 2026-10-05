@@ -26,6 +26,7 @@ layout(std430, binding = PROJECTILES_ARRAY_BUFFER_BINDING)buffer ProjectilesArra
     uint projectile_freelist_head;
     uint projectiles_count;
     uint max_projectiles_count; 
+    uint projectiles_padding;
     Projectile projectiles[];
 };
 
