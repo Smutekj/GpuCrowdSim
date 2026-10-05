@@ -4,7 +4,9 @@
 
 #include "DrawLayer.h"
 
+#include "Render3D.h"
 #include "Commands.h"
+#include "Camera3D.h"
 #include "GameWorld.h"
 #include "Camera.h"
 #include "Assets.h"
@@ -307,4 +309,7 @@ public:
     float m_new_enemies_insertion_density = 150;
     float m_new_enemy_speed = TILE_DIM * 2.f;
     float m_new_enemy_radius = TILE_DIM * 0.2f;
+    
+    Camera3D m_camera3d;
+    Model m_model;
 };

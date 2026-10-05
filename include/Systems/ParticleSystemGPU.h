@@ -1,5 +1,7 @@
 #pragma once
 
+#include <glm/mat4x4.hpp>
+
 #include <cstdint>
 #include <functional>
 
@@ -10,6 +12,7 @@
 
 #include "Entity.h"
 #include "ComponentHolder.h"
+
 
 
 using GPUDataId = uint32_t;
@@ -79,7 +82,7 @@ public:
     void update(float dt, EntityArray &entities);
     void postUpdate(float dt, EntityArray &entities);
 
-    void draw(Renderer &canvas, View view, Assets &assets);
+    void draw(Renderer &canvas,  Assets &assets, const glm::mat4& view_proj);
 
     GPUParticleEmitter *getEmitterP(EntityId owner_id);
     GPUParticleEmitter &getEmitter(EntityId owner_id);

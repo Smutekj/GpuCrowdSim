@@ -28,7 +28,7 @@ void main()
     Projectile p = projectiles[entity_id];
     
     vec2 orient = normalize(p.vel);
-    vec2 scaled_pos = p.radius * a_position;
+    vec2 scaled_pos = 3.*p.radius * a_position;
     vec2 transformed_pos = vec2(orient.x * scaled_pos.x - orient.y * scaled_pos.y,
                                 orient.y * scaled_pos.x + orient.x * scaled_pos.y);
     

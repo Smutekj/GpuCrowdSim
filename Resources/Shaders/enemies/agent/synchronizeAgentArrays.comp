@@ -1,0 +1,29 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "bufferMacros.glsl"
+#include "agent.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, writeonly );
+MAKE_ALIVE_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, readonly);
+
+//! simulation parameters
+uniform float u_repulsion = 0.01;
+uniform float u_slow = 0.5;
+uniform float u_turn_speed = 4.;
+uniform float u_dt = 0.016;
+
+void main() {
+    uint agent_id = gl_GlobalInvocationID.x;
+    if(agent_id >= agents_alive_in_count)
+    {
+        return;
+    }
+    
+    uint entity_id = agents_alive_in[agent_id];
+    agents[entity_id] = agents_alive_out[entity_id];
+}

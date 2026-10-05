@@ -17,6 +17,7 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 #include "status/statusEffect.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+// MAKE_ALIVE_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_ARRAY_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ARRAY_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, );
@@ -178,11 +179,11 @@ void main() {
                 float overlap = diameter*diameter - dist2;
                 float intersecting = step(0., overlap);
                 
-                float vel_in_neighbour = dot(dv, dr);
+                float vel_in_neighbour = dot(agent_vel, dr);
                 float approaching = 1. - step(0., vel_in_neighbour);
                 
-                agent.vel -= dr * vel_in_neighbour / (dist2) * (approaching * intersecting);
-                
+                agent_vel -= dr * vel_in_neighbour / (dist2) * (approaching * intersecting);
+
                 curr  = agents[curr].type;
             }
         }        
@@ -204,7 +205,6 @@ void main() {
         float overlap = diameter*diameter - dist2;
         if(curr != entity_id)
         {
-            agent_health *= (1. - step(diameter * diameter * 0.9999f, overlap));
         }
         curr = agents[curr].type;
     }
@@ -239,14 +239,29 @@ void main() {
     agent.orient += u_turn_speed*(2.f*nav_dir - agent.orient)*u_dt;
     agent.orient = normalize(agent.orient);
     
+    ivec2 agent_tile_coord = tileCoordAt(agent_pos);
+    for(int diy = -1; diy <= 1; ++ diy)
+    {
+        for(int dix = -1; dix <= 1; ++ dix)
+        {
+            ivec2 tile_coord = ivec2(
+                agent_tile_coord.x + dix,
+                agent_tile_coord.y + diy
+                );
+            Tile tile = mapTileAtCoord(tile_coord);
+            vec2 tile_center = vec2(float(tile_coord.x) + 0.5, float(tile_coord.y) + 0.5) * u_tile_dim - u_origin;
+            vec4 pos_vel = collideWithTile(tile_center, tile.id, tile.dir, u_tile_dim, agent_pos, agent_vel, agent_radius);
+            agent_pos = pos_vel.xy;
+            agent_vel = pos_vel.zw;
+        }
+    }
+    
     agent_pos += agent_vel * u_dt;
     
 
     agents[entity_id].pos = agent_pos;
     agents[entity_id].vel = agent_vel;
     agents[entity_id].orient = agent.orient;
-    agents[entity_id].health = agent_health;
     agents[entity_id].action_time = agent_action_time;
     agents[entity_id].status = agent_status;
-    
 }

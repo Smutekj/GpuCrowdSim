@@ -100,7 +100,6 @@ void GPUParticlesManager::initialize(Assets &assets)
     glBufferData(GL_SHADER_STORAGE_BUFFER, 16u + sizeof(GPUParticle) * PARTICLES_EMITTED_PER_FRAME_MAX_COUNT, nullptr, GL_STREAM_DRAW);
     glObjectLabel(GL_BUFFER, m_particles_emitted_ssbo, sizeof("particles_emitted_ssbo"), "particles_emitted_ssbo");
     glCheckError();
-    
 
     struct
     {
@@ -230,7 +229,7 @@ namespace particles
 #define STRINGIFYA(X) STRINGIFY2(X)
 #define LABEL_BUFFER(buffer_name) \
     glObjectLabel(GL_BUFFER, buffer_name.getHandle(), sizeof(STRINGIFY2(buffer_name)), STRINGIFY2(buffer_name));
-    
+
     void init(Assets &assets)
     {
 
@@ -241,7 +240,7 @@ namespace particles
         s_particle_spawners_in.initialize(GlBufferType::SSBO, 4 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(uint32_t));
         s_particle_spawners_out.initialize(GlBufferType::SSBO, 4 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(uint32_t));
         s_new_particle_spawners.initialize(GlBufferType::SSBO, 16 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(GPUParticleEmitter));
-        
+
         LABEL_BUFFER(s_particle_spawners_array);
         LABEL_BUFFER(s_particle_spawners_in);
         LABEL_BUFFER(s_particle_spawners_out);
@@ -398,9 +397,11 @@ void GPUParticlesManager::postUpdate(float dt, EntityArray &entities)
     glPopDebugGroup();
 }
 
-void GPUParticlesManager::draw(Renderer &canvas, View view, Assets &assets)
+void GPUParticlesManager::draw(Renderer &canvas, Assets &assets, const glm::mat4 &view_proj)
 {
     glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, sizeof("Draw Particles"), "Draw Particles");
+
+    glViewport(0, 0, canvas.getTargetSize().x, canvas.getTargetSize().y);
 
     canvas.getTarget().bind();
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, m_owners_ssbo);
@@ -411,8 +412,7 @@ void GPUParticlesManager::draw(Renderer &canvas, View view, Assets &assets)
 
     using bf = BlendFactor;
     setBlendParams({bf::One, bf::One, bf::One, bf::OneMinusSrcAlpha});
-    glm::mat4 view_mat = getMatrix(view);
-    particles::s_shaders.getShader(ParticlesShaderId::DrawParticle).setUniform("u_view_projection", view_mat);
+    particles::s_shaders.getShader(ParticlesShaderId::DrawParticle).setUniform("u_view_projection", view_proj);
     particles::s_shaders.getShader(ParticlesShaderId::DrawParticle).use();
     glCheckError();
 

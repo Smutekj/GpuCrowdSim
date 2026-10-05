@@ -14,7 +14,6 @@
 #include "EnemySystemGPU.h"
 #include "PathfindingGPU.h"
 
-
 namespace devui
 {
 
@@ -147,6 +146,22 @@ namespace devui
         value_changed |= ImGui::InputFloat("Threshold", &world_gen::g_world_gen_properties.threshold);
     }
 
+    static void drawCameraUI(Game &m_game)
+    {
+        ImGui::Text("Camera");
+        bool value_changed = false;
+
+        ImGui::InputFloat("Pitch", &m_game.m_camera3d.pitch);
+        ImGui::InputFloat("fovY", &m_game.m_camera3d.fovY);
+        ImGui::InputFloat("aspect", &m_game.m_camera3d.aspect);
+        ImGui::InputFloat("zNear", &m_game.m_camera3d.zNear);
+        ImGui::InputFloat("zFar", &m_game.m_camera3d.zFar);
+        ImGui::InputFloat("minDistance", &m_game.m_camera3d.minDistance);
+        ImGui::InputFloat("maxDistance", &m_game.m_camera3d.maxDistance);
+        ImGui::InputFloat("minPitch", &m_game.m_camera3d.minPitch);
+        ImGui::InputFloat("maxPitch", &m_game.m_camera3d.maxPitch);
+    }
+
     static void drawCombatUI(Game &m_game)
     {
         ImGui::Text("Combat");
@@ -164,7 +179,7 @@ namespace devui
         ImGui::InputFloat("Enemy Speed", &m_game.m_new_enemy_speed);
         ImGui::InputFloat("Enemy Radius", &m_game.m_new_enemy_radius);
 
-        if(ImGui::Button("Recompile Shaders"))
+        if (ImGui::Button("Recompile Shaders"))
         {
             agents::recompileShaders();
             pathfinding::recompileShaders();
@@ -234,11 +249,8 @@ namespace devui
                 .draw = drawLightsUI,
             },
             UIWindowState{
-                .name = "Shaders",
-                .on_click = [](Game &game)
-                {
-                    game.m_messenger.send(StateChangeEvent{.type = StateChangeEventType::Shaders});
-                },
+                .name = "Camera",
+                .draw = drawCameraUI,
             },
             UIWindowState{
                 .name = "Combat",
@@ -275,7 +287,7 @@ namespace devui
             for (UIWindowState &window_state : s_windows)
             {
 
-                if (ImGui::Button(window_state.name, ImVec2{window_size.x / (float)(s_windows.size()+1), (float)NAV_BAR_HEIGHT}))
+                if (ImGui::Button(window_state.name, ImVec2{window_size.x / (float)(s_windows.size() + 1), (float)NAV_BAR_HEIGHT}))
                 {
                     if (!window_state.on_click)
                     {
@@ -289,9 +301,9 @@ namespace devui
                 ImGui::SameLine();
             }
         }
-        if(ImGui::Button("Full Screen"))
+        if (ImGui::Button("Full Screen"))
         {
-            static_cast<Window&>(m_game.m_window.getTarget()).setFullscreen();
+            static_cast<Window &>(m_game.m_window.getTarget()).setFullscreen();
         }
         int height = ImGui::GetWindowHeight();
         ImGui::End();

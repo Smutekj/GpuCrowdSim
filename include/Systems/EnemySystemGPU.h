@@ -10,6 +10,8 @@ class LayersHolder;
 
 #include "Settings.h"
 #include "Chunk.h"
+#include "Render3D.h"
+#include "Camera3D.h"
 
 DESCRIBED_ENUM(
     EnemiesShaderId,
@@ -45,6 +47,7 @@ DESCRIBED_ENUM(
     NavigateAgents,
     CollideAgents,
     UpdateAgents,
+    SynchronizeAgents,
     ConstraintAgentsMap,
     VerletPosIntegration,
     KillAgents,
@@ -81,6 +84,7 @@ DESCRIBED_ENUM(
     ResetStatusEffectList,
     UpdateStatusEffect,
 
+    DrawModel,
     DrawEnemy,
     DrawTargetLine,
     DrawProjectile,
@@ -256,7 +260,8 @@ namespace agents
 
     void update(float dt, Vec2 grid_center, Vec2 mouse_pos);
 
-    void draw(Renderer &canvas, LayersHolder &layers, Assets &assets);
+    void draw(Renderer &canvas, LayersHolder &layers, Assets &assets, const glm::mat4& view_mat);
+    void draw3d(Renderer &canvas, const Camera3D& cam, Model model);
     void drawLights();
 
     void clearEnemies();

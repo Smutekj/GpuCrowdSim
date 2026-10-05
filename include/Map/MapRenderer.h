@@ -9,6 +9,7 @@
 
 #include "Chunk.h"
 
+class Camera3D;
 class Renderer;
 class Assets;
 class Shader;
@@ -57,7 +58,9 @@ namespace render
    void renderMap(Rectf bounds,
                   Renderer &canvas,
                   Renderer &shiny_canvas,
-                  Assets &assets);
+                  Assets &assets,
+                  const Camera3D& camera
+               );
    void renderLights(Vec2 player_pos,
                      Renderer &canvas,
                      Assets &assets);

@@ -8,6 +8,7 @@
 #include <Rectangle.h>
 
 #include "Assets.h"
+#include "Camera3D.h"
 #include "serializers.h"
 #include "../Resources/Shaders/map/commonBindings.h"
 
@@ -70,11 +71,14 @@ namespace render
     void renderMap(Rectf bounds,
                    Renderer &canvas,
                    Renderer &shiny_canvas,
-                   Assets &assets)
+                   Assets &assets,
+                   const Camera3D& camera
+                )
     {
         glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, sizeof("Map Render"), "Map Render");
         
         glm::mat4 view_mat = getMatrix(canvas.m_view);
+        view_mat = camera.viewProj();
         ShaderProgram &chunk_shader = s_shaders.getShader(MapShaderId::Tiles);
         chunk_shader.setUniform("u_view_projection", view_mat);
 
@@ -102,11 +106,11 @@ namespace render
             const MapChunk &chunk = g_map.chunks.at(chunk_id);
             const ChunkInfo &info = g_map.chunks_info.at(chunk_id);
 
-            if (info.state != ChunkState::Loaded ||
-                !info.intersetcts(bounds))
-            {
-                continue;
-            }
+            // if (info.state != ChunkState::Loaded ||
+            //     !info.intersetcts(bounds))
+            // {
+            //     continue;
+            // }
 
             chunk_shader.setUniform("u_chunk_coord", utils::Vector2i{info.coords});
             chunk_shader.use();

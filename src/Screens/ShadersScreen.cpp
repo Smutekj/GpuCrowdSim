@@ -10,6 +10,8 @@
 
 #include "nlohmann/json.hpp"
 
+#include "ViewMatrix.h"
+
 #include "BlurredRect.h"
 #include "AnimatedBones.h"
 #include "RenderBones.h"
@@ -402,7 +404,7 @@ void ShadersScreen::draw(Renderer &window)
     {
         View view = window.getDefaultView();
         view.setCenter(Vec2{0.f});
-        m_gpu_particles.draw(window, view, m_assets);
+        m_gpu_particles.draw(window, m_assets, getMatrix(view));
     }
     window.drawAll();
 

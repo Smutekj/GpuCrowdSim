@@ -15,6 +15,7 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 #include "status/statusEffect.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, );
 
@@ -50,38 +51,38 @@ void main() {
     bool rooted = false; 
 
     uint curr_status_index = agent.status_effects_list_head;
-    /* while(curr_status_index != NULL_EFFECT_ID)    
+     while(curr_status_index != NULL_EFFECT_ID)    
     {
         StatusEffect current_effect = status_effects[curr_status_index];
         switch(current_effect.type) 
         {
             case STUN_STATUS_TYPE:                        
             {
-                setStatusBit(entity_id, STUN_STATUS_BIT_OFFSET);
+                agent_status = setBit(agent_status, STUN_STATUS_BIT_OFFSET);
                 stunned = true;
                 break;
             }
             case BURN_STATUS_TYPE:                        
             {
-                setStatusBit(entity_id, BURN_STATUS_BIT_OFFSET);
+                agent_status = setBit(agent_status, BURN_STATUS_BIT_OFFSET);
                 burn_damage += current_effect.value1 * u_dt;
                 break;
             }
             case SLOW_STATUS_TYPE:                        
             {
-                setStatusBit(entity_id, SLOW_STATUS_BIT_OFFSET);
+                agent_status = setBit(agent_status, SLOW_STATUS_BIT_OFFSET);
                 slow_factor *= 1. - current_effect.value1;
                 break;
             }
             case ROOT_STATUS_TYPE:                        
             {
-                setStatusBit(entity_id, ROOT_STATUS_BIT_OFFSET);
+                agent_status = setBit(agent_status, ROOT_STATUS_BIT_OFFSET);
                 rooted = true;
                 break;
             }
         }
         curr_status_index = current_effect.next_list_item;
-    } */
+    } 
     float speed = agent.max_speed * slow_factor *(1. - float(rooted)) * (1. - float(stunned));
     agent_health  -= burn_damage;
     

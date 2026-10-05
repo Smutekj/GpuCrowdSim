@@ -7,14 +7,15 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 
 #include "commonCombat.h"
 #include "../map/mapTiles.glsl"
-#include "enemy.glsl"
+#include "agent.glsl"
 #include "mapCollision.glsl"
+#include "bufferMacros.glsl"
 #line 12 0
 
-layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn {
-    uint alive_in_count;
-    uint alive_in_entity_ids[];
-};
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+// MAKE_ALIVE_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
+
 
 //! simulation parameters
 uniform float u_max_vel = 1.0;
@@ -23,12 +24,12 @@ uniform float u_dt = 0.016;
 
 void main() {
     uint agent_id = gl_GlobalInvocationID.x;
-    if(agent_id >= alive_in_count)
+    if(agent_id >= agents_alive_in_count)
     {
         return;
     }
     
-    uint entity_id = alive_in_entity_ids[agent_id];
+    uint entity_id = agents_alive_in[agent_id];
     Agent agent = agents[entity_id];
     vec2 pos = agent.pos;
     vec2 vel = agent.vel;

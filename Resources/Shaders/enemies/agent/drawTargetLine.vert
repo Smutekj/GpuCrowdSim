@@ -21,8 +21,9 @@ uniform mat4 u_view_projection;
 
 void main()                                   
 {                                     
-    uint entity_id = alive_in_entity_ids[gl_InstanceID];
+    uint entity_id = agents_alive_in[gl_InstanceID];
     Agent p = agents[entity_id];
+
     Target target = getTarget(p.target_id);
     vec2 start_pos = p.pos;
     vec2 end_pos = vec2(0., 0.);

@@ -19,6 +19,7 @@
 #include "Utils/IOUtils.h"
 #include "Utils/Logging.h"
 
+#include "Render3D.h"
 #include "Bindings/Bridge.h"
 #include "Config.h"
 #include "MapGenerator.h"
@@ -128,7 +129,7 @@ Game::Game(Renderer &window,
     LOGI("Seed: %ld", seed);
     srand(seed);
     utils::seed(seed);
-
+    
     loadChunksAroundPlayer(m_player.pos, utils::Vector2f{50, 50});
     smoothWorld();
     for (ChunkId chunk_id = 0; chunk_id < CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT; ++chunk_id)
@@ -359,6 +360,7 @@ void Game::restartGame()
     bridge::notifySyncSettings();
 
     m_time = 0.f;
+    m_camera3d.setViewport(m_window.getTargetSize().x, m_window.getTargetSize().y);
     m_camera.setSize({4, m_window.getTarget().getAspect() * 4});
     m_camera.setFolowee(&m_player);
     m_player.updateFromLevels(g_player_state);
@@ -465,11 +467,13 @@ void Game::onMouseWheelEvent(const SDL_MouseWheelEvent &wheel)
 {
     if (wheel.y > 0)
     {
-        m_camera.zoom(0.9f);
+        // m_camera.zoom(0.9f);
+        m_camera3d.zoom(-1.f);
     }
     else if (wheel.y < 0)
     {
-        m_camera.zoom(1. / 0.9f);
+        // m_camera.zoom(1. / 0.9f);
+        m_camera3d.zoom(1.f);
     }
 }
 
@@ -631,12 +635,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         }
         if (key_sym == SDLK_o)
         {
-            for (int i = 0; i < 1; ++i)
-            {
-                GameObjectSpec spec;
-                spec.pos = mouse_pos + 0.f * utils::randomPosInBox(-Vec2{5 * TILE_DIM}, Vec2{5 * TILE_DIM});
-                createEnemy(spec, EnemyType::Magi);
-            }
+            m_model = render::loadGLB((std::string{RESOURCES_DIR} + "Cube.glb").c_str());
         }
         if (key_sym == SDLK_k)
         {
@@ -1235,8 +1234,10 @@ void Game::draw(Renderer &window)
                             m_camera.getView().getSize().x,
                             m_camera.getView().getSize().y},
                       m_window,
-                      m_layers.getCanvas("Bloom"),
-                      m_assets);
+                      m_layers.getCanvas("Bloom"), 
+                      m_assets,
+                      m_camera3d
+                    );
 
     m_layers.clearAllLayers();
     auto draw_storage = [this](StorageBuilding &building)
@@ -1352,10 +1353,11 @@ void Game::draw(Renderer &window)
 
     // m_shiny_particles_manager.draw(m_layers.getCanvas("Bloom"), m_camera.getView(), m_assets);
     m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
-    agents::draw(m_window, m_layers, m_assets);
+    m_camera3d.target = glm::vec3(m_player.pos.x, m_player.pos.y,0.);
+    agents::draw(m_window, m_layers, m_assets, m_camera3d.viewProj());
     agents::drawLights();
-    m_layers.drawInto(m_window);
-    m_particles_manager.draw(m_window, m_camera.getView(), m_assets);
+    // m_layers.drawInto(m_window);
+    m_particles_manager.draw(m_window,  m_assets, m_camera3d.viewProj());
 
     if (m_show_flowfield)
     {
@@ -1384,6 +1386,8 @@ void Game::draw(Renderer &window)
                              m_assets);
     }
     g_map.changed_chunk_ids.clear();
+    
+    agents::draw3d(m_window, m_camera3d, m_model);
 
     devui::draw(m_window.getTargetSize(), *this);
 
