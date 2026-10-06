@@ -5,6 +5,7 @@
 #include "Utils/Vector2.h"
 
 #include "Settings.h"
+#include "Camera3D.h"
 
 class Renderer;
 class GlBuffer;
@@ -33,7 +34,7 @@ namespace pathfinding
 
     void update(Vec2 target_pos);
 
-    void draw(Renderer &window);
+    void draw(Renderer &window, const glm::mat4 &view_mat);
 
     void recompileShaders();
 

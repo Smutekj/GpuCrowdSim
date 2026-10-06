@@ -920,8 +920,8 @@ namespace agents
         s_collision_grid_dimensions_ubo.setData(sizeof(collision_grid_dimensions), &collision_grid_dimensions, 0);
 
         MapGridDimensionsGPU map_grid_dimensions{
-            .origin = WORLD_CENTER,
-            .lower_left_chunk_coord = g_map.lower_left_coord,
+            .origin = 0.,
+            .lower_left_chunk_coord = Vec2i{0,0},
             .chunks_in_map_count = CHUNKS_IN_MAP_COUNT,
             .chunk_size = (int)CHUNK_SIZE,
             .tile_dim = (float)TILE_DIM};

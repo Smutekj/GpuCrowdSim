@@ -33,11 +33,6 @@ bool loadChunk(ChunkCoord chunk_coord, MapChunk &chunk)
 
 void loadChunksAroundPlayer(utils::Vector2f player_pos, utils::Vector2f distance)
 {
-    ChunkCoord ll = chunkCoordAt(player_pos - distance / 2.f);
-    ChunkCoord ur = chunkCoordAt(player_pos + distance / 2.f);
-    ChunkCoord center = chunkCoordAt(player_pos);
-
-    g_map.lower_left_coord = center - ChunkCoord{CHUNKS_IN_MAP_COUNT / 2, CHUNKS_IN_MAP_COUNT / 2};
     int min_xi = CHUNKS_IN_MAP_COUNT / 2;
     int min_yi = CHUNKS_IN_MAP_COUNT / 2;
     for (int yi = 0; yi < CHUNKS_IN_MAP_COUNT; ++yi)
@@ -46,7 +41,7 @@ void loadChunksAroundPlayer(utils::Vector2f player_pos, utils::Vector2f distance
         {
             MapChunk &chunk = g_map.chunks.at(yi * CHUNKS_IN_MAP_COUNT + xi);
             ChunkInfo &info = g_map.chunks_info.at(yi * CHUNKS_IN_MAP_COUNT + xi);
-            ChunkCoord coord = g_map.lower_left_coord + ChunkCoord{xi, yi};
+            ChunkCoord coord = {xi, yi};
             if(!loadChunk(coord, chunk))
             {
                 LOGE("FAILED TO LOAD CHUNK AT: [%d, %d]", coord.x, coord.y);

@@ -100,7 +100,7 @@ void initPathFindingWithSameTarget(Vec2 target_pos)
                     {
                         coord,
                         new_g_value,
-                    };
+                };
             }
         }
 
@@ -137,7 +137,7 @@ void initPathFindingWithSameTarget(Vec2 target_pos)
                     {
                         coord,
                         new_g_value,
-                    };
+                };
             }
         }
     }
@@ -185,8 +185,8 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
         TileCoord next = g_tile_g_values.at(tileId(current)).coord;
 
         Vec2 path_point = {
-            (next.x + 0.5f) * TILE_DIM - WORLD_CENTER.x,
-            (next.y + 0.5f) * TILE_DIM - WORLD_CENTER.y};
+            (next.x + 0.5f) * TILE_DIM,
+            (next.y + 0.5f) * TILE_DIM};
 
         RayCastResultDirect cast = rayCastDirect(g_map, path_point, path.front());
         if (!cast.reached_target)
@@ -212,9 +212,9 @@ std::deque<utils::Vector2f> findPath(utils::Vector2f start_pos, utils::Vector2f 
 }
 
 /// @brief does A* from \p start to \p end
-/// @param start_pos 
-/// @param end_pos 
-/// @return 
+/// @param start_pos
+/// @param end_pos
+/// @return
 std::deque<utils::Vector2f> findNewPath(utils::Vector2f start_pos, utils::Vector2f end_pos)
 {
     std::deque<Vec2> path;
@@ -312,7 +312,7 @@ std::deque<utils::Vector2f> findNewPath(utils::Vector2f start_pos, utils::Vector
                     {
                         coord,
                         new_g_value,
-                    };
+                };
             }
         }
 
@@ -366,8 +366,8 @@ std::deque<utils::Vector2f> findNewPath(utils::Vector2f start_pos, utils::Vector
         TileCoord next = tile_g_values.at(tileId(current)).coord;
 
         Vec2 path_point = {
-            (next.x + 0.5f) * TILE_DIM - WORLD_CENTER.x,
-            (next.y + 0.5f) * TILE_DIM - WORLD_CENTER.y};
+            (next.x + 0.5f) * TILE_DIM,
+            (next.y + 0.5f) * TILE_DIM};
 
         RayCastResultDirect cast = rayCastDirect(g_map, path_point, path.front());
         if (!cast.reached_target)
@@ -417,7 +417,7 @@ RayCastResultDirect rayCastDirect(const Map &map, utils::Vector2f start, utils::
             result.tile = tile;
             return result;
         }
-        Vec2 v_ur = TILE_DIM * Vec2{tile_x + dtile_x, tile_y + dtile_y} - pos - WORLD_CENTER;
+        Vec2 v_ur = TILE_DIM * Vec2{tile_x + dtile_x, tile_y + dtile_y} - pos;
 
         bool goes_up = (dx * dy) * utils::cross(v_ur, dir) > 0.f;
         if (goes_up)
@@ -473,7 +473,7 @@ RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vecto
     while (distance < max_distance &&
            tile == TileType::None)
     {
-        Vec2 v_ur = TILE_DIM * Vec2{tile_x + dtile_x, tile_y + dtile_y} - pos - WORLD_CENTER;
+        Vec2 v_ur = TILE_DIM * Vec2{tile_x + dtile_x, tile_y + dtile_y} - pos;
 
         bool goes_up = (dx * dy) * utils::cross(v_ur, dir) > 0.f;
         if (goes_up)
@@ -528,17 +528,16 @@ void drawPathfinder(Vec2 target_pos, Renderer &canvas, Assets &assets)
                 Vec2 dir = target_tile_pos - tile_pos;
                 dir /= utils::norm(dir);
                 dir *= TILE_DIM * 0.8;
-                canvas.drawLineBatched(tile_pos - WORLD_CENTER, tile_pos + dir - WORLD_CENTER, TILE_DIM / 10.f, Color{0, 1, 1, 0.8});
+                canvas.drawLineBatched(tile_pos, tile_pos + dir, TILE_DIM / 10.f, Color{0, 1, 1, 0.8});
             }
         }
     }
 }
 
-
 using Vec2i = utils::Vector2i;
 bool lineOfSight(Vec2i start_grid_coords, Vec2i end_grid_coords)
 {
-    if(start_grid_coords == end_grid_coords)
+    if (start_grid_coords == end_grid_coords)
     {
         return true;
     }
@@ -547,36 +546,34 @@ bool lineOfSight(Vec2i start_grid_coords, Vec2i end_grid_coords)
 
     int dx = dir.x > 0 ? 1 : -1;
     int dy = dir.y > 0 ? 1 : -1;
-    
+
     Vec2i delta_coords = {0};
     Vec2i tile_coords = start_grid_coords;
-    
-    uint steps_count =  uint(abs(dir.x) + abs(dir.y));
-    for(uint step_id = 1u; step_id < steps_count; ++step_id)
+
+    uint steps_count = uint(abs(dir.x) + abs(dir.y));
+    for (uint step_id = 1u; step_id < steps_count; ++step_id)
     {
         int step_x = (2 * delta_coords.x + dx) * dir.y;
         int step_y = (2 * delta_coords.y + dy) * dir.x;
 
-        if(abs(step_x) < abs(step_y))
+        if (abs(step_x) < abs(step_y))
         {
             delta_coords.x += dx;
             tile_coords += Vec2i{dx, 0};
         }
-        else if(abs(step_y) < abs(step_x))
+        else if (abs(step_y) < abs(step_x))
         {
             delta_coords.y += dy;
             tile_coords += Vec2i{0, dy};
         }
-        else if(abs(step_x) == abs(step_y))
+        else if (abs(step_x) == abs(step_y))
         {
-            //! corner crossing --> at least one cell needs to be open 
-            int tile_id_1 = tile_id + dx;
-            int tile_id_2 = tile_id + dy * int(u_pathfinding_grid_size);
-            tile_coords1 += Vec2i{dx, 0};
-            tile_coords2 += Vec2i{0, dy};
+            //! corner crossing --> at least one cell needs to be open
+            Vec2i tile_coords1 = tile_coords + Vec2i{dx, 0};
+            Vec2i tile_coords2 = tile_coords + Vec2i{0, dy};
             Tile tile1 = g_map.tileAt(tile_coords1);
             Tile tile2 = g_map.tileAt(tile_coords2);
-            if(tile1.type != TileType::None && tile2.type != TileType::None)
+            if (tile1.type != TileType::None && tile2.type != TileType::None)
             {
                 return false;
             }
@@ -585,16 +582,13 @@ bool lineOfSight(Vec2i start_grid_coords, Vec2i end_grid_coords)
             tile_coords += Vec2i{dx, dy};
             step_id += 1;
         }
-        
+
         Tile tile = g_map.tileAt(tile_coords);
-        if(tile.type != TileType::None)
+        if (tile.type != TileType::None)
         {
-            return false; 
+            return false;
         }
     }
 
     return true;
 }
-
-
-

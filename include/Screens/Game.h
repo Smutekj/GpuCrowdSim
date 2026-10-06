@@ -20,10 +20,8 @@
 #include "Chunk.h"
 #include "Screens/GameDevUI.h"
 #include "SpriteSystem.h"
-#include "TargetSystem.h"
 #include "TimedEventSystem.h"
 #include "CollisionSystem.h"
-#include "EnemySystem.h"
 #include "LifetimeSystem.h"
 #include "Animation.h"
 #include "MotionSystem.h"
@@ -83,65 +81,32 @@ public:
     void updateImpl(const float dt) {}
     void drawImpl(Renderer &win) {}
 
-    void initializeLayers();
-
-    void registerSystems();
+    void drawUI();
+    void drawGameUI();
 
     void restartGame();
 
+    void registerSystems();
+    void initializeLayers();
     void initializeGameListeners();
-
     void initializeUI();
     void positionUI();
-    void drawUI();
-    void drawGameUI();
     void initializeInventory();
     void initializeAbilityBar();
     void initializePlayerUI();
 
-    void initializeEnemyTemplates();
-    void initializeEnemySuicide();
-    void initializeAbilities();
-
-    void drawParticles();
-
     void usePlayerAbilities(float dt);
 
     EntityId createPlayer();
-    EntityId createShield(EntityId parent, float duration);
     EntityId createMagnetTower(GameObjectSpec spec);
-    EntityId createBullet(GameObjectSpec spec, ResolverType type, EntityId parent = ROOT_ENTITY);
 
-    EntityId shootProjectileAtDirection(EntityId shooter_id, Vec2 dir, ProjectileType type, uint8_t team_id);
-    EntityId shootProjectileAtTarget(EntityId shooter, EntityId target, ProjectileType type, uint8_t team_id);
-
-    EntityId shootRedPlasmaBall(GameObjectSpec spec, uint8_t team_id, EntityId parent = ROOT_ENTITY);
-    EntityId shootLaserRay(GameObjectSpec spec, uint8_t team_id, EntityId parent = ROOT_ENTITY);
-    EntityId shootFireBall(GameObjectSpec spec, uint8_t team_id, EntityId parent = ROOT_ENTITY);
-
-    void createBluePlasmaBall(EntityId bullet_id, uint8_t team_id, GameWorld &world, LayersHolder &layers, Assets &assets);
-    void createRedPlasmaBall(EntityId bullet_id, uint8_t team_id, GameWorld &world, LayersHolder &layers, Assets &assets);
-    void createFireBall(EntityId bullet_id, uint8_t team_id, GameWorld &world, LayersHolder &layers, Assets &assets);
-    EntityId createRocket(GameObjectSpec spec, ResolverType type, EntityId parent = ROOT_ENTITY);
-    EntityId createEnemy(GameObjectSpec spec, EnemyType type, EntityId parent = NULL_ENTITY, uint8_t team_id = 1);
+    EntityId createEnemy(GameObjectSpec spec, EntityId parent = NULL_ENTITY, uint8_t team_id = 1);
     EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
     EntityId createPickableItem2(GameObjectSpec spec, TileType type);
     EntityId createStorage(TileCoord tile_coord, int rows, int cols);
     EntityId createExplosionEffect(Vec2 pos, float radius, float part_size, float duration, std::size_t max_count);
-    EntityId createTower(Vec2 pos, BuildingType type);
-    EntityId createBuilding(Vec2 pos, uint8_t team_id, BuildingType type);
-
-    struct EnemyWave
-    {
-        std::vector<std::pair<EnemyType, uint32_t>> type_counts;
-        Vec2 center_pos;
-        EntityId target;
-    };
-    std::vector<TileCoord> getTilesConnectedToPos(Vec2 pos, float min_radius, float max_radius);
-    EnemyWave createWave(float t, int c);
-    void spawnWave(EnemyWave wave, const std::vector<TileCoord> &spawn_coords, std::unordered_set<EntityId> &ids);
-
-    // void createEnemyWave(Vec2 pos);
+    EntityId createTower(Vec2 pos);
+    EntityId createBuilding(Vec2 pos, uint8_t team_id);
 
     void eraseFromInventory(Inventory &inventory, InventoryItemId id);
     InventoryItemId insertToInventory(Inventory &inventory, InventoryItem item);
@@ -163,8 +128,6 @@ public:
     float m_background_size_factor = 500.f;
     utils::Vector2f m_background_rect_pos;
     utils::Vector2f m_background_rect_size;
-
-    std::filesystem::path m_segment_file = std::string{RESOURCES_DIR} + "Levels/segments.json";
 
     std::vector<std::unique_ptr<PostBoxI>> m_event_listeners;
     std::unique_ptr<PostBox<EntityDiedEvent>> m_player_died_postbox;
@@ -216,32 +179,22 @@ public:
     std::tuple<
         SpriteSystem,
         RectSystem,
-        TargetSystem,
         MotionSystem,
         ParentOffsetSystem,
         LifetimeSystem,
         AnimationSystem,
-        NavigationSystem,
-        BoidSystem,
         IntegrationSystem,
-        TentaclesSystem,
         LightSourceSystem,
         MagnetSystem,
         TimedEventSystem>
         m_systems;
-
     collisions::CollisionSystem m_collision_system;
-    EnemySystem m_enemy_system;
-    friend EnemySystem;
 
     bool m_show_paths = true;
     std::deque<utils::Vector2f> m_path;
 
-    bool m_testing_raycast_speed = false;
     bool m_player_turns_with_mouse = false;
     bool m_player_holds_left = false;
-
-    AbilityId m_selected_player_ability = AbilityId::BluePlasmaBall;
 
     bool m_render_lights = true;
     Color m_light_mask_color = {0.1, 0.1, 0.1, 0.1};
@@ -253,12 +206,6 @@ public:
     float m_cumulative_mining_time = 0.f;
     float m_enemy_spawn_mining_timer = 5.f;
     Particles m_mining_particles;
-
-    int m_particles_insert_count = 256;
-    float m_particles_insert_size = TILE_DIM * 10.f;
-    float m_particles_size = TILE_DIM / 2.f;
-    bool m_simulate_water = false;
-    bool m_player_in_water = false;
 
     ui::UI m_ui;
     ui::UIElementId m_ui_inventory_id;
@@ -276,17 +223,7 @@ public:
 
         bool containsItem(ItemId item_id) const;
     };
-
     utils::ArrayList<StorageBuilding, int, 100> m_storages;
-
-    float m_boid_repulsion_radius = TILE_DIM / 2.f;
-    float m_boid_repulsion_strength = 1.6f;
-    float m_boid_align_radius = TILE_DIM;
-    float m_boid_align_strength = 1.f;
-    float m_boid_target_strength = 1.f;
-    float m_boid_avoid_obstacle_strength = 1.f;
-    float m_boid_avoid_obstacle_distance = TILE_DIM;
-    float m_enemy_break_factor = 6.0;
 
     struct ParticleEffectData
     {
@@ -298,7 +235,6 @@ public:
     utils::ArrayList<ParticleEffectData, int, 300> m_particles;
 
     GPUParticlesManager m_particles_manager;
-    GPUParticlesManager m_shiny_particles_manager;
 
     TimedEventId m_spawner_id;
 
@@ -309,7 +245,7 @@ public:
     float m_new_enemies_insertion_density = 150;
     float m_new_enemy_speed = TILE_DIM * 2.f;
     float m_new_enemy_radius = TILE_DIM * 0.2f;
-    
+
     Camera3D m_camera3d;
     Model m_model;
 };

@@ -31,59 +31,10 @@
 #include "FluidSystem.h"
 #include "EnemySystemGPU.h"
 #include "PathfindingGPU.h"
-#include "Wires.h"
 
 static bool s_grabbed_ability = false;
 static ItemLocationId s_grabbed_item_location = {NULL_INVENTORY, NULL_ITEM};
 static bool s_key_pushed[1000];
-
-void drawAnimatedBones(Renderer &canvas, Assets &assets);
-
-void initBones(int count = 6);
-using TailNodeId = int;
-static inline constexpr TailNodeId NULL_BONE_NODE = -1;
-struct BoneNode
-{
-    TailNodeId parent = NULL_BONE_NODE;
-    TailNodeId child = NULL_BONE_NODE;
-
-    Vec2 pos = {0.f};
-    Vec2 vel = {0.f};
-};
-
-Game::EnemyWave Game::createWave(float t, int c)
-{
-    struct WaveGeneration
-    {
-        EnemyType type;
-        uint32_t min_count;
-        uint32_t max_count;
-    };
-    std::vector<WaveGeneration> generation_data = {
-        {EnemyType::Blob, 3, 8},
-        {EnemyType::Blob, 3, 8},
-        {EnemyType::SuicideBlob, 1, 2},
-        {EnemyType::Shooter, 1, 3},
-        {EnemyType::Shooter, 1, 3},
-        {EnemyType::Shooter, 1, 3},
-        {EnemyType::Shooter, 1, 3},
-        {EnemyType::Magi, 1, 2},
-        {EnemyType::SalvoShooter, 1, 4},
-    };
-    Game::EnemyWave wave;
-    int wave_count = (c / 4) + 2;
-    for (int i = 0; i < wave_count; ++i)
-    {
-        auto [type, min_c, max_c] = utils::randomValue(generation_data);
-        wave.type_counts.push_back({type, utils::randi(min_c, max_c)});
-    }
-
-    wave.target = m_player_id;
-    wave.center_pos = m_player.pos;
-    return wave;
-}
-
-static std::unordered_set<EntityId> s_current_wave_ids;
 
 using namespace utils;
 Game::Game(Renderer &window,
@@ -102,26 +53,18 @@ Game::Game(Renderer &window,
       m_systems(
           SpriteSystem{m_layers},
           RectSystem{m_layers},
-          TargetSystem{},
           MotionSystem{},
           ParentOffsetSystem{},
           LifetimeSystem{messenger},
           AnimationSystem{m_layers, m_assets},
-          NavigationSystem{},
-          BoidSystem{m_world},
           IntegrationSystem{},
-          TentaclesSystem{m_layers, m_assets},
           LightSourceSystem{m_assets},
           MagnetSystem{},
           TimedEventSystem{messenger, m_scheduler}),
-      m_collision_system(m_messenger,
-                         m_world.getComponents<CollisionComponent>(),
-                         m_world.getComponents<PhysicsComponent>()),
-      m_enemy_system(m_world, m_collision_system),
+      m_collision_system(m_messenger, m_world.getComponents<CollisionComponent>(), m_world.getComponents<PhysicsComponent>()),
       m_mining_particles(100),
       m_ui(m_window.getTarget()),
-      m_particles_manager(m_assets),
-      m_shiny_particles_manager(m_assets)
+      m_particles_manager(m_assets)
 {
     // SoundSystem::setMasterVolume(0.f);
     LOGD("WINDOW SIZE %d : %d", window.getTargetSize().x, window.getTargetSize().y);
@@ -129,7 +72,7 @@ Game::Game(Renderer &window,
     LOGI("Seed: %ld", seed);
     srand(seed);
     utils::seed(seed);
-    
+
     loadChunksAroundPlayer(m_player.pos, utils::Vector2f{50, 50});
     smoothWorld();
     for (ChunkId chunk_id = 0; chunk_id < CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT; ++chunk_id)
@@ -143,101 +86,10 @@ Game::Game(Renderer &window,
     initializeGameListeners();
     restartGame();
 
-    wires::init(m_assets);
-
     initializeInventory();
     initializeAbilityBar();
-    m_enemy_system.initialize(m_messenger, *this);
-
-    initializeEnemyTemplates();
-    initializeAbilities();
 
     createPlayer();
-
-    auto spawn_enemy_when_mining = [this](float t, int c)
-    {
-        GameObjectSpec spec;
-        for (int wave = 0; wave < 5; ++wave)
-        {
-            Vec2 pos = m_player.pos + utils::randf(TILE_DIM * 15.f, TILE_DIM * 25.f) * utils::angle2dir(utils::randf(0, 6.28f));
-            if (utils::randi(0, 2) <= 1)
-            {
-
-                for (int i = 0; i < 3; ++i)
-                {
-                    spec.pos = pos + 3.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
-                    if (tileAt(spec.pos).type == TileType::None)
-                    {
-                        int dice = utils::randi(0, 10);
-                        createEnemy(spec, EnemyType::Blob, 0);
-                    }
-                }
-            }
-            else
-            {
-                for (int i = 0; i < 4; ++i)
-                {
-                    spec.pos = pos + 3.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
-                    if (tileAt(spec.pos).type == TileType::None)
-                    {
-                        int dice = utils::randi(0, 10);
-                        EnemyType type;
-                        if (dice <= 4)
-                        {
-                            type = EnemyType::Shooter;
-                        }
-                        else if (dice <= 7)
-                        {
-                            type = EnemyType::SalvoShooter;
-                        }
-                        else
-                        {
-                            type = EnemyType::Magi;
-                        }
-                        createEnemy(spec, type, 0);
-                    }
-                }
-            }
-        }
-        return true;
-    };
-    m_spawner_id = m_scheduler.addInfiniteEvent(spawn_enemy_when_mining, 1.f, 0.f);
-    m_scheduler.pauseEvent(m_spawner_id);
-
-    auto spawn_enemy_wave = [=, this](float t, int c)
-    {
-        spawnWave(createWave(t, c), getTilesConnectedToPos(m_player.pos, TILE_DIM * 15.f, TILE_DIM * 25.f), s_current_wave_ids);
-        return true;
-    };
-    // m_scheduler.addInfiniteEvent(spawn_enemy_wave, 3.f, 0.f);
-
-    auto on_enemy_died = [](const EntityDiedEvent &event)
-    {
-        s_current_wave_ids.erase(event.id);
-    };
-    m_event_listeners.emplace_back(
-        std::make_unique<PostBox<EntityDiedEvent>>(m_messenger, on_enemy_died));
-    auto check_wave_died = [=, this](float t, int c)
-    {
-        if (s_current_wave_ids.empty())
-        {
-            spawnWave(createWave(t, c), getTilesConnectedToPos(m_player.pos, TILE_DIM * 15.f, TILE_DIM * 25.f), s_current_wave_ids);
-        }
-        else
-        {
-            if (c > 4)
-            {
-                for (EntityId id : s_current_wave_ids)
-                {
-                    // m_world.eraseEnqueue(id);
-                }
-                spawnWave(createWave(t, c), getTilesConnectedToPos(m_player.pos, TILE_DIM * 15.f, TILE_DIM * 25.f), s_current_wave_ids);
-            }
-        }
-
-        return true;
-    };
-    // m_scheduler.addInfiniteEvent(spawn_enemy_wave, 10.f, 10.f);
 }
 
 void Game::initializeLayers()
@@ -249,7 +101,7 @@ void Game::initializeLayers()
     fluids::init(width, height);
     agents::init(m_assets);
     particles::init(m_assets);
-    pathfinding::init(512, 512);
+    pathfinding::init(CHUNKS_IN_MAP_COUNT * CHUNK_SIZE, CHUNKS_IN_MAP_COUNT * CHUNK_SIZE);
     std::get<LightSourceSystem>(m_systems).initializeBuffer(render::getLightBuffer());
 
     m_layers = {};
@@ -409,30 +261,12 @@ void Game::handleEvent(const SDL_Event &event)
 void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
 {
     Vec2 mouse_pos = m_window.getMouseInWorld();
-    auto mouse_in_building = [=, this](const StorageBuilding &building)
-    {
-        Vec2 tile_pos = Vec2{building.tile_coord} * TILE_DIM - WORLD_CENTER;
-        Vec2 size = Vec2{building.size} * TILE_DIM;
-        Rectf bb{tile_pos.x, tile_pos.y, size.x, size.y};
-        return bb.contains(mouse_pos);
-    };
-    int building_id = m_storages.find(mouse_in_building);
 
     if (button.type == SDL_MOUSEBUTTONDOWN)
     {
         if (button.button == SDL_BUTTON_RIGHT)
         {
-            if (building_id != -1)
-            {
-                InventoryId inventory = m_storages.at(building_id).inventory;
-                ui::UIElementId ui_id = g_inventories.at(inventory).window_id;
-                m_ui.get(ui_id).visible = !m_ui.get(ui_id).visible;
-                g_inventories.at(inventory).visible = !g_inventories.at(inventory).visible;
-            }
-            else
-            {
-                m_player_turns_with_mouse = true;
-            }
+            m_player_turns_with_mouse = true;
         }
         else if (button.button == SDL_BUTTON_LEFT)
         {
@@ -451,15 +285,6 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
         else if (button.button == SDL_BUTTON_LEFT)
         {
             m_player_holds_left = false;
-            if (building_id != -1 && s_grabbed_item_location.id_in_inventory != NULL_INVENTORY)
-            {
-                Inventory &source_inv = g_inventories.at(s_grabbed_item_location.inventory);
-                Inventory &target_inv = g_inventories.at(m_storages.at(building_id).inventory);
-                auto &source_inv_items = source_inv.items;
-                InventoryItem item = source_inv_items.at(s_grabbed_item_location.id_in_inventory);
-                eraseFromInventory(source_inv, s_grabbed_item_location.id_in_inventory);
-                insertToInventory(target_inv, item);
-            }
         }
     }
 }
@@ -568,18 +393,6 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             m_player_shooting = false;
             m_player_mining = true;
         }
-        if (key_sym == SDLK_F1)
-        {
-            m_selected_player_ability = AbilityId::BluePlasmaBall;
-        }
-        if (key_sym == SDLK_F2)
-        {
-            m_selected_player_ability = AbilityId::RedPlasmaBall;
-        }
-        if (key_sym == SDLK_F3)
-        {
-            m_selected_player_ability = AbilityId::FrostPath;
-        }
         if (key_sym == SDLK_i)
         {
             inserted.insert(m_world.insertEntity());
@@ -598,14 +411,6 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             Inventory &player_reaction_inventory = g_inventories.at(m_player_reaction_inventory_id);
             m_ui.get(player_inventory.window_id).visible = !m_ui.get(player_inventory.window_id).visible;
             m_ui.get(player_reaction_inventory.window_id).visible = !m_ui.get(player_reaction_inventory.window_id).visible;
-        }
-        if (key_sym == SDLK_z)
-        {
-            createStorage(tileCoordAt(mouse_pos), 4, 4);
-        }
-        if (key_sym == SDLK_h)
-        {
-            createBuilding(mouse_pos, 1, BuildingType::MiningHub);
         }
     }
     if (key.type == SDL_KEYUP)
@@ -654,82 +459,6 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
                                a,
                                m_new_enemies_count);
         }
-        if (key_sym == SDLK_u)
-        {
-            for (int i = 0; i < 1; ++i)
-            {
-                GameObjectSpec spec;
-                spec.pos = mouse_pos;
-                createEnemy(spec, EnemyType::SalvoShooter);
-            }
-        }
-        if (key_sym == SDLK_p)
-        {
-            for (int i = 0; i < 1; ++i)
-            {
-                GameObjectSpec spec;
-                spec.pos = mouse_pos + 3.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
-                createEnemy(spec, EnemyType::SuicideBlob);
-            }
-        }
-        if (key_sym == SDLK_0)
-        {
-            float radius = TILE_DIM * 50.f;
-            float agent_size = TILE_DIM / 4.f;
-            int agent_count = radius / agent_size;
-            for (int i = 0; i < agent_count; ++i)
-            {
-                GameObjectSpec spec;
-                spec.pos = mouse_pos + utils::randf(radius / 2.f, radius) * utils::angle2dir((i * 6.28f) / agent_count);
-                if (tileAt(spec.pos).type == TileType::None)
-                {
-                    int dice = utils::randi(0, 8);
-                    EnemyType type = EnemyType::Blob;
-                    if (dice <= 4)
-                    {
-                        type = EnemyType::Shooter;
-                    }
-                    if (dice <= 6)
-                    {
-                        type = EnemyType::SalvoShooter;
-                    }
-                    else
-                    {
-                        type = EnemyType::Magi;
-                    }
-                    createEnemy(spec, type);
-                }
-            }
-        }
-        if (key_sym == SDLK_9)
-        {
-            float radius = TILE_DIM * 20.f;
-            float agent_size = TILE_DIM / 4.f;
-            int agent_count = radius / agent_size;
-            for (int i = 0; i < agent_count; ++i)
-            {
-                GameObjectSpec spec;
-                spec.pos = mouse_pos + utils::randf(radius / 4.f, radius) * utils::angle2dir((i * 6.28f) / agent_count);
-                if (tileAt(spec.pos).type == TileType::None)
-                {
-                    int dice = utils::randi(0, 10);
-                    EnemyType type = EnemyType::Blob;
-                    if (dice <= 9)
-                    {
-                        type = EnemyType::Blob;
-                    }
-                    else
-                    {
-                        type = EnemyType::Shooter;
-                    }
-                    createEnemy(spec, type);
-                }
-            }
-        }
-        if (key_sym == SDLK_c)
-        {
-            // fluids::addWaterParticles(mouse_pos, m_particles_size, m_particles_insert_size, m_particles_insert_count);
-        }
     }
 }
 
@@ -756,121 +485,23 @@ static TimeType s_last_tic;
 static double s_frame_time = 0.;
 static double s_update_time = 0.;
 static double s_draw_time = 0.;
-static double s_raycast_time = 0.;
 static int s_frame_id = 0;
 static double s_collisions_time = 0.;
 static double s_max_frame_time = 0.;
 
-std::array<BoneNode, 1000> m_bone_nodes;
-TailNodeId g_tail_nodes_count = 0;
-TailNodeId g_tail_bone_head = NULL_BONE_NODE;
-EntityId g_bone_head_id = 0;
-float g_bone_dist = TILE_DIM / 8.f;
-void updateBones(float dt)
-{
-    TailNodeId parent = g_tail_bone_head;
-    if (g_tail_bone_head == NULL_BONE_NODE)
-    {
-        return;
-    }
-    TailNodeId curr = m_bone_nodes.at(parent).child;
-    while (curr != NULL_BONE_NODE)
-    {
-        BoneNode &node = m_bone_nodes.at(curr);
-        const BoneNode &parent_node = m_bone_nodes.at(node.parent);
-        curr = node.child;
-
-        Vec2 dr_to_parent = parent_node.pos - node.pos;
-        float dist = utils::norm(dr_to_parent);
-        Vec2 rel_vel = parent_node.vel - node.vel;
-        if (dist > g_bone_dist && utils::dot(rel_vel, dr_to_parent) > 0.f)
-        {
-            dr_to_parent /= dist;
-            node.vel += (dr_to_parent * (dist - g_bone_dist) * dt * 10.f + 0.8 * parent_node.vel * dt);
-        }
-    }
-    curr = m_bone_nodes.at(parent).child;
-    while (curr != NULL_BONE_NODE)
-    {
-        BoneNode &node = m_bone_nodes.at(curr);
-        const BoneNode &parent_node = m_bone_nodes.at(node.parent);
-        curr = node.child;
-
-        Vec2 dr_to_parent = parent_node.pos - node.pos;
-        float dist = utils::norm(dr_to_parent);
-        if (dist > g_bone_dist)
-        {
-            dr_to_parent /= dist;
-            node.pos += dr_to_parent * (dist - g_bone_dist) * dt * 10.5f;
-        }
-    }
-    curr = m_bone_nodes.at(g_tail_bone_head).child;
-    while (curr != NULL_BONE_NODE)
-    {
-        BoneNode &node = m_bone_nodes.at(curr);
-        curr = node.child;
-
-        node.vel -= 5.2 * node.vel * dt;
-        node.pos += node.vel * dt;
-    }
-}
-
-void drawBones(LayersHolder &layers, Assets &assets)
-{
-    if (g_tail_bone_head == NULL_BONE_NODE)
-    {
-        return;
-    }
-    TailNodeId curr = m_bone_nodes.at(g_tail_bone_head).child;
-    int i = 0;
-    while (curr != NULL_BONE_NODE)
-    {
-        BoneNode &node = m_bone_nodes.at(curr);
-        curr = node.child;
-
-        BlurredRect r;
-        r.pos = node.pos;
-        r.scale = {TILE_DIM / 8.f};
-        r.corner_radius = 0.5;
-        r.fill_color = {0.4, 0.0, 0.4, 0.5};
-        r.outline_color = {1., 0., 0.7, 1.};
-        r.outline_width = TILE_DIM / 10.f;
-        r.depth = -i;
-        layers.getCanvas("Unit").drawBatched(r, {}, &assets.shaders.getShader(ShaderId::RoundedRect));
-        i++;
-    }
-}
-void initBones(int count)
-{
-    Vec2 start = {0.f};
-    g_tail_bone_head = 0;
-    m_bone_nodes.at(g_tail_bone_head).pos = start;
-    m_bone_nodes.at(g_tail_bone_head).child = 1;
-    for (int i = 1; i <= count; ++i)
-    {
-        m_bone_nodes.at(i).parent = i - 1;
-        m_bone_nodes.at(i).child = i + 1;
-        m_bone_nodes.at(i).pos = start - i * Vec2{TILE_DIM / 4.f, 0.f};
-    }
-    m_bone_nodes.at(count).child = NULL_BONE_NODE;
-}
-
 void Game::update(float dt)
 {
-
-    m_enemy_system.m_boid_repulsion_strength = m_boid_repulsion_strength;
-    m_enemy_system.m_boid_repulsion_radius = m_boid_repulsion_radius;
-    m_enemy_system.m_boid_align_strength = m_boid_align_strength;
-    m_enemy_system.m_boid_target_strength = m_boid_target_strength;
-    m_enemy_system.m_boid_avoid_obstacle_strength = m_boid_avoid_obstacle_strength;
-    m_enemy_system.m_boid_avoid_obstacle_dist = m_boid_avoid_obstacle_distance;
 
     dt *= m_time_slow_factor * g_game_settings.speed;
     m_dt = dt;
 
     if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_B])
     {
-        createTower(m_window.getMouseInWorld(), BuildingType::GunTower);
+        createTower(m_window.getMouseInWorld());
+    }
+    else if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_H])
+    {
+        createBuilding(m_window.getMouseInWorld(), 1);
     }
 
     // m_bone_nodes.at(g_tail_bone_head).pos = m_world.get(g_bone_head_id).pos;
@@ -887,32 +518,10 @@ void Game::update(float dt)
     bones::g_skeletons.at(0).world = world;
     bones::animateBones(dt);
 
-    if (m_simulate_water)
-    {
-        fluids::update(m_dt, m_player.pos);
-        m_player_in_water = fluids::playerInWater(m_player.pos);
-    }
-
-    if (m_building && m_player_holds_left)
-    {
-        wires::m_changing_wire_time += dt;
-        //! debounce
-        if (wires::m_changing_wire_time > 0.f)
-        {
-            wires::m_changing_wire_time = 0.f;
-
-            TileCoord tile_coord = tileCoordAt(m_window.getMouseInWorld());
-            wires::NodeId node_id = wires::findNodeAt(tile_coord);
-            if (node_id != wires::NULL_NODE && m_player_holds_left_shift)
-            {
-                wires::eraseWireNode(node_id);
-            }
-            if (node_id == wires::NULL_NODE && !m_player_holds_left_shift)
-            {
-                wires::insertWireNode(tile_coord);
-            }
-        }
-    }
+    // if (m_simulate_water)
+    // {
+    //     fluids::update(m_dt, m_player.pos);
+    // }
     if (m_shooting_hook && !m_pulling_hook)
     {
         m_hook_pos += m_hook_vel * dt;
@@ -966,14 +575,11 @@ void Game::update(float dt)
 
     m_camera.update(dt);
 
-    // m_player.update(dt);
     m_player.acc = m_player.m_slow_factor * m_player.m_max_thrust_speed * Vec2{m_right_move - m_left_move, m_up_move - m_down_move};
     if (m_pulling_hook)
     {
         m_player.vel = {0.f};
     }
-    // m_player.vel = m_player.m_max_thrust_speed * (m_up_move - m_down_move) * (m_player.orient);
-    // utils::truncate(m_player.vel, m_player.m_max_thrust_speed * 0.8);
     m_player.vel += (m_player.acc - m_player.vel * m_player.m_slow_factor) * dt;
     Vec2 vel = m_player.vel; //(1.f - 0.5f * m_player_shooting) * m_player.vel;
     collideWithMap(g_map, m_player.pos, vel, m_player.scale * 2.f,
@@ -1005,7 +611,6 @@ void Game::update(float dt)
         (update(system), ...);
     };
     std::apply(preupdate_system, m_systems);
-    m_enemy_system.preUpdate(dt, m_world.getEntities());
 
     usePlayerAbilities(dt);
     m_particles_manager.preUpdate(dt, m_world.getEntities());
@@ -1022,11 +627,8 @@ void Game::update(float dt)
             m_world.checkEntities();
         };
         (update(system), ...);
-        // ((system.updateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())), ...);
     };
     std::apply(update_system, m_systems);
-    // m_enemy_system.update(dt, m_world.getEntities());
-    // m_world.checkEntities();
 
     m_particles_manager.update(dt, m_world.getEntities());
     agents::setAgentPos(1, m_player.pos, m_player.vel, m_player.orient);
@@ -1045,11 +647,7 @@ void Game::update(float dt)
         ((system.postUpdateI(dt, m_world.getEntities(), m_world.getComponents<typename std::decay_t<decltype(system)>::CompT>())), ...);
     };
     std::apply(postupdate_system, m_systems);
-    m_world.checkEntities();
-    m_enemy_system.postUpdate(dt, m_world.getEntities());
-    m_world.checkEntities();
     m_collision_system.postUpdate(dt, m_world.getEntities());
-    m_world.checkEntities();
     m_particles_manager.postUpdate(dt, m_world.getEntities());
     m_world.postUpdate(dt);
     m_world.checkEntities();
@@ -1065,7 +663,6 @@ void Game::update(float dt)
     //! mining (or some other action)
     if (m_player_mining && m_player_holds_left)
     {
-        // m_scheduler.resumeEvent(m_spawner_id);
         RayCastResultTile cast = rayCastMap(g_map, m_player.pos, m_window.getMouseInWorld() - m_player.pos, 1);
         m_mining_particles.setSpawnPos(cast.pos);
         if (cast.coord != m_mined_tile_coord)
@@ -1074,7 +671,7 @@ void Game::update(float dt)
             m_mined_tile = cast.tile;
             m_mine_start_time = m_time;
             m_mining_particles.m_active = true;
-            // m_mining_particles.setSpawnPos(Vec2{cast.coord}*TILE_DIM - WORLD_CENTER);
+            // m_mining_particles.setSpawnPos(Vec2{cast.coord}*TILE_DIM);
         }
         if (m_time - m_mine_start_time > m_mining_time &&
             m_mined_tile != TileType::None)
@@ -1117,36 +714,12 @@ void Game::update(float dt)
             a.radius = TILE_DIM * 0.3f;
             a.health = 100.f;
             agents::addEnemies(pos, TILE_DIM * 40.25f, a, 500);
-            // for (int i = 0; i < agent_count; ++i)
-            // h{
-            //     GameObjectSpec spec;
-            //     spec.pos = mouse_pos + utils::randf(radius, 2.f * radius) * utils::angle2dir((i * 6.28f) / agent_count);
-            //     if (tileAt(spec.pos).type == TileType::None)
-            //     {
-            //         int dice = utils::randi(0, 10);
-            //         EnemyType type = EnemyType::Blob;
-            //         if (dice <= 7)
-            //         {
-            //             type = EnemyType::Shooter;
-            //         }
-            //         else if (dice <= 8)
-            //         {
-            //             type = EnemyType::SuicideBlob;
-            //         }
-            //         else
-            //         {
-            //             type = EnemyType::Magi;
-            //         }
-            //         createEnemy(spec, type, 0);
-            //     }
-            // }
         }
     }
     else
     {
         m_mined_tile_coord = {0, 0};
         m_mining_particles.m_active = false;
-        m_scheduler.pauseEvent(m_spawner_id);
     }
 
     m_time += dt;
@@ -1178,19 +751,6 @@ void Game::usePlayerAbilities(float dt)
             }
             agents::insertProjectiles(projectiles);
             m_shoot_timer = 1.f / m_player_attack_speed;
-            // EntityId proj_id = shootProjectileAtDirection(m_player_id, m_world.get(m_player_id).orient, ProjectileType::BluePlasmaBall, 0);
-            // EntityId closest_target_id = m_enemy_system.findMostThreateningVisibleTarget(m_player_id, TILE_DIM * 15.f);
-            // if (closest_target_id != NULL_ENTITY)
-            // {
-            //     // shootProjectileAtTarget(m_player_id, closest_target_id, ProjectileType::BluePlasmaBall, 0);
-            //     auto &ability_def = m_enemy_system.m_ability_registry.at((std::size_t)m_selected_player_ability);
-            //     // ability_def.on_use(m_player_id, m_enemy_system.m_combat_components.get(m_player_id));
-            // }
-            // m_shoot_timer = 1.f / m_player_attack_speed;
-            // m_enemy_system.m_projectiles.get(proj_id).max_speed = m_player_projectile_speed;
-            // Vec2 &vel = m_enemy_system.m_projectiles.get(proj_id).vel;
-            // vel = vel / utils::norm(vel) * m_player_projectile_speed;
-            // m_enemy_system.m_projectiles.get(proj_id).= m_player_projectile_speed;
         }
     }
     else
@@ -1234,30 +794,11 @@ void Game::draw(Renderer &window)
                             m_camera.getView().getSize().x,
                             m_camera.getView().getSize().y},
                       m_window,
-                      m_layers.getCanvas("Bloom"), 
+                      m_layers.getCanvas("Bloom"),
                       m_assets,
-                      m_camera3d
-                    );
+                      m_camera3d);
 
     m_layers.clearAllLayers();
-    auto draw_storage = [this](StorageBuilding &building)
-    {
-        Vec2 tile_pos = Vec2{building.tile_coord} * TILE_DIM - WORLD_CENTER;
-        Vec2 size = Vec2{building.size} * TILE_DIM;
-
-        Rectf bb{tile_pos.x, tile_pos.y, size.x, size.y};
-        bool mouse_hovered = bb.contains(m_window.getMouseInWorld());
-
-        BlurredRect rect;
-        rect.pos = tile_pos + size / 2.f;
-        rect.scale = size / 2.f;
-        rect.corner_radius = 0.2;
-        rect.fill_color = {1, 1, 1, 1};
-        rect.outline_color = mouse_hovered ? Color{0, 0, 1, 1} : Color{0, 0, 0, 1};
-        rect.outline_width = size.x / 10.f;
-        m_layers.getCanvas("Unit").drawBatched(rect, {}, &m_assets.shaders.getShader(ShaderId::RoundedRect));
-    };
-    m_storages.forEach(draw_storage);
 
     auto draw_particles = [this](ParticleEffectData &data)
     {
@@ -1291,7 +832,6 @@ void Game::draw(Renderer &window)
     if (m_player_mining)
     {
         RayCastResultTile cast = rayCastMap(g_map, m_player.pos, mouse_pos - m_player.pos, 1.f);
-        // m_layers.getCanvas("UnitTop").drawLineBatched(m_player.pos, cast.pos, TILE_DIM / 40.f, Color{0, 1, 0, 1});
     }
 
     if (m_shooting_hook || m_pulling_hook)
@@ -1313,55 +853,42 @@ void Game::draw(Renderer &window)
         m_layers.getCanvas("UnitTop").drawRectangle(r);
     }
 
-    for (wires::WireNode &node : wires::getNodes())
-    {
-        if (node.active)
-        {
-            Sprite node_sprite = wires::getNodeSprite(node);
-            m_layers.getCanvas("UnitTop").drawSprite(node_sprite);
-        }
-    }
-
     //! draw player health bar
-    BlurredRect health_bar;
-    health_bar.pos = m_player.pos + Vec2{0.f, m_player.scale.y};
-    health_bar.scale = {m_player.scale.x * 1.5, m_player.scale.x * 1.5f / 8.f};
-    health_bar.fill_color = {1, 0, 0, 0.8};
-    health_bar.outline_color = {1.0, 0.5, 0.1, 1};
-    health_bar.corner_radius = 0.2;
-    health_bar.outline_width = health_bar.scale.x * 0.05;
-    health_bar.depth = 0;
-    float hp = m_enemy_system.getCombat(m_player_id).health;
-    float max_hp = m_enemy_system.getCombat(m_player_id).max_health;
-    //! background
-    m_layers.getCanvas("UnitTop").drawBatched(health_bar, {}, nullptr);
-    health_bar.fill_color = {0, 1, 0, 1.0};
-    health_bar.outline_color = {0.0, 0.0, 0.0, 0};
-    health_bar.depth = 1;
-    float scale = health_bar.scale.x * 0.95;
-    float diff = health_bar.scale.x * 0.05;
-    health_bar.scale.x = scale * (hp / max_hp);
-    health_bar.scale.y = health_bar.scale.y - diff / 2.f;
-    float left_pos = health_bar.pos.x - scale;
-    health_bar.pos.x = left_pos + health_bar.scale.x;
-    m_layers.getCanvas("UnitTop").drawBatched(health_bar, {}, nullptr);
+    // BlurredRect health_bar;
+    // health_bar.pos = m_player.pos + Vec2{0.f, m_player.scale.y};
+    // health_bar.scale = {m_player.scale.x * 1.5, m_player.scale.x * 1.5f / 8.f};
+    // health_bar.fill_color = {1, 0, 0, 0.8};
+    // health_bar.outline_color = {1.0, 0.5, 0.1, 1};
+    // health_bar.corner_radius = 0.2;
+    // health_bar.outline_width = health_bar.scale.x * 0.05;
+    // health_bar.depth = 0;
+    // float max_hp = m_enemy_system.getCombat(m_player_id).max_health;
+    // //! background
+    // m_layers.getCanvas("UnitTop").drawBatched(health_bar, {}, nullptr);
+    // health_bar.fill_color = {0, 1, 0, 1.0};
+    // health_bar.outline_color = {0.0, 0.0, 0.0, 0};
+    // health_bar.depth = 1;
+    // float scale = health_bar.scale.x * 0.95;
+    // float diff = health_bar.scale.x * 0.05;
+    // health_bar.scale.x = scale * (hp / max_hp);
+    // health_bar.scale.y = health_bar.scale.y - diff / 2.f;
+    // float left_pos = health_bar.pos.x - scale;
+    // health_bar.pos.x = left_pos + health_bar.scale.x;
+    // m_layers.getCanvas("UnitTop").drawBatched(health_bar, {}, nullptr);
 
     // std::get<NavigationSystem>(m_systems).draw(m_layers.getCanvas("UnitTop"), m_world.getEntities());
-    // m_particles_manager.draw(m_layers.getCanvas("Bloom"), m_camera.getView(), m_assets);
-    // m_enemy_system.draw(m_layers, m_assets);
     // drawPathfinder(m_player.pos, m_layers.getCanvas("UnitTop"), m_assets);
 
-    // m_shiny_particles_manager.draw(m_layers.getCanvas("Bloom"), m_camera.getView(), m_assets);
     m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
-    m_camera3d.target = glm::vec3(m_player.pos.x, m_player.pos.y,0.);
+    m_camera3d.target = glm::vec3(m_player.pos.x, m_player.pos.y, 0.);
     agents::draw(m_window, m_layers, m_assets, m_camera3d.viewProj());
     agents::drawLights();
-    // m_layers.drawInto(m_window);
-    m_particles_manager.draw(m_window,  m_assets, m_camera3d.viewProj());
+    m_layers.drawInto(m_window);
+    m_particles_manager.draw(m_window, m_assets, m_camera3d.viewProj());
 
     if (m_show_flowfield)
     {
-        pathfinding::draw(m_window);
+        pathfinding::draw(m_window, m_camera3d.viewProj());
     }
     if (m_show_paths)
     {
@@ -1386,7 +913,7 @@ void Game::draw(Renderer &window)
                              m_assets);
     }
     g_map.changed_chunk_ids.clear();
-    
+
     agents::draw3d(m_window, m_camera3d, m_model);
 
     devui::draw(m_window.getTargetSize(), *this);
@@ -1446,19 +973,13 @@ void Game::drawUI()
     float line_height = fps.getFont()->getLineHeight() * 0.6;
     m_window.drawText2(fps);
     fps.setPosition(fps.getPosition().x, fps.getPosition().y - line_height);
-    fps.setText("Entiyt Count: " + std::to_string(agents::g_entity_count));
+    fps.setText("Entity Count: " + std::to_string(agents::g_entity_count));
     m_window.drawText2(fps);
     fps.setPosition(fps.getPosition().x, fps.getPosition().y - line_height);
     fps.setText("Draw: " + std::to_string(s_draw_time) + " ms");
     m_window.drawText2(fps);
     fps.setPosition(fps.getPosition().x, fps.getPosition().y - line_height);
     fps.setText("Update: " + std::to_string(s_update_time) + " ms");
-    m_window.drawText2(fps);
-    fps.setPosition(fps.getPosition().x, fps.getPosition().y - line_height);
-    fps.setText("Entity Count: " + std::to_string(m_enemy_system.m_component_count));
-    m_window.drawText2(fps);
-    fps.setPosition(fps.getPosition().x, fps.getPosition().y - line_height);
-    fps.setText("In water: " + std::to_string(m_player_in_water));
     m_window.drawText2(fps);
 
     m_window.drawAll();
@@ -1554,18 +1075,6 @@ EntityId Game::createMagnetTower(GameObjectSpec spec)
     s_comp.sprite = m_assets.atlases.getSpriteDrawable("MagnetTower");
     s_comp.textures = m_assets.atlases.getTextures("MagnetTower");
 
-    m_world.insertComponent(new_id, s_comp);
-    BuildingComponent b_comp;
-    b_comp.offensive = false;
-    b_comp.rotates = false;
-    b_comp.pos = tileCoordAt(spec.pos);
-    b_comp.size = {1, 2};
-    b_comp.type = BuildingType::LightTower;
-    CombatComponent c_comp;
-    c_comp.team_id = 0;
-    c_comp.health = 100.f;
-    m_enemy_system.insertBuilding(new_id, b_comp, c_comp);
-
     //! create field effect
     EntityId effect_id = m_world.insertEntity(new_id);
     Entity &effect = m_world.get(effect_id);
@@ -1587,500 +1096,6 @@ EntityId Game::createMagnetTower(GameObjectSpec spec)
 
     return new_id;
 }
-
-EntityId Game::createEnemy(GameObjectSpec spec, EnemyType type, EntityId attack_target, uint8_t team_id)
-{
-    EntityId new_id = m_world.insertEntity();
-    Entity &enemy = m_world.get(new_id);
-
-    enemy.pos = spec.pos;
-    enemy.vel = spec.vel;
-    enemy.scale = {m_enemy_system.m_enemy_templates.at((int)type).radius};
-
-    CombatComponent comb_comp;
-    comb_comp.type = std::underlying_type_t<EnemyType>(type);
-    comb_comp.attack_target = attack_target;
-    comb_comp.team_id = team_id;
-
-    AgentComponent e_comp;
-    e_comp.type = type;
-    e_comp.goal_pos = m_player.pos;
-    e_comp.next_nav_pos = m_player.pos;
-
-    auto on_death = [this](EntityId id)
-    {
-        SoundSystem::play(utils::randomValue(std::vector<std::string>{"Pop0", "Pop1", "Pop2"}));
-    };
-    m_world.insertOnDeathCallback(new_id, on_death);
-
-    m_world.insertComponent(new_id);
-    m_enemy_system.insert(new_id, e_comp, comb_comp);
-
-    if (type == EnemyType::Magi)
-    {
-        GPUParticleEmitter emitter;
-        emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
-        {
-            GPUParticle particle;
-            const Entity &entity = m_world.get(owner_id);
-
-            particle.pos = pos + utils::randf(0, TILE_DIM / 16.f) * utils::angle2dir(utils::randf(0, 6.28f));
-            particle.color1 = ColorByte{255, 110, 10, 60};
-            particle.color2 = ColorByte{255, 79, 20, 0};
-            particle.size = {TILE_DIM * 0.10f};
-            particle.angle = utils::randf(0, 6.f);
-            particle.vel = utils::randf(0.3f * TILE_DIM, TILE_DIM * 0.5f) * utils::rotate(entity.orient, utils::randf(-3.14f / 4.f, 3.14f / 4.f));
-            particle.v1 = 0.5;
-            particle.v2 = particle.size.x * 0.1f;
-            particle.life_time = 0.6f;
-            return particle;
-        };
-        emitter.active = false;
-        GPUParticleUpdateData gpu_data;
-        gpu_data.sprite_id = m_assets.atlases.getSpriteAtlasIndex(spriteId("circle_03"));
-        gpu_data.angle_vel = 10.f;
-        gpu_data.alpha_change_speed1 = -0.15f / 0.6f;
-        gpu_data.size_change_speed = -Vec2{TILE_DIM * 0.1f / 0.6f};
-        emitter.spawn_period = 0.002;
-
-        ParentOffsetComponent offset_comp;
-        offset_comp.turns_with_parent = true;
-        EntityId particles_left_id = m_world.insertEntity(new_id);
-        offset_comp.offset = {enemy.scale.x * 0.7, enemy.scale.y * 0.7};
-        m_world.insertComponent(particles_left_id, offset_comp);
-        m_particles_manager.insert(particles_left_id, emitter, gpu_data);
-
-        EntityId particles_right_id = m_world.insertEntity(new_id);
-        offset_comp.offset = {enemy.scale.x * 0.7, -enemy.scale.y * 0.7};
-        m_world.insertComponent(particles_right_id, offset_comp);
-        m_particles_manager.insert(particles_right_id, emitter, gpu_data);
-
-        auto destroy_particles = [this](EntityId id)
-        {
-            m_particles_manager.erase(id);
-        };
-        m_world.insertOnDeathCallback(particles_left_id, destroy_particles);
-        m_world.insertOnDeathCallback(particles_right_id, destroy_particles);
-
-        EntityId tentacles_id = m_world.insertEntity(new_id);
-        m_world.get(tentacles_id).pos = spec.pos;
-        ParentOffsetComponent o_comp;
-        o_comp.offset = {-enemy.scale.y * 0.8f, 0.f};
-        o_comp.turns_with_parent = true;
-        TentaclesComponent tentacles_comp;
-        for (int i = 0; i < 15; ++i)
-        {
-            tentacles_comp.tentacles.push_back(TentacleLink{
-                .distance = TILE_DIM / 8.f,
-                .collision_radius = TILE_DIM / 20.f,
-                .pos = spec.pos + Vec2{TILE_DIM / 20.f * i, 0.f},
-                .vel = {0.f},
-            });
-        }
-        m_world.insertComponent(tentacles_id, o_comp);
-    }
-
-    return new_id;
-}
-
-EntityId Game::createBullet(GameObjectSpec spec, ResolverType type, EntityId parent)
-{
-    EntityId new_id = m_world.insertEntity(parent);
-    Entity &bullet = m_world.get(new_id);
-
-    bullet.pos = spec.pos;
-    bullet.acc = spec.vel;
-    bullet.vel = spec.vel;
-    bullet.orient = spec.orient;
-    bullet.scale = spec.size / 2.f;
-
-    RectComponent s_comp;
-    s_comp.p_canvas = m_layers.getCanvasP("Bloom");
-    s_comp.rect = BlurredRect{
-        .fill_color = {0.7, 0.7, 0., 1.},
-        .outline_color = {2.0, 0.7, 0.1, 1.},
-        .corner_radius = 0.2,
-        .outline_width = spec.size.y,
-    };
-    CollisionComponent c_comp;
-    c_comp.resolver = type;
-    c_comp.on_wall_collision = [this, new_id, type](TileCoord, Tile &tile)
-    {
-        if (tile.type == TileType::Building && type == ResolverType::Projectile)
-        {
-            return;
-        }
-        m_world.eraseEnqueue(new_id);
-    };
-    c_comp.on_collision = [this, new_id](EntityId id)
-    {
-        Entity &collided = m_world.get(id);
-        Entity bullet = m_world.get(new_id);
-        Vec2 dr = collided.pos - bullet.pos;
-        dr /= utils::norm(dr);
-        collided.vel += dr * TILE_DIM * 8.f;
-    };
-
-    // MotionComponent m_comp;
-    // m_comp.max_vel = TILE_DIM * 20.f;
-    // m_comp.break_factor = 0.f;
-    LifetimeComponent l_comp = {.life_time = 10.f};
-
-    m_world.insertComponent(new_id, s_comp, c_comp, l_comp, IntegrationComponent{});
-
-    return new_id;
-}
-
-EntityId Game::shootRedPlasmaBall(GameObjectSpec spec, uint8_t team_id, EntityId parent)
-{
-    EntityId new_id = m_world.insertEntity(parent);
-    Entity &bullet = m_world.get(new_id);
-
-    bullet.pos = spec.pos;
-    bullet.acc = spec.vel;
-    bullet.vel = spec.vel;
-    bullet.orient = spec.orient;
-    bullet.scale = spec.size / 2.f;
-
-    Projectile proj;
-    proj.type = (uint8_t)ProjectileType::RedPlasmaBall;
-    proj.pos = spec.pos;
-    proj.vel = spec.vel;
-    proj.team_id = team_id;
-    proj.shooter = parent;
-    proj.status.setBit<ProjectileStatus::Indestructible>();
-    m_enemy_system.insertProjecitle(new_id, proj);
-
-    return new_id;
-}
-
-EntityId Game::shootProjectileAtDirection(EntityId shooter_id, Vec2 dir, ProjectileType type, uint8_t team_id)
-{
-    const Entity &shooter = m_world.get(shooter_id);
-
-    EntityId new_id = m_world.insertEntity(shooter_id);
-    Entity &bullet = m_world.get(new_id);
-
-    const ProjectileTemplate &bullet_def = m_enemy_system.m_projectile_templates.at((int)type);
-
-    bullet.pos = shooter.pos;
-    bullet.acc = dir;
-    bullet.vel = dir * bullet_def.max_speed;
-    bullet.orient = dir;
-    bullet.scale = {bullet_def.radius};
-
-    Projectile proj;
-    proj.type = (uint8_t)type;
-    proj.pos = bullet.pos;
-    proj.vel = bullet.orient * bullet_def.max_speed;
-    proj.team_id = team_id;
-    proj.shooter = shooter_id;
-    m_enemy_system.insertProjecitle(new_id, proj);
-
-    bullet_def.factory(new_id, team_id, m_world, m_layers, m_assets);
-
-    return new_id;
-}
-
-EntityId Game::shootProjectileAtTarget(EntityId shooter_id, EntityId target_id, ProjectileType type, uint8_t team_id)
-{
-    if (target_id == NULL_ENTITY)
-    {
-        return NULL_ENTITY;
-    }
-    const Entity &shooter = m_world.get(shooter_id);
-    const Entity &target = m_world.get(target_id);
-    Vec2 dr = target.pos - shooter.pos;
-    dr /= utils::norm(dr) + TILE_DIM * 0.001f;
-
-    EntityId new_id = m_world.insertEntity(shooter_id);
-    Entity &bullet = m_world.get(new_id);
-
-    const ProjectileTemplate &bullet_def = m_enemy_system.m_projectile_templates.at((int)type);
-
-    bullet.pos = shooter.pos;
-    bullet.acc = dr;
-    bullet.vel = dr * bullet_def.max_speed;
-    bullet.orient = dr;
-    bullet.scale = {bullet_def.radius};
-
-    Projectile proj;
-    proj.type = (uint8_t)type;
-    proj.pos = bullet.pos;
-    proj.vel = bullet.orient * bullet_def.max_speed;
-    proj.team_id = team_id;
-    proj.shooter = shooter_id;
-    m_enemy_system.insertProjecitle(new_id, proj);
-
-    bullet_def.factory(new_id, team_id, m_world, m_layers, m_assets);
-
-    return new_id;
-}
-
-EntityId Game::shootLaserRay(GameObjectSpec spec, uint8_t team_id, EntityId parent)
-{
-    EntityId new_id = m_world.insertEntity(parent);
-    Entity &bullet = m_world.get(new_id);
-
-    bullet.pos = spec.pos;
-    bullet.acc = spec.vel;
-    bullet.vel = spec.vel;
-    bullet.orient = spec.orient;
-    bullet.scale = spec.size / 2.f;
-
-    RectComponent s_comp;
-    s_comp.p_canvas = m_layers.getCanvasP("Unit");
-    s_comp.rect = BlurredRect{
-        .fill_color = {0, 0, 0.6, 0.3},
-        .outline_color = {0.0, 1.0, 0.7, 1.},
-        .corner_radius = 0.10,
-        .outline_width = spec.size.y / 2.f,
-    };
-
-    ParentOffsetComponent offset_comp;
-    offset_comp.turns_with_parent = false;
-
-    LifetimeComponent l_comp = {.life_time = 2.f};
-    RayAttack ray;
-    ray.type = (uint8_t)RayType::FirePath;
-    ray.pos = spec.pos;
-    ray.team_id = team_id;
-    ray.orient = spec.orient;
-    ray.shooter = parent;
-    m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
-                                  { m_enemy_system.m_rays.erase(id); });
-    m_enemy_system.insertRay(new_id, ray);
-
-    m_world.insertComponent(new_id, s_comp, l_comp);
-
-    // GPUParticleEmitter emitter;
-    // emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
-    // {
-    //     GPUParticle particle;
-    //     const Entity &entity = m_world.get(owner_id);
-
-    //     particle.pos = pos - entity.orient * 1.3f * entity.scale.x;
-    //     particle.acc = {0.f};
-    //     particle.color1 = Color{1.0f, 0.4f, 0.1l, 0.1f};
-    //     particle.color2 = Color{1.0f, 0.3f, 0.1f, 0.0f};
-    //     particle.size = {TILE_DIM * 0.20f};
-    //     particle.angle = utils::randf(0, 6.f);
-    //     particle.vel = 0.8f * entity.vel + utils::randf(1 * TILE_DIM, TILE_DIM * 2.f) * utils::rotate(-entity.orient, utils::randf(-3.14f / 4.f, 3.14f / 4.f));
-    //     particle.v1 = 0.5;
-    //     particle.v2 = particle.size.x * 0.1f;
-    //     particle.life_time = 0.4f;
-    //     return particle;
-    // };
-    // emitter.spawn_period = 0.01f;
-    // GPUParticleUpdateData gpu_data;
-    // gpu_data.sprite_id = m_assets.atlases.getSpriteAtlasIndex(spriteId("fire_01"));
-    // gpu_data.angle_vel = 10.f;
-    // emitter.spawn_period = 0.002;
-    // // m_particles_manager.insert(m_player_id, emitter, gpu_data);
-
-    return new_id;
-}
-
-EntityId Game::shootFireBall(GameObjectSpec spec, uint8_t team_id, EntityId parent)
-{
-    EntityId new_id = m_world.insertEntity(parent);
-    Entity &bullet = m_world.get(new_id);
-
-    bullet.pos = spec.pos;
-    bullet.acc = spec.vel;
-    bullet.vel = spec.vel;
-    bullet.orient = spec.orient;
-    bullet.scale = spec.size / 2.f;
-
-    Projectile proj;
-    proj.type = (uint8_t)ProjectileType::FireBall;
-    proj.pos = spec.pos;
-    proj.vel = spec.vel;
-    proj.team_id = team_id;
-    proj.shooter = parent;
-    m_world.insertOnDeathCallback(new_id, [&, this](EntityId id) {});
-    m_enemy_system.insertProjecitle(new_id, proj);
-
-    return new_id;
-}
-
-EntityId Game::createRocket(GameObjectSpec spec, ResolverType type, EntityId parent)
-{
-    EntityId new_id = m_world.insertEntity(parent);
-    Entity &bullet = m_world.get(new_id);
-
-    bullet.pos = spec.pos;
-    bullet.acc = spec.vel;
-    bullet.orient = spec.orient;
-    bullet.scale = spec.size / 2.f;
-
-    SpriteComponent s_comp;
-    s_comp.p_canvas = m_layers.getCanvasP("Unit");
-    s_comp.sprite = m_assets.atlases.getSpriteDrawable("Rocket");
-    s_comp.textures = m_assets.atlases.getTextures("Rocket");
-    CollisionComponent c_comp;
-    c_comp.resolver = type;
-    c_comp.on_wall_collision = [this, new_id](TileCoord, Tile &tile)
-    {
-        m_world.eraseEnqueue(new_id);
-    };
-
-    TargetComponent t_comp;
-    t_comp.targetting_strength = 300.f;
-    t_comp.p_target = &m_player;
-    t_comp.on_reaching_target = [this](EntityId id)
-    {
-        m_world.eraseEnqueue(id);
-    };
-
-    MotionComponent m_comp;
-    m_comp.max_vel = TILE_DIM * 10.f;
-    LifetimeComponent l_comp = {.life_time = 10.f};
-
-    m_world.insertComponent(new_id, t_comp, s_comp, c_comp, m_comp, l_comp, IntegrationComponent{});
-
-    return new_id;
-}
-
-EntityId Game::createShield(EntityId parent_id, float duration)
-{
-    EntityId new_id = m_world.insertEntity(parent_id);
-    Entity &parent = m_world.get(parent_id);
-    Entity &shield = m_world.get(new_id);
-
-    shield.pos = parent.pos;
-    shield.vel = parent.vel;
-    shield.scale = parent.scale * 1.4f;
-
-    ParentOffsetComponent offset_comp;
-    AnimationComponent a_comp;
-    a_comp.id = "LongShield";
-    a_comp.cycle_duration = 0.4f;
-    CollisionComponent c_comp;
-    c_comp.resolver = ResolverType::Enemy;
-    LifetimeComponent l_comp = {.life_time = 3.f};
-    m_world.insertComponent(new_id, a_comp, offset_comp, l_comp);
-
-    return new_id;
-}
-
-enum class SubstanceId
-{
-    //! gases
-    O2 = 0,
-    N2,
-    H2,
-    CH4,
-    CO2,
-
-    //! liquids
-    H2O,
-    NH3,
-    HNO3,
-
-    //! non-metals/half-metals
-    C,
-    Si,
-    P,
-
-    //! building metals
-    Al,
-    Fe,
-    Ti,
-
-    //! special metals
-    Mn,
-    Co,
-    Ni,
-    Pt,
-    Cu,
-    Ag,
-    Au,
-    Count,
-    //! Weapons
-};
-
-std::array<const char *, (int)SubstanceId::Count> g_substance_names = {
-    "Oxygen",
-    "Nitrogen",
-    "Hydrogen",
-    "Methane",
-    "Carbon Dioxide",
-    "Water",
-    "Ammonia",
-    "Nitric Acid",
-    "Carbon",
-    "Silicone",
-    "Phosphorus",
-    "Alluminium",
-    "Iron",
-    "Titanium",
-    "Manganese",
-    "Cobalt",
-    "Nickel",
-    "Platinum",
-    "Copper",
-    "Silver",
-    "Gold",
-};
-
-struct Substance
-{
-    SubstanceId id;
-    int amount = 0;
-};
-
-enum class EquipmentId
-{
-    Drill,
-    Bomb,
-    Count,
-};
-
-enum class WeaponId
-{
-    Rocket,
-    Laser,
-    //...
-};
-
-struct WeaponData
-{
-};
-
-struct ReactionSpecies
-{
-    SubstanceId substance;
-    float stoichiometry;
-};
-struct Reactor
-{
-    std::vector<ReactionSpecies> reactants;
-    std::vector<ReactionSpecies> products;
-
-    float reaction_time = 1.f; // reaction exchanges per second
-    float time = 0.f;
-
-    void update(float dt)
-    {
-        time += dt;
-        if (time >= reaction_time)
-        {
-            time = 0.f;
-        }
-    }
-};
-struct ProductionNode
-{
-    enum Type
-    {
-        Source,
-        Reactor,
-        Storage
-    };
-
-    std::vector<ProductionNode> connections;
-};
 
 static void drawItem(const ui::UIElement &element, ui::DrawParams &params)
 {
@@ -2273,500 +1288,6 @@ InventoryItemId Game::insertToInventory(Inventory &inventory, InventoryItem item
     ui::UIElementId empty_ui_id = *inventory.ui_ids.begin();
 
     return insertToInventory(inventory, item, empty_ui_id);
-}
-
-void Game::initializeEnemySuicide()
-{
-    AgentTemplate enemy_def;
-    enemy_def.ai.on_target_appearance = [this](EntityId id, AgentComponent &comp, CombatComponent &combat_comp)
-    {
-        Entity &enemy = m_world.get(id);
-        enemy.acc *= 3.f;
-        enemy.vel *= 5.f;
-
-        comp.max_speed = TILE_DIM * 10.f;
-        TargetComponent t_comp;
-        t_comp.target_pos = m_enemy_system.get(id).next_nav_pos;
-        t_comp.targetting_strength = 20.f;
-        t_comp.on_reaching_target = [&, this](EntityId id)
-        {
-            //! activate BOOM!
-            m_enemy_system.m_action_components.get(id).performing_action = true;
-            m_enemy_system.m_action_components.get(id).selected_ability_index = 0;
-        };
-        m_world.insertComponent(id, t_comp);
-        comp.setStateBit<AgentAiState::PhasedMove>(true);
-        combat_comp.combat_state.setBit<CombatState::InCombat>();
-    };
-    enemy_def.vision_range = TILE_DIM * 10.f;
-    enemy_def.attack_range = TILE_DIM / 2.f;
-    enemy_def.max_speed = TILE_DIM * 7.f;
-    m_enemy_system.m_combat_templates.at((int)EnemyType::Suicide).abilities.push_back(AbilityId::SuicideBoom);
-    m_enemy_system.m_enemy_templates.at((int)EnemyType::Suicide) = enemy_def;
-
-    enemy_def.vision_range = TILE_DIM * 5.f;
-    enemy_def.attack_range = TILE_DIM * 0.1f;
-    enemy_def.max_speed = TILE_DIM * 4.f;
-    enemy_def.ai.on_target_appearance = [this](EntityId id, AgentComponent &comp, CombatComponent &combat_comp)
-    {
-        combat_comp.combat_state.setBit<CombatState::InCombat>();
-        m_enemy_system.m_action_components.get(id).action_animation_duration = 0.f;
-        comp.max_speed = TILE_DIM * 8.f;
-    };
-    enemy_def.ai.on_target_disappearance = [=, this](EntityId id, AgentComponent &comp, CombatComponent &combat_comp)
-    {
-        comp.max_speed = enemy_def.max_speed;
-    };
-    m_enemy_system.m_enemy_templates.at((int)EnemyType::SuicideBlob) = enemy_def;
-    m_enemy_system.m_combat_templates.at((int)EnemyType::SuicideBlob).abilities = {AbilityId::SuicideBoom};
-}
-
-void Game::initializeEnemyTemplates()
-{
-    initializeEnemySuicide();
-
-    //! initialize blobs
-    AgentTemplate shooter;
-    shooter.attack_range = 8.f * TILE_DIM;
-    shooter.vision_range = 8.f * TILE_DIM;
-    shooter.max_speed = TILE_DIM * 4.f;
-    shooter.ai.on_target_appearance = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
-    {
-        Entity &attacker = m_world.get(attacker_id);
-        if (combat_comp.attack_target == NULL_ENTITY)
-        {
-            m_enemy_system.setTarget(attacker_id, 0);
-        }
-        Entity &target_entity = m_world.get(combat_comp.attack_target);
-        //! generate flanking position
-        Vec2 attack_dir = attacker.pos - target_entity.pos; //! points towards attacker
-        attack_dir /= utils::norm(attack_dir);
-        float angle = utils::randf(-3.14 / 4.f, 3.14 / 4.f);
-        float target_dist = utils::dist(attacker.pos, target_entity.pos);
-        float dist = utils::randf(target_dist, target_dist * 0.76f);
-        Vec2 flanking_pos = target_entity.pos + dist * utils::rotate(attack_dir, angle);
-
-        RayCastResultDirect cast = rayCastDirect(g_map, comp.pos, flanking_pos);
-        if (cast.reached_target)
-        {
-            comp.next_nav_pos = flanking_pos;
-            comp.motion_state = MotionState::Flanking;
-        }
-        else
-        {
-            comp.motion_state = MotionState::Chasing;
-            combat_comp.combat_state.setBit<CombatState::InCombat>();
-        }
-    };
-    shooter.ai.on_target_disappearance = [this](EntityId id, AgentComponent &comp, CombatComponent &combat_comp)
-    {
-        //! find new target if in combat
-        if (combat_comp.combat_state.isSet<CombatState::InCombat>())
-        {
-            combat_comp.combat_state.unsetBit<CombatState::PerformingAction>();
-            EntityId new_target_id = m_enemy_system.findMostThreateningTarget(id, combat_comp, 13.f * TILE_DIM);
-            if (new_target_id == NULL_ENTITY)
-            {
-                combat_comp.combat_state.unsetBit<CombatState::InCombat>();
-                comp.motion_state = MotionState::Navigating;
-            }
-            else if (new_target_id == combat_comp.attack_target)
-            {
-                comp.motion_state = MotionState::Navigating;
-                combat_comp.combat_state.unsetBit<CombatState::InCombat>();
-            }
-            else
-            {
-                m_enemy_system.setTarget(id, new_target_id);
-            }
-        }
-    };
-    shooter.ai.on_nav_target_reached = [&, this](EntityId attacker, AgentComponent &comp, CombatComponent &combat_comp)
-    {
-        if (comp.motion_state == MotionState::Flanking)
-        {
-            comp.motion_state = MotionState::Chasing;
-            combat_comp.combat_state.setBit<CombatState::InCombat>();
-        }
-    };
-    m_enemy_system.m_enemy_templates[(int)EnemyType::Shooter] = shooter;
-    m_enemy_system.m_combat_templates.at((int)EnemyType::Shooter).attack_speed = 1.0f;
-    m_enemy_system.m_combat_templates.at((int)EnemyType::Shooter).on_attack = [this](EntityId shooter_id, CombatComponent &comb_comp)
-    {
-        shootProjectileAtTarget(shooter_id, comb_comp.attack_target, ProjectileType::BluePlasmaBall, comb_comp.team_id);
-    };
-
-    m_enemy_system.m_enemy_templates[(int)EnemyType::SalvoShooter] = shooter;
-    m_enemy_system.m_combat_templates.at((int)EnemyType::SalvoShooter).abilities = {AbilityId::Salvo};
-
-    //! initialize blobs
-    AgentTemplate magi;
-    magi.radius = TILE_DIM * 0.45f;
-    magi.attack_range = 8.f * TILE_DIM;
-    magi.vision_range = 8.f * TILE_DIM;
-    magi.max_speed = TILE_DIM * 3.f;
-    magi.ai.on_target_appearance = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
-    {
-        Entity &attacker = m_world.get(attacker_id);
-        Entity &target_entity = m_world.get(combat_comp.attack_target);
-        //! generate flanking position
-        Vec2 attack_dir = attacker.pos - target_entity.pos; //! points towards attacker
-        attack_dir /= utils::norm(attack_dir);
-        float angle = utils::randf(-3.14f, 3.14f);
-        float target_dist = utils::dist(attacker.pos, target_entity.pos);
-        float dist = utils::randf(target_dist, target_dist * 0.5f);
-        Vec2 flanking_pos = target_entity.pos + dist * utils::rotate(attack_dir, angle);
-
-        RayCastResultDirect cast = rayCastDirect(g_map, comp.pos, flanking_pos);
-        if (cast.reached_target)
-        {
-            comp.next_nav_pos = flanking_pos;
-            comp.motion_state = MotionState::Flanking;
-        }
-        else
-        {
-            comp.motion_state = MotionState::Chasing;
-            //! activate particles
-            m_particles_manager.getEmitter(attacker.child).active = true;
-            m_particles_manager.getEmitter(m_world.get(attacker.child).next).active = true;
-            combat_comp.combat_state.setBit<CombatState::InCombat>();
-        }
-    };
-    magi.ai.on_target_disappearance = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
-    {
-        Entity &attacker = m_world.get(attacker_id);
-        m_particles_manager.getEmitter(attacker.child).active = false;
-        m_particles_manager.getEmitter(m_world.get(attacker.child).next).active = false;
-        combat_comp.combat_state.unsetBit<CombatState::InCombat>();
-        return NULL_ENTITY;
-    };
-    magi.ai.on_nav_target_reached = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
-    {
-        if (comp.motion_state == MotionState::Flanking)
-        {
-            comp.motion_state = MotionState::Chasing;
-            //! activate particles
-            Entity &attacker = m_world.get(attacker_id);
-            m_particles_manager.getEmitter(attacker.child).active = true;
-            m_particles_manager.getEmitter(m_world.get(attacker.child).next).active = true;
-            combat_comp.combat_state.setBit<CombatState::InCombat>();
-        }
-    };
-    m_enemy_system.m_enemy_templates[(int)EnemyType::Magi] = magi;
-    m_enemy_system.m_combat_templates.at((int)EnemyType::Magi).abilities = {AbilityId::Fireball};
-    m_enemy_system.m_combat_templates.at((int)EnemyType::Magi).attack_speed = 0.f;
-
-    CombatTemplate tower;
-    tower.on_target_appearance = [&, this](EntityId attacker_id, CombatComponent &combat_comp)
-    {
-        combat_comp.combat_state.setBit<CombatState::InCombat>();
-
-        ActionComponent &action_comp = m_enemy_system.m_action_components.get(attacker_id);
-    };
-    tower.on_target_disappearance = [&, this](EntityId attacker_id, CombatComponent &combat_comp)
-    {
-        combat_comp.combat_state.unsetBit<CombatState::InCombat>();
-
-        ActionComponent &action_comp = m_enemy_system.m_action_components.get(attacker_id);
-        action_comp.performing_action = false;
-        action_comp.action_timer = 0.f;
-    };
-    tower.attack_speed = 2;
-    tower.on_attack = [this](EntityId shooter_id, CombatComponent &comb_comp)
-    {
-        EntityId bullet_id = shootProjectileAtTarget(shooter_id, comb_comp.attack_target, ProjectileType::TowerPlasmaBall, comb_comp.team_id);
-        if (bullet_id == NULL_ENTITY)
-        {
-            return;
-        }
-        Projectile &proj = m_enemy_system.m_projectiles.get(bullet_id);
-        proj.status.setBit<ProjectileStatus::Homing>();
-        proj.target = comb_comp.attack_target;
-    };
-    tower.max_hp = 1000.f;
-    tower.radius = TILE_DIM / 2.f;
-    tower.vision_range = TILE_DIM * 12.f;
-    tower.attack_range = TILE_DIM * 12.f;
-    m_enemy_system.m_combat_templates[(int)EnemyType::Tower] = tower;
-    CombatTemplate player;
-    player.max_hp = 5000.f;
-    player.radius = m_player.scale.x;
-    m_enemy_system.m_combat_templates[(int)EnemyType::Player] = player;
-
-    AgentTemplate blob;
-    blob.attack_range = TILE_DIM / 10.f;
-    blob.vision_range = 8.f * TILE_DIM;
-    blob.radius = TILE_DIM / 5.f;
-    blob.max_speed = TILE_DIM * 4.5f;
-    blob.health = 10.f;
-    blob.ai.on_target_appearance = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
-    {
-        combat_comp.combat_state.setBit<CombatState::InCombat>();
-    };
-    blob.ai.on_target_disappearance = [&, this](EntityId attacker_id, AgentComponent &comp, CombatComponent &combat_comp)
-    {
-        combat_comp.combat_state.unsetBit<CombatState::InCombat>();
-    };
-    m_enemy_system.m_enemy_templates[(int)EnemyType::Blob] = blob;
-    m_enemy_system.m_combat_templates[(int)EnemyType::Blob].on_attack = [&, this](EntityId attacker, CombatComponent &combat_comp)
-    {
-        if (combat_comp.attack_target != NULL_ENTITY)
-        {
-            m_messenger.send(CombatEvent{.type = CombatEventType::DamageDealt,
-                                         .damage = {.damage = 10, .attacker = attacker, .target = combat_comp.attack_target}});
-        }
-        return NULL_ENTITY;
-    };
-
-    AgentTemplate big_blob;
-    big_blob.attack_range = TILE_DIM / 2.f;
-    big_blob.vision_range = TILE_DIM / 2.f;
-    big_blob.radius = TILE_DIM / 3.f;
-    big_blob.max_speed = TILE_DIM * 5.f;
-    m_enemy_system.m_enemy_templates[(int)EnemyType::BigBlob] = big_blob;
-    m_enemy_system.m_combat_templates[(int)EnemyType::BigBlob].on_attack = [&, this](EntityId attacker, CombatComponent &combat_comp)
-    {
-        if (combat_comp.attack_target != NULL_ENTITY)
-        {
-            m_messenger.send(CombatEvent{.type = CombatEventType::DamageDealt,
-                                         .damage = {.damage = 30, .attacker = attacker, .target = combat_comp.attack_target}});
-        }
-        return NULL_ENTITY;
-    };
-}
-
-void Game::initializeAbilities()
-{
-    AbilityTemplate ability_def;
-    auto shoot_frost_ray = [=, this](EntityId id, CombatComponent &comp)
-    {
-        Entity &entity = m_world.get(id);
-
-        const RayTemplate &ray_def = m_enemy_system.m_ray_templates.at((int)RayType::FirePath);
-        GameObjectSpec spec;
-        spec.pos = comp.pos + entity.orient * comp.radius;
-        spec.vel = {0.f};
-        spec.size = ray_def.start_scale;
-        spec.orient = entity.orient;
-        shootLaserRay(spec, comp.team_id, id);
-    };
-    ability_def.cast_time = 0.f;
-    ability_def.area_radius = TILE_DIM * 3.f;
-    ability_def.targeted = false;
-    ability_def.cooldown = 2.3f;
-    ability_def.on_use = shoot_frost_ray;
-    ability_def.range = TILE_DIM * 10.f;
-    m_enemy_system.m_ability_registry.at((int)(AbilityId::FrostPath)) = ability_def;
-
-    ability_def = {};
-    auto shoot_salvo = [=, this](EntityId id, CombatComponent &comp)
-    {
-        Entity &entity = m_world.get(id);
-
-        TimedEventComponent timer_comp;
-        if (!m_world.contains<TimedEventComponent>(id))
-        {
-            m_world.insertComponentForced(timer_comp, id);
-        }
-        TimedEventId &timer_id = m_world.get<TimedEventComponent>(id).event_id;
-        if (!m_scheduler.contains(timer_id))
-        {
-            auto shoot = [=, this](float t, int c)
-            {
-                Vec2 dir = m_world.get(id).orient;
-                shootProjectileAtDirection(id, dir, ProjectileType::FireBall, comp.team_id);
-                return true;
-            };
-            timer_id = m_scheduler.addEvent(shoot, 0.3f, 0.5f, 3).getId();
-        }
-    };
-    ability_def.on_start = shoot_salvo;
-    ability_def.cast_time = 2.f;
-    ability_def.cooldown = 1.0f;
-    m_enemy_system.m_ability_registry.at((int)(AbilityId::Salvo)) = ability_def;
-
-    ability_def.on_start = [](auto, auto &) {};
-    ability_def.cast_time = 0.f;
-    ability_def.area_radius = TILE_DIM * 3.f;
-    ability_def.targeted = false;
-    ability_def.cooldown = 1.0f;
-    ability_def.on_use = [=, this](EntityId id, CombatComponent &comp)
-    {
-        shootProjectileAtTarget(id, comp.attack_target, ProjectileType::RedPlasmaBall, comp.team_id);
-    };
-    ability_def.range = TILE_DIM * 20.f;
-    m_enemy_system.m_ability_registry.at((int)(AbilityId::RedPlasmaBall)) = ability_def;
-
-    ability_def.cast_time = 0.f;
-    ability_def.area_radius = TILE_DIM * 3.f;
-    ability_def.targeted = false;
-    ability_def.cooldown = 0.5f;
-    ability_def.on_use = [=, this](EntityId id, CombatComponent &comp)
-    {
-        shootProjectileAtTarget(id, comp.attack_target, ProjectileType::BluePlasmaBall, comp.team_id);
-    };
-    ability_def.range = TILE_DIM * 20.f;
-    m_enemy_system.m_ability_registry.at((int)(AbilityId::BluePlasmaBall)) = ability_def;
-
-    auto cast_fireball = [=, this](EntityId id, CombatComponent &comp)
-    {
-        Entity &entity = m_world.get(id);
-        if (comp.attack_target == NULL_ENTITY)
-        {
-            return;
-        }
-
-        Vec2 dir = m_world.get(comp.attack_target).pos - entity.pos;
-        dir /= utils::norm(dir) + 0.0001f * TILE_DIM;
-        Vec2 left_dir = utils::rotate(dir, -std::numbers::pi_v<float> / 8.f);
-
-        Vec2 right_dir = utils::rotate(dir, +std::numbers::pi_v<float> / 8.f);
-
-        shootProjectileAtDirection(id, dir, ProjectileType::FireBall, comp.team_id);
-        shootProjectileAtDirection(id, left_dir, ProjectileType::FireBall, comp.team_id);
-        shootProjectileAtDirection(id, right_dir, ProjectileType::FireBall, comp.team_id);
-    };
-    ability_def.cast_time = 1.f;
-    ability_def.area_radius = TILE_DIM * 3.f;
-    ability_def.targeted = true;
-    ability_def.cooldown = 2.f;
-    ability_def.on_use = cast_fireball;
-    ability_def.range = TILE_DIM * 10.f;
-
-    m_enemy_system.m_ability_registry.at((int)(AbilityId::Fireball)) = ability_def;
-
-    auto suicide_boom = [this](EntityId id, CombatComponent &comp)
-    {
-        Entity &entity = m_world.get(id);
-
-        m_world.eraseEnqueue(id);
-
-        //! explode cells around the enemy
-        Vec2 pos = comp.pos;
-        TileCoord center_coord = tileCoordAt(pos);
-
-        ConvexPolygon collision_body{8u};
-        collision_body.setPosition(pos);
-        collision_body.setScale(Vec2{TILE_DIM * 5.f});
-        auto nearest_entities = m_collision_system.findIntersectionsEntities({ResolverType::Enemy}, collision_body);
-        for (int entity_id : nearest_entities)
-        {
-            if ((m_enemy_system.hasCombat(entity_id)) &&
-                entity_id != id)
-            {
-                Vec2 dr = m_world.get(entity_id).pos - pos;
-                dr /= utils::norm2(dr);
-                utils::truncate(dr, 1.f);
-                m_world.get(entity_id).vel += dr * 5.f * TILE_DIM;
-            }
-        }
-        float player_dist = utils::dist(m_player.pos, pos);
-        if (player_dist < TILE_DIM * 5.f)
-        {
-            Vec2 dr = m_player.pos - pos;
-            dr /= player_dist;
-            m_player.vel += dr * TILE_DIM * 4.f;
-        }
-        createExplosionEffect(pos, TILE_DIM * 5.f, TILE_DIM * 0.1f, 0.5f, 60);
-    };
-    ability_def.range = TILE_DIM * 0.2f;
-    ability_def.cast_time = 0.1f;
-    ability_def.area_radius = TILE_DIM * 4.f;
-    ability_def.on_use = suicide_boom;
-    m_enemy_system.m_ability_registry.at((int)(AbilityId::SuicideBoom)) = ability_def;
-
-    ProjectileTemplate projectile_def;
-    projectile_def.damage = 30.f;
-    projectile_def.start_hit_ponits = 1;
-    projectile_def.on_hit = [this](EntityId hit, Projectile &proj, CombatComponent &comp)
-    {
-        m_messenger.send(CombatEvent{
-            .type = CombatEventType::ProjectileHit,
-            .projectile = ProjectileHit{
-                .shooter = proj.shooter,
-                .hit = hit,
-                .type = proj.type}});
-        proj.hit_points--;
-
-        Vec2 dr = comp.pos - proj.pos;
-        dr /= utils::norm2(dr);
-        m_world.get(hit).vel += dr * TILE_DIM * 1.0f;
-
-        createExplosionEffect(proj.pos, TILE_DIM * 2.f, TILE_DIM / 30.f, 1.0f, 15);
-    };
-    projectile_def.on_wall_hit = [this](EntityId id, TileCoord tile_coord,
-                                        TileType type, Projectile &proj)
-    {
-        //! kill the projectile
-        if (type != TileType::Building)
-        {
-            proj.hit_points = 0;
-            createExplosionEffect(proj.pos, TILE_DIM * 2.f, TILE_DIM / 30.f, 0.6f, 15);
-        }
-    };
-    projectile_def.factory = [this](EntityId bullet_id, uint8_t team_id, GameWorld &world, LayersHolder &layers, Assets &assets)
-    {
-        createFireBall(bullet_id, team_id, world, layers, assets);
-    };
-    projectile_def.max_speed = TILE_DIM * 4.f;
-    projectile_def.radius = TILE_DIM / 5.f;
-    m_enemy_system.m_projectile_templates.at((int)ProjectileType::FireBall) = projectile_def;
-
-    projectile_def.damage = 20.f;
-    projectile_def.max_speed = TILE_DIM * 4.f;
-    projectile_def.radius = TILE_DIM / 10.f;
-    projectile_def.on_hit = [this](EntityId hit, Projectile &proj, CombatComponent &comp)
-    {
-        m_world.get(hit).vel += proj.vel / 2.f;
-        proj.hit_points--;
-    };
-    projectile_def.on_wall_hit = [this](EntityId id, TileCoord tile_coord,
-                                        TileType type, Projectile &proj)
-    {
-        proj.hit_points = 0;
-    };
-    projectile_def.factory = [this](EntityId bullet_id, uint8_t team_id, GameWorld &world, LayersHolder &layers, Assets &assets)
-    {
-        createBluePlasmaBall(bullet_id, team_id, world, layers, assets);
-    };
-    m_enemy_system.m_projectile_templates.at((int)ProjectileType::BluePlasmaBall) = projectile_def;
-
-    projectile_def.max_speed = TILE_DIM * 10.f;
-    m_enemy_system.m_projectile_templates.at((int)ProjectileType::TowerPlasmaBall) = projectile_def;
-
-    projectile_def.damage = 10.f;
-    projectile_def.max_speed = TILE_DIM * 4.f;
-    projectile_def.radius = TILE_DIM / 10.f;
-    projectile_def.on_hit = [this](EntityId hit, Projectile &proj, CombatComponent &comp) {};
-    projectile_def.on_wall_hit = [this](EntityId id, TileCoord tile_coord,
-                                        TileType type, Projectile &proj)
-    {
-        proj.hit_points = 0;
-    };
-    projectile_def.factory = [this](EntityId bullet_id, uint8_t team_id, GameWorld &world, LayersHolder &layers, Assets &assets)
-    {
-        createRedPlasmaBall(bullet_id, team_id, world, layers, assets);
-    };
-    m_enemy_system.m_projectile_templates.at((int)ProjectileType::RedPlasmaBall) = projectile_def;
-
-    projectile_def.damage = 20.f;
-    projectile_def.radius = TILE_DIM / 8.f;
-    projectile_def.on_hit = [this](EntityId hit, Projectile &proj, CombatComponent &comp) {};
-    projectile_def.on_wall_hit = [this](EntityId id, TileCoord tile_coord,
-                                        TileType type, Projectile &proj) {
-
-    };
-    projectile_def.status.setBit<ProjectileStatus::Homing>();
-    m_enemy_system.m_projectile_templates.at((int)ProjectileType::Rocket) = projectile_def;
-
-    RayTemplate ray_def;
-    ray_def.scale_change_speed = {TILE_DIM * 4.f, 0.f};
-    ray_def.start_scale = {0.f, TILE_DIM * 0.2f};
-    ray_def.on_tick = [this](EntityId ray_id, RayAttack &ray, CombatComponent &combat_comp)
-    {
-        combat_comp.health -= 10.f;
-    };
-    m_enemy_system.m_ray_templates.at((int)RayType::FirePath) = ray_def;
 }
 
 void Game::initializeInventory()
@@ -3082,56 +1603,6 @@ EntityId Game::createPickableItem2(GameObjectSpec spec, TileType type)
     return new_id;
 }
 
-EntityId Game::createStorage(TileCoord tile_coord, int rows, int cols)
-{
-    StorageBuilding new_building = {
-        .tile_coord = tile_coord,
-    };
-    new_building.inventory = g_inventories.insert({});
-
-    auto [inventory, inventory_id] = m_ui.addElementToBack2(0);
-    auto [items_grid, items_grid_id] = m_ui.addElementToBack2(inventory_id);
-    auto [header, header_id] = m_ui.addElementToBack2(inventory_id);
-
-    float grid_width = ITEM_SIZE * cols + 2.f * ITEM_MARGIN * (cols - 1);
-    float grid_height = ITEM_SIZE * rows + 2.f * ITEM_MARGIN * (rows - 1);
-
-    inventory.visible = false;
-    inventory.position = ui::ParentAnchor{.type = ui::AnchorPosition::BottomLeft};
-    inventory.size_strategy_x = grid_width + ITEM_SIZE * 3;
-    inventory.size_strategy_y = grid_height + 200.f + ITEM_SIZE * 2;
-    inventory.layout.direction = ui::LayoutDirection::Column;
-    inventory.layout.arrangement = ui::Arrangement::Center;
-    inventory.padding = {ITEM_SIZE};
-    inventory.draw = drawBackground;
-
-    header.size_strategy_x = inventory.size_strategy_x;
-    header.size_strategy_y = 160.f;
-    header.layout.direction = ui::LayoutDirection::Row;
-    header.layout.alignment = ui::Alignment::Center;
-    header.layout.arrangement = ui::Arrangement::Center;
-
-    items_grid.size_strategy_x = grid_width;
-    items_grid.size_strategy_y = grid_height;
-    items_grid.layout.direction = ui::LayoutDirection::Grid;
-    items_grid.layout.arrangement = ui::Arrangement::Center;
-    items_grid.layout.margin = {ITEM_MARGIN};
-
-    for (int iy = 0; iy < rows; ++iy)
-    {
-        for (int ix = 0; ix < cols; ++ix)
-        {
-            makeInventoryUIRect(m_ui, items_grid_id, new_building.inventory);
-        }
-    }
-    g_inventories.at(new_building.inventory).window_id = inventory_id;
-    g_inventories.at(new_building.inventory).grid_id = items_grid_id;
-
-    m_storages.insert(new_building);
-
-    return 0;
-}
-
 constexpr int ABILITY_BAR_ITEM_COUNT = 6;
 std::array<ItemLocationId, ABILITY_BAR_ITEM_COUNT> g_ability_bar;
 void Game::initializeAbilityBar()
@@ -3359,8 +1830,6 @@ EntityId Game::createPlayer()
     //! initialize player
     CollisionComponent c_comp(ResolverType::Player, {{-1, -1}, {-0.2, -1}, {1, -0.3}, {1, +0.3}, {-0.2, 1}, {-1, 1}});
     c_comp.collides_with_walls = false;
-    PhysicsComponent p_comp = {.mass = 1, .moment_of_inertia = std::numeric_limits<float>::infinity(), .angle_vel = 0};
-    CombatComponent comb_comp = {.health = 10000, .max_health = 10000, .vision_range = 7.f * TILE_DIM};
 
     LightSourceComponent light_comp;
     light_comp.radius = TILE_DIM * 0.6f;
@@ -3369,27 +1838,11 @@ EntityId Game::createPlayer()
     m_player_id = m_world.insertEntity();
     m_world.get(m_player_id).scale *= 0.5;
     m_player.scale *= 0.5;
-    m_world.insertComponent(m_player_id, c_comp, p_comp, light_comp);
-    m_enemy_system.insertCombat(m_player_id, comb_comp);
+    m_player.pos = WORLD_CENTER;
+    m_world.insertComponent(m_player_id, c_comp, light_comp);
 
     GPUParticleEmitter emitter;
-    emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
-    {
-        GPUParticle particle;
-        const Entity &entity = m_world.get(owner_id);
-
-        particle.pos = pos + entity.orient * entity.scale.x / 2.f;
-        particle.color1 = ColorByte{255, 25, 25, 255};
-        particle.color2 = ColorByte{255, 255, 20, 255};
-        particle.size = {TILE_DIM * 0.07f};
-        particle.vel = utils::randf(TILE_DIM, TILE_DIM * 2.f) * utils::rotate(entity.orient, utils::randf(-3.14f / 2.f, 3.14f / 2.f));
-        particle.v1 = 0.5;
-        particle.v2 = 0.003;
-        particle.life_time = 0.6f;
-        return particle;
-    };
     emitter.spawn_period = 0.01f;
-    // m_shiny_particles_manager.insert(m_player_id, emitter);
     emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
     {
         GPUParticle particle;
@@ -3415,7 +1868,7 @@ EntityId Game::createPlayer()
     return m_player_id;
 }
 
-EntityId Game::createTower(Vec2 pos, BuildingType type)
+EntityId Game::createTower(Vec2 pos)
 {
 
     TileCoord coords = tileCoordAt(pos);
@@ -3428,47 +1881,16 @@ EntityId Game::createTower(Vec2 pos, BuildingType type)
     tower.sprite_id = 0;
     tower.damage = 50.f;
     AgentGPU agent;
-    agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f} - WORLD_CENTER;
+    agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f};
     agent.radius = TILE_DIM / 2.f;
     agent.team_id = 0;
     agent.health = 2000;
     agents::insertTower(tower, agent);
 
     return NULL_ENTITY;
-    // EntityId new_id = m_world.insertEntity();
-
-    // BuildingComponent b_comp;
-    // b_comp.pos = coords;
-    // b_comp.size = {1, 1};
-    // b_comp.rotates = true;
-    // m_world.get(new_id).pos = b_comp.worldPosition();
-
-    // CombatComponent a_comp;
-    // a_comp.type = (uint8_t)EnemyType::Tower;
-    // a_comp.team_id = 0;
-    // // m_enemy_system.insertBuilding(new_id, b_comp, a_comp);
-
-    // LightSourceComponent l_comp;
-    // l_comp.radius = TILE_DIM * 2.f;
-
-    // EntityId gun_id = m_world.insertEntity(new_id);
-
-    // ParentOffsetComponent offset_comp;
-    // offset_comp.turns_with_parent = true;
-
-    // SpriteComponent s_comp;
-    // s_comp.p_canvas = m_layers.getCanvasP("UnitTop");
-    // s_comp.sprite = m_assets.atlases.getSpriteDrawable(spriteId("LaserGun"));
-    // s_comp.textures = m_assets.atlases.getTextures("LaserGun");
-    // m_world.get(gun_id).scale = {b_comp.size.x * TILE_DIM / 2.f, b_comp.size.y * TILE_DIM * s_comp.sprite.getAspect() / 2.f};
-    // m_world.insertComponent(gun_id, offset_comp, l_comp);
-    // m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
-    //                               { m_enemy_system.erase(id); });
-
-    // return new_id;
 }
 
-EntityId Game::createBuilding(Vec2 pos, uint8_t team_id, BuildingType type)
+EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
 {
     // EntityId new_id = m_world.insertEntity();
 
@@ -3481,280 +1903,10 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id, BuildingType type)
     spawner.lifetime = 100.f;
     spawner.timer = 0.f;
     AgentGPU agent;
-    agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f} - WORLD_CENTER;
+    agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f};
     agent.radius = TILE_DIM / 2.f;
     agent.team_id = 1;
     agent.health = 2000;
     agents::insertSpawner(spawner, agent);
     return NULL_ENTITY;
-
-    // if (tileAt(pos).type != TileType::None)
-    // {
-    //     return NULL_ENTITY;
-    // }
-
-    // SoundSystem::play("Build");
-
-    // BuildingComponent b_comp;
-    // b_comp.pos = coords;
-    // b_comp.size = {2, 2};
-    // b_comp.rotates = true;
-    // m_world.get(new_id).pos = b_comp.worldPosition();
-
-    // CombatComponent a_comp;
-    // a_comp.type = (uint8_t)EnemyType::Tower;
-    // a_comp.team_id = team_id;
-    // m_enemy_system.insertBuilding(new_id, b_comp, a_comp);
-
-    // LightSourceComponent l_comp;
-    // l_comp.radius = TILE_DIM * 4.f;
-
-    // SpriteComponent s_comp;
-    // s_comp.p_canvas = m_layers.getCanvasP("UnitTop");
-    // s_comp.sprite = m_assets.atlases.getSpriteDrawable(spriteId("Station"));
-    // s_comp.textures = m_assets.atlases.getTextures("Station");
-    // TowerGPU tower;
-    // tower.attack_rate = 3;
-    // tower.range = TILE_DIM * 10.f;
-    // AgentGPU agent;
-    // agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f} - WORLD_CENTER;
-    // agent.radius = TILE_DIM / 2.f;
-    // agent.team_id = 1;
-    // agent.health = 1000;
-    // agents::insertTower(tower, agent);
-    // return NULL_ENTITY;
-
-    // auto spawn_wave = [=, this](float t, int c)
-    // {
-    //     //! activate only when player is close enough
-    //     if (utils::dist(m_world.get(new_id).pos, m_world.get(m_player_id).pos) > TILE_DIM * 20.f)
-    //     {
-    //         return true;
-    //     }
-    //     EnemyWave wave = {
-    //         .type_counts = {
-    //             {EnemyType::Blob, 50},
-    //             {EnemyType::Shooter, 20},
-    //             {EnemyType::SalvoShooter, 10},
-    //             {EnemyType::Magi, 30}},
-    //         .center_pos = pos + utils::angle2dir(utils::randf(0, 6.28f)) * 2.f * TILE_DIM,
-    //         .target = team_id == 1 ? m_player_id : NULL_ENTITY};
-    //     for (auto &[type, count] : wave.type_counts)
-    //     {
-    //         GameObjectSpec spec;
-    //         agents::addEnemies(spec.pos, randi(0,5) == 0 ? TILE_DIM/2.f : TILE_DIM * 0.22f, 3 * TILE_DIM, count, 1, 200);
-    //         // for (uint32_t i = 0; i < count; ++i)
-    //         // {
-    //         //     spec.pos = wave.center_pos + 2.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
-    //         //     if (tileAt(spec.pos).type == TileType::None)
-    //         //     {
-    //         //         EntityId new_id = createEnemy(spec, type, wave.target);
-    //         //     }
-    //         // }
-    //     }
-    //     return true;
-    // };
-    // TimedEventComponent timer_comp;
-    // timer_comp.event_id = m_scheduler.addInfiniteEvent(spawn_wave, 8.f, 5.f);
-
-    // m_world.insertComponent(new_id, s_comp, l_comp, timer_comp);
-    // m_world.insertOnDeathCallback(new_id, [&, this](EntityId id)
-    //                               { m_enemy_system.erase(id); });
-
-    // return new_id;
-}
-
-void Game::createBluePlasmaBall(EntityId bullet_id, uint8_t team_id, GameWorld &world, LayersHolder &layers, Assets &assets)
-{
-    LifetimeComponent l_comp = {.life_time = 7.f};
-    RectComponent s_comp;
-    s_comp.p_canvas = layers.getCanvasP("Bloom");
-    s_comp.rect = BlurredRect{
-        .fill_color = team_id == 0 ? Color{0.2f, 1.4f, 0.7f, 1.f} : Color{2.2f, 0.3f, 0.5f, 1.f},
-        .corner_radius = 0.5,
-        .outline_width = world.get(bullet_id).scale.y,
-    };
-    s_comp.rect.outline_color = s_comp.rect.fill_color * 1.5f;
-
-    m_world.insertComponent(bullet_id, s_comp, l_comp);
-
-    GPUParticleEmitter emitter;
-    emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
-    {
-        GPUParticle particle;
-        const Entity &entity = m_world.get(owner_id);
-
-        particle.pos = pos - entity.orient * 1.3f * entity.scale.x;
-        particle.color1 = ColorByte{1, 155, 80, 60};
-        particle.color2 = ColorByte{0, 0, 20, 0};
-        particle.size = {TILE_DIM * 0.10f};
-        particle.angle = utils::randf(0, 6.f);
-        particle.vel = 0.5f * entity.vel + utils::randf(1 * TILE_DIM, TILE_DIM * 2.f) * utils::rotate(-entity.vel, utils::randf(-3.14f / 4.f, 3.14f / 4.f));
-        particle.v1 = 0.5;
-        particle.v2 = particle.size.x * 0.1f;
-        particle.life_time = 0.2f;
-        return particle;
-    };
-    emitter.spawn_period = 0.01f;
-    GPUParticleUpdateData gpu_data;
-    gpu_data.sprite_id = assets.atlases.getSpriteAtlasIndex(spriteId("circle_02"));
-    gpu_data.angle_vel = 10.f;
-    gpu_data.alpha_change_speed1 = 0.1f / 0.2f;
-    emitter.spawn_period = 0.005;
-
-    m_particles_manager.insert(bullet_id, emitter, gpu_data);
-
-    world.insertOnDeathCallback(bullet_id, [&, this](EntityId id)
-                                { m_particles_manager.erase(id); });
-}
-
-void Game::createRedPlasmaBall(EntityId bullet_id, uint8_t team_id, GameWorld &world, LayersHolder &layers, Assets &assets)
-{
-    LifetimeComponent l_comp = {.life_time = 10.f};
-    RectComponent s_comp;
-    s_comp.p_canvas = layers.getCanvasP("Bloom");
-    s_comp.rect = BlurredRect{
-        .fill_color = team_id == 0 ? Color{3.3f, 1.9f, 0.1f, 1.f} : Color{3.2f, 1.3f, 0.1f, 1.f},
-        .outline_color = Color{1.8, 0.0, 1.3, 0.8},
-        .corner_radius = 0.45,
-        .outline_width = world.get(bullet_id).scale.y / 2.f,
-    };
-
-    m_world.insertComponent(bullet_id, s_comp, l_comp);
-
-    GPUParticleEmitter emitter;
-    emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
-    {
-        GPUParticle particle;
-        const Entity &entity = m_world.get(owner_id);
-
-        particle.pos = pos - entity.orient * 1.3f * entity.scale.x;
-        particle.color1 = ColorByte{255, 110, 10, 60};
-        particle.color2 = ColorByte{255, 79, 20, 0};
-        particle.size = {TILE_DIM * 0.10f};
-        particle.angle = utils::randf(0, 6.f);
-        particle.vel = 0.5f * entity.vel + utils::randf(1 * TILE_DIM, TILE_DIM * 2.f) * utils::rotate(-entity.vel, utils::randf(-3.14f / 4.f, 3.14f / 4.f));
-        particle.v1 = 0.5;
-        particle.v2 = particle.size.x * 0.1f;
-        particle.life_time = 0.2f;
-        return particle;
-    };
-    emitter.spawn_period = 0.01f;
-    GPUParticleUpdateData gpu_data;
-    gpu_data.sprite_id = assets.atlases.getSpriteAtlasIndex(spriteId("fire_01"));
-    gpu_data.angle_vel = 10.f;
-    gpu_data.alpha_change_speed1 = 0.1f / 0.2f;
-    emitter.spawn_period = 0.005;
-
-    m_particles_manager.insert(bullet_id, emitter, gpu_data);
-
-    m_world.insertOnDeathCallback(bullet_id, [&, this](EntityId id)
-                                  { m_particles_manager.erase(id); });
-}
-
-void Game::createFireBall(EntityId bullet_id, uint8_t team_id, GameWorld &world, LayersHolder &layers, Assets &assets)
-{
-    RectComponent s_comp;
-    s_comp.p_canvas = layers.getCanvasP("Bloom");
-    s_comp.rect = BlurredRect{
-        .fill_color = {1.5, 0.2, 0., 1.},
-        .outline_color = {3.0, 0.7, 0.1, 1.},
-        .corner_radius = 0.5,
-        .outline_width = TILE_DIM * 0.3f,
-    };
-
-    LifetimeComponent l_comp = {.life_time = 10.f};
-    world.insertComponent(bullet_id, s_comp, l_comp);
-}
-
-std::vector<TileCoord> Game::getTilesConnectedToPos(Vec2 pos, float min_radius, float max_radius)
-{
-    std::vector<TileCoord> connected_tiles;
-
-    assert(min_radius >= 0.f && max_radius > min_radius);
-    TileCoord curr_coord = tileCoordAt(pos);
-
-    uint32_t min_dx = std::floor(min_radius / TILE_DIM);
-    uint32_t max_dx = std::floor(max_radius / TILE_DIM);
-
-    uint32_t min_x = curr_coord.x - std::min(min_dx, curr_coord.x);
-    uint32_t max_x = std::min(curr_coord.x + max_dx, WORLD_CHUNK_COUNT * CHUNK_SIZE);
-    uint32_t min_y = curr_coord.y - std::min(min_dx, curr_coord.y);
-    uint32_t max_y = std::min(curr_coord.y + max_dx, WORLD_CHUNK_COUNT * CHUNK_SIZE);
-
-    for (std::size_t iy = min_y; iy < max_y; ++iy)
-    {
-        for (std::size_t ix = min_x; ix < max_x; ++ix)
-        {
-            TileCoord coord = {ix, iy};
-            if (g_map.tileAt(coord).type == TileType::None)
-            {
-            }
-        }
-    }
-
-    std::unordered_set<std::size_t> visited;
-    std::deque to_visit = {curr_coord};
-    while (!to_visit.empty())
-    {
-        TileCoord curr = to_visit.front();
-        to_visit.pop_front();
-        std::size_t curr_id = curr.x + curr.y * (CHUNK_SIZE * WORLD_CHUNK_COUNT);
-
-        if (visited.contains(curr_id))
-        {
-            continue;
-        }
-
-        visited.insert(curr_id);
-        TileCoord left = {curr.x - 1, curr.y};
-        TileCoord right = {curr.x + 1, curr.y};
-        TileCoord down = {curr.x, curr.y - 1};
-        TileCoord up = {curr.x, curr.y + 1};
-
-        Vec2 center = centerPos(curr);
-        float dist2 = utils::dot(center - pos, center - pos);
-
-        if (dist2 > min_radius * min_radius && dist2 < max_radius * max_radius)
-        {
-            connected_tiles.push_back(curr);
-        }
-
-        if (left.x > min_x)
-        {
-            to_visit.push_back(left);
-        }
-        if (right.x < max_x)
-        {
-            to_visit.push_back(right);
-        }
-        if (down.y > min_y)
-        {
-            to_visit.push_back(down);
-        }
-        if (up.y < max_y)
-        {
-            to_visit.push_back(up);
-        }
-    }
-    return connected_tiles;
-};
-
-void Game::spawnWave(EnemyWave wave, const std::vector<TileCoord> &spawn_coords, std::unordered_set<EntityId> &ids)
-{
-    for (auto &[type, count] : wave.type_counts)
-    {
-        TileCoord spawn_coord = utils::randomValue(spawn_coords);
-
-        GameObjectSpec spec;
-        for (uint32_t i = 0; i < count; ++i)
-        {
-            spec.pos = centerPos(spawn_coord) + 2.f * utils::randomPosInBox(-Vec2{TILE_DIM}, Vec2{TILE_DIM});
-            if (tileAt(spec.pos).type == TileType::None)
-            {
-                EntityId new_id = createEnemy(spec, type, wave.target);
-                ids.insert(new_id);
-            }
-        }
-    }
 }

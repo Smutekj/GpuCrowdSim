@@ -47,33 +47,3 @@ public:
 private:
 };
 
-
-class NavigationSystem : public SystemI<NavigationSystem, NavigationComponent>
-{
-public:
-    void preUpdate(float dt, EntityArray &entities) {}
-    void postUpdate(float dt, EntityArray &entities) {};
-    void update(float dt, EntityArray &entities);
-    
-    void draw(Renderer& canvas, EntityArray& entities);
-
-private:
-};
-
-class GameWorld;
-class BoidSystem : public SystemI<BoidSystem, BoidComponent>
-{
-public:
-    BoidSystem(GameWorld &world);
-    
-    void preUpdate(float dt, EntityArray &entities);
-    void postUpdate(float dt, EntityArray &entities);
-    void update(float dt, EntityArray &entities);
-
-private:
-    void steer(BoidComponent &comp, Vec2 pos, Vec2 vel, int comp_id, float dt);
-
-private:
-    utils::SparseGridNeighbourSearcher<utils::Vector2f> m_neighbour_searcher;
-    GameWorld &m_world;
-};

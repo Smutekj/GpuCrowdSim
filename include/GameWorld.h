@@ -112,7 +112,6 @@ private:
 
     std::tuple<
         CompsHolder<HealthComponent>,
-        CompsHolder<TargetComponent>,
         CompsHolder<TimedEventComponent>,
         CompsHolder<SpriteComponent>,
         CompsHolder<RectComponent>,
@@ -121,10 +120,7 @@ private:
         CompsHolder<MotionComponent>,
         CompsHolder<CollisionComponent>,
         CompsHolder<LifetimeComponent>,
-        CompsHolder<NavigationComponent>,
         CompsHolder<IntegrationComponent>,
-        CompsHolder<BoidComponent>,
-        CompsHolder<TentaclesComponent>,
         CompsHolder<LightSourceComponent>,
         CompsHolder<MagnetComponent>,
         CompsHolder<PhysicsComponent>>

@@ -81,11 +81,6 @@ RayCast rayCast(vec2 start, vec2 dir, float max_distance)
     return result;
 }
 
-struct LineOfSightResult
-{
-    
-};
-
 RayCast lineOfSight(vec2 start, vec2 end)
 {
     RayCast result;
@@ -109,7 +104,7 @@ RayCast lineOfSight(vec2 start, vec2 end)
                              abs(start_grid_coords.y - end_grid_coords.y));
     for(uint step_id = 1u; step_id < steps_count; ++step_id)
     {
-        ivec2 tile_center = (vec2(tile_coords) + vec2(0.5)) * u_tile_dim;
+        vec2 tile_center = (vec2(tile_coords) + vec2(0.5)) * u_tile_dim;
         float step_x = dir.y * (tile_center.x + 0.5 * float(dx) * u_tile_dim - start.x);
         float step_y = dir.x * (tile_center.y + 0.5 * float(dy) * u_tile_dim - start.y);
 
@@ -125,7 +120,12 @@ RayCast lineOfSight(vec2 start, vec2 end)
         Tile tile = mapTileAtCoord(tile_coords);
         if(tile.id != TILE_TYPE_NONE)
         {
-            result.hit_point = start + vec2(step_x / dir.y, step_y / dir.x);
+            if(abs(step_x) < abs(step_y))
+            {
+                result.hit_point = vec2(tile_center.x + 0.5 * float(dx), start.y + step_y / dir.x);
+            }else{
+                result.hit_point = vec2(start.x + step_y / dir.y, tile_center.y + 0.5 * float(dy));
+            }
             result.hit_coord = tile_coords;
             result.hit_tile_id = tile.id;
             return result; 

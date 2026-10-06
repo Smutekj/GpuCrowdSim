@@ -43,7 +43,6 @@ namespace devui
     }
     static void drawWaterUI(Game &m_game)
     {
-        ImGui::Checkbox(("Simulate water"), &m_game.m_simulate_water);
         ImGui::InputFloat("Water Update dt", &fluids::s_water_properties.m_water_dt);
         ImGui::InputFloat("Gravity", &fluids::s_water_properties.m_mass_gravity);
         ImGui::InputFloat("Attraction", &fluids::s_water_properties.m_water_attraction);
@@ -57,9 +56,6 @@ namespace devui
 
         ImGui::Text("Input");
         ImGui::InputFloat("Particle Render Size", &fluids::s_water_properties.m_render_particle_size_factor);
-        ImGui::InputFloat("Particle Size", &m_game.m_particles_size);
-        ImGui::InputFloat("Insert Region Size", &m_game.m_particles_insert_size);
-        ImGui::InputInt("Particles Count", &m_game.m_particles_insert_count);
         if (ImGui::Button("Clear Particles"))
         {
             fluids::clearWaterParticles();
@@ -102,24 +98,7 @@ namespace devui
         static float tentacles_r_factor = 0.8f;
         static float tentacles_wiggle_freq = 1.f;
         static float tentacles_wiggle_amp = TILE_DIM;
-        tentacles_changed |= ImGui::InputFloat("Tentacle Freq", &tentacles_freq);
-        tentacles_changed |= ImGui::InputFloat("Tentacle Damp", &tentacles_damp);
-        tentacles_changed |= ImGui::InputFloat("Tentacle R factor", &tentacles_r_factor);
-        tentacles_changed |= ImGui::InputFloat("Tentacle Wiggle Freq", &tentacles_wiggle_freq);
-        tentacles_changed |= ImGui::InputFloat("Tentacle Wiggle Amp", &tentacles_wiggle_amp);
-        if (tentacles_changed)
-        {
-            auto comps = m_game.m_world.getComponents<TentaclesComponent>().getSpan();
-            for (auto &[comp, id] : comps)
-            {
-                comp.wiggle_amplitude = tentacles_wiggle_amp;
-                comp.wiggle_freq = tentacles_wiggle_freq;
-                comp.damp = tentacles_damp;
-                comp.freq = tentacles_freq;
-                comp.r_factor = tentacles_r_factor;
-            }
-        }
-
+        
         ImGui::InputFloat("Turn Speed", (float *)&m_game.turn_speed_factor);
         ImGui::InputFloat("Turn Reactivity", (float *)&m_game.turn_responsivity_factor);
         ImGui::InputFloat("Mining Time", (float *)&m_game.m_mining_time);
@@ -166,9 +145,6 @@ namespace devui
     {
         ImGui::Text("Combat");
         bool value_changed = false;
-        ImGui::Checkbox("Show Nav Points", &m_game.m_enemy_system.m_show_navpoints);
-        ImGui::Checkbox("Show Health Bars", &m_game.m_enemy_system.m_show_health_bars);
-        ImGui::Checkbox("Show Attack Targets", &m_game.m_enemy_system.m_show_attack_targets);
         ImGui::Checkbox("Show Flowfield", &m_game.m_show_flowfield);
         ImGui::Checkbox("Show Targets GPU", &agents::s_show_targets);
         ImGui::Checkbox("Show Collision Grid", &agents::g_draw_collision_grid);
@@ -184,48 +160,8 @@ namespace devui
             agents::recompileShaders();
             pathfinding::recompileShaders();
         }
-        value_changed |= ImGui::InputFloat("Repulsion Strength", &agents::s_simulation_properties.m_repulsion_force);
-        value_changed |= ImGui::InputFloat("Slow Factor", &agents::s_simulation_properties.m_slow);
-        // value_changed |= ImGui::InputFloat("Repulsion Radius", &m_game.m_boid_repulsion_radius);
-        // value_changed |= ImGui::InputFloat("Align Radius", &m_game.m_boid_align_radius);
-        // value_changed |= ImGui::InputFloat("Align Strength", &m_game.m_boid_align_strength);
-        // value_changed |= ImGui::InputFloat("Target Strength", &m_game.m_boid_target_strength);
-        // value_changed |= ImGui::InputFloat("Avoid Obstacle Dist", &m_game.m_boid_avoid_obstacle_distance);
-        // value_changed |= ImGui::InputFloat("Avoid Obstacle Strength", &m_game.m_boid_avoid_obstacle_strength);
-        // value_changed |= ImGui::InputFloat("Avoid Stationary Strength", &m_game.m_enemy_system.m_avoid_stationary_strength);
-        // value_changed |= ImGui::InputFloat("Overlap Strength", &m_game.m_enemy_system.m_boid_overlap_strength);
-        // value_changed |= ImGui::InputFloat("Overlap Constraint Strength", &m_game.m_enemy_system.m_overlap_constraint_factor);
-        // value_changed |= ImGui::InputFloat("Break Factor", &m_game.m_enemy_break_factor);
-
-        if (value_changed)
-        {
-            auto &boids = m_game.m_world.getComponents<BoidComponent>();
-            auto count = boids.size();
-            for (std::size_t i = 0; i < count; ++i)
-            {
-                auto &[boid, entity_id] = boids.getAll()[i];
-                boid.avoid_radius = m_game.m_boid_repulsion_radius;
-                boid.avoid_strength = m_game.m_boid_repulsion_strength;
-                boid.align_radius = m_game.m_boid_align_radius;
-                boid.align_strength = m_game.m_boid_align_strength;
-            }
-            auto &navs = m_game.m_world.getComponents<NavigationComponent>();
-            count = navs.size();
-            for (std::size_t i = 0; i < count; ++i)
-            {
-                auto &[nav, entity_id] = navs.getAll()[i];
-                nav.strength = m_game.m_boid_target_strength;
-                nav.obstacle_avoidance_distance = m_game.m_boid_avoid_obstacle_distance;
-                nav.obstacle_avoidance_strength = m_game.m_boid_avoid_obstacle_strength;
-            }
-            auto &mots = m_game.m_world.getComponents<MotionComponent>();
-            count = mots.size();
-            for (std::size_t i = 0; i < count; ++i)
-            {
-                auto &[mot, entity_id] = mots.getAll()[i];
-                mot.break_factor = m_game.m_enemy_break_factor;
-            }
-        }
+        ImGui::InputFloat("Repulsion Strength", &agents::s_simulation_properties.m_repulsion_force);
+        ImGui::InputFloat("Slow Factor", &agents::s_simulation_properties.m_slow);
     }
 
     void draw(utils::Vector2i window_size, Game &m_game)

@@ -77,13 +77,13 @@ struct ChunkInfo
     ChunkId bot;
     utils::Vector2f center() const
     {
-        return {(coords.x + 0.5f) * CHUNK_DIM - WORLD_CENTER.x,
-                (coords.y + 0.5f) * CHUNK_DIM - WORLD_CENTER.y};
+        return {(coords.x + 0.5f) * CHUNK_DIM,
+                (coords.y + 0.5f) * CHUNK_DIM};
     }
     utils::Vector2f lowerLeft() const
     {
-        return {(coords.x) * CHUNK_DIM - WORLD_CENTER.x,
-                (coords.y) * CHUNK_DIM - WORLD_CENTER.y};
+        return {(coords.x) * CHUNK_DIM,
+                (coords.y) * CHUNK_DIM};
     }
 
     bool isIn(const utils::Vector2f &query) const
@@ -104,7 +104,6 @@ struct Map
 {
     std::array<MapChunk, CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT> chunks;
     std::array<ChunkInfo, CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT> chunks_info;
-    ChunkCoord lower_left_coord;
 
     std::vector<ChunkId> changed_chunk_ids; //! holds ids of chunks that have changes
 
@@ -133,22 +132,24 @@ struct Map
 
     ChunkId chunkIdAt(TileCoord coord)
     {
-        int x = coord.x / CHUNK_SIZE - lower_left_coord.x;
-        int y = coord.y / CHUNK_SIZE - lower_left_coord.y;
+        int x = coord.x / CHUNK_SIZE;
+        int y = coord.y / CHUNK_SIZE;
         return x + y * CHUNKS_IN_MAP_COUNT;
     }
 };
 
 constexpr TileCoord tileCoordAt(const utils::Vector2f &pos)
 {
-    return TileCoord{(int)std::floor((pos.x + WORLD_CENTER.x) / TILE_DIM),
-                     (int)std::floor((pos.y + WORLD_CENTER.y) / TILE_DIM)};
+    return TileCoord{(int)std::floor((pos.x) / TILE_DIM),
+                     (int)std::floor((pos.y) / TILE_DIM)};
 }
 constexpr ChunkCoord chunkCoordAt(const utils::Vector2f &pos)
 {
-    return ChunkCoord{(int)std::floor((pos.x + WORLD_CENTER.x) / CHUNK_DIM),
-                      (int)std::floor((pos.y + WORLD_CENTER.y) / CHUNK_DIM)};
+    return ChunkCoord{(int)std::floor((pos.x) / CHUNK_DIM),
+                      (int)std::floor((pos.y) / CHUNK_DIM)};
 }
+
+extern Map g_map;
 
 inline MapChunk &chunkAt(utils::Vector2f pos)
 {
@@ -171,8 +172,8 @@ inline MapChunk *findChunkAt(utils::Vector2f pos)
 
 inline ChunkId getChunk(ChunkCoord coord)
 {
-    int ix = coord.x - g_map.lower_left_coord.x;
-    int iy = coord.y - g_map.lower_left_coord.y;
+    int ix = coord.x;
+    int iy = coord.y;
     int id = ix + iy * CHUNKS_IN_MAP_COUNT;
     if (id < 0 || id >= g_map.chunks.size())
     {
@@ -256,11 +257,9 @@ inline utils::Vector2f snapToGrid(utils::Vector2f pos, SnapMode mode_x, SnapMode
 
 inline utils::Vector2f cornerPos(TileCoord coord)
 {
-    return utils::Vector2f{coord} * TILE_DIM - WORLD_CENTER;
+    return utils::Vector2f{coord} * TILE_DIM;
 }
 inline utils::Vector2f centerPos(TileCoord coord)
 {
-    return utils::Vector2f{coord} * TILE_DIM + utils::Vector2f{TILE_DIM / 2.f} - WORLD_CENTER;
+    return utils::Vector2f{coord} * TILE_DIM + utils::Vector2f{TILE_DIM / 2.f};
 }
-
-extern Map g_map;

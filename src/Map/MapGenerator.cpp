@@ -120,7 +120,7 @@ void addNodes(MapChunk &chunk, ChunkInfo info, utils::Vector2f planet_center, fl
             Vec2 node_pos = node.pos_generator(i);
             float node_size = utils::randf(TILE_DIM * 1.f, TILE_DIM * 3.f);
 
-            utils::Vector2i node_tile_coord = tileCoordAt(node_pos - WORLD_CENTER);
+            utils::Vector2i node_tile_coord = tileCoordAt(node_pos);
             utils::Vector2i chunk_tile_coord = CHUNK_SIZE * info.coords;
             int dx = std::floor(2 * node_size / TILE_DIM);
             for (int diy = -dx / 2; diy <= dx / 2; ++diy)
@@ -216,10 +216,10 @@ void smoothWorld()
                 TileCoord down_pos = {center_pos.x, center_pos.y - 1};
                 TileCoord up_pos = {center_pos.x, center_pos.y + 1};
 
-                if (center_pos.x == g_map.lower_left_coord.x * CHUNK_SIZE ||
-                    center_pos.y == g_map.lower_left_coord.y * CHUNK_SIZE ||
-                    center_pos.x == (g_map.lower_left_coord.x + CHUNKS_IN_MAP_COUNT) * CHUNK_SIZE - 1 ||
-                    center_pos.y == (g_map.lower_left_coord.y + CHUNKS_IN_MAP_COUNT) * CHUNK_SIZE - 1)
+                if (center_pos.x <= 0 ||
+                    center_pos.y <= 0 ||
+                    center_pos.x >= (CHUNKS_IN_MAP_COUNT) * CHUNK_SIZE - 1 ||
+                    center_pos.y >= (CHUNKS_IN_MAP_COUNT) * CHUNK_SIZE - 1)
                 {
                     continue;
                 }
@@ -267,10 +267,10 @@ void smoothWorld()
         TileCoord down_pos = {center_pos.x, center_pos.y - 1};
         TileCoord up_pos = {center_pos.x, center_pos.y + 1};
 
-        if (center_pos.x <= g_map.lower_left_coord.x * CHUNK_SIZE + 1 ||
-            center_pos.y <= g_map.lower_left_coord.y * CHUNK_SIZE + 1||
-            center_pos.x >= (g_map.lower_left_coord.x + CHUNKS_IN_MAP_COUNT) * CHUNK_SIZE - 2 ||
-            center_pos.y >= (g_map.lower_left_coord.y + CHUNKS_IN_MAP_COUNT) * CHUNK_SIZE - 2
+        if (center_pos.x <= 0 ||
+            center_pos.y <= 0||
+            center_pos.x >= (CHUNKS_IN_MAP_COUNT) * CHUNK_SIZE - 2 ||
+            center_pos.y >= (CHUNKS_IN_MAP_COUNT) * CHUNK_SIZE - 2
         )
         {
             return;
@@ -309,7 +309,7 @@ static void generatePlanet(Vec2 planet_center, float planet_radius)
 {
 
     uint32_t dx = std::floor(planet_radius / TILE_DIM);
-    TileCoord planet_center_tile_coord = tileCoordAt(planet_center - WORLD_CENTER);
+    TileCoord planet_center_tile_coord = tileCoordAt(planet_center);
     TileCoord tile_lower_left = planet_center_tile_coord - dx;
 
     for (uint32_t ty = tile_lower_left.y; ty <= tile_lower_left.y + dx; ++ty)

@@ -148,7 +148,7 @@ namespace pathfinding
         s_grid_ubo.initialize(GlBufferType::UBO, sizeof(GridDimensions));
 
         //! set grid dimensions data
-        Vec2 grid_lower_left = Vec2{0.f} - Vec2{s_map_size} * TILE_DIM / 2.f;
+        Vec2 grid_lower_left = {0.f};
         GridDimensions grid_dims = {
             .lower_left = grid_lower_left,
             .size = (uint32_t)s_map_size.x,
@@ -193,7 +193,6 @@ namespace pathfinding
             4);
 
         //! copy the alive_in count into command dispatch buffer
-        agents::s_alive_towers_in_ssbo.bind(21);
         glCopyNamedBufferSubData(
             agents::s_alive_towers_in_ssbo.getHandle(),
             agents::s_indirect_dispatch_update_command_buffer.getHandle(),
@@ -202,11 +201,10 @@ namespace pathfinding
             4);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_COMMAND_BARRIER_BIT);
 
-        s_frontier_in_ssbo.bind(FRONTIER_IN_BUFFER_BINDING);
-        s_frontier_out_ssbo.bind(FRONTIER_OUT_BUFFER_BINDING);
-        agents::s_agents_array_ssbo.bind(10);
         //! set Target by zeroing the g_value at the target cells and adding them to the frontier queue
-        // s_shaders.getShader(PathfindingShaderId::SetTarget).use();
+        agents::s_agents_array_ssbo.bind(0);
+        agents::s_alive_towers_in_ssbo.bind(1);
+        s_frontier_in_ssbo.bind(2);
         s_shaders.getShader(PathfindingShaderId::SetTargetTheta).use();
         glDispatchComputeIndirect(12 * TOWERS_COMMAND_DISPATCH_BUFFER_ID);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
@@ -311,12 +309,12 @@ namespace pathfinding
         glPopDebugGroup();
     }
 
-    void draw(Renderer &window)
+    void draw(Renderer &window, const glm::mat4& view_mat)
     {
         window.getTarget().bind();
 
         ShaderProgram &water_particle_shader = s_shaders.getShader(PathfindingShaderId::DrawFlowfield);
-        water_particle_shader.setUniform("u_view_projection", getMatrix(window.m_view));
+        water_particle_shader.setUniform("u_view_projection", view_mat);
         water_particle_shader.use();
 
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
