@@ -4,8 +4,10 @@
 #include <RenderTarget.h>
 #include <DrawLayer.h>
 #include <Logging.h>
+#include <ViewMatrix.h>
 
 #include "Assets.h"
+#
 
 namespace ui
 {
@@ -439,7 +441,7 @@ namespace ui
                       element.pos.y,
                       element.size.x,
                       element.size.y);
-            params.layers.drawInto(window);
+            params.layers.drawInto(window, getMatrix(window.m_view));
             glDisable(GL_SCISSOR_TEST);
         }
     }

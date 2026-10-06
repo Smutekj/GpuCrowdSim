@@ -27,7 +27,7 @@ public:
 
     // --- limits ---
     float minDistance = 0.0625f;
-    float maxDistance = 12.f;
+    float maxDistance = 52.f;
     float minPitch = glm::radians(5.0f);
     float maxPitch = glm::radians(89.0f);
 

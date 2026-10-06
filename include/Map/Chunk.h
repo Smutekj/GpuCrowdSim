@@ -145,8 +145,7 @@ struct Map
         uint32_t local_y = coord.y % CHUNK_SIZE;
         ChunkId chunk_id = chunk_x + chunk_y * CHUNKS_IN_MAP_COUNT;
 
-        MapChunk &chunk = chunks[chunk_id];
-        return chunk.tiles[local_x + local_y * CHUNK_SIZE];
+        return chunks[chunk_id].tiles[local_x + local_y * CHUNK_SIZE];
     }
 
     TileCoord tileCoord(uint32_t global_id) const

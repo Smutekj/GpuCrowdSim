@@ -1667,7 +1667,7 @@ namespace agents
         glCheckError();
     }
 
-    void draw3d(Renderer &canvas, const Camera3D &cam, Model model)
+    void draw3d(Renderer &canvas, const glm::mat4& view_mat, Model model)
     {
         if (model.indexCount == 0)
         {
@@ -1699,7 +1699,7 @@ namespace agents
             4);
         glCheckError();
 
-        s_shaders.getShader(EnemiesShaderId::DrawModel).setUniform("u_view_projection", cam.viewProj());
+        s_shaders.getShader(EnemiesShaderId::DrawModel).setUniform("u_view_projection", view_mat);
         s_shaders.getShader(EnemiesShaderId::DrawModel).use();
         glCheckError();
 
@@ -1826,7 +1826,7 @@ namespace agents
         POP_DEBUG_GL();
     }
 
-    void drawLights()
+    void drawLights(const glm::mat4& view_mat)
     {
         render::getLightBuffer().bind();
         glViewport(0,

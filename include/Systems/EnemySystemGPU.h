@@ -261,8 +261,8 @@ namespace agents
     void update(float dt, Vec2 grid_center, Vec2 mouse_pos);
 
     void draw(Renderer &canvas, LayersHolder &layers, Assets &assets, const glm::mat4& view_mat);
-    void draw3d(Renderer &canvas, const Camera3D& cam, Model model);
-    void drawLights();
+    void draw3d(Renderer &canvas, const glm::mat4& view_mat, Model model);
+    void drawLights(const glm::mat4& view_mat);
 
     void clearEnemies();
 

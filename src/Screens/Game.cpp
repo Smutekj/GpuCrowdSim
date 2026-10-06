@@ -231,7 +231,7 @@ void Game::handleEvent(const SDL_Event &event)
         return;
     }
 
-    auto mouse_position = m_window.getMouseInWorld();
+    auto mouse_position = getMousePos();
     utils::Vector2f window_size = {m_window.getTargetSize().x, m_window.getTargetSize().y};
     Vec2 mouse_pos_ui = {m_window.getMouseInScreen().x,
                          m_window.getTargetSize().y - m_window.getMouseInScreen().y};
@@ -260,7 +260,7 @@ void Game::handleEvent(const SDL_Event &event)
 
 void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
 {
-    Vec2 mouse_pos = m_window.getMouseInWorld();
+    Vec2 mouse_pos = getMousePos();
 
     if (button.type == SDL_MOUSEBUTTONDOWN)
     {
@@ -314,11 +314,23 @@ void Game::onMouseMotionEvent(const SDL_MouseMotionEvent &motion)
 {
 }
 
+Vec2 Game::getMousePos() const
+{
+    Vec2 mouse_screen_pos = m_window.getMouseInScreen();
+    std::optional<glm::vec3> mouse_ground = m_camera3d.groundHit(mouse_screen_pos.x, mouse_screen_pos.y);
+    if (!mouse_ground.has_value())
+    {
+        return {WORLD_CENTER};
+    }
+    auto mouse_ground_value = mouse_ground.value();
+    return {mouse_ground_value.x, mouse_ground_value.y};
+}
+
 void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
 {
     s_key_pushed[key.keysym.scancode] = (key.type == SDL_KEYDOWN);
 
-    Vec2 mouse_pos = m_window.getMouseInWorld();
+    Vec2 mouse_pos = getMousePos();
     auto key_sym = key.keysym.sym;
     bool key_down = key.type == SDL_KEYDOWN;
 
@@ -499,17 +511,16 @@ static double s_max_frame_time = 0.;
 
 void Game::update(float dt)
 {
-
     dt *= m_time_slow_factor * g_game_settings.speed;
     m_dt = dt;
 
     if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_B])
     {
-        createTower(m_window.getMouseInWorld());
+        createTower(getMousePos());
     }
     else if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_H])
     {
-        createBuilding(m_window.getMouseInWorld(), 1);
+        createBuilding(getMousePos(), 1);
     }
 
     // m_bone_nodes.at(g_tail_bone_head).pos = m_world.get(g_bone_head_id).pos;
@@ -517,7 +528,7 @@ void Game::update(float dt)
     // updateBones(dt);
 
     m_window.m_view = m_camera.getView();
-    Vec2 mouse_pos = m_window.getMouseInWorld();
+    Vec2 mouse_pos = getMousePos();
     glm::mat3 world = glm::mat3(1);
     world = glm::translate(world, glm::vec2{mouse_pos.x, mouse_pos.y});
     world = glm::rotate(world, 0.f);
@@ -572,7 +583,7 @@ void Game::update(float dt)
 
     // if (m_player_turns_with_mouse)
     {
-        Vec2 mouse_pos = m_window.getMouseInWorld();
+        Vec2 mouse_pos = getMousePos();
         Vec2 mouse2player = mouse_pos - m_player.pos;
         mouse2player /= utils::norm(mouse2player);
         float direction = 2.f * (utils::cross(mouse2player, m_player.orient) > 0.f) - 1.f;
@@ -671,7 +682,7 @@ void Game::update(float dt)
     //! mining (or some other action)
     if (m_player_mining && m_player_holds_left)
     {
-        RayCastResultTile cast = rayCastMap(g_map, m_player.pos, m_window.getMouseInWorld() - m_player.pos, 1);
+        RayCastResultTile cast = rayCastMap(g_map, m_player.pos, getMousePos() - m_player.pos, 1);
         m_mining_particles.setSpawnPos(cast.pos);
         if (cast.coord != m_mined_tile_coord)
         {
@@ -817,7 +828,7 @@ void Game::draw(Renderer &window)
     m_mining_particles.draw(m_layers.getCanvas("UnitTop"));
     if (m_player_mining && m_player_holds_left)
     {
-        Vec2 mining_dir = m_window.getMouseInWorld() - m_player.pos;
+        Vec2 mining_dir = getMousePos() - m_player.pos;
         RayCastResultTile cast = rayCastMap(g_map, m_player.pos, mining_dir, 1.f);
         BlurredRect laser;
         if (cast.tile != TileType::None)
@@ -836,7 +847,7 @@ void Game::draw(Renderer &window)
     m_layers.setView(m_camera.getView());
     m_player.draw(m_layers, m_assets);
 
-    Vec2 mouse_pos = m_window.getMouseInWorld();
+    Vec2 mouse_pos = getMousePos();
     if (m_player_mining)
     {
         RayCastResultTile cast = rayCastMap(g_map, m_player.pos, mouse_pos - m_player.pos, 1.f);
@@ -890,8 +901,8 @@ void Game::draw(Renderer &window)
     m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
     m_camera3d.target = glm::vec3(m_player.pos.x, m_player.pos.y, 0.);
     agents::draw(m_window, m_layers, m_assets, m_camera3d.viewProj());
-    agents::drawLights();
-    m_layers.drawInto(m_window);
+    agents::drawLights(m_camera3d.viewProj());
+    m_layers.drawInto(m_window, m_camera3d.viewProj());
     m_particles_manager.draw(m_window, m_assets, m_camera3d.viewProj());
 
     if (m_show_flowfield)
@@ -922,7 +933,7 @@ void Game::draw(Renderer &window)
     }
     g_map.changed_chunk_ids.clear();
 
-    agents::draw3d(m_window, m_camera3d, m_model);
+    agents::draw3d(m_window, m_camera3d.viewProj(), m_model);
 
     devui::draw(m_window.getTargetSize(), *this);
 
@@ -1405,7 +1416,7 @@ void Game::initializeInventory()
             Inventory &source_inv = g_inventories.at(s_grabbed_item_location.inventory);
             eraseFromInventory(source_inv, s_grabbed_item_location.id_in_inventory);
 
-            Vec2 throw_dir = m_window.getMouseInWorld() - m_player.pos;
+            Vec2 throw_dir = getMousePos() - m_player.pos;
             throw_dir /= utils::norm(throw_dir);
             GameObjectSpec spec{
                 .pos = m_player.pos + TILE_DIM * throw_dir,
@@ -1452,12 +1463,12 @@ void Game::drawGameUI()
             Vec2i item_grid_pos = item_pos;
             if (item.is_grabbed)
             {
-                Vec2 dr = m_window.getMouseInWorld() - grid_location;
+                Vec2 dr = getMousePos() - grid_location;
                 utils::Vector2i grid_pos = {(int)(dr.x / ITEM_SIZE), (int)(dr.y / ITEM_SIZE)};
                 grid_pos.x = std::clamp(grid_pos.x, 0, INVENTORY_MAX_COLS_COUNT - item_grid_size.x);
                 grid_pos.y = std::clamp(grid_pos.y, item_grid_size.y - 1, INVENTORY_MAX_ROWS_COUNT - 1);
                 item_grid_pos = grid_location + (grid_pos)*ITEM_SIZE;
-                item_pos = m_window.getMouseInWorld();
+                item_pos = getMousePos();
                 BlurredRect rect;
                 rect.fill_color = {0, 0.5, 0, 0.5};
                 item_grid_pos += Vec2{0, ITEM_SIZE} + Vec2{item_size.x / 2.f, -item_size.y / 2.f};

@@ -6,7 +6,7 @@
 
 #include "Render3D.h"
 #include "Commands.h"
-#include "Camera3D.h"
+#include "Camera3D.h" 
 #include "GameWorld.h"
 #include "Camera.h"
 #include "Assets.h"
@@ -78,6 +78,8 @@ public:
 
     void draw(Renderer &window) override;
 
+    Vec2 getMousePos() const;
+
     void updateImpl(const float dt) {}
     void drawImpl(Renderer &win) {}
 
@@ -100,10 +102,8 @@ public:
     EntityId createPlayer();
     EntityId createMagnetTower(GameObjectSpec spec);
 
-    EntityId createEnemy(GameObjectSpec spec, EntityId parent = NULL_ENTITY, uint8_t team_id = 1);
     EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
     EntityId createPickableItem2(GameObjectSpec spec, TileType type);
-    EntityId createStorage(TileCoord tile_coord, int rows, int cols);
     EntityId createExplosionEffect(Vec2 pos, float radius, float part_size, float duration, std::size_t max_count);
     EntityId createTower(Vec2 pos);
     EntityId createBuilding(Vec2 pos, uint8_t team_id);
@@ -154,8 +154,8 @@ public:
     bool m_hook_hit = false;
     float m_hook_max_travel_time;
     float m_hook_travel_time;
-    float m_hook_speed = TILE_DIM * 24.f;
-    float m_hook_range = TILE_DIM * 10.f;
+    float m_hook_speed = TILE_DIM * 30.f;
+    float m_hook_range = TILE_DIM * 40.f;
     Vec2 m_hook_target;
     Vec2 m_hook_vel;
     Vec2 m_hook_pos;

@@ -30,7 +30,7 @@ std::array<TilePathPoint, PATHFINDING_CHUNK_SIZE * PATHFINDING_CHUNK_SIZE> g_til
 
 double g_pathfinding_init_time = 0.f;
 
-static bool lineOfSight(Vec2i start_grid_coords, Vec2i end_grid_coords);
+static bool lineOfSight(Vec2i start_grid_coords, Vec2i end_grid_coords, const Map &map);
 
 void resetPathfinding()
 {
@@ -88,6 +88,12 @@ std::deque<utils::Vector2f> findNewPath(utils::Vector2f start_pos, utils::Vector
         auto [tile_id, g_value, f_value] = to_visit.top();
         to_visit.pop();
 
+        if (g_value > g_tile_g_values[tile_id].g_value)
+        {
+            // better one has already been opened
+            continue;
+        }
+
         if (tile_id == start_tile_id)
         {
             end_found = true;
@@ -111,18 +117,22 @@ std::deque<utils::Vector2f> findNewPath(utils::Vector2f start_pos, utils::Vector
 
             uint32_t neighbour_id = g_map.tileId(neighbour_coord);
             TilePathPoint &neighbour_tile = g_tile_g_values[neighbour_id];
-
-            float new_g_value = g_value + std::abs(dx + dy) * TILE_DIM;
-
             TileCoord parent_coord = g_map.tileCoord(parent_id);
-            uint32_t new_parent_id = tile_id;
-            if (lineOfSight(neighbour_coord, parent_coord))
-            {
-                //! we can see our parent -> we use it's g_value
-                new_g_value = g_tile_g_values[parent_id].g_value + utils::dist(Vec2{parent_coord} * TILE_DIM, Vec2{neighbour_coord} * TILE_DIM);
-                new_parent_id = parent_id;
-            }
 
+            uint32_t new_parent_id = tile_id;
+            float new_g_value = g_value + std::abs(dx + dy) * TILE_DIM;
+            float shortcut_g_value = g_tile_g_values[parent_id].g_value +
+                                     utils::dist(Vec2{parent_coord} * TILE_DIM, Vec2{neighbour_coord} * TILE_DIM);
+            float current_best_g_value = neighbour_tile.g_value;
+            if (shortcut_g_value < std::min(current_best_g_value, new_g_value))
+            {
+                if (lineOfSight(neighbour_coord, parent_coord, g_map))
+                {
+                    //! we can see our parent -> we use it's g_value
+                    new_g_value = shortcut_g_value;
+                    new_parent_id = parent_id;
+                }
+            }
             if (new_g_value < neighbour_tile.g_value)
             {
                 Vec2 center = Vec2{(neighbour_coord.x + 0.5f) * TILE_DIM, (neighbour_coord.y + 0.5f) * TILE_DIM};
@@ -313,7 +323,7 @@ void drawPathfinder(Vec2 target_pos, Renderer &canvas, Assets &assets)
 }
 
 using Vec2i = utils::Vector2i;
-bool lineOfSight(Vec2i start_grid_coords, Vec2i end_grid_coords)
+bool lineOfSight(Vec2i start_grid_coords, Vec2i end_grid_coords, const Map &map)
 {
     if (start_grid_coords == end_grid_coords)
     {
@@ -331,38 +341,34 @@ bool lineOfSight(Vec2i start_grid_coords, Vec2i end_grid_coords)
     uint steps_count = uint(abs(dir.x) + abs(dir.y));
     for (uint step_id = 1u; step_id < steps_count; ++step_id)
     {
-        int step_x = (2 * delta_coords.x + dx) * dir.y;
-        int step_y = (2 * delta_coords.y + dy) * dir.x;
+        int step_x = (2 * (tile_coords.x - start_grid_coords.x) + dx) * dir.y;
+        int step_y = (2 * (tile_coords.y - start_grid_coords.y) + dy) * dir.x;
 
         if (abs(step_x) < abs(step_y))
         {
-            delta_coords.x += dx;
-            tile_coords += Vec2i{dx, 0};
+            tile_coords.x += dx;
         }
         else if (abs(step_y) < abs(step_x))
         {
-            delta_coords.y += dy;
-            tile_coords += Vec2i{0, dy};
+            tile_coords.y += dy;
         }
-        else if (abs(step_x) == abs(step_y))
+        else
         {
             //! corner crossing --> at least one cell needs to be open
             Vec2i tile_coords1 = tile_coords + Vec2i{dx, 0};
             Vec2i tile_coords2 = tile_coords + Vec2i{0, dy};
-            Tile tile1 = g_map.tileAt(tile_coords1);
-            Tile tile2 = g_map.tileAt(tile_coords2);
+            const Tile &tile1 = map[tile_coords1];
+            const Tile &tile2 = map[tile_coords2];
             if (tile1.type != TileType::None && tile2.type != TileType::None)
             {
                 return false;
             }
 
-            delta_coords += Vec2i{dx, dy};
             tile_coords += Vec2i{dx, dy};
             step_id += 1;
         }
 
-        Tile tile = g_map.tileAt(tile_coords);
-        if (tile.type != TileType::None)
+        if (map[tile_coords].type != TileType::None)
         {
             return false;
         }
