@@ -535,4 +535,66 @@ void drawPathfinder(Vec2 target_pos, Renderer &canvas, Assets &assets)
 }
 
 
+using Vec2i = utils::Vector2i;
+bool lineOfSight(Vec2i start_grid_coords, Vec2i end_grid_coords)
+{
+    if(start_grid_coords == end_grid_coords)
+    {
+        return true;
+    }
+
+    Vec2i dir = end_grid_coords - start_grid_coords;
+
+    int dx = dir.x > 0 ? 1 : -1;
+    int dy = dir.y > 0 ? 1 : -1;
+    
+    Vec2i delta_coords = {0};
+    Vec2i tile_coords = start_grid_coords;
+    
+    uint steps_count =  uint(abs(dir.x) + abs(dir.y));
+    for(uint step_id = 1u; step_id < steps_count; ++step_id)
+    {
+        int step_x = (2 * delta_coords.x + dx) * dir.y;
+        int step_y = (2 * delta_coords.y + dy) * dir.x;
+
+        if(abs(step_x) < abs(step_y))
+        {
+            delta_coords.x += dx;
+            tile_coords += Vec2i{dx, 0};
+        }
+        else if(abs(step_y) < abs(step_x))
+        {
+            delta_coords.y += dy;
+            tile_coords += Vec2i{0, dy};
+        }
+        else if(abs(step_x) == abs(step_y))
+        {
+            //! corner crossing --> at least one cell needs to be open 
+            int tile_id_1 = tile_id + dx;
+            int tile_id_2 = tile_id + dy * int(u_pathfinding_grid_size);
+            tile_coords1 += Vec2i{dx, 0};
+            tile_coords2 += Vec2i{0, dy};
+            Tile tile1 = g_map.tileAt(tile_coords1);
+            Tile tile2 = g_map.tileAt(tile_coords2);
+            if(tile1.type != TileType::None && tile2.type != TileType::None)
+            {
+                return false;
+            }
+
+            delta_coords += Vec2i{dx, dy};
+            tile_coords += Vec2i{dx, dy};
+            step_id += 1;
+        }
+        
+        Tile tile = g_map.tileAt(tile_coords);
+        if(tile.type != TileType::None)
+        {
+            return false; 
+        }
+    }
+
+    return true;
+}
+
+
 

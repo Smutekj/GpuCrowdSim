@@ -138,7 +138,6 @@ struct Map
         return x + y * CHUNKS_IN_MAP_COUNT;
     }
 };
-extern Map g_map;
 
 constexpr TileCoord tileCoordAt(const utils::Vector2f &pos)
 {
@@ -263,3 +262,5 @@ inline utils::Vector2f centerPos(TileCoord coord)
 {
     return utils::Vector2f{coord} * TILE_DIM + utils::Vector2f{TILE_DIM / 2.f} - WORLD_CENTER;
 }
+
+extern Map g_map;

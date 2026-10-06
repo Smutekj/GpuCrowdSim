@@ -5,34 +5,29 @@ precision highp float;
 #include "commonBindings.h"
 layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
 
-#include "enemy.glsl"
-#include "enemyArray.glsl"
+#include "entity.glsl"
+#include "agent.glsl"
 #include "eventQueue.glsl"
 #include "../particles/particleSpawner.glsl"
 #include "bufferMacros.glsl"
 
 
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, writeonly);
 
-layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn{
-    uint alive_in_count;
-    uint alive_in_entity_ids[];
-};
-
-layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer AliveOut{
-    uint alive_out_count;
-    uint alive_out_entity_ids[];
-};
+#include "agentArray.glsl"
 
 
 void main() {
     uint agent_id = gl_GlobalInvocationID.x;
-    if(agent_id >= alive_in_count)
+    if(agent_id >= agents_alive_in_count)
     {
         return;
     }
     
-    uint entity_id = alive_in_entity_ids[agent_id];
+    uint entity_id = agents_alive_in[agent_id];
     Agent agent = agents[entity_id];
     
     if(agent.health <= 0.)
@@ -67,10 +62,11 @@ void main() {
         agent_died_event.pos = agent.pos;
         pushEvent(agent_died_event);
         
-        event_queue_padding1 = alive_in_count;
         
         return;
     }
+        
+    event_queue_padding1 = agents_count;
     
     
     //! zero the status_effects list
@@ -81,6 +77,6 @@ void main() {
     entities[decodeId(agents[entity_id].entity_id).id].orient = agent.orient;
     entities[decodeId(agents[entity_id].entity_id).id].scale = vec2(agent.radius);
 
-    uint new_agent_id = atomicAdd(alive_out_count, 1);
-    alive_out_entity_ids[new_agent_id] = entity_id;
+    uint new_agent_id = atomicAdd(agents_alive_out_count, 1);
+    agents_alive_out[new_agent_id] = entity_id;
 }

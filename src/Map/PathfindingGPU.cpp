@@ -204,7 +204,7 @@ namespace pathfinding
 
         s_frontier_in_ssbo.bind(FRONTIER_IN_BUFFER_BINDING);
         s_frontier_out_ssbo.bind(FRONTIER_OUT_BUFFER_BINDING);
-        agents::s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
+        agents::s_agents_array_ssbo.bind(10);
         //! set Target by zeroing the g_value at the target cells and adding them to the frontier queue
         // s_shaders.getShader(PathfindingShaderId::SetTarget).use();
         s_shaders.getShader(PathfindingShaderId::SetTargetTheta).use();

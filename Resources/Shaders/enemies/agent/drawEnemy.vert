@@ -43,7 +43,6 @@ void main()
     v_resolution = vec2(2.f*p.radius);
     v_uv = a_tex_pos;
     v_fill_color =  is_fighting ? vec4(0.,1.,1.,1.): vec4(0.1,1.2,0.1,1.);
-    v_fill_color = entity_id == 1 ? vec4(0.) : vec4(0.);
     v_corner_radius = 0.5;
     v_outline_width = p.radius * 0.25f;
     v_tex_coord = a_tex_pos;

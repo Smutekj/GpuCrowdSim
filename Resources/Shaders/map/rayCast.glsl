@@ -81,5 +81,60 @@ RayCast rayCast(vec2 start, vec2 dir, float max_distance)
     return result;
 }
 
+struct LineOfSightResult
+{
+    
+};
+
+RayCast lineOfSight(vec2 start, vec2 end)
+{
+    RayCast result;
+    result.hit_tile_id = TILE_TYPE_NONE;
+
+    vec2 dir = end - start;
+    ivec2 start_grid_coords = tileCoordAt(start);
+    ivec2 end_grid_coords = tileCoordAt(end);
+    
+    if(start_grid_coords == end_grid_coords)
+    {
+        return result;
+    }
+
+    int dx = dir.x > 0. ? 1 : -1;
+    int dy = dir.y > 0. ? 1 : -1;
+    
+    ivec2 tile_coords = start_grid_coords;
+    
+    uint steps_count =  uint(abs(start_grid_coords.x - end_grid_coords.x) +
+                             abs(start_grid_coords.y - end_grid_coords.y));
+    for(uint step_id = 1u; step_id < steps_count; ++step_id)
+    {
+        ivec2 tile_center = (vec2(tile_coords) + vec2(0.5)) * u_tile_dim;
+        float step_x = dir.y * (tile_center.x + 0.5 * float(dx) * u_tile_dim - start.x);
+        float step_y = dir.x * (tile_center.y + 0.5 * float(dy) * u_tile_dim - start.y);
+
+        if(abs(step_x) < abs(step_y))
+        {
+            tile_coords += ivec2(dx, 0);
+        }
+        else
+        {
+            tile_coords += ivec2(0, dy);
+        }
+        
+        Tile tile = mapTileAtCoord(tile_coords);
+        if(tile.id != TILE_TYPE_NONE)
+        {
+            result.hit_point = start + vec2(step_x / dir.y, step_y / dir.x);
+            result.hit_coord = tile_coords;
+            result.hit_tile_id = tile.id;
+            return result; 
+        }
+    }
+    
+    result.hit_tile_id = TILE_TYPE_NONE;
+    return result;
+}
+
 
 #endif //RAY_CAST_H

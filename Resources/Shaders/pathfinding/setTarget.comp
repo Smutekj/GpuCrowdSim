@@ -7,8 +7,12 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "pathfinding.glsl"
 #include "../map/mapTiles.glsl"
-#include "../enemies/enemy.glsl"
+#include "../enemies/commonBindings.h"
+#include "../enemies/agent.glsl"
 #include "../enemies/towers/tower.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
 
 layout(std430, binding = 21)buffer AliveTowersIn{
     uint alive_towers_in_count;

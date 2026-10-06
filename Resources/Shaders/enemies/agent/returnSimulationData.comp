@@ -5,8 +5,10 @@ precision highp float;
 #include "commonBindings.h"
 layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
 
-#include "enemy.glsl"
+#include "agent.glsl"
 #include "bufferMacros.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, writeonly);
 
 struct SimulationAgent
 {

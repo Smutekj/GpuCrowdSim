@@ -3,7 +3,6 @@
 
 #include "commonCombat.h"
 #include "commonBindings.h"
-#include "enemy.glsl"
 
 //! combat grid is implemented as a cell-list
 //! each cell contains a head to the list of entities it contains

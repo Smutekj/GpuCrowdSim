@@ -2,8 +2,11 @@
 
 precision highp float;   
 
-#include "enemy.glsl"
+#include "agent.glsl"
 #include "tower.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
 
 layout(location = 0) in vec2 a_position; 
 layout(location = 1) in vec2 a_tex_pos; 

@@ -5,8 +5,11 @@ precision highp float;
 #include "commonBindings.h"
 layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
 
-#include "enemy.glsl"
+#include "agent.glsl"
 #include "collisionGrid.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 
 layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn{
     uint alive_in_count;
@@ -23,9 +26,6 @@ void main() {
     }
     
     uint entity_id = alive_in_entity_ids[agent_id];
-    Agent agent = agents[entity_id];
-    
 
-    agent.pos = agent.pos + agent.vel * u_dt;
-    agents[entity_id] = agent;
+    agents[entity_id].pos += agents[entity_id].vel * u_dt;
 }

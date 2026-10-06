@@ -2,6 +2,7 @@
 #define ENEMY_H
 
 #include "commonCombat.h"
+#include "entityId.glsl"
 
 struct Agent{
     vec2 pos;
