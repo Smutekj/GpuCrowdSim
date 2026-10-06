@@ -79,8 +79,7 @@ void main() {
         bool target_in_vision_range = target_distance2 < vision_range * vision_range;
         if(target_in_vision_range)
         {
-            vec2 dir = normalize(cast_target - entity.pos);
-            RayCast cast_result = rayCast(entity.pos, dir, sqrt(target_distance2));
+            RayCast cast_result = lineOfSight(entity.pos, cast_target);
             target_visible = cast_result.hit_tile_id == 0;
         }
     }
@@ -107,7 +106,7 @@ void main() {
         //! shoot projectile
         entity.action_time += u_dt;
         float attack_cooldown = 1. / tower.attack_speed;
-        if(entity.action_time > 0.2)
+        if(entity.action_time > attack_cooldown)
         {
             entity.action_time = 0.f;
 

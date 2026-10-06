@@ -60,8 +60,7 @@ void main() {
         bool target_visible = false;
         if(target_in_vision_range)
         {
-            vec2 dir = normalize(cast_target - agent.pos);
-            RayCast cast_result = rayCast(agent.pos, dir, sqrt(target_distance2));
+            RayCast cast_result = lineOfSight(agent.pos, cast_target);
             target_visible = cast_result.hit_tile_id == 0;
             if(target_visible)
             {

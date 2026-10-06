@@ -15,9 +15,11 @@
 inline constexpr float TILE_DIM = CONFIG_TILE_DIM;
 inline constexpr uint32_t CHUNK_SIZE = CONFIG_CHUNK_SIZE;
 inline constexpr uint32_t CHUNKS_IN_MAP_COUNT = CONFIG_CHUNKS_IN_MAP_COUNT;
+inline constexpr uint32_t CHUNKS_CELL_COUNT = CHUNK_SIZE * CHUNK_SIZE;
 inline constexpr uint32_t WORLD_CHUNK_COUNT = CONFIG_WORLD_CHUNK_COUNT;
 inline constexpr float CHUNK_DIM = CHUNK_SIZE * TILE_DIM;
 inline constexpr float WORLD_DIM = CHUNK_DIM * WORLD_CHUNK_COUNT;
+inline constexpr float WORLD_SIZE = CHUNKS_IN_MAP_COUNT * CHUNK_SIZE;
 inline constexpr utils::Vector2f WORLD_CENTER = {WORLD_DIM / 2.f, WORLD_DIM / 2.f};
 
 using ChunkCoord = utils::Vector2u;
@@ -106,15 +108,73 @@ struct Map
     std::array<ChunkInfo, CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT> chunks_info;
 
     std::vector<ChunkId> changed_chunk_ids; //! holds ids of chunks that have changes
+                                            //
+    const uint32_t tileId(TileCoord coord) const
+    {
+        uint32_t chunk_x = coord.x / CHUNK_SIZE;
+        uint32_t chunk_y = coord.y / CHUNK_SIZE;
+        uint32_t local_x = coord.x % CHUNK_SIZE;
+        uint32_t local_y = coord.y % CHUNK_SIZE;
+        ChunkId chunk_id = chunk_x + chunk_y * CHUNKS_IN_MAP_COUNT;
+
+        return chunk_id * CHUNKS_CELL_COUNT + (local_x + local_y * CHUNK_SIZE);
+    }
+
+    const Tile &operator[](TileCoord coord) const
+    {
+        assert(coord.x >= 0 && coord.x < WORLD_SIZE);
+        assert(coord.y >= 0 && coord.y < WORLD_SIZE);
+
+        uint32_t chunk_x = coord.x / CHUNK_SIZE;
+        uint32_t chunk_y = coord.y / CHUNK_SIZE;
+        uint32_t local_x = coord.x % CHUNK_SIZE;
+        uint32_t local_y = coord.y % CHUNK_SIZE;
+        ChunkId chunk_id = chunk_x + chunk_y * CHUNKS_IN_MAP_COUNT;
+
+        return chunks[chunk_id].tiles[local_x + local_y * CHUNK_SIZE];
+    }
+
+    Tile &operator[](TileCoord coord)
+    {
+        assert(coord.x >= 0 && coord.x < WORLD_SIZE);
+        assert(coord.y >= 0 && coord.y < WORLD_SIZE);
+
+        uint32_t chunk_x = coord.x / CHUNK_SIZE;
+        uint32_t chunk_y = coord.y / CHUNK_SIZE;
+        uint32_t local_x = coord.x % CHUNK_SIZE;
+        uint32_t local_y = coord.y % CHUNK_SIZE;
+        ChunkId chunk_id = chunk_x + chunk_y * CHUNKS_IN_MAP_COUNT;
+
+        MapChunk &chunk = chunks[chunk_id];
+        return chunk.tiles[local_x + local_y * CHUNK_SIZE];
+    }
+
+    TileCoord tileCoord(uint32_t global_id) const
+    {
+        assert(global_id < WORLD_SIZE * WORLD_SIZE);
+
+        uint32_t chunk_id = global_id / CHUNKS_CELL_COUNT;
+        uint32_t local_id = global_id % CHUNKS_CELL_COUNT;
+        uint32_t local_x = local_id % CHUNK_SIZE;
+        uint32_t local_y = local_id / CHUNK_SIZE;
+        uint32_t chunk_x = chunk_id % CHUNKS_IN_MAP_COUNT;
+        uint32_t chunk_y = chunk_id / CHUNKS_IN_MAP_COUNT;
+        return {chunk_x * CHUNK_SIZE + local_x, chunk_y * CHUNK_SIZE + local_y};
+    }
 
     Tile &tileAt(TileCoord coord)
     {
-        ChunkId chunk_id = chunkIdAt(coord);
+        assert(coord.x >= 0 && coord.x < WORLD_SIZE);
+        assert(coord.y >= 0 && coord.y < WORLD_SIZE);
+
+        uint32_t chunk_x = coord.x / CHUNK_SIZE;
+        uint32_t chunk_y = coord.y / CHUNK_SIZE;
+        uint32_t local_x = coord.x % CHUNK_SIZE;
+        uint32_t local_y = coord.y % CHUNK_SIZE;
+        ChunkId chunk_id = chunk_x + chunk_y * CHUNKS_IN_MAP_COUNT;
+
         MapChunk &chunk = chunks.at(chunk_id);
-        ChunkInfo info = chunks_info[chunk_id];
-        int x = coord.x - info.coords.x * CHUNK_SIZE;
-        int y = coord.y - info.coords.y * CHUNK_SIZE;
-        return chunk.tiles.at(x + y * CHUNK_SIZE);
+        return chunk.tiles.at(local_x + local_y * CHUNK_SIZE);
     }
 
     void setTileAt(TileCoord coord, TileType type)
@@ -130,11 +190,19 @@ struct Map
         changed_chunk_ids.push_back(chunk_id);
     }
 
-    ChunkId chunkIdAt(TileCoord coord)
+    ChunkId chunkIdAt(TileCoord coord) const
     {
         int x = coord.x / CHUNK_SIZE;
         int y = coord.y / CHUNK_SIZE;
         return x + y * CHUNKS_IN_MAP_COUNT;
+    }
+
+    bool isInside(const TileCoord &coord) const
+    {
+        return coord.x > 0 &&
+               coord.y > 0 &&
+               coord.x < CHUNK_SIZE * CHUNKS_IN_MAP_COUNT - 1 &&
+               coord.y < CHUNK_SIZE * CHUNKS_IN_MAP_COUNT - 1;
     }
 };
 

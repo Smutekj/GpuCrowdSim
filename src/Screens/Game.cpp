@@ -279,7 +279,15 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
         {
             m_player_turns_with_mouse = false;
             auto tic = utils::timeNow();
-            m_path = findNewPath(m_player.pos, mouse_pos);
+            Vec2 ms = m_window.getMouseInScreen();
+            // ms.x = (ms.x / m_window.getTargetSize().x - 0.5f) * 2.f;
+            // ms.y = (ms.x / m_window.getTargetSize().x - 0.5f) * 2.f;
+            auto mouse_ground = m_camera3d.groundHit(ms.x, ms.y);
+            if (mouse_ground.has_value())
+            {
+                auto mouse_ground_value = mouse_ground.value();
+                m_path = findNewPath(m_player.pos, Vec2{mouse_ground_value.x, mouse_ground_value.y});
+            }
             LOGI("Finding path took: %f ms", utils::getDt(utils::timeNow(), tic));
         }
         else if (button.button == SDL_BUTTON_LEFT)
@@ -897,7 +905,7 @@ void Game::draw(Renderer &window)
             m_window.drawLineBatched(m_path.at(i), m_path.at(i - 1), TILE_DIM / 15.f, Color{0, 1, 1, 0.6});
             m_window.drawCricleBatched(m_path.at(i), TILE_DIM / 8.f, Color{0, 1, 1, 0.6});
         }
-        m_window.drawAll();
+        m_window.drawAll(m_camera3d.viewProj());
     }
 
     if (m_render_lights)
