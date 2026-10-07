@@ -32,10 +32,10 @@ uniform float u_dt;
 
 void main() {
     uint part_id = gl_GlobalInvocationID.x;
-    // if (part_id >= particles_max_count_in)
-    // {
-        //     return;
-    // }
+    if (part_id >= particles_max_count_in)
+    {
+        return;
+    }
     
     Particle p_in = particles_in[part_id];
     ParticlesDefinition owner = owners[p_in.owner_id];
@@ -59,6 +59,6 @@ void main() {
     p_out.color1 = packUnorm4x8(particle_color1);
     p_out.color2 = packUnorm4x8(particle_color2);
     
-    uint new_part_id = atomicAdd(particles_max_count_out, 1);
+    uint new_part_id = atomicAdd(particles_max_count_out, 1u);
     particles_out[new_part_id] = p_out;
 }

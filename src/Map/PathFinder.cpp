@@ -376,3 +376,59 @@ bool lineOfSight(Vec2i start_grid_coords, Vec2i end_grid_coords, const Map &map)
 
     return true;
 }
+
+RayCastResultDirect lineOfSight(Vec2 start, Vec2 end)
+{
+    RayCastResultDirect result;
+    result.tile = TileType::None;
+
+    Vec2 dir = end - start;
+    Vec2i start_grid_coords = Vec2{tileCoordAt(start)};
+    Vec2i end_grid_coords = Vec2{tileCoordAt(end)};
+
+    if (start_grid_coords == end_grid_coords)
+    {
+        return result;
+    }
+
+    int dx = dir.x > 0.f ? 1 : -1;
+    int dy = dir.y > 0.f ? 1 : -1;
+
+    Vec2i tile_coords = start_grid_coords;
+
+    uint32_t steps_count = std::abs(start_grid_coords.x - end_grid_coords.x) +
+                           std::abs(start_grid_coords.y - end_grid_coords.y);
+    for (uint32_t step_id = 1u; step_id < steps_count; ++step_id)
+    {
+        Vec2 tile_center = (Vec2{tile_coords} + Vec2{0.5f}) * TILE_DIM;
+        float step_x = dir.y * (tile_center.x + 0.5f * dx * TILE_DIM - start.x);
+        float step_y = dir.x * (tile_center.y + 0.5f * dy * TILE_DIM - start.y);
+
+        if (std::abs(step_x) < std::abs(step_y))
+        {
+            tile_coords += Vec2i{dx, 0};
+        }
+        else
+        {
+            tile_coords += Vec2i{0, dy};
+        }
+
+        Tile tile = g_map.tileAt(TileCoord{tile_coords});
+        if (tile.type != TileType::None)
+        {
+            if (std::abs(step_x) < std::abs(step_y))
+            {
+                result.hit_point = Vec2{tile_center.x + 0.5f * dx, start.y + step_y / dir.x};
+            }
+            else
+            {
+                result.hit_point = Vec2{start.x + step_y / dir.y, tile_center.y + 0.5f * dy};
+            }
+            result.tile = tile.type;
+            return result;
+        }
+    }
+
+    result.tile = TileType::None;
+    return result;
+}

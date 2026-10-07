@@ -11,6 +11,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "bufferMacros.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_IN_BUFFER(unit, Unit, ALIVE_IN_BUFFER_BINDING, readonly);
 
 #include "combatGridHelpers.glsl"
@@ -34,10 +35,12 @@ void insertToCollisionGrid(uint entity_id, vec2 pos)
 }
 
 void main() {
-    uint agent_id = gl_GlobalInvocationID.x;
+    uint invocation_id = gl_GlobalInvocationID.x;
 
-    uint entity_id = units_alive_in[agent_id];
-    uint agent_index = decodeId(entity_id).id;
+    uint unit_cpu_id =  units_alive_in[invocation_id];
+    uint agent_id = units[unit_cpu_id].agent_id;
+    uint agent_index = decodeId(agent_id).id;
+    uint agent_generation = decodeId(agent_id).generation;
     Agent agent = agents[agent_index];
     vec2 agent_pos = agent.pos;
     ivec2 grid_coord = collisionGridCoord(agent_pos);
@@ -47,20 +50,5 @@ void main() {
     }
     
     insertToCollisionGrid(agent_index, agent_pos);
-    // int grid_id = collisionGridId(agent_pos);
-    // uint entry_id = atomicAdd(collision_grid[grid_id].count, 1);
-    // if (entry_id < MAX_ENTRIES_PER_COLLISION_GRID_CELL)
-    // {
-    //     collision_grid[grid_id].entries[entry_id].pos = agent.pos;
-    //     collision_grid[grid_id].entries[entry_id].vel = agent.vel;
-    //     collision_grid[grid_id].entries[entry_id].radius = 2.f*agent.radius;
-    //     collision_grid[grid_id].entries[entry_id].entity_id = entity_id;
-    // }else{
-    //     //! no more space left -> we unde the add
-    //     atomicAdd(collision_grid[grid_id].count, -1u);
-    // }
-
-
-    //! combat grid
     insertToCombatGrid(agent_index, agent.team_id);
 }

@@ -1,6 +1,9 @@
 #pragma once
 
 #include <array>
+#include <string_view>
+
+#include <better-enums/enum.h>
 
 #include <Vector2.h>
 #include <Color.h>
@@ -12,99 +15,109 @@
 #include "Render3D.h"
 #include "Camera3D.h"
 
-
 class Renderer;
 class Assets;
 class LayersHolder;
 
+namespace agents
+{
+    constexpr std::array SHADER_IDS = {
+        (const char *)"ScatterCellIds",
+        "WriteCommandRadix",
+        "RadixSortCount",
+        "RadixSortScan",
+        "RadixSortScatter",
+        "InvertSortedAgents",
+        "ExtractSimulationData",
+        "FillAgentCollisionGrid",
+        "SimulateAgents",
+        "ReturnSimulationData",
+        "UpdateAgentsSimple",
 
-DESCRIBED_ENUM(
-    EnemiesShaderId,
-    uint8_t,
+        "RadixSortCountInds",
+        "RadixSortScanInds",
+        "RadixSortScatterInds",
 
-    ScatterCellIds,
-    WriteCommandRadix,
-    RadixSortCount,
-    RadixSortScan,
-    RadixSortScatter,
-    InvertSortedAgents,
-    ExtractSimulationData,
-    FillAgentCollisionGrid,
-    SimulateAgents,
-    ReturnSimulationData,
-    UpdateAgentsSimple,
+        // ScatterAgents,
+        // DistributeOnGridDense,
+        // CollectAgents,
+        // UpdateAgentsDense,
 
-    RadixSortCountInds,
-    RadixSortScanInds,
-    RadixSortScatterInds,
+        "ZeroGrid",
+        "ZeroCombatGrid",
 
-    // ScatterAgents,
-    // DistributeOnGridDense,
-    // CollectAgents,
-    // UpdateAgentsDense,
+        "WriteCommand",
+        "DistributeOnGrid",
+        "FindTarget",
+        "NavigateAgents",
+        "CollideAgents",
+        "UpdateAgents",
+        "SynchronizeAgents",
+        "ConstraintAgentsMap",
+        "VerletPosIntegration",
+        "KillAgents",
+        "SpawnAgents",
 
-    ZeroGrid,
-    ZeroCombatGrid,
+        "WriteCommandLights",
+        "UpdateLights",
+        "SpawnLights",
 
-    WriteCommand,
-    DistributeOnGrid,
-    FindTarget,
-    NavigateAgents,
-    CollideAgents,
-    UpdateAgents,
-    SynchronizeAgents,
-    ConstraintAgentsMap,
-    VerletPosIntegration,
-    KillAgents,
-    SpawnAgents,
+        "WriteCommandProjectiles",
+        "UpdateProjectiles",
+        "SpawnProjectiles",
 
-    WriteCommandLights,
-    UpdateLights,
-    SpawnLights,
+        "WriteCommandTowers",
+        "DistributeOnGridTowers",
+        "UpdateTowers",
+        "KillTowers",
+        "SpawnTowers",
 
-    WriteCommandProjectiles,
-    UpdateProjectiles,
-    SpawnProjectiles,
+        "WriteCommandWeapons",
+        "UpdateWeapons",
 
-    WriteCommandTowers,
-    DistributeOnGridTowers,
-    UpdateTowers,
-    SpawnTowers,
+        "WriteCommandAreaEffects",
+        "SpawnAreaEffect",
+        "UpdateAreaEffect",
 
-    WriteCommandWeapons,
-    UpdateWeapons,
+        "WriteCommandSpawners",
+        "DistributeOnGridSpawners",
+        "UpdateSpawners",
+        "SpawnSpawners",
 
-    WriteCommandAreaEffects,
-    SpawnAreaEffect,
-    UpdateAreaEffect,
+        "WriteCommandSprites",
+        "UpdateSprite",
 
-    WriteCommandSpawners,
-    DistributeOnGridSpawners,
-    UpdateSpawners,
-    SpawnSpawners,
+        "WriteCommandStatusEffects",
+        "FilterNewStatusEffects",
+        "SpawnStatusEffects",
+        "ResetStatusEffectList",
+        "UpdateStatusEffect",
 
-    WriteCommandSprites,
-    UpdateSprite,
+        "DistributeOnGridUnits",
+        "WriteCommandUnits",
+        "UpdateUnits",
+        "KillUnits",
+        "SpawnUnits",
+        "SetUnitPosition",
 
-    WriteCommandStatusEffects,
-    FilterNewStatusEffects,
-    SpawnStatusEffects,
-    ResetStatusEffectList,
-    UpdateStatusEffect,
+        "DrawModel",
+        "DrawEnemy",
+        "DrawTargetLine",
+        "DrawProjectile",
+        "DrawAreaEffect",
+        "DrawTower",
+        "DrawLight",
+        "DrawSprite"
+    };
+    template <size_t N>
+    struct FixedString
+    {
+        char data[N]{};
+        consteval FixedString(const char (&s)[N]) { std::copy_n(s, N, data); }
+        constexpr operator std::string_view() const { return {data, N - 1}; }
+    };
 
-    WriteCommandUnits,
-    UpdateUnits,
-    SpawnUnits,
-    SetUnitPosition,
-
-    DrawModel,
-    DrawEnemy,
-    // DrawTargetLine,
-    DrawProjectile,
-    DrawAreaEffect,
-    DrawTower,
-    DrawLight,
-    Count)
+}
 
 struct EntityGPU
 {
@@ -136,10 +149,13 @@ struct UnitCPU
     Vec2 pos = {0.f, 0.f};
     Vec2 vel = {0.f, 0.f};
     Vec2 orient = {1.f, 0.f};
+    Vec2 nav_goal;
+    Vec2 path_pos;
     Vec2 next_path_pos;
     float speed = TILE_DIM * 10.f;
     UnitMotionState motion_state = UnitMotionState::Standing;
     uint32_t status;
+    bool needs_next_path = false;
 };
 
 struct UnitPositionGPU

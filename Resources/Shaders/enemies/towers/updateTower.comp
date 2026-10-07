@@ -14,7 +14,6 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "bufferMacros.glsl"
 
 MAKE_ALIVE_IN_BUFFER(tower, Tower, ALIVE_IN_BUFFER_BINDING, readonly);
-MAKE_ALIVE_OUT_BUFFER(tower, Tower, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, writeonly);
@@ -149,41 +148,8 @@ void main() {
     agents[entity_id].status_effects_list_head = NULL_EFFECT_ID;
     uint entity_index = decodeId(entity.entity_id).id;
     agents[entity_id] = entity;
-    if(agents[entity_id].health <= 0)
-    {
-        eraseEntity(entity.entity_id);
-        eraseAgent(entity_id);
-        setTileTypeAt(entity.pos, TILE_TYPE_NONE);
-        dispatch_command[RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
-        
-        ParticleSpawner spawner;
-        spawner.pos = entity.pos;
-        spawner.lifetime = 0.20;
-        spawner.particle_lifetime = 1.0f;
-        spawner.particle_lifetime_spread = 0.8;
-        spawner.color1 = vec4(1.0,0.5,0,0.6);
-        spawner.color2 = vec4(1,0,1,1);
-        spawner.scale = vec2(entity.radius/3.f);
-        spawner.spawn_rate = 800;
-        spawner.angle_spread = 3.45f;
-        spawner.angle = 0.0f;
-        spawner.vel = entity.vel;
-        spawner.speed = 0.075; 
-        spawner.speed_spread = 0.0525;
-        spawner.definition_index = 1;
-        spawner.timer = 0.;
-        spawner.entity_id = NULL_ENTITY_ID;
-        
-        uint new_count = atomicAdd(new_particle_spawners_count, 1u);
-        new_particle_spawners[new_count] = spawner;
-        return;
-    }
     
     entities[entity_index].pos = entity.pos;
     entities[entity_index].scale = vec2(entity.radius);
     entities[entity_index].orient = entity.orient;
-
-    // add to alive towers
-    uint new_tower_id = atomicAdd(towers_alive_out_count, 1);
-    towers_alive_out[new_tower_id] = tower;
 }

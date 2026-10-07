@@ -25,6 +25,7 @@ std::deque<utils::Vector2f> findNewPath(utils::Vector2f start_pos, utils::Vector
 
 RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vector2f dir, float max_distance);
 RayCastResultDirect rayCastDirect(const Map &map, utils::Vector2f start, utils::Vector2f target);
+RayCastResultDirect lineOfSight(Vec2 start, Vec2 end);
 
 
 class Renderer;

@@ -17,8 +17,6 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_IN_BUFFER(unit, Unit, ALIVE_IN_BUFFER_BINDING, readonly);
-MAKE_ALIVE_IDS_OUT_BUFFER(unit, Unit, ALIVE_OUT_BUFFER_BINDING, writeonly);
-MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, writeonly);
 
 #include "eventQueue.glsl"
 
@@ -36,57 +34,9 @@ void main() {
     uint agent_generation = decodeId(agent_id).generation;
     Agent agent = agents[agent_index];
 
-    // if(agent_generation != agent.generation)
-    // {
-    //     //! entity containing this component is dead or has been reused
-    //       return; 
-    // }
-    
-    
-    agents[agent_index].status_effects_list_head = NULL_EFFECT_ID;
-
-    if(agent.health <= 0)
-    {
-        eraseEntity(agent.entity_id);
-        eraseAgent(agent_index);
-        
-        ParticleSpawner spawner;
-        spawner.pos = agent.pos;
-        spawner.lifetime = 0.20;
-        spawner.particle_lifetime = 1.0f;
-        spawner.particle_lifetime_spread = 0.8;
-        spawner.color1 = vec4(1.0,0.5,0,0.6);
-        spawner.color2 = vec4(1,0,1,1);
-        spawner.scale = vec2(agent.radius/3.f);
-        spawner.spawn_rate = 800;
-        spawner.angle_spread = 3.45f;
-        spawner.angle = 0.0f;
-        spawner.vel = agent.vel;
-        spawner.speed = 0.075; 
-        spawner.speed_spread = 0.0525;
-        spawner.definition_index = 1;
-        spawner.timer = 0.;
-        spawner.entity_id = NULL_ENTITY_ID;
-        
-        uint new_count = atomicAdd(new_particle_spawners_count, 1u);
-        new_particle_spawners[new_count] = spawner;
-        
-        Event e;
-        e.data = unit_cpu_id;
-        e.pos  = agent.pos;
-        e.type = 1;
-        pushEvent(e);
-        
-        return;
-    }
-    
-    // uint entity_index = decodeId(agent_.entity_id).id;
-    // entities[entity_index].pos = entity.pos;
-    // entities[entity_index].scale = vec2(entity.radius);
-    // entities[entity_index].orient = entity.orient;
-
-    // add to alive units
-    uint new_unit_id = atomicAdd(units_alive_out_count, 1);
-    units_alive_out[new_unit_id] = unit_cpu_id;
+    uint entity_index = decodeId(agent.entity_id).id;
+    entities[entity_index].pos = agent.pos;
+    entities[entity_index].scale = vec2(agent.radius);
+    entities[entity_index].orient = agent.orient;
     
 }

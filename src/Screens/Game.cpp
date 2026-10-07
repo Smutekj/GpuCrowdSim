@@ -285,10 +285,12 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
             auto mouse_ground = m_camera3d.groundHit(ms.x, ms.y);
             if (mouse_ground.has_value())
             {
-                auto mouse_ground_value = mouse_ground.value();
-                m_path = findNewPath(agents::g_units.units[1].pos, Vec2{mouse_ground_value.x, mouse_ground_value.y});
-                agents::g_units.units[1].next_path_pos = m_path[1];
+                m_path = findNewPath(agents::g_units.units[1].pos, mouse_pos);
+                agents::g_units.units[1].needs_next_path = false;
+                agents::g_units.units[1].path_pos = m_path[1];
+                agents::g_units.units[1].next_path_pos = m_path.size() > 2 ? m_path[2] : m_path[1];
                 agents::g_units.units[1].motion_state = UnitMotionState::Navigating;
+                agents::g_units.units[1].nav_goal = mouse_pos;
             }
             LOGI("Finding path took: %f ms", utils::getDt(utils::timeNow(), tic));
         }
@@ -535,12 +537,34 @@ void Game::update(float dt)
         UnitCPU &unit = agents::g_units.units[cpu_id];
         if (unit.motion_state == UnitMotionState::Navigating)
         {
-            Vec2 dr = unit.next_path_pos - unit.pos;
+            Vec2 dr = unit.path_pos - unit.pos;
             float dist_to_path_point = utils::norm(dr);
             unit.vel = dr / dist_to_path_point * unit.speed;
-            if (dist_to_path_point < TILE_DIM * 0.5f)
+            RayCastResultDirect cast = lineOfSight(unit.pos, unit.path_pos);
+            RayCastResultDirect cast_next = lineOfSight(unit.pos, unit.next_path_pos);
+            if (cast.tile != TileType::None)
             {
-                unit.motion_state = UnitMotionState::Standing;
+                //! path point stopped being visible
+                unit.needs_next_path = true;
+            }
+            if(cast_next.tile == TileType::None)
+            {
+                //! next path poitn became visible so we navigate towards him
+                unit.needs_next_path = true;
+                unit.path_pos = unit.next_path_pos;
+            }
+            if (dist_to_path_point < TILE_DIM * 0.1f)
+            {
+                if (utils::dist(unit.pos, unit.nav_goal) < 0.01 * TILE_DIM)
+                {
+                    //! reached path end
+                    unit.motion_state = UnitMotionState::Standing;
+                }
+                else
+                {
+                    unit.path_pos = unit.next_path_pos;
+                    unit.needs_next_path = true;
+                }
             }
         }
         else
@@ -549,6 +573,20 @@ void Game::update(float dt)
         }
         unit.pos += unit.vel * dt;
         agents::setUnitPos(cpu_id, unit.pos, Vec2{1., 0.});
+    }
+    for (uint32_t i = 0; i < agents::g_units.count; ++i)
+    {
+        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
+        UnitCPU &unit = agents::g_units.units[cpu_id];
+        if (!unit.needs_next_path)
+        {
+            continue;
+        }
+
+        m_path = findNewPath(unit.pos, unit.nav_goal);
+        unit.needs_next_path = false;
+        unit.path_pos = m_path[1];
+        unit.next_path_pos = m_path.size() > 2 ? m_path[2] : m_path[1];
     }
 
     // m_bone_nodes.at(g_tail_bone_head).pos = m_world.get(g_bone_head_id).pos;
@@ -678,7 +716,7 @@ void Game::update(float dt)
     std::apply(update_system, m_systems);
 
     m_particles_manager.update(dt, m_world.getEntities());
-    agents::setAgentPos(1, m_player.pos, m_player.vel, m_player.orient);
+    // agents::setAgentPos(1, m_player.pos, m_player.vel, m_player.orient);
     agents::update(dt, m_player.pos, mouse_pos);
     static bool first = true;
     if (first || m_continous_flowfield_update)
@@ -1921,7 +1959,7 @@ uint32_t Game::createUnit(Vec2 pos, uint32_t type)
     agent.pos = pos;
     agent.radius = TILE_DIM / 2.f;
     agent.team_id = 0;
-    agent.health = 200000;
+    agent.health = 100;
     WeaponGPU weapon;
     weapon.attack_rate = 10.;
     weapon.range = TILE_DIM * 8.;
