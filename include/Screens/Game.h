@@ -106,6 +106,7 @@ public:
     EntityId createPickableItem2(GameObjectSpec spec, TileType type);
     EntityId createExplosionEffect(Vec2 pos, float radius, float part_size, float duration, std::size_t max_count);
     EntityId createTower(Vec2 pos);
+    uint32_t createUnit(Vec2 pos, uint32_t type);
     EntityId createBuilding(Vec2 pos, uint8_t team_id);
 
     void eraseFromInventory(Inventory &inventory, InventoryItemId id);

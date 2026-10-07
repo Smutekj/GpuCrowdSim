@@ -1,0 +1,19 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "../commonBindings.h"
+#include "../commandBuffers.glsl"
+#include "unit.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ALIVE_IN_BUFFER(unit, Unit, ALIVE_IN_BUFFER_BINDING, readonly);
+
+void main()
+{
+    dispatch_command[UNITS_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = units_alive_in_count;
+    dispatch_command[UNITS_COMMAND_DISPATCH_BUFFER_ID].num_groups_y = 1;
+    dispatch_command[UNITS_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
+}

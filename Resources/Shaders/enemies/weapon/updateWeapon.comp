@@ -1,0 +1,123 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "../commonBindings.h"
+#include "agent.glsl"
+#include "map/rayCast.glsl"
+#include "projectiles/projectile.glsl"
+#include "commandBuffers.glsl"
+#include "particles/particleSpawner.glsl"
+#include "weapon.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ALIVE_IN_BUFFER(weapon, Weapon, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_OUT_BUFFER(weapon, Weapon, ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, writeonly);
+
+#include "combatGridHelpers.glsl"
+#include "agentArray.glsl"
+
+uniform float u_dt;
+
+Projectile spawnProjectile(vec2 pos, float radius, uint team_id, vec2 target_dr, uint target_id, Weapon weapon)
+{
+    Projectile new_projectile;
+    new_projectile.pos            = pos;
+    new_projectile.vel            = target_dr * 0.6;
+    new_projectile.target_id      = target_id;
+    new_projectile.status         = 0;
+    new_projectile.team_id        = team_id;
+    new_projectile.damage         = weapon.damage;
+    new_projectile.radius         = radius * 0.1;
+    new_projectile.hit_points     = 1;
+    new_projectile.type           = weapon.projectile_type;
+    return new_projectile;
+}
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    
+    Weapon weapon =  weapons_alive_in[invocation_id];
+    EntityId id = decodeId(weapon.agent_id);
+    uint agent_index = id.id;
+    Agent agent = agents[agent_index];
+
+    if(agent.generation != id.generation)
+    {
+        //! agent containing this component is dead or has been reused
+          return; 
+    }
+
+    //! check if we need new target or if our target has died
+    Target target = getTarget(weapon.target_id);
+    bool needs_new_target = false;
+    bool target_visible = false;
+    if(target.entity_id == NULL_AGENT_ID || 
+         agents[target.entity_id].generation != target.generation) 
+    {
+        needs_new_target = true; 
+    }
+    else
+    {
+        //! check if target is still visible
+        vec2 cast_target = agents[target.entity_id].pos;
+
+        float target_distance2 = dot(cast_target - agent.pos, cast_target - agent.pos);
+        bool target_in_vision_range = target_distance2 < weapon.range * weapon.range;
+        if(target_in_vision_range)
+        {
+            RayCast cast_result = lineOfSight(agent.pos, cast_target);
+            target_visible = cast_result.hit_tile_id == 0;
+        }
+    }
+    if(!target_visible)
+    {
+        needs_new_target = true;
+    }
+    
+    if(needs_new_target)
+    {
+        uint new_target_entity_id = findFirstEnemy(agent_index, 1 - agent.team_id, weapon.range);
+        if(new_target_entity_id != NULL_AGENT_ID)
+        {
+            target.generation = agents[new_target_entity_id].generation;
+            target.entity_id = new_target_entity_id;
+            weapon.target_id = targetId(target);
+        }
+        else{
+            weapon.target_id = NULL_AGENT_ID;
+        }
+    }
+    
+    if(target.entity_id != NULL_AGENT_ID && target_visible)
+    {
+        //! shoot projectile
+        weapon.action_time += u_dt;
+        float attack_cooldown = 1. / weapon.attack_speed;
+        if(weapon.action_time > attack_cooldown)
+        {
+            weapon.action_time = 0.f;
+
+            vec2 target_dr = normalize(agents[target.entity_id].pos - agent.pos);
+            
+            Projectile new_projectile = spawnProjectile(
+                    agent.pos,
+                    agent.radius,
+                    agent.team_id,
+                    target_dr,
+                    weapon.target_id,
+                    weapon);
+            
+            uint new_proj_id = atomicAdd(new_projectiles_count, 1);
+            new_projectiles[new_proj_id] = new_projectile;
+        }
+    }
+    
+    // add to alive weapons
+    uint new_weapon_slot = atomicAdd(weapons_alive_out_count, 1);
+    weapons_alive_out[new_weapon_slot] = weapon;
+}

@@ -45,7 +45,7 @@ uint findFirstEnemy(uint entity_id, uint team_id, float max_distance)
 
     //! find closest agent on the combat grid
     float min_dist = combat_grid_dim*combat_grid_size.x;
-    int max_delta_ind = int(ceil((max_distance)/combat_grid_dim));
+    int max_delta_ind = int(ceil(max_distance/combat_grid_dim));
     for(int diy = -max_delta_ind; diy <= max_delta_ind; ++diy) 
     {
         for(int dix = -max_delta_ind; dix <= max_delta_ind; ++dix) 

@@ -194,7 +194,7 @@ namespace pathfinding
 
         //! copy the alive_in count into command dispatch buffer
         glCopyNamedBufferSubData(
-            agents::s_alive_towers_in_ssbo.getHandle(),
+            agents::s_towers_alive_in_ssbo.getHandle(),
             agents::s_indirect_dispatch_update_command_buffer.getHandle(),
             0,
             12 * TOWERS_COMMAND_DISPATCH_BUFFER_ID,
@@ -203,7 +203,7 @@ namespace pathfinding
 
         //! set Target by zeroing the g_value at the target cells and adding them to the frontier queue
         agents::s_agents_array_ssbo.bind(0);
-        agents::s_alive_towers_in_ssbo.bind(1);
+        agents::s_towers_alive_in_ssbo.bind(1);
         s_frontier_in_ssbo.bind(2);
         s_shaders.getShader(PathfindingShaderId::SetTargetTheta).use();
         glDispatchComputeIndirect(12 * TOWERS_COMMAND_DISPATCH_BUFFER_ID);

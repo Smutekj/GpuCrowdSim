@@ -1,0 +1,52 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "../commonBindings.h"
+#include "agent.glsl"
+#include "unit.glsl"
+#include "bufferMacros.glsl"
+
+struct PosEntry
+{
+    vec2 pos;
+    vec2 orient;
+    uint unit_cpu_id;
+};
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, );
+
+layout (std430, binding = ALIVE_IN_BUFFER_BINDING) readonly buffer Position 
+{
+    uint entries_count;
+    uint entries_padding1;
+    uint entries_padding2;
+    uint entries_padding3;
+    PosEntry entries[];
+};
+
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    
+    vec2 pos = entries[invocation_id].pos;
+    vec2 orient = entries[invocation_id].orient;
+    uint unit_cpu_id = entries[invocation_id].unit_cpu_id;
+
+    uint agent_id = units[unit_cpu_id].agent_id;
+    uint agent_index = decodeId(unit_cpu_id).id;
+    uint generation = decodeId(unit_cpu_id).generation;
+    
+    if(agents[agent_index].generation != generation)
+    {
+        //! agent has been erased
+         
+    }
+    
+    agents[agent_index].pos = pos; 
+    agents[agent_index].orient = orient; 
+
+}

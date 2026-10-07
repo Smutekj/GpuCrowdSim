@@ -101,7 +101,7 @@ void main() {
         }
     }
     
-    if(target.entity_id != NULL_AGENT_ID && target_visible)
+    /* if(target.entity_id != NULL_AGENT_ID && target_visible)
     {
         //! shoot projectile
         entity.action_time += u_dt;
@@ -128,7 +128,7 @@ void main() {
             
             spawnParticlesOnShooting(entity);
         }
-    }
+    } */
     
     if(target.entity_id != NULL_AGENT_ID)
     {

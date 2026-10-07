@@ -8,6 +8,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "agent.glsl"
 #include "map/mapTiles.glsl"
 #include "tower.glsl"
+#include "weapon/weapon.glsl"
 #include "lights/light.glsl"
 #include "render/renderComp.glsl"
 #include "commandBuffers.glsl"
@@ -17,22 +18,25 @@ struct NewTower
 {
     Agent agent;
     Tower tower;
+    Weapon weapon;
 };
 
-MAKE_NEW_OBJECTS_BUFFER(tower, NewTower, NEW_AGENTS_BUFFER_BINDING, readonly);
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
-MAKE_ALIVE_OUT_BUFFER(tower, Tower, ALIVE_OUT_BUFFER_BINDING, writeonly);
-MAKE_NEW_OBJECTS_BUFFER(light, Light, NEW_LIGHTS_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(sprite_comp, SpriteComp, SPRITE_COMPS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_OUT_BUFFER(tower, Tower, ALIVE_IN_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_OUT_BUFFER(weapon, Weapon, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_IDS_OUT_BUFFER(sprite_comp, SpriteComp, SPRITES_ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_NEW_OBJECTS_BUFFER(tower, NewTower, NEW_AGENTS_BUFFER_BINDING, readonly);
+MAKE_NEW_OBJECTS_BUFFER(light, Light, NEW_LIGHTS_BUFFER_BINDING, writeonly);
 
 #include "agentArray.glsl"
 #include "render/renderCompArray.glsl"
 
 void main() {
-    uint agent_id = gl_GlobalInvocationID.x;
+    uint invocation_id = gl_GlobalInvocationID.x;
     
-    NewTower new_data =  new_towers[agent_id];
+    NewTower new_data =  new_towers[invocation_id];
     if(tileTypeAt(new_data.agent.pos) != TILE_TYPE_NONE)
     {
         //! do not build if not empty space
@@ -57,11 +61,11 @@ void main() {
     
     new_data.agent.target_id = NULL_AGENT_ID;
     new_data.agent.entity_id = encodeId(id);
-    uint entity_id = insertAgent(new_data.agent);
+    uint agent_index = insertAgent(new_data.agent);
 
     Tower new_tower = new_data.tower;
-    new_tower.entity_id = entity_id;
-    new_tower.entity_generation = agents[entity_id].generation;
+    new_tower.entity_id = agent_index;
+    new_tower.entity_generation = agents[agent_index].generation;
     Target target;
     target.entity_id = NULL_AGENT_ID;
     target.generation = 0;
@@ -82,6 +86,13 @@ void main() {
     light.entity_id = encodeId(id);
     uint new_light_index = atomicAdd(new_lights_count, 1u);
     new_lights[new_light_index] = light;
+    
+    EntityId agent_id;
+    agent_id.id = agent_index;
+    agent_id.generation = agents[agent_index].generation;
+    new_data.weapon.agent_id = encodeId(agent_id);
+    uint new_weapon_slot = atomicAdd(weapons_alive_out_count, 1u);
+    weapons_alive_out[new_weapon_slot] = new_data.weapon;
 
     uint new_sprite_id = insertSpriteComp(sprite);
     uint new_count = atomicAdd(sprite_comps_alive_out_count, 1);

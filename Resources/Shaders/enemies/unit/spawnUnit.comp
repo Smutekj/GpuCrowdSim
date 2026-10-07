@@ -1,0 +1,85 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "../commonBindings.h"
+#include "agent.glsl"
+#include "unit.glsl"
+#include "weapon/weapon.glsl"
+#include "lights/light.glsl"
+#include "render/renderComp.glsl"
+#include "commandBuffers.glsl"
+#include "bufferMacros.glsl"
+
+struct NewUnit
+{
+    Agent agent;
+    Unit unit;
+    Weapon weapon;
+};
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(sprite_comp, SpriteComp, SPRITE_COMPS_ARRAY_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_IDS_OUT_BUFFER(unit, Unit, ALIVE_IN_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_OUT_BUFFER(weapon, Weapon, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_IDS_OUT_BUFFER(sprite_comp, SpriteComp, SPRITES_ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_NEW_OBJECTS_BUFFER(unit, NewUnit, NEW_AGENTS_BUFFER_BINDING, readonly);
+MAKE_NEW_OBJECTS_BUFFER(light, Light, NEW_LIGHTS_BUFFER_BINDING, writeonly);
+
+#include "agentArray.glsl"
+#include "render/renderCompArray.glsl"
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    
+    NewUnit new_data =  new_units[invocation_id];
+    
+    EntityId id = insertEntity();
+    
+    new_data.agent.target_id = NULL_AGENT_ID;
+    new_data.agent.entity_id = encodeId(id);
+    uint agent_index = insertAgent(new_data.agent);
+
+    EntityId agent_id;
+    agent_id.id = agent_index;
+    agent_id.generation = agents[agent_index].generation;
+    Unit new_unit = new_data.unit;
+    new_unit.agent_id = encodeId(agent_id);
+    Target target;
+    target.entity_id = NULL_AGENT_ID;
+    target.generation = 0;
+    new_unit.target_id = targetId(target);
+    units[new_unit.cpu_id] = new_data.unit;
+    
+    SpriteComp sprite; 
+    sprite.sprite_id = 0;
+    sprite.pos = new_data.agent.pos;
+    sprite.scale = vec2(new_data.agent.radius);
+    sprite.orient = vec2(1,0);
+    sprite.time = 0.f;
+    sprite.entity_id = encodeId(id);
+    
+    Light light;
+    light.pos = new_data.agent.pos;
+    light.radius = 0.1f;
+    light.color = vec4(400.,100., 100., 1.);
+    light.entity_id = encodeId(id);
+    uint new_light_index = atomicAdd(new_lights_count, 1u);
+    new_lights[new_light_index] = light;
+    
+    new_data.weapon.agent_id = encodeId(agent_id);
+    uint new_weapon_slot = atomicAdd(weapons_alive_out_count, 1u);
+    weapons_alive_out[new_weapon_slot] = new_data.weapon;
+
+    // uint new_sprite_id = insertSpriteComp(sprite);
+    // uint new_count = atomicAdd(sprite_comps_alive_out_count, 1);
+    // sprite_comps_alive_out[new_count] = new_sprite_id;
+    
+    uint new_unit_slot = atomicAdd(units_alive_out_count, 1u);
+    units_alive_out[new_unit_slot] = new_unit.cpu_id;
+    
+}

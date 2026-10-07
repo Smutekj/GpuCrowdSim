@@ -286,7 +286,9 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
             if (mouse_ground.has_value())
             {
                 auto mouse_ground_value = mouse_ground.value();
-                m_path = findNewPath(m_player.pos, Vec2{mouse_ground_value.x, mouse_ground_value.y});
+                m_path = findNewPath(agents::g_units.units[1].pos, Vec2{mouse_ground_value.x, mouse_ground_value.y});
+                agents::g_units.units[1].next_path_pos = m_path[1];
+                agents::g_units.units[1].motion_state = UnitMotionState::Navigating;
             }
             LOGI("Finding path took: %f ms", utils::getDt(utils::timeNow(), tic));
         }
@@ -435,6 +437,10 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
     }
     if (key.type == SDL_KEYUP)
     {
+        if (key_sym == SDLK_u)
+        {
+            createUnit(mouse_pos, 0);
+        }
         if (key_sym == SDLK_t)
         {
             GameObjectSpec spec;
@@ -521,6 +527,28 @@ void Game::update(float dt)
     else if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_H])
     {
         createBuilding(getMousePos(), 1);
+    }
+
+    for (uint32_t i = 0; i < agents::g_units.count; ++i)
+    {
+        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
+        UnitCPU &unit = agents::g_units.units[cpu_id];
+        if (unit.motion_state == UnitMotionState::Navigating)
+        {
+            Vec2 dr = unit.next_path_pos - unit.pos;
+            float dist_to_path_point = utils::norm(dr);
+            unit.vel = dr / dist_to_path_point * unit.speed;
+            if (dist_to_path_point < TILE_DIM * 0.5f)
+            {
+                unit.motion_state = UnitMotionState::Standing;
+            }
+        }
+        else
+        {
+            unit.vel = {0.f};
+        }
+        unit.pos += unit.vel * dt;
+        agents::setUnitPos(cpu_id, unit.pos, Vec2{1., 0.});
     }
 
     // m_bone_nodes.at(g_tail_bone_head).pos = m_world.get(g_bone_head_id).pos;
@@ -1887,6 +1915,20 @@ EntityId Game::createPlayer()
     return m_player_id;
 }
 
+uint32_t Game::createUnit(Vec2 pos, uint32_t type)
+{
+    AgentGPU agent;
+    agent.pos = pos;
+    agent.radius = TILE_DIM / 2.f;
+    agent.team_id = 0;
+    agent.health = 200000;
+    WeaponGPU weapon;
+    weapon.attack_rate = 10.;
+    weapon.range = TILE_DIM * 8.;
+    weapon.damage = 10.f;
+    return agents::insertUnit(agent, weapon);
+}
+
 EntityId Game::createTower(Vec2 pos)
 {
 
@@ -1904,7 +1946,11 @@ EntityId Game::createTower(Vec2 pos)
     agent.radius = TILE_DIM / 2.f;
     agent.team_id = 0;
     agent.health = 2000;
-    agents::insertTower(tower, agent);
+    WeaponGPU weapon;
+    weapon.attack_rate = 5.;
+    weapon.range = TILE_DIM * 8.;
+    weapon.damage = 50.f;
+    agents::insertTower(tower, weapon, agent);
 
     return NULL_ENTITY;
 }

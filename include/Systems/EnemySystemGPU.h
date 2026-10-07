@@ -1,17 +1,22 @@
 #pragma once
 
-class Renderer;
-class Assets;
-class LayersHolder;
+#include <array>
 
 #include <Vector2.h>
 #include <Color.h>
 #include <Buffer.h>
 
+#include "../Resources/Shaders/enemies/commonBindings.h"
 #include "Settings.h"
 #include "Chunk.h"
 #include "Render3D.h"
 #include "Camera3D.h"
+
+
+class Renderer;
+class Assets;
+class LayersHolder;
+
 
 DESCRIBED_ENUM(
     EnemiesShaderId,
@@ -66,6 +71,9 @@ DESCRIBED_ENUM(
     UpdateTowers,
     SpawnTowers,
 
+    WriteCommandWeapons,
+    UpdateWeapons,
+
     WriteCommandAreaEffects,
     SpawnAreaEffect,
     UpdateAreaEffect,
@@ -84,14 +92,17 @@ DESCRIBED_ENUM(
     ResetStatusEffectList,
     UpdateStatusEffect,
 
+    WriteCommandUnits,
+    UpdateUnits,
+    SpawnUnits,
+    SetUnitPosition,
+
     DrawModel,
     DrawEnemy,
-    DrawTargetLine,
+    // DrawTargetLine,
     DrawProjectile,
     DrawAreaEffect,
-    DrawCollisionGrid,
     DrawTower,
-    DrawSprite,
     DrawLight,
     Count)
 
@@ -104,6 +115,38 @@ struct EntityGPU
 
     uint32_t generation;
     uint32_t next_list_id;
+};
+
+struct UnitGPU
+{
+    uint32_t agent_id;
+    uint32_t cpu_id;
+    uint32_t target_id;
+
+    uint32_t status;
+};
+
+enum class UnitMotionState
+{
+    Standing = 0,
+    Navigating,
+};
+struct UnitCPU
+{
+    Vec2 pos = {0.f, 0.f};
+    Vec2 vel = {0.f, 0.f};
+    Vec2 orient = {1.f, 0.f};
+    Vec2 next_path_pos;
+    float speed = TILE_DIM * 10.f;
+    UnitMotionState motion_state = UnitMotionState::Standing;
+    uint32_t status;
+};
+
+struct UnitPositionGPU
+{
+    alignas(8) Vec2 pos;
+    alignas(8) Vec2 orient;
+    uint cpu_id;
 };
 
 struct SpriteGPU
@@ -221,6 +264,29 @@ struct TowerGPU
     uint32_t entity_generation;
 };
 
+struct WeaponGPU
+{
+    WeaponGPU();
+
+    uint32_t agent_id;
+    uint32_t target_id;
+
+    float range;
+    float attack_rate;
+    float damage;
+
+    float action_time;
+
+    uint32_t projectile_type;
+};
+
+struct NewUnitGPU
+{
+    AgentGPU agent;
+    UnitGPU unit;
+    WeaponGPU weapon;
+};
+
 struct SpawnerGPU
 {
     uint32_t agent_id = 0;
@@ -260,9 +326,9 @@ namespace agents
 
     void update(float dt, Vec2 grid_center, Vec2 mouse_pos);
 
-    void draw(Renderer &canvas, LayersHolder &layers, Assets &assets, const glm::mat4& view_mat);
-    void draw3d(Renderer &canvas, const glm::mat4& view_mat, Model model);
-    void drawLights(const glm::mat4& view_mat);
+    void draw(Renderer &canvas, LayersHolder &layers, Assets &assets, const glm::mat4 &view_mat);
+    void draw3d(Renderer &canvas, const glm::mat4 &view_mat, Model model);
+    void drawLights(const glm::mat4 &view_mat);
 
     void clearEnemies();
 
@@ -276,8 +342,13 @@ namespace agents
 
     void parseEvents();
 
-    void insertTower(TowerGPU tower, AgentGPU agent);
+    void insertTower(TowerGPU tower, WeaponGPU weapon, AgentGPU agent);
     void insertSpawner(SpawnerGPU spawner, AgentGPU agent);
+
+    uint32_t insertUnit(AgentGPU agent, WeaponGPU weapon);
+    void onUnitErasedOnGpu(uint32_t cpu_id);
+
+    void setUnitPos(uint32_t cpu_id, Vec2 pos, Vec2 orient);
 
     void recompileShaders();
     void radixSort(uint32_t keyBits, float dt);
@@ -289,6 +360,19 @@ namespace agents
     extern GlBuffer s_alive_in_ssbo;
     extern GlBuffer s_entity_array_ssbo;
     extern GlBuffer s_agents_array_ssbo;
-    extern GlBuffer s_alive_towers_in_ssbo;
+    extern GlBuffer s_towers_alive_in_ssbo;
     extern GlBuffer s_indirect_dispatch_update_command_buffer;
+
+    struct UnitArray
+    {
+        uint32_t freelist_head;
+        uint32_t count;
+        uint32_t max_count;
+        uint32_t padding;
+        static inline constexpr uint32_t MAX_UNITS_COUNT_GPU = MAX_UNITS_COUNT;
+        std::array<UnitCPU, MAX_UNITS_COUNT_GPU + 1> units;
+
+        std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_cpu_ids;
+    };
+    extern UnitArray g_units;
 } //! namespace enemies
