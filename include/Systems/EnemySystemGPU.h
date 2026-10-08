@@ -15,9 +15,12 @@
 #include "Render3D.h"
 #include "Camera3D.h"
 
+class GameWorld;
 class Renderer;
 class Assets;
 class LayersHolder;
+
+using AgentId = uint32_t;
 
 namespace agents
 {
@@ -33,6 +36,12 @@ namespace agents
         "SimulateAgents",
         "ReturnSimulationData",
         "UpdateAgentsSimple",
+        
+        "CountingSortCount",
+        "CountingSortWriteCommand",
+        "Prescan",
+        "PrescanCollect",
+        "CountingSortSort",
 
         "RadixSortCountInds",
         "RadixSortScanInds",
@@ -99,6 +108,7 @@ namespace agents
         "KillUnits",
         "SpawnUnits",
         "SetUnitPosition",
+        "DrawSelectedUnit",
 
         "DrawModel",
         "DrawEnemy",
@@ -152,7 +162,7 @@ struct UnitCPU
     Vec2 nav_goal;
     Vec2 path_pos;
     Vec2 next_path_pos;
-    float speed = TILE_DIM * 10.f;
+    float speed = TILE_DIM * 4.f;
     UnitMotionState motion_state = UnitMotionState::Standing;
     uint32_t status;
     bool needs_next_path = false;
@@ -278,6 +288,7 @@ struct TowerGPU
 
     uint32_t sprite_id = 0;
     uint32_t entity_generation;
+    uint32_t cpu_id;
 };
 
 struct WeaponGPU
@@ -344,6 +355,7 @@ namespace agents
 
     void draw(Renderer &canvas, LayersHolder &layers, Assets &assets, const glm::mat4 &view_mat);
     void draw3d(Renderer &canvas, const glm::mat4 &view_mat, Model model);
+    void drawSelection(const std::vector<AgentId>& selection, Renderer& canvas, const glm::mat4& view_mat);
     void drawLights(const glm::mat4 &view_mat);
 
     void clearEnemies();
@@ -355,12 +367,15 @@ namespace agents
     void addEnemies(Vec2 pos, float region_size, AgentGPU prototype, int count);
     void insertAreaEffect(AreaEffectGPU effect);
     void eraseEnemy(uint32_t id);
+    
+    void countingSort(GlBuffer& vals_in, GlBuffer& vals_out);
 
-    void parseEvents();
+    void parseEvents(GameWorld& world);
 
     void insertTower(TowerGPU tower, WeaponGPU weapon, AgentGPU agent);
     void insertSpawner(SpawnerGPU spawner, AgentGPU agent);
 
+    uint32_t getCPUId();
     uint32_t insertUnit(AgentGPU agent, WeaponGPU weapon);
     void onUnitErasedOnGpu(uint32_t cpu_id);
 

@@ -35,10 +35,6 @@ bool lineOfSight(ivec2 start_grid_coords, ivec2 end_grid_coords)
     uint steps_count =  uint(abs(dir.x) + abs(dir.y));
     for(uint step_id = 1u; step_id < steps_count; ++step_id)
     {
-        // ivec2 tile_center = (vec2(tile_coords) + vec2(0.5))* u_pathfinding_grid_cell_dim;
-        // float step_x = dir.y * (tile_center.x + 0.5 * delta_cell.x - start_center.x);
-        // float step_y = dir.x * (tile_center.y + 0.5 * delta_cell.y - start_center.y);
-        
         int step_x = (2 * delta_coords.x + dx) * dir.y;
         int step_y = (2 * delta_coords.y + dy) * dir.x;
 

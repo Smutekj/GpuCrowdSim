@@ -31,6 +31,7 @@
 #include "Menu/Layout.h"
 #include "Inventory.h"
 #include "ParticleSystemGPU.h"
+#include "EnemySystemGPU.h"
 
 class GameWorld;
 
@@ -135,12 +136,12 @@ public:
     std::unique_ptr<PostBox<MessageEvent>> m_message_listener;
     std::unique_ptr<PostBox<ComponentErasedEvent<TimedEventComponent>>> m_timer_destroyed_listener;
 
-    double m_dt = 0.;
-    double m_time = 0.;
-
     GameWorld m_world;
     Scheduler m_scheduler;
 
+
+    double m_dt = 0.;
+    double m_time = 0.;
     float m_time_slow_factor = 1.f;
     Stats m_stats;
 
@@ -214,18 +215,6 @@ public:
     InventoryId m_player_inventory_id;
     InventoryId m_player_reaction_inventory_id;
 
-    struct StorageBuilding
-    {
-        bool inventory_visible = false;
-        InventoryId inventory;
-
-        TileCoord tile_coord;
-        Vec2i size = {2, 2};
-
-        bool containsItem(ItemId item_id) const;
-    };
-    utils::ArrayList<StorageBuilding, int, 100> m_storages;
-
     struct ParticleEffectData
     {
         EntityId id = NULL_ENTITY;
@@ -242,10 +231,14 @@ public:
     EnumeratedArray<uint32_t, TileType, (int)TileType::Count> m_materials;
 
     bool m_continous_flowfield_update = true;
-    int m_new_enemies_count = 50000;
+    int m_new_enemies_count = 5000;
     float m_new_enemies_insertion_density = 150;
     float m_new_enemy_speed = TILE_DIM * 2.f;
     float m_new_enemy_radius = TILE_DIM * 0.2f;
+    
+    bool m_selecting = false;
+    utils::Vector2f m_selection_pivot;
+    std::vector<AgentId> m_selection;
 
     Camera3D m_camera3d;
     Model m_model;

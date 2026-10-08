@@ -58,7 +58,7 @@ void main() {
 
         
         Event agent_died_event;
-        agent_died_event.type = 2;
+        agent_died_event.type = 0;
         agent_died_event.pos = agent.pos;
         pushEvent(agent_died_event);
         

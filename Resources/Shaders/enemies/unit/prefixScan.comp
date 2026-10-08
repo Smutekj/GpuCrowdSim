@@ -1,0 +1,71 @@
+#version 430
+
+#define BLOCK_SIZE 1024
+#define THREAD_COUNT 512 
+layout(local_size_x = THREAD_COUNT) in;
+
+layout (std430, binding = 1) readonly buffer KeysIn
+{
+    uint keys_count_in;
+    uint keys_in[];
+};
+layout (std430, binding = 2) writeonly buffer KeysOut
+{
+    uint keys_count_out;
+    uint keys_out[];
+};
+layout (std430, binding = 3) writeonly buffer BlockSumsOut 
+{
+    uint block_sums_count_out;
+    uint block_sums_out[];
+};
+
+
+shared uint temp[BLOCK_SIZE];
+
+void main() {
+    int work_group_id = int(gl_WorkGroupID.x);
+    int thid = int(gl_LocalInvocationID.x);
+    int offset = 1;
+    int n = BLOCK_SIZE;
+    
+    temp[2 * thid]      = keys_in[BLOCK_SIZE * work_group_id + 2 * thid];
+    temp[2 * thid + 1]  = keys_in[BLOCK_SIZE * work_group_id + 2 * thid + 1];
+
+    for(int d = n >> 1; d > 0; d >>= 1)
+    {
+        barrier();
+        if(thid < d)
+        {
+            int ai = offset * (2* thid + 1) -1;
+            int bi = offset * (2* thid + 2) -1;
+            temp[bi] += temp[ai];
+        }
+        offset *= 2;
+    }
+    if (thid == 0)
+    {
+        // clear the last element
+        block_sums_out[work_group_id] = temp[n-1];
+        temp[n - 1] = 0;
+    } 
+    for(int d = 1; d < n; d *= 2)
+    {
+        offset >>= 1;    
+        barrier();
+        if(thid < d)
+        {
+            int ai = offset * (2* thid + 1) -1;
+            int bi = offset * (2* thid + 2) -1;
+            uint t = temp[ai];
+            temp[ai] = temp[bi];
+            temp[bi] += t;
+            
+        }
+    }
+    barrier();
+    
+        // write results to device memory
+    keys_out[BLOCK_SIZE * work_group_id + 2 * thid]      = temp[2 * thid]; 
+    keys_out[BLOCK_SIZE * work_group_id + 2 * thid + 1]  = temp[2 * thid + 1];
+}

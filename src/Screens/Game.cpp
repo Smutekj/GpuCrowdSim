@@ -271,6 +271,9 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
         else if (button.button == SDL_BUTTON_LEFT)
         {
             m_player_holds_left = true;
+
+            m_selecting = true;
+            m_selection_pivot = mouse_pos;
         }
     }
     if (button.type == SDL_MOUSEBUTTONUP)
@@ -279,24 +282,36 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
         {
             m_player_turns_with_mouse = false;
             auto tic = utils::timeNow();
-            Vec2 ms = m_window.getMouseInScreen();
-            // ms.x = (ms.x / m_window.getTargetSize().x - 0.5f) * 2.f;
-            // ms.y = (ms.x / m_window.getTargetSize().x - 0.5f) * 2.f;
-            auto mouse_ground = m_camera3d.groundHit(ms.x, ms.y);
-            if (mouse_ground.has_value())
+            for (AgentId id : m_selection)
             {
-                m_path = findNewPath(agents::g_units.units[1].pos, mouse_pos);
-                agents::g_units.units[1].needs_next_path = false;
-                agents::g_units.units[1].path_pos = m_path[1];
-                agents::g_units.units[1].next_path_pos = m_path.size() > 2 ? m_path[2] : m_path[1];
-                agents::g_units.units[1].motion_state = UnitMotionState::Navigating;
-                agents::g_units.units[1].nav_goal = mouse_pos;
+                m_path = findNewPath(agents::g_units.units[id].pos, mouse_pos);
+                agents::g_units.units[id].needs_next_path = false;
+                agents::g_units.units[id].path_pos = m_path[1];
+                agents::g_units.units[id].next_path_pos = m_path.size() > 2 ? m_path[2] : m_path[1];
+                agents::g_units.units[id].motion_state = UnitMotionState::Navigating;
+                agents::g_units.units[id].nav_goal = mouse_pos;
             }
             LOGI("Finding path took: %f ms", utils::getDt(utils::timeNow(), tic));
         }
         else if (button.button == SDL_BUTTON_LEFT)
         {
             m_player_holds_left = false;
+
+            m_selecting = false;
+
+            Rectf selection_rect = {
+                std::min(m_selection_pivot.x, mouse_pos.x),
+                std::min(m_selection_pivot.y, mouse_pos.y),
+                std::abs(m_selection_pivot.x - mouse_pos.x),
+                std::abs(m_selection_pivot.y - mouse_pos.y)};
+            m_selection.clear();
+            for (AgentId cpu_id : agents::g_units.alive_cpu_ids)
+            {
+                if (selection_rect.contains(agents::g_units.units[cpu_id].pos))
+                {
+                    m_selection.push_back(cpu_id);
+                }
+            }
         }
     }
 }
@@ -547,7 +562,7 @@ void Game::update(float dt)
                 //! path point stopped being visible
                 unit.needs_next_path = true;
             }
-            if(cast_next.tile == TileType::None)
+            if (cast_next.tile == TileType::None)
             {
                 //! next path poitn became visible so we navigate towards him
                 unit.needs_next_path = true;
@@ -555,10 +570,11 @@ void Game::update(float dt)
             }
             if (dist_to_path_point < TILE_DIM * 0.1f)
             {
-                if (utils::dist(unit.pos, unit.nav_goal) < 0.01 * TILE_DIM)
+                if (utils::dist(unit.pos, unit.nav_goal) < 0.1 * TILE_DIM)
                 {
                     //! reached path end
                     unit.motion_state = UnitMotionState::Standing;
+                    unit.needs_next_path = false;
                 }
                 else
                 {
@@ -724,7 +740,7 @@ void Game::update(float dt)
         pathfinding::update(m_player.pos);
         first = false;
     }
-    agents::parseEvents();
+    agents::parseEvents(m_world);
 
     //! post update
     auto postupdate_system = [dt, this](auto &...system)
@@ -967,6 +983,7 @@ void Game::draw(Renderer &window)
     m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
     m_camera3d.target = glm::vec3(m_player.pos.x, m_player.pos.y, 0.);
     agents::draw(m_window, m_layers, m_assets, m_camera3d.viewProj());
+    agents::drawSelection(m_selection, m_window, m_camera3d.viewProj());
     agents::drawLights(m_camera3d.viewProj());
     m_layers.drawInto(m_window, m_camera3d.viewProj());
     m_particles_manager.draw(m_window, m_assets, m_camera3d.viewProj());
@@ -1959,7 +1976,7 @@ uint32_t Game::createUnit(Vec2 pos, uint32_t type)
     agent.pos = pos;
     agent.radius = TILE_DIM / 2.f;
     agent.team_id = 0;
-    agent.health = 100;
+    agent.health = 20000;
     WeaponGPU weapon;
     weapon.attack_rate = 10.;
     weapon.range = TILE_DIM * 8.;
@@ -1974,23 +1991,32 @@ EntityId Game::createTower(Vec2 pos)
 
     SoundSystem::play("Build");
 
+    if (g_map.tileAt(tileCoordAt(pos)).type != TileType::None)
+    {
+        return NULL_ENTITY;
+    }
+    g_map.setTileAt(tileCoordAt(pos), TileType::Building);
+
     TowerGPU tower;
     tower.attack_rate = 2;
     tower.range = TILE_DIM * 10.f;
     tower.sprite_id = 0;
     tower.damage = 50.f;
+    tower.cpu_id = m_world.insertEntity();
     AgentGPU agent;
     agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f};
     agent.radius = TILE_DIM / 2.f;
     agent.team_id = 0;
-    agent.health = 2000;
+    agent.health = 20;
+    agent.max_health = 20;
     WeaponGPU weapon;
     weapon.attack_rate = 5.;
     weapon.range = TILE_DIM * 8.;
     weapon.damage = 50.f;
+    m_world.get(tower.cpu_id).pos = agent.pos;
     agents::insertTower(tower, weapon, agent);
 
-    return NULL_ENTITY;
+    return tower.cpu_id;
 }
 
 EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)

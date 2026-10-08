@@ -11,6 +11,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "commandBuffers.glsl"
 #include "particles/particleSpawner.glsl"
 #include "tower.glsl"
+#include "eventQueue.glsl"
 #include "bufferMacros.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
@@ -62,6 +63,11 @@ void main() {
         eraseAgent(agent_index);
         setTileTypeAt(agent.pos, TILE_TYPE_NONE);
         dispatch_command[RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
+        
+        Event e;
+        e.type = 2;
+        e.data = tower.cpu_id;
+        pushEvent(e);
         
         ParticleSpawner spawner;
         spawner.pos = agent.pos;

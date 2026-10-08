@@ -106,7 +106,7 @@ void main() {
             
             Projectile new_projectile = spawnProjectile(
                     agent.pos,
-                    agent.radius,
+                    agent.radius*0.3,
                     agent.team_id,
                     target_dr,
                     weapon.target_id,

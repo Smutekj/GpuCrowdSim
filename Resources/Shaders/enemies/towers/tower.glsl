@@ -14,6 +14,7 @@ struct Tower{
 
     uint sprite_id;
     uint entity_generation;
+    uint cpu_id;
 };
 
 

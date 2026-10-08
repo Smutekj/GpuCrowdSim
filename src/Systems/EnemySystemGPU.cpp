@@ -16,6 +16,7 @@
 #include <DrawLayer.h>
 
 #include "Camera3D.h"
+#include "GameWorld.h"
 #include "Assets.h"
 #include "MapRenderer.h"
 #include "serializers.h"
@@ -285,7 +286,7 @@ namespace agents
         : m_slow(2.5f),
           m_max_particle_vel(3.f * TILE_DIM),
           m_max_particle_acc(10000.f),
-          m_repulsion_force(7.0f)
+          m_repulsion_force(1.0f)
     {
     }
 
@@ -316,6 +317,10 @@ namespace agents
     };
     std::array<EventQueueResources, EVENT_QUEUE_BUFFERS_COUNT> s_event_queue_resources;
 
+    GlBuffer s_prescan_in_ssbo;
+    GlBuffer s_prescan_out_ssbo;
+    GlBuffer s_prescan_blocksum_in_ssbo;
+    GlBuffer s_prescan_blocksum_out_ssbo;
     //! radix sort buffers for cell-ordering of agents
     GlBuffer s_keys_out_ssbo;
     GlBuffer s_keys_in_ssbo;
@@ -374,6 +379,7 @@ namespace agents
     static GlBuffer s_units_alive_out_ssbo;
     static GlBuffer s_new_units_ssbo;
     static GlBuffer s_units_position_ssbo;
+    static GlBuffer s_selected_units_ssbo;
 
     static GlBuffer s_sprite_comps_array_ssbo;
     static GlBuffer s_sprite_comps_alive_in_ssbo;
@@ -536,6 +542,7 @@ namespace agents
         s_units_alive_out_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) + MAX_UNITS_COUNT * sizeof(uint32_t));
         s_new_units_ssbo.initialize(GlBufferType::SSBO, sizeof(NewUnitsGPU));
         s_units_position_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_UNITS_COUNT * sizeof(UnitPositionGPU));
+        s_selected_units_ssbo.initialize(GlBufferType::SSBO, 4 + MAX_UNITS_COUNT * sizeof(uint32_t));
 
         s_weapons_alive_in_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_TOWERS_COUNT * sizeof(WeaponGPU));
         s_weapons_alive_out_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_TOWERS_COUNT * sizeof(WeaponGPU));
@@ -675,6 +682,22 @@ namespace agents
         std::filesystem::path absolute_path = {std::string{RESOURCES_DIR} + "Shaders/enemies/"};
 
         std::array<std::vector<ShaderRepresentation>, std::tuple_size_v<decltype(SHADER_IDS)>> pipelines;
+        pipelines[index_of<"CountingSortWriteCommand">()] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"unit/countingSortWriteCommand.comp"}},
+        };
+        pipelines[index_of<"CountingSortCount">()] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"unit/countingSortCount.comp"}},
+        };
+        pipelines[index_of<"Prescan">()] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"unit/prefixScan.comp"}},
+        };
+        pipelines[index_of<"PrescanCollect">()] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"unit/prefixCollect.comp"}},
+        };
+        pipelines[index_of<"CountingSortSort">()] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"unit/countingSortSort.comp"}},
+        };
+
         //! #######################################
         //! ##############RADIX SORT###############
         //! #######################################
@@ -781,6 +804,10 @@ namespace agents
         };
         pipelines[index_of<"KillUnits">()] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"unit/killUnit.comp"}},
+        };
+        pipelines[index_of<"DrawSelectedUnit">()] = {
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"unit/drawSelectedUnit.vert"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"unit/drawSelectedUnit.frag"}},
         };
 
         //! ###################################
@@ -1472,10 +1499,12 @@ namespace agents
 
         //! fix the count in agents array to the one actually added
         glCopyNamedBufferSubData(s_alive_out_ssbo.getHandle(), s_agents_array_ssbo.getHandle(), 0, 4, 4);
+        glCopyNamedBufferSubData(s_alive_in_ssbo.getHandle(), s_agents_array_ssbo.getHandle(), 0, 4, 4);
 
 #if defined SORTED_IDS && SORTED_IDS == 1
         //! sort alive_out_ssbo because it contains the new indices
-        radixSortIndices(20, s_alive_out_ssbo, s_alive_in_ssbo);
+        // radixSortIndices(20, s_alive_out_ssbo, s_alive_in_ssbo);
+        countingSort(s_alive_out_ssbo, s_alive_in_ssbo);
 #endif
     }
 
@@ -2269,7 +2298,7 @@ namespace agents
         s_new_spawners_gpu_data.count++;
     }
 
-    void parseEvents()
+    void parseEvents(GameWorld &world)
     {
         uint32_t prev_index = (s_current_queue_index + s_event_queue_resources.size() - 3) % s_event_queue_resources.size();
         EventQueueResources &queue_resources = s_event_queue_resources[prev_index];
@@ -2306,6 +2335,12 @@ namespace agents
             {
                 onUnitErasedOnGpu(event.data1);
             }
+            else if (event.type == 2)
+            {
+                assert(world.contains(event.data1));
+                g_map.setTileAt(tileCoordAt(world.get(event.data1).pos), TileType::None);
+                world.eraseEnqueue(event.data1);
+            }
         }
         g_entity_count = event_queue.padding1;
         event_queue.first = event_queue.last;
@@ -2323,6 +2358,11 @@ namespace agents
     }
     void initRadixSort()
     {
+        s_prescan_in_ssbo.initialize(GlBufferType::SSBO, 4 + MAX_AGENTS_COUNT * sizeof(uint32_t));
+        s_prescan_out_ssbo.initialize(GlBufferType::SSBO, 4 + MAX_AGENTS_COUNT * sizeof(uint32_t));
+        s_prescan_blocksum_in_ssbo.initialize(GlBufferType::SSBO, 4 + ((MAX_AGENTS_COUNT + 1023) / 1024) * sizeof(uint32_t));
+        s_prescan_blocksum_out_ssbo.initialize(GlBufferType::SSBO, 4 + ((MAX_AGENTS_COUNT + 1023) / 1024) * sizeof(uint32_t));
+
         s_keys_in_ssbo.initialize(GlBufferType::SSBO, MAX_AGENTS_COUNT * sizeof(uint32_t));
         s_keys_out_ssbo.initialize(GlBufferType::SSBO, MAX_AGENTS_COUNT * sizeof(uint32_t));
         s_vals_in_ssbo.initialize(GlBufferType::SSBO, MAX_AGENTS_COUNT * sizeof(uint32_t));
@@ -2516,6 +2556,81 @@ namespace agents
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, ALIVE_OUT_BUFFER_BINDING, 0);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 20, 0);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 21, 0);
+    }
+    void countingSort(GlBuffer &vals_in, GlBuffer &vals_out)
+    {
+        PUSH_DEBUG_LITERAL_GL(0, "Prescan");
+
+        constexpr uint32_t zero = 0;
+        glClearNamedBufferData(s_prescan_in_ssbo.getHandle(), GL_R8UI, GL_RED_INTEGER, GL_UNSIGNED_BYTE, &zero);
+        glClearNamedBufferData(s_prescan_out_ssbo.getHandle(), GL_R8UI, GL_RED_INTEGER, GL_UNSIGNED_BYTE, &zero);
+        glClearNamedBufferData(s_prescan_blocksum_in_ssbo.getHandle(), GL_R8UI, GL_RED_INTEGER, GL_UNSIGNED_BYTE, &zero);
+        glClearNamedBufferData(s_prescan_blocksum_out_ssbo.getHandle(), GL_R8UI, GL_RED_INTEGER, GL_UNSIGNED_BYTE, &zero);
+
+        vals_in.bind(1);
+        s_indirect_dispatch_update_command_buffer.bind(GlBufferType::SSBO, AGENT_COMMAND_DISPATCH_BUFFER_BINDING);
+        s_shaders.getShader(index_of<"CountingSortWriteCommand">()).use();
+        glDispatchCompute(1, 1, 1);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        glCheckError();
+
+        glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_indirect_dispatch_update_command_buffer.getHandle());
+
+        vals_in.bind(1);
+        s_prescan_in_ssbo.bind(2);
+        s_shaders.getShader(index_of<"CountingSortCount">()).use();
+        glDispatchComputeIndirect(SORT_COMMAND_DISPATCH_BUFFER_OFFSET);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        glCheckError();
+
+        s_prescan_in_ssbo.bind(1);
+        s_prescan_out_ssbo.bind(2);
+        s_prescan_blocksum_out_ssbo.bind(3);
+        s_shaders.getShader(index_of<"Prescan">()).use();
+        glDispatchComputeIndirect(SORT_COMMAND_DISPATCH_BUFFER_OFFSET);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        glCheckError();
+
+        s_prescan_blocksum_out_ssbo.bind(1);
+        s_prescan_blocksum_in_ssbo.bind(2);
+        vals_out.bind(3);
+        s_shaders.getShader(index_of<"Prescan">()).use();
+        glDispatchComputeIndirect(SORT2_COMMAND_DISPATCH_BUFFER_OFFSET);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        glCheckError();
+
+        s_prescan_in_ssbo.bind(1);
+        s_prescan_out_ssbo.bind(2);
+        vals_in.bind(3);
+        vals_out.bind(4);
+        s_prescan_blocksum_in_ssbo.bind(5);
+        s_shaders.getShader(index_of<"CountingSortSort">()).use();
+        glDispatchComputeIndirect(SORT_COMMAND_DISPATCH_BUFFER_OFFSET);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        glCheckError();
+
+        glCopyNamedBufferSubData(vals_in.getHandle(), vals_out.getHandle(), 0, 0, 4);
+        swapBuffers(vals_in, vals_out);
+
+        POP_DEBUG_GL();
+    }
+
+    void drawSelection(const std::vector<AgentId> &selection, Renderer &canvas, const glm::mat4 &view_mat)
+    {
+        canvas.getTarget().bind();
+
+        uint32_t count = selection.size();
+        s_selected_units_ssbo.setData(4, &count, 0);
+        s_selected_units_ssbo.setData(count * sizeof(uint32_t), selection.data(), 4);
+
+        s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
+        s_units_array_ssbo.bind(UNITS_ARRAY_BUFFER_BINDING);
+        s_selected_units_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
+        s_shaders.getShader(index_of<"DrawSelectedUnit">()).setUniform("u_view_projection", view_mat);
+        s_shaders.getShader(index_of<"DrawSelectedUnit">()).use();
+        glBindVertexArray(s_particles_vao);
+        glDrawArraysInstanced(GL_TRIANGLES, 0, 6, count);
+        glBindVertexArray(0);
     }
 
 } //! namespace agents

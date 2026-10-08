@@ -118,7 +118,7 @@ RayCast lineOfSight(vec2 start, vec2 end)
         }
         
         Tile tile = mapTileAtCoord(tile_coords);
-        if(tile.id != TILE_TYPE_NONE)
+        if(tile.id != TILE_TYPE_NONE && tile.id != TILE_TYPE_BUILDING)
         {
             if(abs(step_x) < abs(step_y))
             {

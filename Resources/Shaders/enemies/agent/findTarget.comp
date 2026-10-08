@@ -91,7 +91,7 @@ void main() {
     // if(needs_new_target)
     {
         // ! try finding new target
-        uint new_target_id = findFirstEnemy(agent_id, 1 - agent.team_id, u_tile_dim*5.f);
+        uint new_target_id = findFirstEnemy(agent_id, 1 - agent.team_id, u_tile_dim*4.f);
         if(new_target_id != NULL_AGENT_ID)
         {
             target.entity_id = new_target_id;
@@ -102,7 +102,8 @@ void main() {
         if(new_target_id == NULL_AGENT_ID)
         {
             // agent.target_id = NULL_AGENT_ID;
-            //! no target found -> become idle?
+            //! no target found -
+            agent_target_id = NULL_AGENT_ID;
             agent_motion_state = AGENT_STATE_CHASING;
         }
     }
