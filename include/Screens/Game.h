@@ -107,6 +107,7 @@ public:
     EntityId createPickableItem2(GameObjectSpec spec, TileType type);
     EntityId createExplosionEffect(Vec2 pos, float radius, float part_size, float duration, std::size_t max_count);
     EntityId createTower(Vec2 pos);
+    EntityId createWall(Vec2 pos);
     uint32_t createUnit(Vec2 pos, uint32_t type);
     EntityId createBuilding(Vec2 pos, uint8_t team_id);
 
@@ -234,12 +235,17 @@ public:
     int m_new_enemies_count = 5000;
     float m_new_enemies_insertion_density = 150;
     float m_new_enemy_speed = TILE_DIM * 2.f;
-    float m_new_enemy_radius = TILE_DIM * 0.2f;
+    float m_new_enemy_radius = TILE_DIM * 0.3f;
+    float m_new_enemy_health = 100;
     
     bool m_selecting = false;
     utils::Vector2f m_selection_pivot;
     std::vector<AgentId> m_selection;
 
+    bool m_is_2d = true; 
     Camera3D m_camera3d;
-    Model m_model;
+    glm::mat4 view_proj;
+    
+    Model m_tower_model;
+    Model m_cube_model;
 };

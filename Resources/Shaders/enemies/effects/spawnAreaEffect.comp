@@ -6,16 +6,20 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "commonBindings.h"
 #include "areaEffect.glsl"
+#include "agent.glsl"
+#include "status/statusEffect.glsl"
 #include "entity.glsl"
 #include "bufferMacros.glsl"
+#include "combatGrid.glsl"
 
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(area_effect, AreaEffect, AREA_EFFECTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_OUT_BUFFER(area_effect, AreaEffect, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(area_effect, AreaEffect,  NEW_AREA_EFFECTS_BUFFER_BINDING, readonly);
+MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, NEW_AGENTS_BUFFER_BINDING, writeonly);
 
 #include "areaEffectArray.glsl"
 
-#line 12 2 
 void main()
 {
     uint invocation_id = gl_GlobalInvocationID.x;
@@ -42,6 +46,48 @@ void main()
     entities[id.id].pos = new_effect.pos;
     entities[id.id].scale = new_effect.scale;
     entities[id.id].orient = vec2(cos(angle), sin(angle));
+    
+    //! apply instant damage
+    uint team_id = 1 - new_effect.team_id;
+    //! apply the effect to all agents of the opposing team on the grid 
+    ivec2 grid_cell_coord = combatGridCoord(new_effect.pos);
+    int max_delta_ind = int(ceil(radius/combat_grid_dim));
+    for(int diy = -max_delta_ind; diy <= max_delta_ind; ++diy) 
+    {
+        for(int dix = -max_delta_ind; dix <= max_delta_ind; ++dix) 
+        {
+            ivec2 neighbour_cell_coord = ivec2(grid_cell_coord.x + dix, grid_cell_coord.y + diy);                      
+            
+            if(!isInCombatGrid(neighbour_cell_coord))
+            {
+                continue;
+            }
+            int neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
+            uint curr = combat_grid[neighbour_cell_id].heads[team_id];
+            while(curr != NULL_AGENT_ID)
+            {
+                if(isInEffect(agents[curr].pos, agents[curr].radius, new_effect))
+                {
+                    agents[curr].health -= new_effect.instant_damage;
+                    
+                    // EntityId enemy_id;
+                    // enemy_id.id = curr;
+                    // enemy_id.generation = agents[curr].generation;
+                    // StatusEffect slow_effect;
+                    // slow_effect.type = BURN_STATUS_TYPE;
+                    // slow_effect.total_duration = 5.1f;
+                    // slow_effect.value1 = 25.5f;
+                    // slow_effect.applier_entity_id = 50;
+                    // slow_effect.entity_id = encodeId(enemy_id);
+                
+                    // uint new_slot= atomicAdd(new_status_effects_count, 1u);
+                    // new_status_effects[new_slot] = slow_effect;
+
+                }
+                curr = agents[curr].next_list_item;
+            }
+        }
+    }
 
     insertAreaEffect(new_effect);
 }

@@ -22,7 +22,7 @@ void main() {
     Tower tower = towers_alive_in[invocation_id];
     Agent agent = agents[decodeId(tower.entity_id).id];
     
-    ivec2 grid_coord = pathfindingGridCoordAt(agent.pos);
+    ivec2 grid_coord = pathfindingGridCoordAt(vec2(u_pathfinding_grid_size * u_pathfinding_grid_cell_dim/2.));
     if(isAtPathfindingGridBorder(grid_coord))
     {
         return;
@@ -32,7 +32,7 @@ void main() {
     bfs_grid[grid_id].g_value = 0u;
     bfs_grid[grid_id].prev = grid_id;
 
-    uint new_frontier_id = atomicAdd(frontiers_alive_in_count, 1);
+    // uint new_frontier_id = atomicAdd(frontiers_alive_in_count, 1);
     FrontierEntry new_frontier;
     new_frontier.grid_id = grid_id;
     new_frontier.parents_g_value = 0u;
@@ -49,8 +49,8 @@ void main() {
     new_frontier.g_values[1] = 0u;
     new_frontier.g_values[2] = 0u;
     new_frontier.g_values[3] = 0u;
-    frontiers_alive_in[new_frontier_id] = new_frontier;
+    // frontiers_alive_in[new_frontier_id] = new_frontier;
     
-    // frontier_alive_in_count = 1;
-    // frontier_alive_in_grid_ids[0] = grid_id;
+    frontiers_alive_in_count = 1;
+    frontiers_alive_in[0] = new_frontier;
 }

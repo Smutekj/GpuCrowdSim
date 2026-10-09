@@ -63,7 +63,7 @@ void main() {
     float border = (1.0 - shape_small) * shape;
     
     float non_empty_tile = float(v_tile != TILE_TYPE_NONE && v_tile != TILE_TYPE_BUILDING);
-    float alpha = non_empty_tile * shape * tile_color.a;
+    float alpha = shape * tile_color.a;
     float border_region = right * right_pos + up * up_pos + left * left_pos + down * down_pos -
                             (up * up_pos * right * right_pos +
                             up * up_pos * left * left_pos +
@@ -82,8 +82,8 @@ void main() {
                         down_right_circle * down_right_pos;
     border_region *= v_include_border;
     
-    tile_color.rgb = mix(tile_color.rgb, vec3(1.,0.,0.),  float(v_tile_dir != TILE_TYPE_NONE));
+    tile_color.rgb = mix(tile_color.rgb, vec3(0.2,0.2,0.2),  float(v_tile == TILE_TYPE_NONE));
     
-    FragColor = vec4(mix(tile_color.rgb, vec3(0.7804, 0.7804, 0.7804), border_region) * alpha, alpha);
+    FragColor = tile_color; //vec4(mix(tile_color.rgb, vec3(0.4804, 0.4804, 0.5804), border_region) * alpha, alpha);
     
 }

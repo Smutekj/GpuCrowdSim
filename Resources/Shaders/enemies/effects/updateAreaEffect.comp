@@ -23,28 +23,6 @@ MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUF
 
 uniform float u_dt;
 
-float sdRoundedBox(vec2 p, vec2 size, float radius) {
-    vec2 d = abs(p) - size + radius;
-    return length(max(d, 0.0f)) + min(max(d.x, d.y), 0.0f) - radius;
-}
-
-bool isInEffect(vec2 pos, float radius, AreaEffect effect)
-{
-    vec2 effect_radius_angle = effect.radius_angle;
-    float effect_radius = effect_radius_angle.x;
-    float effect_angle = effect_radius_angle.y;
-    vec2 effect_scale = effect.scale;
-
-    vec2 dr = pos - effect.pos; 
-    vec2 effect_rotation = vec2(cos(-effect_angle), sin(-effect_angle));
-    dr = vec2(
-        +dr.x * effect_rotation.x + dr.y * effect_rotation.y, 
-        -dr.x * effect_rotation.y + dr.y * effect_rotation.x
-    );
-    
-    float sdf = sdRoundedBox(dr, effect_scale, effect_radius);
-    return sdf < radius;
-}
 
 #line 41 0
 void main() {
@@ -62,8 +40,7 @@ void main() {
         return; 
     }
 
-    effect.time += u_dt;
-    if(effect.lifetime > 0.f && effect.time >= effect.lifetime)
+    if(effect.lifetime >= 0.f && effect.time > effect.lifetime)
     {
         eraseEntity(effect.entity_id);
         pushAreaEffectFreelist(effect_id);
@@ -75,6 +52,8 @@ void main() {
         pushAreaEffectFreelist(effect_id);
         return;
     }
+    
+    effect.time += u_dt;
     
     // vec2 scale = unpackHalf2x16(effect.scale);
     vec2 scale = effect.scale;
@@ -100,6 +79,7 @@ void main() {
             {
                 if(isInEffect(agents[curr].pos, agents[curr].radius, effect))
                 {
+                    agents[curr].health -= effect.damage * u_dt;
                     
                     EntityId enemy_id;
                     enemy_id.id = curr;

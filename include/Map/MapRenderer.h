@@ -3,6 +3,8 @@
 #include <vector>
 #include <memory>
 
+#include <glm/fwd.hpp>
+
 #include <Color.h>
 #include <IncludesGl.h>
 #include <View.h>
@@ -59,10 +61,11 @@ namespace render
                   Renderer &canvas,
                   Renderer &shiny_canvas,
                   Assets &assets,
-                  const Camera3D& camera
+                  const glm::mat4& view_proj 
                );
    void renderLights(Vec2 player_pos,
                      Renderer &canvas,
+                      const glm::mat4& view_proj,
                      Assets &assets);
 
    ShaderProgram &getShader(MapShaderId id);

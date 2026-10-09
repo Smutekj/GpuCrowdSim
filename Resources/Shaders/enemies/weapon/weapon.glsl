@@ -12,7 +12,7 @@ struct Weapon{
 
     float action_time;
 
-    uint projectile_type;
+    uint type;
 };
 
 

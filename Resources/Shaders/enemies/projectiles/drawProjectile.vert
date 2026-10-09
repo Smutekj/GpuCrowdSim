@@ -19,7 +19,7 @@ out float v_corner_radius;
 out float v_outline_width;
 
 uniform mat4 u_view_projection;
-uniform vec4 u_fill_color = vec4(0.0, 2.0, 4.0, 1.0);
+uniform vec4 u_fill_color = vec4(3.0, 1.0, 0.0, 1.0);
 uniform float u_outline_width = 0.f;
 
 void main()                                   
@@ -34,9 +34,18 @@ void main()
     
     gl_Position = u_view_projection * vec4(transformed_pos + p.pos, 0.0, 1.0);
     
+    vec4 color = u_fill_color;
+    const vec4 COLOR_TABLE[] = {
+        vec4(0., 1.7, 3., 1.),
+        vec4(2., 0.7, 0., 1.),
+        vec4(0.1, 2.0, 0.1, 1.),
+        vec4(1.8, 1.8, 1.8, 1.)
+    };
+
+
     v_resolution = vec2(2.f*p.radius);
     v_uv = a_tex_pos;
-    v_fill_color = 4.f*(p.team_id == 0 ? u_fill_color : vec4(2.,0.2,0.1,1.));
+    v_fill_color = COLOR_TABLE[p.type];
     v_corner_radius = 0.5;
     v_outline_width = p.radius * 0.15f;
 }                                             

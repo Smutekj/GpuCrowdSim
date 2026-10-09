@@ -34,6 +34,8 @@ namespace agents
         "ExtractSimulationData",
         "FillAgentCollisionGrid",
         "SimulateAgents",
+        "SimulateAgentsSolver",
+        "SimulateAgentsIntegrate",
         "ReturnSimulationData",
         "UpdateAgentsSimple",
         
@@ -65,6 +67,7 @@ namespace agents
         "ConstraintAgentsMap",
         "VerletPosIntegration",
         "KillAgents",
+        "KillAllEnemies",
         "SpawnAgents",
 
         "WriteCommandLights",
@@ -80,6 +83,7 @@ namespace agents
         "UpdateTowers",
         "KillTowers",
         "SpawnTowers",
+        "SpawnWalls",
 
         "WriteCommandWeapons",
         "UpdateWeapons",
@@ -111,12 +115,14 @@ namespace agents
         "DrawSelectedUnit",
 
         "DrawModel",
+        "DrawTowerModel",
         "DrawEnemy",
         "DrawTargetLine",
         "DrawProjectile",
         "DrawAreaEffect",
         "DrawTower",
         "DrawLight",
+        "DrawHealthBar",
         "DrawSprite"
     };
     template <size_t N>
@@ -248,6 +254,9 @@ struct AreaEffectGPU
 
     float time;
     float lifetime;
+    
+    float damage;
+    float instant_damage;
 
     uint32_t status;
     uint32_t type;
@@ -269,6 +278,7 @@ struct ProjectileGPU
     float damage;
     float radius;
     int hit_points;
+    float lifetime = 3.f;
 
     uint32_t type;
 
@@ -304,7 +314,7 @@ struct WeaponGPU
 
     float action_time;
 
-    uint32_t projectile_type;
+    uint32_t type;
 };
 
 struct NewUnitGPU
@@ -354,9 +364,11 @@ namespace agents
     void update(float dt, Vec2 grid_center, Vec2 mouse_pos);
 
     void draw(Renderer &canvas, LayersHolder &layers, Assets &assets, const glm::mat4 &view_mat);
-    void draw3d(Renderer &canvas, const glm::mat4 &view_mat, Model model);
+    void draw3d(Renderer &canvas, const glm::mat4 &view_mat);
     void drawSelection(const std::vector<AgentId>& selection, Renderer& canvas, const glm::mat4& view_mat);
     void drawLights(const glm::mat4 &view_mat);
+    
+    void killAllEnemies();
 
     void clearEnemies();
 
@@ -373,6 +385,7 @@ namespace agents
     void parseEvents(GameWorld& world);
 
     void insertTower(TowerGPU tower, WeaponGPU weapon, AgentGPU agent);
+    void insertWall(TowerGPU tower,  AgentGPU agent);
     void insertSpawner(SpawnerGPU spawner, AgentGPU agent);
 
     uint32_t getCPUId();

@@ -71,15 +71,12 @@ namespace render
                    Renderer &canvas,
                    Renderer &shiny_canvas,
                    Assets &assets,
-                   const Camera3D& camera
-                )
+                   const glm::mat4 &view_proj)
     {
         glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, sizeof("Map Render"), "Map Render");
-        
-        glm::mat4 view_mat = getMatrix(canvas.m_view);
-        view_mat = camera.viewProj();
+
         ShaderProgram &chunk_shader = s_shaders.getShader(MapShaderId::Tiles);
-        chunk_shader.setUniform("u_view_projection", view_mat);
+        chunk_shader.setUniform("u_view_projection", view_proj);
 
         canvas.getTarget().bind();
         BlendParams blend = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha, BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
@@ -105,28 +102,59 @@ namespace render
             const MapChunk &chunk = g_map.chunks.at(chunk_id);
             const ChunkInfo &info = g_map.chunks_info.at(chunk_id);
 
-            // if (info.state != ChunkState::Loaded ||
-            //     !info.intersetcts(bounds))
-            // {
-            //     continue;
-            // }
+            std::array<Vec2, 4> chunk_corners = {info.lowerLeft(),
+                                                 info.lowerLeft() + Vec2{CHUNK_DIM, 0.f},
+                                                 info.lowerLeft() + Vec2{CHUNK_DIM, CHUNK_DIM},
+                                                 info.lowerLeft() + Vec2{0.f, CHUNK_DIM}};
+            auto camera = [&view_proj](Vec2 point) -> Vec2
+            {
+                glm::vec4 p = glm::vec4(point.x, point.y, 0., 1.);
+                p = view_proj * p;
+                return {p.x, p.y};
+            };
+            for (Vec2 &corner : chunk_corners)
+            {
+                corner = camera(corner);
+            }
 
-            chunk_shader.setUniform("u_chunk_coord", utils::Vector2i{info.coords});
+            float left_x = std::min_element(begin(chunk_corners),
+                                            end(chunk_corners), [](auto &a, auto &b)
+                                            { return a.x < b.x; })
+                               ->x;
+            float right_x = std::max_element(begin(chunk_corners),
+                                             end(chunk_corners), [](auto &a, auto &b)
+                                             { return a.x < b.x; })
+                                ->x;
+            float bot_y = std::min_element(begin(chunk_corners),
+                                           end(chunk_corners), [](auto &a, auto &b)
+                                           { return a.y < b.y; })
+                              ->y;
+            float top_y = std::max_element(begin(chunk_corners),
+                                           end(chunk_corners), [](auto &a, auto &b)
+                                           { return a.y < b.y; })
+                              ->y;
+            Rectf chunk_camera_bounds = {left_x, bot_y, right_x - left_x, top_y - bot_y};
+            Rectf screen_bounds = {-1, -1, 2, 2};
+
+            if (!chunk_camera_bounds.intersects(screen_bounds))
+            {
+                continue;
+            }
+            chunk_shader.setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
             chunk_shader.use();
-
             glActiveTexture(GL_TEXTURE0 + 0);
             glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
             glCheckError();
 
             // glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(chunk.tiles), chunk.tiles.data());
 
-            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, chunk.tiles.size());
+            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, CHUNK_SIZE * CHUNK_SIZE);
             glCheckError();
         }
 
         shiny_canvas.getTarget().bind();
         ShaderProgram &shiny_chunk_shader = s_shaders.getShader(MapShaderId::TilesShiny);
-        shiny_chunk_shader.setUniform("u_view_projection", view_mat);
+        shiny_chunk_shader.setUniform("u_view_projection", view_proj);
         glActiveTexture(GL_TEXTURE0 + 0);
         glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
         glCheckError();
@@ -154,7 +182,7 @@ namespace render
         glBindVertexArray(0);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, 0);
         glBindBufferBase(GL_UNIFORM_BUFFER, 3, 0);
-        
+
         glPopDebugGroup();
     }
 
@@ -180,10 +208,11 @@ namespace render
         glCheckError();
     }
 
-    static ChunkCoord s_ll_lightgrid_chunk_coord;
+    static ChunkCoord s_ll_lightgrid_chunk_coord = {0, 0};
 
     void renderLights(Vec2 player_pos,
                       Renderer &canvas,
+                      const glm::mat4 &view_proj,
                       Assets &assets)
     {
         glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, sizeof("Lights Render"), "Lights Render");
@@ -220,8 +249,7 @@ namespace render
         {
             for (std::size_t dix = 0; dix < LIGHT_CHUNK_COUNT; ++dix)
             {
-                ChunkCoord coord = {s_ll_lightgrid_chunk_coord.x + dix,
-                                    s_ll_lightgrid_chunk_coord.y + diy};
+                ChunkCoord coord = {s_ll_lightgrid_chunk_coord.x + dix, s_ll_lightgrid_chunk_coord.y + diy};
                 ChunkId chunk_id = coord.x + coord.y * CHUNKS_IN_MAP_COUNT;
                 const MapChunk &chunk = g_map.chunks.at(chunk_id);
                 const ChunkInfo &info = g_map.chunks_info.at(chunk_id);
@@ -274,7 +302,7 @@ namespace render
         canvas.m_view = old_view;
         setBlendParams(old_blend);
         glCheckError();
-        
+
         glPopDebugGroup();
     }
 
@@ -353,9 +381,9 @@ namespace render
         {
             std::size_t i = (std::size_t)stringToEnum<TileType>(sprite_name);
             g_tile_atlas[i] = {tex_rect.pos_x / atlas_size.x,
-                             tex_rect.pos_y / atlas_size.y,
-                             tex_rect.width / atlas_size.x,
-                             tex_rect.height / atlas_size.y};
+                               tex_rect.pos_y / atlas_size.y,
+                               tex_rect.width / atlas_size.x,
+                               tex_rect.height / atlas_size.y};
         }
 
         g_tile_atlas[(int)TileType::None] = Rectf{0, 0, 1, 1};
@@ -396,7 +424,7 @@ namespace render
 
         std::array<std::vector<ShaderRepresentation>, (int)MapShaderId::Count> pipelines;
         pipelines[(int)MapShaderId::Tiles] = {
-            {ShaderType::Vertex, absolute_path / std::filesystem::path{"chunk.vert"}},
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"tiles.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"tile.frag"}},
         };
         pipelines[(int)MapShaderId::TilesShiny] = {
@@ -458,8 +486,7 @@ namespace render
     View getLightBufferView()
     {
         Vec2 buffer_size = LIGHT_GRID_TILE_DIM * s_light_buffer1->getSize();
-        ChunkCoord coord = {s_ll_lightgrid_chunk_coord.x,
-                            s_ll_lightgrid_chunk_coord.y};
+        ChunkCoord coord = {s_ll_lightgrid_chunk_coord.x, s_ll_lightgrid_chunk_coord.y};
         ChunkId chunk_id = coord.x + coord.y * CHUNKS_IN_MAP_COUNT;
         if (chunk_id >= g_map.chunks_info.size())
         {

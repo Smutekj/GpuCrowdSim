@@ -1,0 +1,51 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "mapCollision.glsl"
+#include "collisionGrid.glsl"
+#include "map/mapTiles.glsl"
+
+
+struct SimulationAgent
+{
+    vec4 pos_vel;
+    float radius;
+    float speed;
+    uint agent_id;
+};
+
+layout(std430, binding = 0) readonly buffer SimulationAgentsIn{
+    uint simulation_agents_count_in;
+    SimulationAgent simulation_agents_in[];
+};
+layout(std430, binding = 1) writeonly buffer SimulationAgentsOut{
+    uint simulation_agents_count_out;
+    SimulationAgent simulation_agents_out[];
+};
+
+
+uniform float u_slow;
+uniform float u_dt;
+
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= simulation_agents_count_in)
+    {
+        return;
+    }
+    
+    SimulationAgent agent = simulation_agents_in[invocation_id];
+    
+    vec2 pos = agent.pos_vel.xy;
+    vec2 vel = agent.pos_vel.zw;
+    float radius = agent.radius;
+    vel -= u_slow * vel * u_dt;
+
+    agent.pos_vel = vec4(pos+vel * u_dt, vel);
+    simulation_agents_out[invocation_id] = agent;
+}

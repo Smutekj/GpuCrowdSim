@@ -11,6 +11,7 @@
 #include <PostEffects.h>
 #include <BlurredRect.h>
 #include <Sprites.h>
+#include <ViewMatrix.h>
 
 #include "SoundSystem.h"
 #include "Settings.h"
@@ -97,6 +98,7 @@ void Game::initializeLayers()
     auto width = m_window.getTargetSize().x;
     auto height = m_window.getTargetSize().y;
 
+    render::loadModels();
     render::init(m_assets, width, height);
     fluids::init(width, height);
     agents::init(m_assets);
@@ -213,8 +215,9 @@ void Game::restartGame()
 
     m_time = 0.f;
     m_camera3d.setViewport(m_window.getTargetSize().x, m_window.getTargetSize().y);
+    m_camera3d.target = {WORLD_CENTER.x, WORLD_CENTER.y, 0.f};
     m_camera.setSize({4, m_window.getTarget().getAspect() * 4});
-    m_camera.setFolowee(&m_player);
+    m_camera.setPostition(WORLD_CENTER);
     m_player.updateFromLevels(g_player_state);
 
     m_event_listeners.clear();
@@ -305,8 +308,9 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
                 std::abs(m_selection_pivot.x - mouse_pos.x),
                 std::abs(m_selection_pivot.y - mouse_pos.y)};
             m_selection.clear();
-            for (AgentId cpu_id : agents::g_units.alive_cpu_ids)
+            for (uint32_t i = 0; i < agents::g_units.count; i++)
             {
+                AgentId cpu_id = agents::g_units.alive_cpu_ids[i];
                 if (selection_rect.contains(agents::g_units.units[cpu_id].pos))
                 {
                     m_selection.push_back(cpu_id);
@@ -319,12 +323,12 @@ void Game::onMouseWheelEvent(const SDL_MouseWheelEvent &wheel)
 {
     if (wheel.y > 0)
     {
-        // m_camera.zoom(0.9f);
+        m_camera.zoom(0.9f);
         m_camera3d.zoom(-1.f);
     }
     else if (wheel.y < 0)
     {
-        // m_camera.zoom(1. / 0.9f);
+        m_camera.zoom(1. / 0.9f);
         m_camera3d.zoom(1.f);
     }
 }
@@ -335,6 +339,10 @@ void Game::onMouseMotionEvent(const SDL_MouseMotionEvent &motion)
 
 Vec2 Game::getMousePos() const
 {
+    if (m_is_2d)
+    {
+        return m_window.getMouseInWorld();
+    }
     Vec2 mouse_screen_pos = m_window.getMouseInScreen();
     std::optional<glm::vec3> mouse_ground = m_camera3d.groundHit(mouse_screen_pos.x, mouse_screen_pos.y);
     if (!mouse_ground.has_value())
@@ -365,17 +373,15 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
     if (key_sym == SDLK_s || key_sym == SDLK_DOWN)
     {
         m_down_move = key_down ? 1 : 0;
-        ;
+        
     }
     if (key_sym == SDLK_d || key_sym == SDLK_RIGHT)
     {
         m_right_move = key_down ? 1 : 0;
-        ;
     }
     if (key_sym == SDLK_a || key_sym == SDLK_LEFT)
     {
         m_left_move = key_down ? 1 : 0;
-        ;
     }
     if (key_sym == SDLK_q)
     {
@@ -385,8 +391,10 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             effect.pos = mouse_pos;
             effect.scale = {2. * TILE_DIM, 2. * TILE_DIM};
             effect.radius_angle = {2.f * TILE_DIM, 0.f};
-            effect.lifetime = 10.f;
+            effect.lifetime = 0.f;
             effect.time = 0.f;
+            effect.damage = 0.f;
+            effect.instant_damage = 100.f;
             agents::insertAreaEffect(effect);
         }
         m_player.m_strafing_left = key_down;
@@ -481,20 +489,20 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         {
             m_render_lights = !m_render_lights;
         }
-        if (key_sym == SDLK_o)
+        if (key_sym == SDLK_p)
         {
-            m_model = render::loadGLB((std::string{RESOURCES_DIR} + "Cube.glb").c_str());
+            agents::killAllEnemies();
         }
         if (key_sym == SDLK_k)
         {
             AgentGPU a;
             a.team_id = 1;
             a.max_speed = m_new_enemy_speed;
-            a.max_attack_speed = 1.f;
+            a.max_attack_speed = 0.8f;
             a.max_damage = 10.f;
             a.radius = m_new_enemy_radius;
-            a.health = 100;
-            a.max_health = 100;
+            a.health = m_new_enemy_health;
+            a.max_health = m_new_enemy_health;
             a.status |= (1u << 24u);
             a.target_id = 1;
             agents::addEnemies(mouse_pos,
@@ -534,12 +542,47 @@ static double s_max_frame_time = 0.;
 
 void Game::update(float dt)
 {
+    if (m_is_2d)
+    {
+        view_proj = getMatrix(m_camera.getView());
+    }
+    else
+    {
+        view_proj = m_camera3d.viewProj();
+    }
+    utils::Vector2i mouse_screen_pos = m_window.getMouseInScreen();
+    Vec2 old_cam_pos = m_camera.getPostition();
+    if (mouse_screen_pos.x <= 5 || m_left_move)
+    {
+        m_camera3d.pan(-1, 0);
+        m_camera.setPostition(old_cam_pos + Vec2{-10.f * TILE_DIM * dt, 0.f});
+    }
+    if (mouse_screen_pos.x >= m_window.getTargetSize().x - 5 || m_right_move)
+    {
+        m_camera3d.pan(+1, 0);
+        m_camera.setPostition(old_cam_pos + Vec2{+10.f * TILE_DIM * dt, 0.f});
+    }
+    if (mouse_screen_pos.y <=5 || m_up_move)
+    {
+        m_camera3d.pan(0, -1);
+        m_camera.setPostition(old_cam_pos + Vec2{0.f, +10.f * TILE_DIM * dt});
+    }
+    if (mouse_screen_pos.y >= m_window.getTargetSize().y - 5 || m_down_move)
+    {
+        m_camera3d.pan(0, 1);
+        m_camera.setPostition(old_cam_pos + Vec2{0.f, -10.f * TILE_DIM * dt});
+    }
+
     dt *= m_time_slow_factor * g_game_settings.speed;
     m_dt = dt;
 
     if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_B])
     {
         createTower(getMousePos());
+    }
+    if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_N])
+    {
+        createWall(getMousePos());
     }
     else if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_H])
     {
@@ -897,7 +940,7 @@ void Game::draw(Renderer &window)
                       m_window,
                       m_layers.getCanvas("Bloom"),
                       m_assets,
-                      m_camera3d);
+                      view_proj);
 
     m_layers.clearAllLayers();
 
@@ -981,16 +1024,15 @@ void Game::draw(Renderer &window)
     // drawPathfinder(m_player.pos, m_layers.getCanvas("UnitTop"), m_assets);
 
     m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
-    m_camera3d.target = glm::vec3(m_player.pos.x, m_player.pos.y, 0.);
-    agents::draw(m_window, m_layers, m_assets, m_camera3d.viewProj());
-    agents::drawSelection(m_selection, m_window, m_camera3d.viewProj());
-    agents::drawLights(m_camera3d.viewProj());
-    m_layers.drawInto(m_window, m_camera3d.viewProj());
-    m_particles_manager.draw(m_window, m_assets, m_camera3d.viewProj());
+    agents::draw(m_window, m_layers, m_assets, view_proj);
+    agents::drawSelection(m_selection, m_window, view_proj);
+    agents::drawLights(view_proj);
+    m_layers.drawInto(m_window, view_proj);
+    m_particles_manager.draw(m_window, m_assets, view_proj);
 
     if (m_show_flowfield)
     {
-        pathfinding::draw(m_window, m_camera3d.viewProj());
+        pathfinding::draw(m_window, view_proj);
     }
     if (m_show_paths)
     {
@@ -999,7 +1041,7 @@ void Game::draw(Renderer &window)
             m_window.drawLineBatched(m_path.at(i), m_path.at(i - 1), TILE_DIM / 15.f, Color{0, 1, 1, 0.6});
             m_window.drawCricleBatched(m_path.at(i), TILE_DIM / 8.f, Color{0, 1, 1, 0.6});
         }
-        m_window.drawAll(m_camera3d.viewProj());
+        m_window.drawAll(view_proj);
     }
 
     if (m_render_lights)
@@ -1012,11 +1054,15 @@ void Game::draw(Renderer &window)
         m_window.drawAll();
         render::renderLights(m_player.pos,
                              m_window,
+                             view_proj,
                              m_assets);
     }
     g_map.changed_chunk_ids.clear();
 
-    agents::draw3d(m_window, m_camera3d.viewProj(), m_model);
+    if (!m_is_2d)
+    {
+        agents::draw3d(m_window, view_proj);
+    }
 
     devui::draw(m_window.getTargetSize(), *this);
 
@@ -2007,17 +2053,47 @@ EntityId Game::createTower(Vec2 pos)
     agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f};
     agent.radius = TILE_DIM / 2.f;
     agent.team_id = 0;
-    agent.health = 20;
-    agent.max_health = 20;
+    agent.health = 2000;
+    agent.max_health = 2000;
     WeaponGPU weapon;
     weapon.attack_rate = 5.;
     weapon.range = TILE_DIM * 8.;
     weapon.damage = 50.f;
+    weapon.type = 1;
     m_world.get(tower.cpu_id).pos = agent.pos;
     agents::insertTower(tower, weapon, agent);
 
     return tower.cpu_id;
 }
+
+EntityId Game::createWall(Vec2 pos)
+{
+    TileCoord coords = tileCoordAt(pos);
+
+    SoundSystem::play("Build");
+
+    if (g_map.tileAt(tileCoordAt(pos)).type != TileType::None)
+    {
+        return NULL_ENTITY;
+    }
+    g_map.setTileAt(tileCoordAt(pos), TileType::Building);
+
+    TowerGPU tower;
+    tower.sprite_id = 4;
+    tower.damage = 0.;
+    tower.cpu_id = m_world.insertEntity();
+    AgentGPU agent;
+    agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f};
+    agent.radius = TILE_DIM / 2.f;
+    agent.team_id = 0;
+    agent.health = 20000;
+    agent.max_health = 20000;
+    m_world.get(tower.cpu_id).pos = agent.pos;
+    agents::insertWall(tower,  agent);
+
+    return tower.cpu_id;
+}
+
 
 EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
 {

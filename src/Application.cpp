@@ -175,7 +175,7 @@ void Application::iterate()
     SDL_GL_SwapWindow(m_window.getHandle());
 
     //! measure time
-    m_dt = std::min((float)dt_frame / 1000.f, 0.06f);
+    m_dt = std::min((float)dt_frame / 1000.f, 0.016f);
     Shader::m_time += m_dt;
 
     m_avg_frame_time.addNumber(dt_frame);

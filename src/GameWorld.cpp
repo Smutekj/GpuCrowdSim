@@ -35,8 +35,6 @@ void GameWorld::checkEntities()
     for (EntityId i = 0; i < m_entity_count; ++i)
     {
         Entity &entity = m_entities.at(curr);
-        assert(!std::isnan(entity.vel.x) && !std::isnan(entity.vel.y));
-        assert(!std::isnan(entity.acc.x) && !std::isnan(entity.acc.y));
         curr = entity.next;
     }
     //! check freelist

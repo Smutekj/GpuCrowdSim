@@ -11,6 +11,7 @@ out vec2 v_uv;
 //! position of camera w.r.t. light-buffer coordinates
 uniform vec2 u_camera_ll;
 uniform vec2 u_camera_size;
+uniform mat4 u_view_projection;
 
 void main() {
     

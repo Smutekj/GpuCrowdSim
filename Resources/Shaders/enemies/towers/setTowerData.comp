@@ -1,0 +1,29 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "../commonBindings.h"
+#include "agent.glsl"
+#include "tower.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IN_BUFFER(tower, Tower, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_OUT_BUFFER(tower, Tower, ALIVE_OUT_BUFFER_BINDING, writeonly);
+
+
+uniform float u_dt;
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    
+    Tower tower =  towers_alive_in[invocation_id];
+    uint agent_index = tower.entity_id;
+    Agent agent = agents[agent_index];
+
+    // add to alive towers
+    uint new_tower_id = atomicAdd(towers_alive_out_count, 1);
+    towers_alive_out[new_tower_id] = tower;
+}

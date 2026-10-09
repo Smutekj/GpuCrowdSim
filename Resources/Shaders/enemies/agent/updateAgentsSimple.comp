@@ -104,6 +104,7 @@ void main() {
             uint pf_grid_id = pathfindingGridAt(agent_pos);
             nav_dir = pathfinding_grid[pf_grid_id].dir_to_target;
         }
+        nav_dir = normalize(nav_dir);
         agent_vel += nav_dir*(speed * u_slow)*u_dt;
      }
     
@@ -140,22 +141,30 @@ void main() {
     {
         agent_action_time = 0.f;
 
-        vec2 target_dr = normalize(agents[target.entity_id].pos - agent_pos);
-        
-        Projectile new_projectile;
-        new_projectile.pos = agent.pos;
-        new_projectile.vel            = target_dr * CONFIG_TILE_DIM * 5.0;
-        new_projectile.target_id      = 0;
-        new_projectile.status         = 0;
-        new_projectile.team_id        = agent.team_id;
-        new_projectile.damage         = agent.max_damage;
-        new_projectile.radius         = agent_radius*0.095f;
-        new_projectile.hit_points     = 1;
-        new_projectile.type           = 0;
-        
-        // agent.health = 0.;
-        uint new_proj_id = atomicAdd(new_projectiles_count, 1);
-        new_projectiles[new_proj_id] = new_projectile;
+        Agent target_agent = agents[target.entity_id];
+        vec2 target_dr = target_agent.pos - agent_pos;
+        if(length(target_dr) < 1.2*(agent_radius + target_agent.radius))
+        {
+            agent_health = 0.f; 
+            agents[target.entity_id].health -= 50.f;
+        }else{
+            target_dr = normalize(target_dr);
+            
+            Projectile new_projectile;
+            new_projectile.pos = agent.pos;
+            new_projectile.vel            = target_dr * CONFIG_TILE_DIM * 2.;
+            new_projectile.target_id      = 0;
+            new_projectile.status         = 0;
+            new_projectile.team_id        = agent.team_id;
+            new_projectile.damage         = agent.max_damage;
+            new_projectile.radius         = agent_radius*0.095f;
+            new_projectile.hit_points     = 1;
+            new_projectile.type           = ENEMY_PROJECTILE_TYPE;
+            new_projectile.lifetime       = 1.f;
+            
+            uint new_proj_id = atomicAdd(new_projectiles_count, 1);
+            new_projectiles[new_proj_id] = new_projectile;
+        }
     }
 
     //! turn towards it's nav position 

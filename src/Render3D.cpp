@@ -1,16 +1,22 @@
 #include "Render3D.h"
 
 #include <cmath>
+#include <filesystem>
+#include <span>
+#include <algorithm>
+#include <cstring>
 
 #define CGLTF_IMPLEMENTATION
 #include <cgltf/cgltf.h>
 #include "../Renderer/external/stbimage/stb_image.h"
 
 #include "Buffer.h"
+#include "Utils/Logging.h"
 #include "IncludesGl.h"
 
 namespace render
 {
+    std::array<Model, std::tuple_size_v<decltype(MODEL_IDS)>> g_models;
 
     struct Vertex
     {
@@ -19,7 +25,7 @@ namespace render
         float uv[2];
     };
 
-    Model loadGLB(const char *path)
+    Model loadGLB(const char *id, const char *path)
     {
         cgltf_options opts{};
         cgltf_data *data = nullptr;
@@ -28,18 +34,35 @@ namespace render
         if (cgltf_load_buffers(&opts, data, path) != cgltf_result_success)
             abort();
 
-        cgltf_primitive &prim = data->meshes[0].primitives[0]; // first mesh/primitive
+        //! find corresponding name in file at path
+        std::span nodes = {data->nodes, data->nodes_count};
+        auto node_it = std::find_if(begin(nodes), end(nodes), [id](cgltf_node &node)
+                                    { return std::strcmp(id, node.name) == 0; });
+        if (node_it == end(nodes))
+        {
+            //! no such model exists
+            LOGW("No Mesh with id: %s at path: %s", id, path);
+            return Model{};
+        }
+
+        cgltf_primitive &prim = node_it->mesh->primitives[0]; // first mesh/primitive
 
         cgltf_accessor *aPos = nullptr, *aNrm = nullptr, *aUv = nullptr;
         for (size_t i = 0; i < prim.attributes_count; i++)
         {
             auto &a = prim.attributes[i];
             if (a.type == cgltf_attribute_type_position)
+            {
                 aPos = a.data;
+            }
             if (a.type == cgltf_attribute_type_normal)
+            {
                 aNrm = a.data;
+            }
             if (a.type == cgltf_attribute_type_texcoord && a.index == 0)
+            {
                 aUv = a.data;
+            }
         }
 
         std::vector<Vertex> verts(aPos->count);
@@ -47,10 +70,19 @@ namespace render
         {
             cgltf_accessor_read_float(aPos, i, verts[i].pos, 3);
             if (aNrm)
+            {
                 cgltf_accessor_read_float(aNrm, i, verts[i].normal, 3);
+            }
             if (aUv)
+            {
                 cgltf_accessor_read_float(aUv, i, verts[i].uv, 2);
+            }
         }
+        std::for_each(begin(verts), end(verts), [node_it](Vertex &v)
+                      {
+            v.pos[0] *= node_it->scale[0];
+            v.pos[1] *= node_it->scale[1];
+            v.pos[2] *= node_it->scale[2]; });
 
         std::vector<uint32_t> indices(prim.indices->count);
         for (size_t i = 0; i < indices.size(); i++)
@@ -96,6 +128,21 @@ namespace render
 
         cgltf_free(data);
         return m;
+    }
+
+    void loadModels()
+    {
+        std::array<std::pair<const char *, std::filesystem::path>, std::tuple_size_v<decltype(MODEL_IDS)>> model_id_paths;
+        model_id_paths[indexOf<"Cube">()] = {"Cube", std::filesystem::path{"Cube.glb"}};
+        model_id_paths[indexOf<"TowerGun">()] = {"Gun", std::filesystem::path{"TowerYup.glb"}};
+        model_id_paths[indexOf<"TowerBase">()] = {"Holder", std::filesystem::path{"Tower1.glb"}};
+
+        std::filesystem::path models_base_dir = std::filesystem::path{RESOURCES_DIR} / "Models";
+        for (std::size_t model_index = 0; model_index < model_id_paths.size(); ++model_index)
+        {
+            auto [id, path] = model_id_paths[model_index];
+            g_models.at(model_index) = loadGLB(id, (models_base_dir / path).c_str());
+        }
     }
 
 } // namespace render

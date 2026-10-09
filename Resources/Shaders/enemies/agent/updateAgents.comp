@@ -111,7 +111,9 @@ void main() {
             nav_dir = pathfinding_grid[pf_grid_id].dir_to_target;
         }
         agent_vel += nav_dir*(speed * u_slow)*u_dt;
-     }else if(target.entity_id != NULL_AGENT_ID){
+     }
+     else if(target.entity_id != NULL_AGENT_ID)
+     {
         nav_dir = agents[target.entity_id].pos - agent.pos;
      }
     nav_dir = normalize(nav_dir);

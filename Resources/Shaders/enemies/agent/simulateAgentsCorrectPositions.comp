@@ -1,0 +1,88 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "mapCollision.glsl"
+#include "collisionGrid.glsl"
+#include "map/mapTiles.glsl"
+
+
+struct SimulationAgent
+{
+    vec4 pos_vel;
+    float radius;
+    float speed;
+    uint agent_id;
+};
+
+layout(std430, binding = 0) readonly buffer SimulationAgentsIn{
+    uint simulation_agents_count_in;
+    SimulationAgent simulation_agents_in[];
+};
+layout(std430, binding = 1) writeonly buffer SimulationAgentsOut{
+    uint simulation_agents_count_out;
+    SimulationAgent simulation_agents_out[];
+};
+
+
+uniform float u_dt;
+
+uniform float POS_BETA = 0.3;
+uniform float POS_SLOP = 0.001;
+uniform float MAX_CORR = 0.05;
+
+vec2 positionCorrection(uint id, vec2 pos, float radius, uint grid_id)
+{
+    vec2 corr = vec2(0.0);
+    float count = 0.0;
+
+    for (int diy = -1; diy <= 1; ++diy)
+    for (int dix = -1; dix <= 1; ++dix)
+    {
+        uint ngrid = grid_id + dix + diy * int(collision_grid_size.x);
+        for (uint nid = agent_collision_grid[ngrid].start_agent_id;
+                  nid < agent_collision_grid[ngrid].end_agent_id; ++nid)
+        {
+            if (nid == id) continue;
+            vec2  dr = pos - pos_in[nid];                 // previous-pass positions
+            float diameter = radius + radius_in[nid];
+            float d2 = dot(dr, dr);
+            if (d2 >= diameter * diameter) continue;
+
+            float d   = sqrt(d2);
+            vec2  n   = d > 1e-5 ? dr / d : (id < nid ? vec2(1, 0) : vec2(-1, 0));
+            float pen = diameter - d - POS_SLOP;
+            if (pen <= 0.0) continue;
+
+            float w_a = 1.;
+            float w_b = 1.;
+            corr  += n * pen * (w_a/ (w_a+ w_b));
+            count += 1.0;
+        }
+    }
+    vec2 delta = POS_BETA * corr / max(count, 1.0);
+    float len = length(delta);
+    if (len > MAX_CORR) delta *= MAX_CORR / len;
+    return pos + delta;
+}
+
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= simulation_agents_count_in)
+    {
+        return;
+    }
+    
+    SimulationAgent agent = simulation_agents_in[invocation_id];
+    
+    vec2 pos = agent.pos_vel.xy;
+    vec2 vel = agent.pos_vel.zw;
+    float radius = agent.radius;
+
+    agent.pos_vel = vec4(pos+vel * u_dt, vel);
+    simulation_agents_out[invocation_id] = agent;
+}

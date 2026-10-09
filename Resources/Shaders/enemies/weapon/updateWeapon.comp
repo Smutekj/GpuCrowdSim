@@ -22,6 +22,7 @@ MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, 
 #include "agentArray.glsl"
 
 uniform float u_dt;
+uniform float u_time;
 
 Projectile spawnProjectile(vec2 pos, float radius, uint team_id, vec2 target_dr, uint target_id, Weapon weapon)
 {
@@ -34,8 +35,40 @@ Projectile spawnProjectile(vec2 pos, float radius, uint team_id, vec2 target_dr,
     new_projectile.damage         = weapon.damage;
     new_projectile.radius         = radius * 0.1;
     new_projectile.hit_points     = 1;
-    new_projectile.type           = weapon.projectile_type;
+    new_projectile.type           = BASIC_PROJECTILE_TYPE;
+    new_projectile.lifetime       = 2.f;
     return new_projectile;
+}
+
+float rand(vec2 co){
+    return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+Projectile spawnFireProjectile(vec2 pos, uint team_id, vec2 target_dr, float time, uint i, Weapon weapon)
+{
+    float angle_spread = 0.3*(2.f*rand(vec2(time, time*4.42141f + float(i)*12.123))-1.);
+
+    mat2 rot = {
+        {cos(angle_spread), sin(angle_spread)},
+        {-sin(angle_spread), cos(angle_spread)},
+    };
+    Projectile new_projectile;
+    new_projectile.pos            = pos;
+    new_projectile.vel            = rot * target_dr * 0.5f;
+    new_projectile.target_id      = NULL_AGENT_ID;
+    new_projectile.status         = 0;
+    new_projectile.team_id        = team_id;
+    new_projectile.damage         = 50.5;
+    new_projectile.radius         = 0.0015f;
+    new_projectile.hit_points     = 1;
+    new_projectile.lifetime       = 1.0f;
+    new_projectile.type           = FIRE_PROJECTILE_TYPE;
+    
+    return new_projectile;
+}
+
+void spawnMortar(vec2 pos, uint team_id, vec2 target_dr, float time, uint i, Weapon weapon)
+{
 }
 
 void main() {
@@ -96,24 +129,38 @@ void main() {
     if(target.entity_id != NULL_AGENT_ID && target_visible)
     {
         //! shoot projectile
-        weapon.action_time += u_dt;
         float attack_cooldown = 1. / weapon.attack_speed;
-        if(weapon.action_time > attack_cooldown)
+        float attack_speed = 140.f; //weapon.attack_speed;
+        uint new_bullet_count = uint(floor((weapon.action_time + u_dt) * attack_speed) - floor(weapon.action_time * attack_speed)); 
+        weapon.action_time += u_dt;
+        for(uint i = 0; i < new_bullet_count; ++i)
         {
-            weapon.action_time = 0.f;
-
             vec2 target_dr = normalize(agents[target.entity_id].pos - agent.pos);
-            
-            Projectile new_projectile = spawnProjectile(
+            Projectile new_projectile ;
+            if(weapon.type == 0u)
+            {
+                new_projectile = spawnProjectile(
                     agent.pos,
                     agent.radius*0.3,
                     agent.team_id,
                     target_dr,
                     weapon.target_id,
                     weapon);
+            }
+            else if(weapon.type == 1)
+            {
+                new_projectile = spawnFireProjectile(
+                    agent.pos,
+                    agent.team_id,
+                    target_dr,
+                    u_time,
+                    i,
+                    weapon);
+            }
             
             uint new_proj_id = atomicAdd(new_projectiles_count, 1);
             new_projectiles[new_proj_id] = new_projectile;
+
         }
     }
     

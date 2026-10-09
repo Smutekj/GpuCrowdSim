@@ -154,6 +154,7 @@ namespace devui
         ImGui::InputFloat("Insert Density", &m_game.m_new_enemies_insertion_density);
         ImGui::InputFloat("Enemy Speed", &m_game.m_new_enemy_speed);
         ImGui::InputFloat("Enemy Radius", &m_game.m_new_enemy_radius);
+        ImGui::InputFloat("Enemy Health", &m_game.m_new_enemy_health);
 
         if (ImGui::Button("Recompile Shaders"))
         {
@@ -201,16 +202,8 @@ namespace devui
                 .draw = drawGraphicsUI,
             },
             UIWindowState{
-                .name = "Player",
-                .draw = drawPlayerUI,
-            },
-            UIWindowState{
-                .name = "Water",
-                .draw = drawWaterUI,
-            },
-            UIWindowState{
-                .name = "Layers",
-                .draw = drawLayersUI,
+                .name = "2D",
+                .on_click = [](Game& game){game.m_is_2d = !game.m_is_2d;}
             },
         };
 
