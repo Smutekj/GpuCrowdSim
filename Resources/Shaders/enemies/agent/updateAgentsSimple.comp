@@ -17,6 +17,7 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, );
 
 //! simulation parameters
@@ -26,13 +27,13 @@ uniform float u_dt = 0.016;
 
 
 void main() {
-    uint agent_id = gl_GlobalInvocationID.x;
-    if(agent_id >= agents_alive_in_count)
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= agents_alive_in_count)
     {
         return;
     }
     
-    uint entity_id = agents_alive_in[agent_id];
+    uint entity_id = decodeId(agents_alive_in[invocation_id]).id;
     Agent agent = agents[entity_id];
     vec2 agent_pos = agent.pos;
     vec2 agent_vel = agent.vel;
@@ -49,6 +50,13 @@ void main() {
     float slow_factor = 1.f;
     bool stunned = false;
     bool rooted = false; 
+    
+    if(agent.generation != decodeId(agents_alive_in[invocation_id]).generation)
+    {
+        //! owning entity has died
+        // return;
+    }
+
 
     uint curr_status_index = agent.status_effects_list_head;
      while(curr_status_index != NULL_EFFECT_ID)    
@@ -177,5 +185,7 @@ void main() {
     agents[entity_id].health = agent_health;
     agents[entity_id].action_time = agent_action_time;
     agents[entity_id].status = agent_status;
-    
+
+    // uint new_slot_id = atomicAdd(agents_alive_out_count, 1u);
+    // agents_alive_out[new_slot_id].id;
 }

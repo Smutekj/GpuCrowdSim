@@ -19,13 +19,16 @@ struct NewSpawner
 
 MAKE_NEW_OBJECTS_BUFFER(spawner, NewSpawner, NEW_SPAWNERS_BUFFER_BINDING, readonly);
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
-MAKE_ALIVE_OUT_BUFFER(spawner, Spawner, ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_ARRAY_BUFFER(spawner, Spawner, SPAWNERS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IDS_OUT_BUFFER(spawner, Spawner, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_ARRAY_BUFFER(sprite_comp, SpriteComp, SPRITE_COMPS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_OUT_BUFFER(sprite_comp, SpriteComp, SPRITES_ALIVE_OUT_BUFFER_BINDING, writeonly);
 
 #include "agentArray.glsl"
+#include "spawnerArray.glsl"
 #include "render/renderCompArray.glsl"
 
+#line 32 0
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     
@@ -36,8 +39,8 @@ void main() {
         return; 
     }
     
-    uint new_spawner_id = atomicAdd(spawners_alive_out_count, 1u);
-    if(new_spawner_id >= MAX_TOWERS_COUNT)
+    uint new_slot  = atomicAdd(spawners_alive_out_count, 1u);
+    if(new_slot >= MAX_TOWERS_COUNT)
     {
         //! do not spawn if we exceeded the limit
         atomicAdd(spawners_alive_out_count, -1u);
@@ -61,6 +64,7 @@ void main() {
     new_spawner.agent_id = encodeId(agent_id);
     new_spawner.target_id = 0;
     new_spawner.timer = 0.;
+    uint new_spawner_id = insertSpawner(new_spawner);
     
     SpriteComp sprite; 
     sprite.sprite_id = 0;
@@ -74,6 +78,5 @@ void main() {
     uint new_count = atomicAdd(sprite_comps_alive_out_count, 1);
     sprite_comps_alive_out[new_count] = new_sprite_id;
     
-    spawners_alive_out[new_spawner_id] = new_spawner;
-    
+    spawners_alive_out[new_slot] = decodeId(new_spawner_id).id;
 }

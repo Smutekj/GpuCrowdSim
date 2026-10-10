@@ -20,5 +20,10 @@ uint encodeId(EntityId id)
     return (id.generation << 24) | id.id;
 }
 
+uint encodeId(uint index, uint generation)
+{
+    return (generation << 24) | index;
+}
+
 
 #endif //ENTITY_ID_H

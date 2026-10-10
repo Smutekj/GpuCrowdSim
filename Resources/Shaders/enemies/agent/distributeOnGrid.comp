@@ -35,13 +35,13 @@ void insertToCollisionGrid(uint entity_id, vec2 pos)
 }
 
 void main() {
-    uint agent_id = gl_GlobalInvocationID.x;
-    if(agent_id >= alive_in_count)
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= alive_in_count)
     {
         return;
     }
 
-    uint entity_id = alive_in_entity_ids[agent_id];
+    uint entity_id = decodeId(alive_in_entity_ids[invocation_id]).id;
     Agent agent = agents[entity_id];
     vec2 agent_pos = agent.pos;
     ivec2 grid_coord = collisionGridCoord(agent_pos);

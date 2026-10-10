@@ -9,10 +9,14 @@ struct Spawner
     
     uint enemy_type;
     float spawn_rate;
+    
+    uint alive_count;
+    uint max_alive_count;
 
     float timer;
     float lifetime;
     
+    uint generation;
     uint type;
 };
 

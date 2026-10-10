@@ -20,7 +20,7 @@ void main() {
         return;
     }
     
-    uint entity_id = agents_alive_in[agent_id];
+    uint entity_id = decodeId(agents_alive_in[agent_id]).id;
     Agent agent = agents[entity_id];
     agents[entity_id].health = 0.;
     

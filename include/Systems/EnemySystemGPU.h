@@ -95,6 +95,7 @@ namespace agents
 
         "WriteCommandSpawners",
         "DistributeOnGridSpawners",
+        "UpdateSpawnerAgentLinks",
         "UpdateSpawners",
         "SpawnSpawners",
 
@@ -355,13 +356,15 @@ struct SpawnerGPU
 {
     uint32_t agent_id = 0;
     uint32_t target_id = 0;
-
-    uint32_t spawn_type = 0;
+    uint32_t cpu_id;
+    
     float spawn_rate = 10;
-
+    uint32_t alive_count = 0u;
+    uint32_t max_alive_count = 10u;
     float timer = 0.f;
     float lifetime = -1.f;
 
+    uint32_t spawn_type = 0;
     uint32_t type = 0;
 };
 
@@ -443,9 +446,11 @@ namespace agents
         static inline constexpr uint32_t MAX_UNITS_COUNT_GPU = MAX_UNITS_COUNT;
         std::array<UnitCPU, MAX_UNITS_COUNT_GPU + 1> units;
         std::array<UnitGPU, MAX_UNITS_COUNT_GPU + 1> gpu;
+        std::array<SpawnerGPU, MAX_UNITS_COUNT_GPU + 1> spawners_gpu;
 
         std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_cpu_ids;
         std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_tower_cpu_ids;
+        std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_spawner_cpu_ids;
     };
     extern UnitArray g_units;
 } //! namespace enemies

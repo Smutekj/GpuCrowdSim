@@ -1,0 +1,43 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "../commonBindings.h"
+#include "agent.glsl"
+#include "spawner.glsl"
+#include "spawnerAgentLink.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
+MAKE_ARRAY_BUFFER(spawner, Spawner, SPAWNERS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IN_BUFFER(spawner_agent_link, SpawnerAgentLink, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_OUT_BUFFER(spawner_agent_link, SpawnerAgentLink, ALIVE_OUT_BUFFER_BINDING, writeonly);
+
+uniform float u_dt;
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    
+    SpawnerAgentLink link =  spawner_agent_links_alive_in[invocation_id];
+    EntityId agent_id = decodeId(link.agent_id);
+    EntityId spawner_id  = decodeId(link.spawner_id);
+
+    if(agent_id.generation != agents[agent_id.id].generation)
+    {
+        //! agent has died->  we die with him and tell the spawner 
+        atomicAdd(spawners[decodeId(link.spawner_id).id].alive_count, -1u);
+        return; 
+    }
+    
+    if(spawner_id.generation != spawners[spawner_id.generation].generation)
+    {
+        //! spawner has died -> we die with him
+        return;
+    }
+    
+    // add to alive spawners
+    uint new_slot = atomicAdd(spawner_agent_links_alive_out_count, 1u);
+    spawner_agent_links_alive_out[new_slot] = link;
+}

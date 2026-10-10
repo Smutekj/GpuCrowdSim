@@ -21,13 +21,13 @@ MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_
 
 
 void main() {
-    uint agent_id = gl_GlobalInvocationID.x;
-    if(agent_id >= agents_alive_in_count)
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= agents_alive_in_count)
     {
         return;
     }
     
-    uint entity_id = agents_alive_in[agent_id];
+    uint entity_id = decodeId(agents_alive_in[invocation_id]).id;
     Agent agent = agents[entity_id];
     
     if(agent.health <= 0.)
@@ -77,5 +77,5 @@ void main() {
     entities[decodeId(agents[entity_id].entity_id).id].scale = vec2(agent.radius);
 
     uint new_agent_id = atomicAdd(agents_alive_out_count, 1);
-    agents_alive_out[new_agent_id] = entity_id;
+    agents_alive_out[new_agent_id] = agents_alive_in[invocation_id];
 }

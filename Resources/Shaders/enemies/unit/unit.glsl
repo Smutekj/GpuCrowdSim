@@ -4,7 +4,6 @@
 #define UNIT_STATUS_IS_SELECTED 0
 
 
-
 struct Unit{
     vec2 focus_center;
     vec2 focus_dir;

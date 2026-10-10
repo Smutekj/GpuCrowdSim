@@ -10,17 +10,22 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "agent.glsl"
 #include "commandBuffers.glsl"
 #include "spawner.glsl"
+#include "spawnerAgentLink.glsl"
 #include "../particles/particleSpawner.glsl"
 #include "bufferMacros.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
-MAKE_ALIVE_IN_BUFFER(spawner, Spawner, ALIVE_IN_BUFFER_BINDING, readonly);
-MAKE_ALIVE_OUT_BUFFER(spawner, Spawner, ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_ARRAY_BUFFER(spawner, Spawner, SPAWNERS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IDS_IN_BUFFER(spawner, Spawner, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IDS_OUT_BUFFER(spawner, Spawner, ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_OUT_BUFFER(spawner_agent_link, SpawnerAgentLink, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, SPRITE_COMPS_ARRAY_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(agent, Agent, NEW_AGENTS_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, writeonly);
 
 #include "agentArray.glsl"
 
+#line 26 0
 Agent spawnAgent(Agent spawner_entity, Spawner spawner, uint index)
 {
     Agent new_agent; 
@@ -48,7 +53,8 @@ uniform float u_dt;
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     
-    Spawner spawner =  spawners_alive_in[invocation_id];
+    uint spawner_id =  spawners_alive_in[invocation_id];
+    Spawner spawner =  spawners[decodeId(spawner_id).id];
     EntityId id = decodeId(spawner.agent_id);
     uint agent_index = id.id; 
     uint agent_generation = id.generation; 
@@ -63,22 +69,32 @@ void main() {
     }
     
     //! spawn enemies
-    uint last_count = uint(floor((spawner.timer) * spawner.spawn_rate));
-    uint curr_count = uint(floor((spawner.timer + u_dt) * spawner.spawn_rate));
     spawner.timer += u_dt;
-    for(uint i = last_count; i < curr_count; ++i)
+    float spawner_cooldown = 1. / spawner.spawn_rate;
+    if(spawner.timer > spawner_cooldown && spawner.alive_count < spawner.max_alive_count)
     {
-        uint new_id =  atomicAdd(new_agents_count, 1u);
-        if(new_id >= MAX_AGENTS_COUNT)
+        spawner.timer = 0.f;
+
+        uint new_agent_slot =  atomicAdd(agents_alive_out_count, 1u);
+        if(new_agent_slot >= MAX_AGENTS_COUNT)
         {
             atomicAdd(new_agents_count, -1u);
-            break;
         }
-        Agent new_agent = spawnAgent(entity, spawner, i);
-        
-        new_agents[new_id] = new_agent;
+        else{
+            Agent new_agent = spawnAgent(entity, spawner, new_agent_slot);
+            uint new_agent_id = insertAgent(new_agent);
+            
+            agents_alive_out[new_agent_slot] = new_agent_id;
+
+            //! update count and create a link
+            spawner.alive_count++;
+            SpawnerAgentLink link;
+            link.agent_id = encodeId(new_agent_id, agents[new_agent_id].generation);
+            link.spawner_id  = encodeId(spawner_id, spawners[spawner_id].generation);
+            uint link_slot = atomicAdd(spawner_agent_links_alive_out_count, 1u);
+            spawner_agent_links_alive_out[link_slot] = link;
+        }
     }
-    
     
     //! make the building rotate
     float angle_change = -1.5 * u_dt;
@@ -124,6 +140,7 @@ void main() {
     
 
     // add to alive spawners
+    spawners[spawner_id] = spawner;
     uint new_spawner_id = atomicAdd(spawners_alive_out_count, 1);
-    spawners_alive_out[new_spawner_id] = spawner;
+    spawners_alive_out[new_spawner_id] = spawner_id;
 }

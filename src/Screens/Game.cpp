@@ -2413,3 +2413,21 @@ void Game::updateAgents(float dt)
         agents::g_units.gpu[cpu_id].orient = unit.orient;
     }
 }
+
+void Game::updateSpawners(float dt)
+{
+    
+    for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
+    {
+        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
+        SpawnerGPU &spawner = agents::g_units.spawners_gpu[cpu_id];
+
+        spawner.timer += dt;
+        if(spawner.timer >= 1./ spawner.spawn_rate)
+        {
+            // AgentGPU enemy;
+            // agents::addEnemies(spawner.pos, 0.f, )
+        }
+    }
+    
+}

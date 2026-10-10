@@ -302,4 +302,5 @@ public:
     
 
     void updateAgents(float dt);
+    void updateSpawners(float dt);
 };

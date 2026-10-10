@@ -26,18 +26,13 @@ void main() {
         return;
     }
     
-    uint agent_id = agents_alive_in[invocation_id];
+    uint agent_id = decodeId(agents_alive_in[invocation_id]).id;
     Agent agent = agents[agent_id];
     uint agent_status = agent.status;
     uint agent_motion_state = getMotionState(agent_status);
     uint agent_target_id = agent.target_id;
     vec2 agent_pos = agent.pos;
 
-    if(agent_id == 1)
-    {
-        //! thats the player
-        return;
-    }
     
     bool needs_new_target = false;
     Target target = getTarget(agent.target_id);
@@ -88,7 +83,7 @@ void main() {
             agent_motion_state = AGENT_STATE_CHASING;
         }
     }
-    // if(needs_new_target)
+    if(needs_new_target)
     {
         // ! try finding new target
         uint new_target_id = findFirstEnemy(agent_id, 1 - agent.team_id, u_tile_dim*4.f);
