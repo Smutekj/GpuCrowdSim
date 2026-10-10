@@ -7,7 +7,6 @@ precision highp float;
 #include "../commonBindings.h"
 #include "bufferMacros.glsl"
 
-MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
 MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, readonly);
 layout (std430, binding = ALIVE_IN_BUFFER_BINDING) readonly buffer SelectedUnitIds
 {
@@ -29,8 +28,7 @@ uniform mat4 u_view_projection;
 void main()                                   
 {                                     
     uint unit_cpu_id = selected_unit_ids[gl_InstanceID];
-    uint agent_index = decodeId(units[unit_cpu_id].agent_id).id;
-    Agent comp = agents[agent_index];
+    Unit comp = units[unit_cpu_id];
     
     float radius = 1.1 * comp.radius;
     vec2 orient = vec2(1., 0.);

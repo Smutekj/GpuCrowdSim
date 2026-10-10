@@ -105,6 +105,9 @@ void Game::initializeLayers()
     particles::init(m_assets);
     pathfinding::init(CHUNKS_IN_MAP_COUNT * CHUNK_SIZE, CHUNKS_IN_MAP_COUNT * CHUNK_SIZE);
     std::get<LightSourceSystem>(m_systems).initializeBuffer(render::getLightBuffer());
+    m_collision_grid.resize(WORLD_SIZE / 2 * WORLD_SIZE / 2);
+    m_collision_grid_size = {WORLD_SIZE / 2, WORLD_SIZE / 2};
+    m_collision_grid_dim = TILE_DIM * 2.f;
 
     m_layers = {};
 
@@ -270,6 +273,11 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
         if (button.button == SDL_BUTTON_RIGHT)
         {
             m_player_turns_with_mouse = true;
+            
+            if(!m_selected_buildings.empty())
+            {
+                agents::g_units.gpu[m_selected_buildings[0]].focus_center = mouse_pos;
+            }
         }
         else if (button.button == SDL_BUTTON_LEFT)
         {
@@ -277,6 +285,18 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
 
             m_selecting = true;
             m_selection_pivot = mouse_pos;
+
+            m_selected_buildings.clear();
+            for (uint32_t i = 0; i < agents::g_units.towers_count; i++)
+            {
+                AgentId cpu_id = agents::g_units.alive_tower_cpu_ids[i];
+                Vec2 pos = agents::g_units.units[cpu_id].pos;
+                float radius = agents::g_units.units[cpu_id].radius;
+                if (utils::dist(pos, mouse_pos) < radius)
+                {
+                    m_selected_buildings.push_back(cpu_id);
+                }
+            }
         }
     }
     if (button.type == SDL_MOUSEBUTTONUP)
@@ -308,7 +328,7 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
                 std::abs(m_selection_pivot.x - mouse_pos.x),
                 std::abs(m_selection_pivot.y - mouse_pos.y)};
             m_selection.clear();
-            for (uint32_t i = 0; i < agents::g_units.count; i++)
+            for (uint32_t i = 0; i < agents::g_units.agents_count; i++)
             {
                 AgentId cpu_id = agents::g_units.alive_cpu_ids[i];
                 if (selection_rect.contains(agents::g_units.units[cpu_id].pos))
@@ -594,65 +614,7 @@ void Game::update(float dt)
         createBuilding(getMousePos(), 1);
     }
 
-    for (uint32_t i = 0; i < agents::g_units.count; ++i)
-    {
-        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
-        UnitCPU &unit = agents::g_units.units[cpu_id];
-        if (unit.motion_state == UnitMotionState::Navigating)
-        {
-            Vec2 dr = unit.path_pos - unit.pos;
-            float dist_to_path_point = utils::norm(dr);
-            unit.vel = dr / dist_to_path_point * unit.speed;
-            RayCastResultDirect cast = lineOfSight(unit.pos, unit.path_pos);
-            RayCastResultDirect cast_next = lineOfSight(unit.pos, unit.next_path_pos);
-            if (cast.tile != TileType::None)
-            {
-                //! path point stopped being visible
-                unit.needs_next_path = true;
-            }
-            if (cast_next.tile == TileType::None)
-            {
-                //! next path poitn became visible so we navigate towards him
-                unit.needs_next_path = true;
-                unit.path_pos = unit.next_path_pos;
-            }
-            if (dist_to_path_point < TILE_DIM * 0.1f)
-            {
-                if (utils::dist(unit.pos, unit.nav_goal) < 0.1 * TILE_DIM)
-                {
-                    //! reached path end
-                    unit.motion_state = UnitMotionState::Standing;
-                    unit.needs_next_path = false;
-                }
-                else
-                {
-                    unit.path_pos = unit.next_path_pos;
-                    unit.needs_next_path = true;
-                }
-            }
-        }
-        else
-        {
-            unit.vel = {0.f};
-        }
-        unit.pos += unit.vel * dt;
-        agents::setUnitPos(cpu_id, unit.pos, Vec2{1., 0.});
-    }
-    for (uint32_t i = 0; i < agents::g_units.count; ++i)
-    {
-        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
-        UnitCPU &unit = agents::g_units.units[cpu_id];
-        if (!unit.needs_next_path)
-        {
-            continue;
-        }
-
-        m_path = findNewPath(unit.pos, unit.nav_goal);
-        unit.needs_next_path = false;
-        unit.path_pos = m_path[1];
-        unit.next_path_pos = m_path.size() > 2 ? m_path[2] : m_path[1];
-    }
-
+    updateAgents(dt);
     // m_bone_nodes.at(g_tail_bone_head).pos = m_world.get(g_bone_head_id).pos;
     // m_bone_nodes.at(g_tail_bone_head).vel = m_world.get(g_bone_head_id).vel;
     // updateBones(dt);
@@ -1245,6 +1207,7 @@ void Game::initializeUI()
         BuildingsUIData{50, BuildingType::Wall, Text{ui_font, "Wall"}, m_assets.atlases.getSpriteDrawable("Station")},
         BuildingsUIData{100, BuildingType::GunTower, Text{ui_font, "Gun"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
         BuildingsUIData{800, BuildingType::FlameTower, Text{ui_font, "Flame"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+        BuildingsUIData{800, BuildingType::Healer, Text{ui_font, "Repair"}, m_assets.atlases.getSpriteDrawable("Station")},
     };
 
     for (BuildingsUIData &data : s_buildings_ui_data)
@@ -2124,12 +2087,15 @@ uint32_t Game::createUnit(Vec2 pos, uint32_t type)
     weapon.attack_rate = 10.;
     weapon.range = TILE_DIM * 8.;
     weapon.damage = 10.f;
-    return agents::insertUnit(agent, weapon);
+    uint32_t cpu_id = agents::insertUnit(agent, weapon);
+
+    agents::g_units.units.at(cpu_id).radius = agent.radius;
+    return cpu_id;
 }
 
 EntityId Game::createTower(Vec2 pos)
 {
-    if(m_selected_bulding_type == BuildingType::Count)
+    if (m_selected_bulding_type == BuildingType::Count)
     {
         return NULL_ENTITY;
     }
@@ -2147,6 +2113,7 @@ EntityId Game::createTower(Vec2 pos)
     TowerGPU tower;
     AgentGPU agent;
     WeaponGPU weapon;
+    tower.type = (uint32_t)m_selected_bulding_type;
     switch ((BuildingType)m_selected_bulding_type)
     {
     case BuildingType::GunTower:
@@ -2168,8 +2135,19 @@ EntityId Game::createTower(Vec2 pos)
         tower.range = TILE_DIM * 10.f;
         tower.sprite_id = 1;
         tower.damage = 50.f;
-        agent.team_id = 0;
         agent.health = 2000;
+        weapon.attack_rate = 120.;
+        weapon.range = TILE_DIM * 4.;
+        weapon.damage = 5.f;
+        weapon.type = 1;
+        break;
+    }
+    case BuildingType::Healer:
+    {
+        tower.attack_rate = 120;
+        tower.range = TILE_DIM * 10.f;
+        tower.sprite_id = 2;
+        agent.health = 200;
         weapon.attack_rate = 120.;
         weapon.range = TILE_DIM * 4.;
         weapon.damage = 5.f;
@@ -2185,8 +2163,6 @@ EntityId Game::createTower(Vec2 pos)
     agent.radius = TILE_DIM / 2.f;
     agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f};
     agent.team_id = 0;
-    tower.cpu_id = m_world.insertEntity();
-    m_world.get(tower.cpu_id).pos = agent.pos;
     agents::insertTower(tower, weapon, agent);
 
     return tower.cpu_id;
@@ -2239,4 +2215,201 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
     agent.health = 2000;
     agents::insertSpawner(spawner, agent);
     return NULL_ENTITY;
+}
+
+void Game::updateAgents(float dt)
+{
+    //! create force by navigating
+    float slow_factor = agents::s_simulation_properties.m_slow;
+    ;
+    for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
+    {
+        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
+        UnitCPU &unit = agents::g_units.units[cpu_id];
+        if (unit.motion_state == UnitMotionState::Navigating)
+        {
+            Vec2 dr = unit.path_pos - unit.pos;
+            float dist_to_path_point = utils::norm(dr);
+            Vec2 target_vel = dr / dist_to_path_point * unit.speed;
+            unit.vel += 5.f * (target_vel - unit.vel) * dt;
+            RayCastResultDirect cast = lineOfSight(unit.pos, unit.path_pos);
+            RayCastResultDirect cast_next = lineOfSight(unit.pos, unit.next_path_pos);
+            if (cast.tile != TileType::None)
+            {
+                //! path point stopped being visible
+                unit.needs_next_path = true;
+            }
+            if (cast_next.tile == TileType::None)
+            {
+                //! next path poitn became visible so we navigate towards him
+                unit.needs_next_path = true;
+                unit.path_pos = unit.next_path_pos;
+            }
+            if (dist_to_path_point < TILE_DIM * 0.3f)
+            {
+                if (utils::dist(unit.pos, unit.nav_goal) < 0.3 * TILE_DIM)
+                {
+                    //! reached path end
+                    unit.motion_state = UnitMotionState::Standing;
+                    unit.needs_next_path = false;
+                }
+                else
+                {
+                    unit.path_pos = unit.next_path_pos;
+                    unit.needs_next_path = true;
+                }
+            }
+        }
+        else
+        {
+        }
+    }
+
+    for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
+    {
+        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
+        UnitCPU &unit = agents::g_units.units[cpu_id];
+        if (!unit.needs_next_path)
+        {
+            continue;
+        }
+
+        m_path = findNewPath(unit.pos, unit.nav_goal);
+        unit.needs_next_path = false;
+        unit.path_pos = m_path[1];
+        unit.next_path_pos = m_path.size() > 2 ? m_path[2] : m_path[1];
+    }
+
+    //! scatter on collision grid
+    m_collision_data.clear();
+    m_collision_data_prev.clear();
+    std::fill(begin(m_collision_grid), end(m_collision_grid), CollisionGridCell{.count = 0u, .list_head = NULL_ENTITY});
+    for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
+    {
+        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
+        UnitCPU &unit = agents::g_units.units[cpu_id];
+
+        uint32_t collision_index = m_collision_data.size();
+
+        m_collision_data.push_back({.pos = unit.pos, .vel = unit.vel, .radius = unit.radius, .agent_index = cpu_id, .next = NULL_ENTITY});
+        m_collision_data_prev.push_back({.pos = unit.pos, .vel = unit.vel, .radius = unit.radius, .agent_index = cpu_id, .next = NULL_ENTITY});
+
+        CollisionGridCoord coord = collisionGridCoordAt(unit.pos);
+        CollisionGridId grid_id = collisionGridCoordToId(coord);
+        uint32_t old_head = m_collision_grid.at(grid_id).list_head;
+        if (old_head != NULL_ENTITY)
+        {
+            m_collision_data.at(old_head).next = old_head;
+        }
+        m_collision_grid.at(grid_id).list_head = collision_index;
+        m_collision_grid.at(grid_id).count++;
+    }
+
+    std::array<utils::Vector2i, 9> collision_grid_offsets = {
+        utils::Vector2i{-1, -1},
+        {+0, -1},
+        {+1, -1},
+        {-1, +0},
+        {+0, +0},
+        {+1, +1},
+        {-1, +1},
+        {+0, +1},
+        {+1, +1}};
+    //! simulate collisions
+
+    for (std::size_t i = 0; i < m_collision_data.size(); ++i)
+    {
+        CollisionAgentData &agent = m_collision_data[i];
+
+        CollisionGridCoord grid_coord = collisionGridCoordAt(agent.pos);
+        for (utils::Vector2i offset : collision_grid_offsets)
+        {
+            utils::Vector2i neighbour_coord = offset + grid_coord;
+            if (!isInCollisionGrid(neighbour_coord))
+            {
+                continue;
+            }
+
+            uint32_t curr = m_collision_grid[collisionGridCoordToId(neighbour_coord)].list_head;
+            while (curr != NULL_ENTITY)
+            {
+                const CollisionAgentData &neighbour = m_collision_data_prev[curr];
+
+                Vec2 dr = agent.pos - neighbour.pos;
+                Vec2 dv = agent.vel - neighbour.vel;
+                float dist2 = utils::dot(dr, dr) + (float)(curr == i) * 0.000001f;
+                float diameter = agent.radius + neighbour.radius;
+                float diam2 = diameter * diameter;
+                float overlap = diam2 - dist2;
+                float intersecting = 1.f; //(float)(overlap >0.f);
+                dist2 /= (diam2);
+
+                agent.vel += agents::s_simulation_properties.m_repulsion_force * (dr / diameter) / (dist2) * (intersecting)*dt;
+
+                curr = m_collision_data[curr].next;
+            }
+        }
+    }
+    for (std::size_t i = 0; i < m_collision_data.size(); ++i)
+    {
+        CollisionAgentData &agent = m_collision_data[i];
+
+        CollisionGridCoord grid_coord = collisionGridCoordAt(agent.pos);
+        for (utils::Vector2i offset : collision_grid_offsets)
+        {
+            utils::Vector2i neighbour_coord = offset + grid_coord;
+            if (!isInCollisionGrid(neighbour_coord))
+            {
+                continue;
+            }
+
+            uint32_t curr = m_collision_grid[collisionGridCoordToId(neighbour_coord)].list_head;
+            while (curr != NULL_ENTITY)
+            {
+                const CollisionAgentData &neighbour = m_collision_data_prev[curr];
+
+                Vec2 dr = agent.pos - neighbour.pos;
+                Vec2 dv = agent.vel - neighbour.vel;
+                float dist2 = utils::dot(dr, dr) + (float)(curr == i) * 0.000001f;
+                float diameter = agent.radius + neighbour.radius;
+                float diam2 = diameter * diameter;
+                float overlap = diam2 - dist2;
+                float intersecting = (float)(overlap > 0.f);
+
+                float a = utils::dot(agent.vel, dr);
+                float b = utils::dot(dv, dr);
+                float vel_in_neighbour = a;
+                float approaching = (float)(vel_in_neighbour < 0.f);
+
+                agent.vel -= dr * vel_in_neighbour / (dist2) * (approaching * intersecting);
+
+                curr = m_collision_data[curr].next;
+            }
+        }
+
+        //! return to units array
+        agents::g_units.units.at(agent.agent_index).pos = agent.pos;
+        agents::g_units.units.at(agent.agent_index).vel = agent.vel;
+    }
+
+    //! constraint walls
+    for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
+    {
+        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
+        UnitCPU &unit = agents::g_units.units[cpu_id];
+        collideWithMap(g_map, unit.pos, unit.vel, Vec2{unit.radius});
+    }
+
+    for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
+    {
+        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
+        UnitCPU &unit = agents::g_units.units[cpu_id];
+        //! integrate
+        unit.vel -= slow_factor * unit.vel * dt;
+        unit.pos += unit.vel * dt;
+
+        agents::g_units.gpu[cpu_id].pos = unit.pos;
+        agents::g_units.gpu[cpu_id].vel = unit.vel;
+        agents::g_units.gpu[cpu_id].orient = unit.orient;
+    }
 }

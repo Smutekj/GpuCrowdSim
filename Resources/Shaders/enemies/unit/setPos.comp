@@ -18,6 +18,7 @@ struct PosEntry
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(unit_to_agent, uint, SPRITE_COMPS_ARRAY_BUFFER_BINDING, );
 
 layout (std430, binding = ALIVE_IN_BUFFER_BINDING) readonly buffer Position 
 {
@@ -36,7 +37,7 @@ void main() {
     vec2 orient = entries[invocation_id].orient;
     uint unit_cpu_id = entries[invocation_id].unit_cpu_id;
 
-    uint agent_id = units[unit_cpu_id].agent_id;
+    uint agent_id = unit_to_agents[unit_cpu_id].agent_id;
     uint agent_index = decodeId(agent_id).id;
     uint generation = decodeId(agent_id).generation;
     

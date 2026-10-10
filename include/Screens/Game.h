@@ -6,7 +6,7 @@
 
 #include "Render3D.h"
 #include "Commands.h"
-#include "Camera3D.h" 
+#include "Camera3D.h"
 #include "GameWorld.h"
 #include "Camera.h"
 #include "Assets.h"
@@ -140,7 +140,6 @@ public:
     GameWorld m_world;
     Scheduler m_scheduler;
 
-
     double m_dt = 0.;
     double m_time = 0.;
     float m_time_slow_factor = 1.f;
@@ -212,12 +211,13 @@ public:
 
     ui::UI m_ui;
     ui::UIElementId m_ui_inventory_id;
-    
-    enum class BuildingType 
+
+    enum class BuildingType
     {
         Wall = 0u,
         GunTower,
         FlameTower,
+        Healer,
         MainBuilding,
         Count
     };
@@ -247,15 +247,59 @@ public:
     float m_new_enemy_speed = TILE_DIM * 2.f;
     float m_new_enemy_radius = TILE_DIM * 0.3f;
     float m_new_enemy_health = 100;
-    
+
     bool m_selecting = false;
     utils::Vector2f m_selection_pivot;
     std::vector<AgentId> m_selection;
+    std::vector<AgentId> m_selected_buildings;
 
-    bool m_is_2d = true; 
+    bool m_is_2d = true;
     Camera3D m_camera3d;
     glm::mat4 view_proj;
-    
+
     Model m_tower_model;
     Model m_cube_model;
+
+    float m_collision_grid_dim;
+    utils::Vector2u m_collision_grid_size;
+    using CollisionGridCoord = utils::Vector2i;
+    using CollisionGridId = uint32_t;
+    CollisionGridCoord collisionGridCoordAt(utils::Vector2f pos)
+    {
+        return {(int)std::floor(pos.x / m_collision_grid_dim),
+                (int)std::floor(pos.y / m_collision_grid_dim)};
+    }
+    CollisionGridId collisionGridCoordToId(CollisionGridCoord coord)
+    {
+        return coord.x + coord.y * m_collision_grid_size.y;
+    }
+    CollisionGridCoord collisionGridIdToCoord(CollisionGridId id)
+    {
+        return {id % m_collision_grid_size.x, id / m_collision_grid_size.x};
+    }
+    bool isInCollisionGrid(CollisionGridCoord coord)
+    {
+        return coord.x > 0 && coord.x < m_collision_grid_size.x - 1 &&
+               coord.y > 0 && coord.y < m_collision_grid_size.y - 1;
+    }
+    struct CollisionGridCell
+    {
+        uint32_t count;
+        AgentId list_head;
+    };
+    struct CollisionAgentData
+    {
+        utils::Vector2f pos;
+        utils::Vector2f vel;
+        float radius;
+        uint32_t status;
+        AgentId agent_index;
+        uint32_t next;
+    };
+    std::vector<CollisionGridCell> m_collision_grid;
+    std::vector<CollisionAgentData> m_collision_data;
+    std::vector<CollisionAgentData> m_collision_data_prev;
+    
+
+    void updateAgents(float dt);
 };

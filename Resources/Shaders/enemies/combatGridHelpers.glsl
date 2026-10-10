@@ -2,6 +2,7 @@
 #define COMBAT_GRID_HELPERS_H
 
 #include "combatGrid.glsl"
+#line 5 1
 
 void pushToCombatCellList(uint entity_id, int cell_id, uint team_id)
 {
@@ -74,21 +75,20 @@ uint findFirstEnemy(uint entity_id, uint team_id, float max_distance)
     return closest_agent;
 }
 
-uint findLowestHealthAgent(uint entity_id, uint team_id, float max_distance)
+uint findLowestHealthAgentInFocus(uint entity_id, uint team_id, vec2 focus_center, float focus_radius, float max_distance)
 {
-    uint closest_agent = NULL_AGENT_ID;
-
     vec2 pos = agents[entity_id].pos;
-    if(!isInCombatGrid(pos))
+    if(!isInCombatGrid(focus_center))
     {
-        return closest_agent;
+        return NULL_AGENT_ID;
     }
 
-    ivec2 grid_cell_coord = combatGridCoord(pos);
+    uint best_agent = NULL_AGENT_ID;
+    ivec2 grid_cell_coord = combatGridCoord(focus_center);
 
     //! find closest agent on the combat grid
     float min_health = 10000000.f;
-    int max_delta_ind = int(ceil((max_distance)/combat_grid_dim));
+    int max_delta_ind = int(ceil((focus_radius)/combat_grid_dim));
     for(int diy = -max_delta_ind; diy <= max_delta_ind; ++diy) 
     {
         for(int dix = -max_delta_ind; dix <= max_delta_ind; ++dix) 
@@ -104,18 +104,28 @@ uint findLowestHealthAgent(uint entity_id, uint team_id, float max_distance)
             uint curr = combat_grid[neighbour_cell_id].heads[team_id];
             while(curr != NULL_AGENT_ID)
             {
-                float dist = distance(pos, agents[curr].pos);
-                float health = agents[curr].health;
-                if(dist < max_distance && health < min_health)
+                if(curr == entity_id)
                 {
-                    min_health = health;
-                    closest_agent = curr;
+                    curr = agents[curr].next_list_item;
+                    continue;
+                }
+                float focus_dist2 = dot(focus_center - agents[curr].pos, focus_center - agents[curr].pos);
+                float agent_dist2 = dot(pos- agents[curr].pos, pos - agents[curr].pos);
+                float health = agents[curr].health;
+                float max_health = agents[curr].max_health;
+                float health_fraction = health / max_health;
+                if( focus_dist2 < focus_radius * focus_radius && 
+                    agent_dist2 < max_distance * max_distance &&
+                    health_fraction < min_health)
+                {
+                    min_health = health_fraction;
+                    best_agent = curr;
                 }
                 curr = agents[curr].next_list_item;
             }
         }
     }
-    return closest_agent;
+    return best_agent;
 }
 
 #endif //COMBAT_GRID_HELPERS_H

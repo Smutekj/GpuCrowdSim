@@ -10,7 +10,6 @@ in vec4 v_fill_color;
 in vec4 v_outline_color;
 in float v_corner_radius;
 in float v_outline_width;
-in float v_blur;
 
 out vec4 FragColor;
 

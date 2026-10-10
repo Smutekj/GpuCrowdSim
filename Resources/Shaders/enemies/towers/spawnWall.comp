@@ -81,5 +81,4 @@ void main() {
     sprite_comps_alive_out[new_count] = new_sprite_id;
     
     towers_alive_out[new_tower_id] = new_tower;
-    
 }

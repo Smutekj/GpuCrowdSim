@@ -1,11 +1,20 @@
 #ifndef UNIT_H
 #define UNIT_H
 
+#define UNIT_STATUS_IS_SELECTED 0
+
+
+
 struct Unit{
-    uint agent_id;
-    uint cpu_id;
-    uint target_id;
-    
+    vec2 focus_center;
+    vec2 focus_dir;
+    float focus_radius;
+    float focus_angle_spread;
+
+    vec2 pos;
+    vec2 vel;
+    vec2 orient;
+    float radius;
 
     uint status;
 };

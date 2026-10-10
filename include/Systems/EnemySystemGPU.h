@@ -87,6 +87,7 @@ namespace agents
 
         "WriteCommandWeapons",
         "UpdateWeapons",
+        "UpdateHealers",
 
         "WriteCommandAreaEffects",
         "SpawnAreaEffect",
@@ -111,7 +112,6 @@ namespace agents
         "UpdateUnits",
         "KillUnits",
         "SpawnUnits",
-        "SetUnitPosition",
         "DrawSelectedUnit",
 
         "DrawModel",
@@ -121,6 +121,7 @@ namespace agents
         "DrawProjectile",
         "DrawAreaEffect",
         "DrawTower",
+        "DrawHealingRay",
         "DrawLight",
         "DrawHealthBar",
         "DrawSprite"
@@ -148,9 +149,15 @@ struct EntityGPU
 
 struct UnitGPU
 {
-    uint32_t agent_id;
-    uint32_t cpu_id;
-    uint32_t target_id;
+    alignas(8) Vec2 focus_center;
+    alignas(8) Vec2 focus_dir;
+    float focus_radius;
+    float focus_angle_spread;
+
+    Vec2 pos;
+    Vec2 vel;
+    Vec2 orient;
+    float radius;
 
     uint32_t status;
 };
@@ -168,6 +175,7 @@ struct UnitCPU
     Vec2 nav_goal;
     Vec2 path_pos;
     Vec2 next_path_pos;
+    float radius = TILE_DIM;
     float speed = TILE_DIM * 4.f;
     UnitMotionState motion_state = UnitMotionState::Standing;
     uint32_t status;
@@ -318,11 +326,29 @@ struct WeaponGPU
     uint32_t type;
 };
 
+struct HealerGPU
+{
+    HealerGPU();
+
+    Vec2 focus_center;
+
+    uint32_t agent_id;
+    uint32_t target_id;
+    uint32_t cpu_id;
+    
+    float range;
+    float heal_amount;
+
+    float action_time;
+    
+    uint32_t type;
+};
+
 struct NewUnitGPU
 {
     AgentGPU agent;
-    UnitGPU unit;
     WeaponGPU weapon;
+    uint32_t cpu_id;
 };
 
 struct SpawnerGPU
@@ -411,13 +437,15 @@ namespace agents
     struct UnitArray
     {
         uint32_t freelist_head;
-        uint32_t count;
+        uint32_t agents_count;
+        uint32_t towers_count;
         uint32_t max_count;
-        uint32_t padding;
         static inline constexpr uint32_t MAX_UNITS_COUNT_GPU = MAX_UNITS_COUNT;
         std::array<UnitCPU, MAX_UNITS_COUNT_GPU + 1> units;
+        std::array<UnitGPU, MAX_UNITS_COUNT_GPU + 1> gpu;
 
         std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_cpu_ids;
+        std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_tower_cpu_ids;
     };
     extern UnitArray g_units;
 } //! namespace enemies

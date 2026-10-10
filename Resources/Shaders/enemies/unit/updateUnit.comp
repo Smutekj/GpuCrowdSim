@@ -15,28 +15,30 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "bufferMacros.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
-MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IDS_IN_BUFFER(unit, Unit, ALIVE_IN_BUFFER_BINDING, readonly);
+layout (std430, binding =  SPRITE_COMPS_ARRAY_BUFFER_BINDING) readonly buffer Cpu2GpuIds
+{
+    uint unit_to_agents_count;
+    uint unit_to_agents[];
+};
 
 #include "eventQueue.glsl"
-
-#include "combatGridHelpers.glsl"
-#include "agentArray.glsl"
-
-uniform float u_dt;
 
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     
     uint unit_cpu_id =  units_alive_in[invocation_id];
-    uint agent_id = units[unit_cpu_id].agent_id;
+    uint agent_id = unit_to_agents[unit_cpu_id];
     uint agent_index = decodeId(agent_id).id;
     uint agent_generation = decodeId(agent_id).generation;
-    Agent agent = agents[agent_index];
-
-    uint entity_index = decodeId(agent.entity_id).id;
-    entities[entity_index].pos = agent.pos;
-    entities[entity_index].scale = vec2(agent.radius);
-    entities[entity_index].orient = agent.orient;
     
+    agents[agent_index].pos = units[unit_cpu_id].pos;
+    agents[agent_index].vel = units[unit_cpu_id].vel;
+    agents[agent_index].orient = units[unit_cpu_id].orient;
+
+    uint entity_index = decodeId(agents[agent_index].entity_id).id;
+    entities[entity_index].pos = units[unit_cpu_id].pos;
+    entities[entity_index].scale = vec2(units[unit_cpu_id].radius);
+    entities[entity_index].orient = units[unit_cpu_id].orient;
 }

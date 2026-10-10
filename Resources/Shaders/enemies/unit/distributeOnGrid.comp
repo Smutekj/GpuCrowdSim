@@ -7,12 +7,17 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "agent.glsl"
 #include "collisionGrid.glsl"
-#include "unit.glsl"
+#include "unit/unit.glsl"
 #include "bufferMacros.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_IN_BUFFER(unit, Unit, ALIVE_IN_BUFFER_BINDING, readonly);
+layout (std430, binding =  SPRITE_COMPS_ARRAY_BUFFER_BINDING) readonly buffer Cpu2GpuIds
+{
+    uint unit_to_agents_count;
+    uint unit_to_agents[];
+};
 
 #include "combatGridHelpers.glsl"
 
@@ -38,7 +43,7 @@ void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
 
     uint unit_cpu_id =  units_alive_in[invocation_id];
-    uint agent_id = units[unit_cpu_id].agent_id;
+    uint agent_id = unit_to_agents[unit_cpu_id];
     uint agent_index = decodeId(agent_id).id;
     uint agent_generation = decodeId(agent_id).generation;
     Agent agent = agents[agent_index];

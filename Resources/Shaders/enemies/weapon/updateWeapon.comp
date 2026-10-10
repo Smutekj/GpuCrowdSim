@@ -21,6 +21,7 @@ MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, 
 #include "combatGridHelpers.glsl"
 #include "agentArray.glsl"
 
+#line 25 0
 uniform float u_dt;
 uniform float u_time;
 
@@ -137,7 +138,7 @@ void main() {
         {
             vec2 target_dr = normalize(agents[target.entity_id].pos - agent.pos);
             Projectile new_projectile ;
-            if(weapon.type == 0u)
+            if(weapon.type == WEAPON_TYPE_GUN)
             {
                 new_projectile = spawnProjectile(
                     agent.pos,
@@ -147,7 +148,7 @@ void main() {
                     weapon.target_id,
                     weapon);
             }
-            else if(weapon.type == 1)
+            else if(weapon.type == WEAPON_TYPE_FLAME)
             {
                 new_projectile = spawnFireProjectile(
                     agent.pos,

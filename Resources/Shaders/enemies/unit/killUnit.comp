@@ -19,10 +19,13 @@ MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_IN_BUFFER(unit, Unit, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IDS_OUT_BUFFER(unit, Unit, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, writeonly);
+layout (std430, binding =  SPRITE_COMPS_ARRAY_BUFFER_BINDING) readonly buffer Cpu2GpuIds
+{
+    uint unit_to_agents_count;
+    uint unit_to_agents[];
+};
 
 #include "eventQueue.glsl"
-
-#include "combatGridHelpers.glsl"
 #include "agentArray.glsl"
 
 uniform float u_dt;
@@ -31,16 +34,16 @@ void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     
     uint unit_cpu_id =  units_alive_in[invocation_id];
-    uint agent_id = units[unit_cpu_id].agent_id;
+    uint agent_id = unit_to_agents[unit_cpu_id];
     uint agent_index = decodeId(agent_id).id;
     uint agent_generation = decodeId(agent_id).generation;
     Agent agent = agents[agent_index];
 
-    // if(agent_generation != agent.generation)
-    // {
-    //     //! entity containing this component is dead or has been reused
-    //       return; 
-    // }
+    if(agent_generation != agent.generation)
+    {
+        //! entity containing this component is dead or has been reused
+        return; 
+    }
     
     
     agents[agent_index].status_effects_list_head = NULL_EFFECT_ID;
