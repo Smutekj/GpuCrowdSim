@@ -60,6 +60,7 @@ void main() {
     uint agent_index = insertAgent(new_data.agent);
 
     Tower new_tower = new_data.tower;
+    new_tower.status = 0;
     new_tower.entity_id = agent_index;
     new_tower.entity_generation = agents[agent_index].generation;
     Target target;

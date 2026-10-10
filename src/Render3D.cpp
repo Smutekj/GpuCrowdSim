@@ -134,7 +134,7 @@ namespace render
     {
         std::array<std::pair<const char *, std::filesystem::path>, std::tuple_size_v<decltype(MODEL_IDS)>> model_id_paths;
         model_id_paths[indexOf<"Cube">()] = {"Cube", std::filesystem::path{"Cube.glb"}};
-        model_id_paths[indexOf<"TowerGun">()] = {"Gun", std::filesystem::path{"TowerYup.glb"}};
+        model_id_paths[indexOf<"TowerGun">()] = {"Gun", std::filesystem::path{"Tower1.glb"}};
         model_id_paths[indexOf<"TowerBase">()] = {"Holder", std::filesystem::path{"Tower1.glb"}};
 
         std::filesystem::path models_base_dir = std::filesystem::path{RESOURCES_DIR} / "Models";

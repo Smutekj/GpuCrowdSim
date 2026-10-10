@@ -294,7 +294,8 @@ struct TowerGPU
     float attack_rate = 1.f;
     float damage = 20.f;
 
-    uint32_t projectile_type = 0;
+    uint32_t status = 0;
+    uint32_t type = 0;
 
     uint32_t sprite_id = 0;
     uint32_t entity_generation;

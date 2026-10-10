@@ -2106,14 +2106,14 @@ namespace agents
             0,
             TOWERS_DRAW_DISPATCH_BUFFER_OFFSET + offsetof(DrawDispatchCommand, instance_count),
             4);
-        s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
-        s_towers_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
-        s_sprite_atlas_ubo.bind(TOWERS_TILE_ATLAS_UNIFORM_BINDING);
-        assets.atlases.getTexture(TextureId::GameThings).bind();
-        s_shaders.getShader(index_of<"DrawTower">()).setUniform("u_view_projection", view_mat);
-        s_shaders.getShader(index_of<"DrawTower">()).use();
-        glBindVertexArray(s_particles_vao);
-        glDrawArraysIndirect(GL_TRIANGLES, (void *)TOWERS_DRAW_DISPATCH_BUFFER_OFFSET);
+        // s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
+        // s_towers_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
+        // s_sprite_atlas_ubo.bind(TOWERS_TILE_ATLAS_UNIFORM_BINDING);
+        // assets.atlases.getTexture(TextureId::GameThings).bind();
+        // s_shaders.getShader(index_of<"DrawTower">()).setUniform("u_view_projection", view_mat);
+        // s_shaders.getShader(index_of<"DrawTower">()).use();
+        // glBindVertexArray(s_particles_vao);
+        // glDrawArraysIndirect(GL_TRIANGLES, (void *)TOWERS_DRAW_DISPATCH_BUFFER_OFFSET);
         
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_towers_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);

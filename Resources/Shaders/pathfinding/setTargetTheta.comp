@@ -16,6 +16,7 @@ MAKE_ARRAY_BUFFER(agent, Agent, 0, readonly);
 MAKE_ALIVE_IN_BUFFER(tower, Tower, 1, readonly);
 MAKE_ALIVE_IN_BUFFER(frontier, FrontierEntry, 2, writeonly);
 
+#line 20 0
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     

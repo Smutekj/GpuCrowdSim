@@ -212,6 +212,16 @@ public:
 
     ui::UI m_ui;
     ui::UIElementId m_ui_inventory_id;
+    
+    enum class BuildingType 
+    {
+        Wall = 0u,
+        GunTower,
+        FlameTower,
+        MainBuilding,
+        Count
+    };
+    BuildingType m_selected_bulding_type = BuildingType::Count;
 
     InventoryId m_player_inventory_id;
     InventoryId m_player_reaction_inventory_id;

@@ -230,6 +230,7 @@ void main() {
         new_projectile.damage         = agent.max_damage;
         new_projectile.radius         = agent_radius*0.095f;
         new_projectile.hit_points     = 1;
+        new_projectile.lifetime       = 2;
         new_projectile.type           = 0;
         
         // agent.health = 0.;

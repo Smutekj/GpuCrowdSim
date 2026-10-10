@@ -35,11 +35,11 @@ void main()
         {-1,0,0},
         {1,0,-1},
     };
-    vec3 scaled_pos = p.radius * (correction_from_gltf * a_position);
+    vec3 scaled_pos = 0.5*p.radius * (correction_from_gltf * a_position);
     vec3 transformed_pos = vec3(p.orient.x * scaled_pos.x - p.orient.y * scaled_pos.y,
                                 p.orient.y * scaled_pos.x + p.orient.x * scaled_pos.y, scaled_pos.z);
     
-    vec4 world_pos = u_view_projection * vec4(transformed_pos + vec3(p.pos, 0.04), 1.0);
+    vec4 world_pos = u_view_projection * vec4(transformed_pos + vec3(p.pos, 0.001), 1.0);
     gl_Position = world_pos; 
     
 

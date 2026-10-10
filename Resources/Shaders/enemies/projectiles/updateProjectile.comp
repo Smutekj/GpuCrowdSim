@@ -25,7 +25,7 @@ MAKE_NEW_OBJECTS_BUFFER(area_effect, AreaEffect, NEW_AREA_EFFECTS_BUFFER_BINDING
 
 #include "projectileArray.glsl"
 
-#line 28 0
+#line 29 0
 //! simulation parameters
 uniform float u_dt = 0.016;
 
@@ -193,7 +193,7 @@ void main() {
                 );
             Tile tile = mapTileAtCoord(tile_coord);
             bool hits_wall = collidesWithTile(tile_coord, tile, projectile.pos, projectile.radius);
-            projectile.hit_points = projectile.hit_points * (1 - int(hits_wall));            
+            // projectile.hit_points = projectile.hit_points * (1 - int(hits_wall));            
         }
     }
 

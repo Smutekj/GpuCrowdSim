@@ -1059,7 +1059,6 @@ namespace ui
     EventListenerId UI::addClickCallback(UIElementId element_id,
                                          std::function<void(utils::Vector2f)> callback)
     {
-        assert(false);
         ui::EventListener on_click;
         on_click.callback = ui::MouseClickCallback{
             [callback](const SDL_MouseButtonEvent &event, ui::UIElement &el, utils::Vector2f mouse_pos, void *data)

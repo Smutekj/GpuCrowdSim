@@ -131,6 +131,7 @@ namespace devui
         bool value_changed = false;
 
         ImGui::InputFloat("Pitch", &m_game.m_camera3d.pitch);
+        ImGui::InputFloat("Distance", &m_game.m_camera3d.distance);
         ImGui::InputFloat("fovY", &m_game.m_camera3d.fovY);
         ImGui::InputFloat("aspect", &m_game.m_camera3d.aspect);
         ImGui::InputFloat("zNear", &m_game.m_camera3d.zNear);

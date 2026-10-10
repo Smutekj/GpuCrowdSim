@@ -129,15 +129,17 @@ void main() {
         }
     } */
     
-    if(target.entity_id != NULL_AGENT_ID)
+    bool turns_to_enemy = isStatusSet(tower, TOWER_STATUS_TURNS_TO_ENEMY);
+    bool turns_idle = isStatusSet(tower, TOWER_STATUS_TURNS_IDLE);
+    if(turns_to_enemy && target.entity_id != NULL_AGENT_ID)
     {
         //! turn tower towards it's target
         vec2 target_dir = normalize(agents[target.entity_id].pos - entity.pos);
         entity.orient += (4.*target_dir - entity.orient)*u_dt;
         entity.orient = normalize(entity.orient);
-        
     }
-    else{
+    else if(turns_idle && target.entity_id == NULL_AGENT_ID)
+    {
         //! make the tower rotate
         float angle_change = -1.5 * u_dt;
         mat2 rotation = mat2( cos(angle_change), sin(angle_change),
@@ -146,9 +148,9 @@ void main() {
     }
     
     agents[entity_id].status_effects_list_head = NULL_EFFECT_ID;
-    uint entity_index = decodeId(entity.entity_id).id;
     agents[entity_id] = entity;
     
+    uint entity_index = decodeId(entity.entity_id).id;
     entities[entity_index].pos = entity.pos;
     entities[entity_index].scale = vec2(entity.radius);
     entities[entity_index].orient = entity.orient;

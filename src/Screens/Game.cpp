@@ -373,7 +373,6 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
     if (key_sym == SDLK_s || key_sym == SDLK_DOWN)
     {
         m_down_move = key_down ? 1 : 0;
-        
     }
     if (key_sym == SDLK_d || key_sym == SDLK_RIGHT)
     {
@@ -554,22 +553,22 @@ void Game::update(float dt)
     Vec2 old_cam_pos = m_camera.getPostition();
     if (mouse_screen_pos.x <= 5 || m_left_move)
     {
-        m_camera3d.pan(-1, 0);
+        m_camera3d.pan(+10, 0);
         m_camera.setPostition(old_cam_pos + Vec2{-10.f * TILE_DIM * dt, 0.f});
     }
     if (mouse_screen_pos.x >= m_window.getTargetSize().x - 5 || m_right_move)
     {
-        m_camera3d.pan(+1, 0);
+        m_camera3d.pan(-10, 0);
         m_camera.setPostition(old_cam_pos + Vec2{+10.f * TILE_DIM * dt, 0.f});
     }
-    if (mouse_screen_pos.y <=5 || m_up_move)
+    if (mouse_screen_pos.y <= 5 || m_up_move)
     {
-        m_camera3d.pan(0, -1);
+        m_camera3d.pan(0, +10);
         m_camera.setPostition(old_cam_pos + Vec2{0.f, +10.f * TILE_DIM * dt});
     }
     if (mouse_screen_pos.y >= m_window.getTargetSize().y - 5 || m_down_move)
     {
-        m_camera3d.pan(0, 1);
+        m_camera3d.pan(0, -10);
         m_camera.setPostition(old_cam_pos + Vec2{0.f, -10.f * TILE_DIM * dt});
     }
 
@@ -578,11 +577,17 @@ void Game::update(float dt)
 
     if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_B])
     {
-        createTower(getMousePos());
+        if (m_selected_bulding_type == BuildingType::Wall)
+        {
+            createWall(getMousePos());
+        }
+        else
+        {
+            createTower(getMousePos());
+        }
     }
     if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_N])
     {
-        createWall(getMousePos());
     }
     else if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_H])
     {
@@ -1180,6 +1185,98 @@ void Game::initializeUI()
     gold_text.size_strategy_y = 50.f;
     gold_text.content = &resources_types[1];
     gold_text.draw = draw_resource_amount;
+
+    auto [buildings_bar, buildings_bar_id] = m_ui.addElementToBack2(0);
+    buildings_bar.layout.direction = ui::LayoutDirection::Row;
+    buildings_bar.layout.arrangement = ui::Arrangement::Back;
+    buildings_bar.layout.alignment = ui::Alignment::Center;
+    buildings_bar.size_strategy_x = ui::ParentWidthRatio{0.4f};
+    buildings_bar.size_strategy_y = 150.f;
+    buildings_bar.position = ui::ParentAnchor{ui::AnchorPosition::BottomRight};
+    buildings_bar.padding = {20, 20};
+
+    struct BuildingsUIData
+    {
+        uint32_t price;
+        BuildingType index;
+        Text name;
+        SpriteDrawable sprite;
+    };
+    auto draw_price = [this](const ui::UIElement &el, ui::DrawParams &params)
+    {
+        auto data = *(BuildingsUIData *)el.content;
+        std::string amount_string = std::to_string(data.price);
+        Text amount_text{m_assets.fonts.begin()->second.get(), amount_string};
+        amount_text.centerAround(el.getCenter() + Vec2{0.f, -el.getContentHeight() / 3.f});
+        params.canvas.drawText2(amount_text);
+    };
+    auto draw_text = [this](const ui::UIElement &el, ui::DrawParams &params)
+    {
+        auto data = *(BuildingsUIData *)el.content;
+        Text text = data.name;
+        text.centerAround(el.getCenter());
+        params.canvas.drawText2(text);
+    };
+    auto draw_icon = [this](const ui::UIElement &el, ui::DrawParams &params)
+    {
+        auto data = *(BuildingsUIData *)el.content;
+        SpriteDrawable icon = data.sprite;
+        icon.trans = el.getCenter();
+        icon.scale = el.getContentSize() / 2.f;
+        icon.depth = params.depth;
+        TextureArray textures = {m_assets.atlases.getTexture(TextureId::GameThings).getHandle(), 0};
+        params.canvas.drawBatched(icon, textures);
+    };
+    auto draw_icon_border = [this](const ui::UIElement &el, ui::DrawParams &params)
+    {
+        auto data = *(BuildingsUIData *)el.content;
+        BlurredRect rect;
+        rect.pos = el.getCenter();
+        rect.scale = el.size / 2.f;
+        rect.depth = params.depth + 2.f;
+        rect.fill_color = Color{0.f};
+        rect.outline_color = Color{1., 0., 1., 1.f};
+        rect.outline_width = data.index == m_selected_bulding_type ? el.getContentHeight() / 8.f : 0.f;
+        params.canvas.drawBatched(rect);
+    };
+
+    Font *ui_font = m_assets.fonts.at("MoonhouseTiny").get();
+    static std::array s_buildings_ui_data = {
+        BuildingsUIData{50, BuildingType::Wall, Text{ui_font, "Wall"}, m_assets.atlases.getSpriteDrawable("Station")},
+        BuildingsUIData{100, BuildingType::GunTower, Text{ui_font, "Gun"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+        BuildingsUIData{800, BuildingType::FlameTower, Text{ui_font, "Flame"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+    };
+
+    for (BuildingsUIData &data : s_buildings_ui_data)
+    {
+        auto [holder, holder_id] = m_ui.addElementToBack2(buildings_bar_id);
+        holder.layout.direction = ui::LayoutDirection::Column;
+        holder.layout.arrangement = ui::Arrangement::Front;
+        holder.layout.margin = 10.f;
+        holder.size_strategy_x = ui::ForceAspect{1.f};
+        holder.size_strategy_y = ui::ParentHeightRatio{0.98f};
+        holder.content = &data;
+        holder.draw = draw_icon_border;
+        holder.padding = {10.f};
+        auto on_tower_ui_clicked = [this, &data](Vec2 click_pos)
+        {
+            m_selected_bulding_type = data.index;
+        };
+        m_ui.addClickCallback(holder_id, on_tower_ui_clicked);
+
+        // auto [price, price_id] = m_ui.addElementToBack2(holder_id);
+        auto [icon, icon_id] = m_ui.addElementToBack2(holder_id);
+        auto [label, label_id] = m_ui.addElementToBack2(holder_id);
+        icon.size_strategy_x = ui::ParentWidthRatio{1.f};
+        icon.size_strategy_y = ui::ParentHeightRatio{0.8f};
+        icon.draw = draw_icon;
+        icon.content = &data;
+
+        label.size_strategy_x = ui::ParentWidthRatio{1.f};
+        label.size_strategy_y = ui::ParentHeightRatio{0.2f};
+        label.content = &data;
+        label.draw = draw_text;
+    }
 }
 
 void Game::activate()
@@ -2032,6 +2129,10 @@ uint32_t Game::createUnit(Vec2 pos, uint32_t type)
 
 EntityId Game::createTower(Vec2 pos)
 {
+    if(m_selected_bulding_type == BuildingType::Count)
+    {
+        return NULL_ENTITY;
+    }
 
     TileCoord coords = tileCoordAt(pos);
 
@@ -2044,22 +2145,47 @@ EntityId Game::createTower(Vec2 pos)
     g_map.setTileAt(tileCoordAt(pos), TileType::Building);
 
     TowerGPU tower;
-    tower.attack_rate = 2;
-    tower.range = TILE_DIM * 10.f;
-    tower.sprite_id = 0;
-    tower.damage = 50.f;
-    tower.cpu_id = m_world.insertEntity();
     AgentGPU agent;
-    agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f};
-    agent.radius = TILE_DIM / 2.f;
-    agent.team_id = 0;
-    agent.health = 2000;
-    agent.max_health = 2000;
     WeaponGPU weapon;
-    weapon.attack_rate = 5.;
-    weapon.range = TILE_DIM * 8.;
-    weapon.damage = 50.f;
-    weapon.type = 1;
+    switch ((BuildingType)m_selected_bulding_type)
+    {
+    case BuildingType::GunTower:
+    {
+        tower.attack_rate = 2;
+        tower.range = TILE_DIM * 12.f;
+        tower.sprite_id = 0;
+        tower.damage = 100.f;
+        agent.health = 2000;
+        weapon.attack_rate = 3.;
+        weapon.range = TILE_DIM * 8.;
+        weapon.damage = 50.f;
+        weapon.type = 0;
+        break;
+    }
+    case BuildingType::FlameTower:
+    {
+        tower.attack_rate = 120;
+        tower.range = TILE_DIM * 10.f;
+        tower.sprite_id = 1;
+        tower.damage = 50.f;
+        agent.team_id = 0;
+        agent.health = 2000;
+        weapon.attack_rate = 120.;
+        weapon.range = TILE_DIM * 4.;
+        weapon.damage = 5.f;
+        weapon.type = 1;
+        break;
+    }
+    default:
+    {
+        return NULL_ENTITY;
+    }
+    };
+    agent.max_health = agent.health;
+    agent.radius = TILE_DIM / 2.f;
+    agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f};
+    agent.team_id = 0;
+    tower.cpu_id = m_world.insertEntity();
     m_world.get(tower.cpu_id).pos = agent.pos;
     agents::insertTower(tower, weapon, agent);
 
@@ -2089,11 +2215,10 @@ EntityId Game::createWall(Vec2 pos)
     agent.health = 20000;
     agent.max_health = 20000;
     m_world.get(tower.cpu_id).pos = agent.pos;
-    agents::insertWall(tower,  agent);
+    agents::insertWall(tower, agent);
 
     return tower.cpu_id;
 }
-
 
 EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
 {

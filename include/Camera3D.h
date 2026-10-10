@@ -18,12 +18,12 @@ public:
     glm::vec3 target{0.0f, 0.0f, 0.0f};
     float yaw = 0.0f;                  // rotation around Z
     float pitch = glm::radians(50.0f); // angle above the ground plane
-    float distance = 5.0f;
+    float distance = 2.0f;
 
     float fovY = glm::radians(40.0f);
     float aspect = 16.0f / 9.0f;
-    float zNear = 0.625f;
-    float zFar = 50.0f;
+    float zNear = 0.125f;
+    float zFar = 150.0f;
 
     // --- limits ---
     float minDistance = 0.0625f;
