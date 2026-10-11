@@ -9,8 +9,6 @@ struct Agent{
     vec2 vel;
     vec2 orient;
 
-    vec2 nav_pos;
-    
     uint target_id;
     uint type;
 
@@ -18,8 +16,10 @@ struct Agent{
     float max_attack_speed;
     float max_damage;
     
+    float speed;
+    float inv_mass;
+    
     uint status;
-    uint motion_state;
     uint team_id;
     
     float radius;
@@ -31,6 +31,17 @@ struct Agent{
     uint generation;
     uint next_list_item;
     uint status_effects_list_head;
+};
+
+struct AgentPrototype
+{
+    float rotation_speed;
+    float max_speed;
+    float max_attack_speed;
+    float max_damage;
+    float max_health;
+    float inv_mass;
+    uint status;
 };
 
 
@@ -51,6 +62,7 @@ bool getBit(uint bit_field, uint bit_position)
     return  (bit_field & (1u << bit_position)) != 0u;
 }
 
+//! the motion state lives in 2 bits of status at MOTION_STATE_BIT_OFFSET
 uint getMotionState(uint status)
 {
     return bitfieldExtract(status, MOTION_STATE_BIT_OFFSET, MOTION_STATE_BIT_COUNT);

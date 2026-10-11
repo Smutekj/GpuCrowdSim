@@ -2,9 +2,10 @@
 
 precision highp float;
 
-layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "commonBindings.h"
+layout(local_size_x = SPRITES_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
 #include "entityId.glsl"
 #include "entity.glsl"
 #include "renderComp.glsl"
@@ -19,9 +20,12 @@ MAKE_ALIVE_IDS_OUT_BUFFER(sprite_comp, SpriteComp, SPRITES_ALIVE_OUT_BUFFER_BIND
 
 uniform float u_dt;
 
-
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= sprite_comps_alive_in_count)
+    {
+        return;
+    }
     
     uint comp_id =  sprite_comps_alive_in[invocation_id];
     SpriteComp comp =  sprite_comps[comp_id];
@@ -33,6 +37,7 @@ void main() {
     {
         //! entity containing this component is dead or has been reused
         pushSpriteCompFreelist(comp_id);
+        atomicAdd(sprite_comps_count, -1u);
         return; 
     }
     
@@ -44,8 +49,8 @@ void main() {
 
     sprite_comps[comp_id] = comp;
 
-    uint new_alive_index = atomicAdd(sprite_comps_alive_out_count, 1);
+    uint new_alive_index = atomicAdd(sprite_comps_alive_out_count, 1u);
     sprite_comps_alive_out[new_alive_index] = comp_id;
     
-    atomicAdd(draw_command[SPRITES_DRAW_DISPATCH_BUFFER_ID].instance_count, 1);
+    atomicAdd(draw_command[SPRITES_DRAW_DISPATCH_BUFFER_ID].instance_count, 1u);
 }

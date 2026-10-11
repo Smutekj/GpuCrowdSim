@@ -10,8 +10,8 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "bufferMacros.glsl"
 
 MAKE_NEW_OBJECTS_BUFFER(agent, Agent, NEW_AGENTS_BUFFER_BINDING, readonly);
-MAKE_ALIVE_IDS_OUT_BUFFER(entities, Entities, ALIVE_IN_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_IDS_OUT_BUFFER(simulated_agent, SimulatedAgent, ALIVE_IN_BUFFER_BINDING, writeonly);
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_OUT_BUFFER(sprite_comp, SpriteComp, SPRITES_ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_ARRAY_BUFFER(sprite_comp, SpriteComp, SPRITE_COMPS_ARRAY_BUFFER_BINDING, );
@@ -22,21 +22,23 @@ MAKE_ARRAY_BUFFER(sprite_comp, SpriteComp, SPRITE_COMPS_ARRAY_BUFFER_BINDING, );
 void main() {
     uint agent_id = gl_GlobalInvocationID.x;
 
-    uint old_count = atomicAdd(agents_count, 1u);
-    if(old_count >= MAX_AGENTS_COUNT - 1u)
-    {
-        return;
-    }
+    // if(old_count >= MAX_AGENTS_COUNT - 1u)
+    // {
+    //     return;
+    // }
     
     EntityId id = insertEntity();
 
     Agent agent = new_agents[agent_id];
     agent.entity_id = encodeId(id);
     agent.status_effects_list_head = NULL_EFFECT_ID;
+    agent.target_id = NULL_AGENT_ID;
+    agent.inv_mass = 1.;
     uint entity_id = insertAgent(agent);
+    uint old_count = atomicAdd(agents_count, 1u);
     
     SpriteComp sprite; 
-    sprite.sprite_id = 1;
+    sprite.sprite_id = 1u;
     sprite.pos = agent.pos;
     sprite.scale = vec2(agent.radius);
     sprite.orient = vec2(1,0);
@@ -47,6 +49,9 @@ void main() {
     uint new_sprites_count = atomicAdd(sprite_comps_alive_out_count, 1u);
     sprite_comps_alive_out[new_sprites_count] = new_sprite_id;
     
-    uint new_agent_id = atomicAdd(agents_alive_out_count, 1u);
-    agents_alive_out[new_agent_id] = encodeId(entity_id, agents[entity_id].generation);
+    uint new_agent_slot = atomicAdd(agents_alive_out_count, 1u);
+    agents_alive_out[new_agent_slot] = encodeId(entity_id, agents[entity_id].generation);
+    
+    new_agent_slot = atomicAdd(simulated_agents_alive_out_count, 1u);
+    simulated_agents_alive_out[new_agent_slot] = encodeId(entity_id, agents[entity_id].generation);
 }

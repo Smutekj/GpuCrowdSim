@@ -13,7 +13,7 @@ MAKE_ALIVE_IDS_IN_BUFFER(sprite_comp, SpriteComp, SPRITES_ALIVE_IN_BUFFER_BINDIN
 
 void main()
 {
-    dispatch_command[SPRITES_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = sprite_comps_alive_in_count;
+    dispatch_command[SPRITES_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = (sprite_comps_alive_in_count + SPRITES_LOCAL_SIZE_X-1)/SPRITES_LOCAL_SIZE_X;
     dispatch_command[SPRITES_COMMAND_DISPATCH_BUFFER_ID].num_groups_y = 1;
     dispatch_command[SPRITES_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
 

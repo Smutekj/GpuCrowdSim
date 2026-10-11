@@ -31,6 +31,8 @@ namespace agents
         "RadixSortScan",
         "RadixSortScatter",
         "InvertSortedAgents",
+        "CountingSortSortGrid",
+        "CountingSortWriteCommandGrid",
         "ExtractSimulationData",
         "FillAgentCollisionGrid",
         "SimulateAgents",
@@ -67,6 +69,7 @@ namespace agents
         "ConstraintAgentsMap",
         "VerletPosIntegration",
         "KillAgents",
+        "KillSimulatedAgents",
         "KillAllEnemies",
         "SpawnAgents",
 
@@ -204,6 +207,16 @@ struct SpriteGPU
     uint32_t data2;
 };
 
+struct AgentPrototype
+{
+    float max_speed;
+    float max_attack_speed;
+    float max_damage;
+    float max_health;
+    float inv_mass;
+    uint32_t status;
+};
+
 struct AgentGPU
 {
     AgentGPU();
@@ -212,17 +225,17 @@ struct AgentGPU
     alignas(8) Vec2 vel = {0.f};
     alignas(8) Vec2 orient = {1.f, 0.f};
 
-    alignas(8) Vec2 nav_pos;
-
     uint32_t target_id;
     uint32_t type;
 
     float max_speed;
     float max_attack_speed;
     float max_damage;
+    
+    float speed;
+    float inv_mass;
 
     uint32_t status;
-    uint32_t motion_state;
     uint32_t team_id;
 
     float radius;
@@ -234,6 +247,17 @@ struct AgentGPU
     uint32_t generation;
     uint32_t next_list_item;
     uint32_t status_effects_list_head;
+};
+
+struct SimulationAgentGPU
+{
+    alignas(16) Vec2 pos;
+    Vec2 vel;
+    
+    float radius;
+    float speed;
+    float inv_mass;
+    uint32_t agent_index;
 };
 
 struct StatusEffectGPU
@@ -425,7 +449,7 @@ namespace agents
     void setUnitPos(uint32_t cpu_id, Vec2 pos, Vec2 orient);
 
     void recompileShaders();
-    void radixSort(uint32_t keyBits, float dt);
+    void simulateAgents( float dt);
 
     extern EnemySimulationProperties s_simulation_properties;
     extern bool s_show_targets;

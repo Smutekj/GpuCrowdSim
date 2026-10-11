@@ -14,7 +14,7 @@ MAKE_ALIVE_IDS_OUT_BUFFER(projectile, Projectile, ALIVE_OUT_BUFFER_BINDING, writ
 void main()
 {
     //! projectiles
-    dispatch_command[PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = projectiles_alive_in_count;
+    dispatch_command[PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = (projectiles_alive_in_count + PROJECTILES_LOCAL_SIZE_X - 1) / PROJECTILES_LOCAL_SIZE_X;
     dispatch_command[PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_y = 1;
     dispatch_command[PROJECTILES_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
 }

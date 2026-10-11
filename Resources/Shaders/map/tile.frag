@@ -3,6 +3,7 @@
 precision highp float;
 
 #include "mapTiles.glsl"
+#include "generative/voronoise.glsl"
 
 in vec2 v_tex_coord;
 in vec2 v_uv;
@@ -82,8 +83,11 @@ void main() {
                         down_right_circle * down_right_pos;
     border_region *= v_include_border;
     
-    tile_color.rgb = mix(tile_color.rgb, vec3(0.2,0.2,0.2),  float(v_tile == TILE_TYPE_NONE));
+    alpha = mix(alpha, 0., float(v_tile == TILE_TYPE_NONE));
     
-    FragColor = tile_color; //vec4(mix(tile_color.rgb, vec3(0.4804, 0.4804, 0.5804), border_region) * alpha, alpha);
+    // float grey = voronoise(0.1*v_uv, 0.05, 0.05);
+    // tile_color.rgb = mix(tile_color.rgb, grey * vec3(0.025,0.025,0.05),  float(v_tile == TILE_TYPE_NONE));
+
+    FragColor = vec4(tile_color.rgb * alpha, alpha);//vec4(mix(tile_color.rgb, vec3(0.4804, 0.4804, 0.5804), border_region) * alpha, alpha);
     
 }

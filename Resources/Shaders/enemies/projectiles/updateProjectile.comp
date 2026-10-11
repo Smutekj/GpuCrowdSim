@@ -2,9 +2,9 @@
 
 precision highp float;
 
-layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
-
 #include "commonBindings.h"
+layout(local_size_x = PROJECTILES_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
 #include "commonCombat.h"
 #include "commandBuffers.glsl"
 #include "../map/mapTiles.glsl"
@@ -129,9 +129,14 @@ void onProjectileDeath(Projectile projectile)
 }
 
 void main() {
-    uint agent_id = gl_GlobalInvocationID.x;
+    uint invocation_id = gl_GlobalInvocationID.x;
+
+    if(invocation_id >= projectiles_alive_in_count)
+    {
+        return;
+    }
     
-    uint entity_id = projectiles_alive_in[agent_id];
+    uint entity_id = projectiles_alive_in[invocation_id];
     Projectile projectile = projectiles[entity_id];
     ivec2 grid_coord = collisionGridCoord(projectile.pos);
 
@@ -203,6 +208,8 @@ void main() {
         // onProjectileDeath(projectile);
 
         eraseEntity(projectile.entity_id);
+
+        projectiles_padding1 = projectiles_alive_in_count;
         pushProjectileFreelist(entity_id);
         atomicAdd(projectiles_count, -1u);
         return;

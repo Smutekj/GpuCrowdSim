@@ -12,8 +12,17 @@ layout (std430, binding = 1) readonly buffer ValsIn
     uint vals_in[];
 };
 
+//! we need this to synchronize values of COUNT
+layout (std430, binding = 2) writeonly buffer ValsOut
+{
+    uint vals_out_count;
+    uint vals_out[];
+};
+
 void main() {
-    uint block_count = (MAX_AGENTS_COUNT + BLOCK_SIZE -1) / BLOCK_SIZE;
+    //! here we could put agents_max_count + 1 from AgentArray but this is as safe
+    //! the maximum number needs to be the possible maximum index + 1  
+    uint block_count = (MAX_AGENTS_COUNT +1+ BLOCK_SIZE -1) / BLOCK_SIZE;
     dispatch_command[SORT_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = block_count;
     dispatch_command[SORT_COMMAND_DISPATCH_BUFFER_ID].num_groups_y = 1;
     dispatch_command[SORT_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
@@ -21,4 +30,6 @@ void main() {
     dispatch_command[SORT2_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = 1;//(block_count + BLOCK_SIZE -1) / BLOCK_SIZE;
     dispatch_command[SORT2_COMMAND_DISPATCH_BUFFER_ID].num_groups_y = 1;
     dispatch_command[SORT2_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
+    
+    vals_out_count = vals_in_count;
 }

@@ -9,34 +9,65 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 #include "collisionGrid.glsl"
 #include "bufferMacros.glsl"
 
-MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
+MAKE_ARRAY_BUFFER(agent, Agent, 0, readonly);
+MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, 1, readonly);
 
-layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveIn {
-    uint alive_in_count;
-    uint alive_in_entity_ids[];
+struct SimulationAgent
+{
+    vec4 pos_vel;
+    float radius;
+    float speed;
+    float inv_mass;
+    uint agent_id;
 };
 
-layout(std430, binding = 20) writeonly buffer KeysIn {
-    uint keys_in[];
+
+layout(std430, binding = 2) writeonly buffer CountsOut {
+    uint counts_out_count;
+    uint counts_out[];
+};
+layout(std430, binding = 3) writeonly buffer KeysOut{
+    uint keys_out_count;
+    SimulationAgent keys_out[];
+};
+layout(std430, binding = 4) writeonly buffer RanksOut{
+    uint ranks_out_count;
+    uint ranks_out[];
 };
 
-layout(std430, binding = 21) writeonly buffer ValsIn{
-    uint vals_in[];
-};
 
 
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
-    if(invocation_id >= alive_in_count)
+    if(invocation_id >= agents_alive_in_count)
     {
         return;
     }
     
-    uint agent_id = decodeId(alive_in_entity_ids[invocation_id]).id;
-    Agent agent = agents[agent_id];
+    EntityId agent_id =decodeId(agents_alive_in[invocation_id]); 
+    uint agent_index = agent_id.id; 
+    vec2 agent_pos = agents[agent_index].pos;
+    vec2 agent_vel = agents[agent_index].vel;
+    float agent_radius = agents[agent_index].radius;
+    float agent_speed = agents[agent_index].speed;
+    float agent_inv_mass = agents[agent_index].inv_mass;
+    if(agent_id.generation != agents[agent_id.id].generation)
+    {
+        //! agent has died -> do not continue simulating
+        return;
+    }
     
-    ivec2 grid_coord = collisionGridCoord(agent.pos);
-    uint grid_id = collisionGridCoordToId(grid_coord);
-    keys_in[invocation_id] = grid_id;
-    vals_in[invocation_id] = agent_id;
+    ivec2 grid_coord = collisionGridCoord(agent_pos);
+    uint grid_index = collisionGridCoordToId(grid_coord);
+
+    uint rank = atomicAdd(counts_out[grid_index], 1u);
+    ranks_out[invocation_id] = rank;
+    
+    SimulationAgent sim_agent;
+    sim_agent.pos_vel = vec4(agent_pos, agent_vel);
+    sim_agent.radius = agent_radius;
+    sim_agent.inv_mass = agent_inv_mass;
+    sim_agent.speed = agent_speed;
+    sim_agent.agent_id = agent_index;
+    keys_out[invocation_id] = sim_agent;
 }

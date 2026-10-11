@@ -7,43 +7,73 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 
 #include "collisionGrid.glsl"
 
+#line 11 0
 struct AgentCollisionCell
 {
     uint start_agent_id;
     uint end_agent_id;
 };
 
+struct SimulationAgent
+{
+    vec4 pos_vel;
+    float radius;
+    float speed;
+    float inv_mass;
+    uint agent_id;
+};
+
+// layout (std430, binding = 0) readonly buffer SortedKeysIn{
+//     uint sorted_grid_ids_count;
+//     uint sorted_grid_ids[];
+// };
 layout (std430, binding = 0) readonly buffer SortedKeysIn{
-    uint sorted_agent_grid_ids[];
+    uint sorted_grid_ids_count;
+    SimulationAgent keys_in[];
 };
 layout (std430, binding = 1) buffer AgentsCollisionGrid{
     AgentCollisionCell agent_collision_grid[];
 };
-layout (std430, binding = 2) readonly buffer Hist{
-    uint u_num_groups;
-    uint u_count;
-    uint u_num_entries;
-    uint hist[];
-};
 
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
-    if(invocation_id >= u_count)
+    if(invocation_id >= sorted_grid_ids_count)
     {
         return;
     }
+
+    SimulationAgent agent = keys_in[invocation_id];
+    uint agent_grid_id = collisionGridCoordToId(collisionGridCoord(agent.pos_vel.xy));
+    if(invocation_id == 0)
+    {
+        agent_collision_grid[agent_grid_id].end_agent_id = 0u;
+    }
+    else if(invocation_id == sorted_grid_ids_count -1u)
+    {
+        agent_collision_grid[agent_grid_id].end_agent_id = sorted_grid_ids_count; 
+    }
     
-    
-    uint agent_grid_id = sorted_agent_grid_ids[invocation_id];
-    
-    if(invocation_id == 0u || sorted_agent_grid_ids[invocation_id - 1u] != agent_grid_id) 
+    uint prev_agent_grid_id = collisionGridCoordToId(collisionGridCoord(keys_in[invocation_id-1u].pos_vel.xy));
+    uint next_agent_grid_id = collisionGridCoordToId(collisionGridCoord(keys_in[invocation_id+1u].pos_vel.xy));
+
+    if(prev_agent_grid_id != agent_grid_id) 
     {
         agent_collision_grid[agent_grid_id].start_agent_id = invocation_id;
     }
-    if(invocation_id == u_count - 1u || sorted_agent_grid_ids[invocation_id + 1u] != agent_grid_id) 
+    if(next_agent_grid_id  != agent_grid_id) 
     {
         agent_collision_grid[agent_grid_id].end_agent_id = invocation_id + 1u;
     }
+    
+    // uint agent_grid_id = sorted_grid_ids[invocation_id]; 
+    // if(invocation_id == 0u || sorted_grid_ids[invocation_id - 1u] != agent_grid_id) 
+    // {
+    //     agent_collision_grid[agent_grid_id].start_agent_id = invocation_id;
+    // }
+    // if(invocation_id == sorted_grid_ids_count - 1u || sorted_grid_ids[invocation_id + 1u] != agent_grid_id) 
+    // {
+    //     agent_collision_grid[agent_grid_id].end_agent_id = invocation_id + 1u;
+    // }
 }
 
 

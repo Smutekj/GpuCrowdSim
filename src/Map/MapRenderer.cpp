@@ -37,7 +37,10 @@ namespace render
 
     std::unique_ptr<ScreenSprite> s_screen_sprite;
 
-    ShaderProgramHolder s_shaders;
+    ShaderProgramHolder s_shaders = ShaderProgramHolder(
+        {
+            std::filesystem::path{RESOURCES_DIR} / "Shaders/lygia/",
+        });
 
     LightProperties::LightProperties()
         : absorptivity(30000.f),
@@ -498,6 +501,11 @@ namespace render
         view.setCenter(light_buffer_offset + buffer_size / 2.f);
         view.setSize(buffer_size);
         return view;
+    }
+
+    void recompileShaders()
+    {
+        s_shaders.refresh();
     }
 
 } // namespace render

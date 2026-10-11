@@ -15,6 +15,7 @@ struct SimulationAgent
     vec4 pos_vel;
     float radius;
     float speed;
+    float inv_mass;
     uint agent_id;
 };
 

@@ -18,7 +18,7 @@ void main() {
     uint agent_id = gl_GlobalInvocationID.x;
 
     uint new_agent_id = atomicAdd(projectiles_alive_out_count, 1);
-    if(projectiles_alive_out_count >= MAX_PROJECTILES_COUNT)
+    if(new_agent_id >= MAX_PROJECTILES_COUNT)
     {
         atomicAdd(projectiles_alive_out_count, -1u);
         return;

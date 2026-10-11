@@ -15,6 +15,7 @@ struct SimulationAgent
     vec4 pos_vel;
     float radius;
     float speed;
+    float inv_mass;
     uint agent_id;
 };
 
@@ -46,6 +47,12 @@ void main() {
     float radius = agent.radius;
     vel -= u_slow * vel * u_dt;
 
+    //! clamp the resulting velocity to the agent's speed 
+    float speed = length(vel);
+    // if(speed > agent.speed)
+    // {
+    //     vel *= agent.speed / speed;
+    // }
     agent.pos_vel = vec4(pos+vel * u_dt, vel);
     simulation_agents_out[invocation_id] = agent;
 }

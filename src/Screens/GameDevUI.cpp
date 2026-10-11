@@ -161,6 +161,7 @@ namespace devui
         {
             agents::recompileShaders();
             pathfinding::recompileShaders();
+            render::recompileShaders();
         }
         ImGui::InputFloat("Repulsion Strength", &agents::s_simulation_properties.m_repulsion_force);
         ImGui::InputFloat("Slow Factor", &agents::s_simulation_properties.m_slow);

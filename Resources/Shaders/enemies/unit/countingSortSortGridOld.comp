@@ -1,0 +1,74 @@
+#version 460
+
+#define BLOCK_SIZE 1024
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X) in;
+
+#include "entityId.glsl"
+#include "collisionGrid.glsl"
+
+struct SimulationAgent
+{
+    vec4 pos_vel;
+    float radius;
+    float speed;
+    float inv_mass;
+    uint agent_id;
+};
+
+layout (std430, binding = 1) readonly buffer PrescanIn 
+{
+    uint prescan_in_count;
+    uint prescan_in[];
+};
+layout (std430, binding = 2) readonly buffer BlockSumsIn 
+{
+    uint block_sums_count_in;
+    uint block_sums_in[];
+};
+layout (std430, binding = 3) readonly buffer RanksIn 
+{
+    uint ranks_in_count;
+    uint ranks_in[];
+};
+
+layout (std430, binding = 4) readonly buffer KeysIn 
+{
+    uint keys_in_count;
+    uint keys_in[];
+};
+layout (std430, binding = 5) writeonly buffer KeysOut 
+{
+    uint keys_out_count;
+    uint keys_out[];
+};
+
+layout (std430, binding = 6) readonly buffer ValsIn 
+{
+    uint vals_in_count;
+    uint vals_in[];
+};
+layout (std430, binding = 7) writeonly buffer ValsOut
+{
+    uint vals_out_count;
+    uint vals_out[];
+};
+
+void main() {
+    int work_group_id = int(gl_WorkGroupID.x);
+    
+    uint global_id = gl_GlobalInvocationID.x;
+    if(global_id >= keys_in_count)
+    {
+        return;
+    }
+
+    //! vals_in contains grid_ids 
+    uint grid_id = keys_in[global_id];
+
+    uint block_id = grid_id / BLOCK_SIZE;
+    uint offset  = prescan_in[grid_id] + block_sums_in[block_id] + ranks_in[global_id]; 
+
+    keys_out[offset] = grid_id; 
+    vals_out[offset] = vals_in[global_id]; 
+}

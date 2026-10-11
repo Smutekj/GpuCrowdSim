@@ -512,6 +512,12 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         {
             agents::killAllEnemies();
         }
+        if (key_sym == SDLK_r && (key.keysym.mod & SDL_Keymod::KMOD_CTRL))
+        {
+            agents::recompileShaders();
+            render::recompileShaders();
+            pathfinding::recompileShaders();
+        }
         if (key_sym == SDLK_k)
         {
             AgentGPU a;
@@ -893,8 +899,8 @@ void Game::draw(Renderer &window)
         m_background_rect_pos = rect_pos;
         m_background_rect_size = {m_bg_sprite.m_tex_size.x, m_bg_sprite.m_tex_size.y};
 
-        window.drawSprite(m_bg_sprite);
-        window.drawAll();
+        // window.drawSprite(m_bg_sprite);
+        // window.drawAll();
     }
     m_window.m_view = m_camera.getView();
 

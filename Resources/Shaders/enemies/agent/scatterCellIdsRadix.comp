@@ -1,0 +1,45 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "agent.glsl"
+#include "collisionGrid.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
+
+
+layout(std430, binding = 20) writeonly buffer KeysIn {
+    uint keys_in[];
+};
+
+layout(std430, binding = 21) writeonly buffer ValsIn{
+    uint vals_in[];
+};
+
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= agents_alive_in_count)
+    {
+        return;
+    }
+    
+    EntityId agent_id =decodeId(agents_alive_in[invocation_id]); 
+    uint agent_index = agent_id.id; 
+    vec2 agent_pos = agents[agent_index].pos;
+    if(agent_id.generation != agents[agent_id.id].generation)
+    {
+        //! agent has died -> do not continue simulating
+        return;
+    }
+    
+    ivec2 grid_coord = collisionGridCoord(agent_pos);
+    uint grid_index = collisionGridCoordToId(grid_coord);
+    keys_in[invocation_id] = grid_index;
+    vals_in[invocation_id] = agent_index;
+}

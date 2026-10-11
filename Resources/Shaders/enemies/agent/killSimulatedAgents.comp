@@ -1,0 +1,33 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "agent.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, writeonly);
+
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= agents_alive_in_count)
+    {
+        return;
+    }
+    
+    EntityId agent_id = decodeId(agents_alive_in[invocation_id]);
+    if(agent_id.generation != agents[agent_id.id].generation)
+    {
+        //! agent has died -> do not continue simulating
+        return;
+    }
+        
+    uint new_slot = atomicAdd(agents_alive_out_count, 1u);
+    agents_alive_out[new_slot] = agents_alive_in[invocation_id];
+}
+

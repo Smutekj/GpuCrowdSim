@@ -46,7 +46,7 @@ uint insertProjectile(Projectile new_projectile)
 
     projectiles[new_id] = new_projectile;
 
-    atomicAdd(projectiles_count, 1);
+    atomicAdd(projectiles_count, 1u);
     
     return new_id;
 }

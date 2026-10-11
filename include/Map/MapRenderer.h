@@ -61,16 +61,17 @@ namespace render
                   Renderer &canvas,
                   Renderer &shiny_canvas,
                   Assets &assets,
-                  const glm::mat4& view_proj 
-               );
+                  const glm::mat4 &view_proj);
    void renderLights(Vec2 player_pos,
                      Renderer &canvas,
-                      const glm::mat4& view_proj,
+                     const glm::mat4 &view_proj,
                      Assets &assets);
 
    ShaderProgram &getShader(MapShaderId id);
    FrameBuffer &getLightBuffer();
    View getLightBufferView();
+   
+   void recompileShaders();
 
    extern GLint s_lights_canvas_target_id;
    extern LightProperties s_light_properties;

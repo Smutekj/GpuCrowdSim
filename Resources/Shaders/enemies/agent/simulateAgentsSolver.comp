@@ -15,6 +15,7 @@ struct SimulationAgent
     vec4 pos_vel;
     float radius;
     float speed;
+    float inv_mass;
     uint agent_id;
 };
 
@@ -38,15 +39,15 @@ layout (std430, binding = 3) readonly buffer AgentsCollisionGrid{
 };
 
 uniform float u_dt;
-uniform float u_beta       = 0.8;    // fraction of penetration fixed per step (0.1–0.3)
-uniform float u_slop      = 0.002;   // allowed overlap, in world units
-uniform float u_max_push   = 2.0;    // max separation speed, avoids "explosions"
+uniform float u_beta       = 0.5;    // fraction of penetration fixed per step (0.1–0.3)
+uniform float u_slop      = 0.001;   // allowed overlap, in world units
+uniform float u_max_push   = 5.0;    // max separation speed, avoids "explosions"
 uniform float u_relax      = 0.9;    // Jacobi under-relaxation
 uniform float WALL_BETA     = 0.9;   
 uniform float WALL_SLOP     = 0.00001;   
 uniform float WALL_RELAX    = 0.2;   
 
-vec2 contactImpulse(uint id, vec2 pos, vec2 vel, float radius, float margin)
+vec2 contactImpulse(uint id, vec2 pos, vec2 vel, float inv_mass, float radius, float margin)
 {
     vec2  impulse = vec2(0.0);
     float count   = 0.0;
@@ -61,31 +62,41 @@ vec2 contactImpulse(uint id, vec2 pos, vec2 vel, float radius, float margin)
 
         for (uint nid = nstart; nid < nend; ++nid)
         {
-            if (nid == id) continue;
+            if (nid == id) 
+            {
+                continue;
+            }
 
             SimulationAgent nb = simulation_agents_in[nid];
             vec2  dr       = pos - nb.pos_vel.xy;
             float diameter = radius + nb.radius;
             float d2       = dot(dr, dr);
             float reach    = diameter + margin;          // margin = max_speed * dt
-            if (d2 >= reach * reach) continue;
+            if (d2 >= reach * reach)
+            {
+                continue;               
+            } 
 
             float d = sqrt(d2);
             // Antisymmetric fallback so exactly-coincident agents separate
             vec2 n = d > 1e-5 ? dr / d
                               : (id < nid ? vec2(1, 0) : vec2(-1, 0));
 
-            float pen = diameter - d;                    // >0 overlap, <0 gap
-            float target = pen > u_slop
-                ? min(u_beta * (pen - u_slop) / u_dt, u_max_push)   // push apart
-                : pen / u_dt;                                  // speculative: allow approach up to the gap
+            //! baumgarte correction of overlap
+            float penetration = diameter - d;                    // >0 overlap, <0 gap
+            float target = penetration > u_slop
+                ? min(u_beta * (penetration - u_slop) / u_dt, u_max_push)   
+                : u_beta * penetration / u_dt;                                  
 
             float vn  = dot(vel - nb.pos_vel.zw, n);
             float dvn = target - vn;
-            if (dvn <= 0.0) continue;
+            if (dvn <= 0.0) 
+            {
+                continue;
+            }
 
-            float w_a = 1.;
-            float w_b = 1.; 
+            float w_a = inv_mass;
+            float w_b = nb.inv_mass; 
             impulse += n * dvn * (w_a / (w_a + w_b));
             count   += 1.0;
         }
@@ -150,9 +161,10 @@ vec2 solveWalls(vec2 pos, vec2 vel, float radius, float margin)
         Tile  tile = mapTileAtCoord(tc);
         vec2  center = (vec2(tc) + 0.5) * u_tile_dim - u_origin;
 
-        vec2 n; float pen;
-        if (!tileContact(center, tile, pos, radius, n, pen)) continue;
-        if (pen < -margin)
+        vec2 n;
+        float penetration;
+        if (!tileContact(center, tile, pos, radius, n, penetration)) continue;
+        if (penetration < -margin)
         {
             continue;            
         } 
@@ -165,9 +177,10 @@ vec2 solveWalls(vec2 pos, vec2 vel, float radius, float margin)
         //     if (abs(n.y) > 0.01 && isSolid(mapTileAtCoord(tc + ivec2(0, int(sign(n.y)))))) continue;
         // }
 
-        float target = pen > WALL_SLOP
-            ? min(WALL_BETA * (pen - WALL_SLOP) / u_dt, u_max_push)
-            : pen / u_dt;
+        //! baumgarde correction of penetration
+        float target = penetration > WALL_SLOP
+            ? min(WALL_BETA * (penetration - WALL_SLOP) / u_dt, u_max_push)
+            : WALL_BETA * penetration / u_dt;
 
         float dvn = target - dot(vel, n);
         if (dvn > 0.0)
@@ -192,7 +205,7 @@ void main() {
     vec2 vel = agent.pos_vel.zw;
     float radius = agent.radius;
 
-    vel += contactImpulse(invocation_id, pos, vel, radius, 0.25 * u_dt);                    
+    vel += contactImpulse(invocation_id, pos, vel, agent.inv_mass, radius, agent.speed * u_dt);                    
     vel = solveWalls(pos, vel, radius, 0.25 * u_dt);                    
 
     agent.pos_vel = vec4(pos, vel);

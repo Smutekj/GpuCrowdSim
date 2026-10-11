@@ -39,6 +39,7 @@ void main() {
     vec2 agent_vel = agent.vel;
     float agent_radius = agent.radius;
     float agent_health = agent.health;
+    float agent_speed = agent.speed;
     float agent_action_time = agent.action_time;
     uint agent_status = agent.status;
     uint agent_motion_state = getMotionState(agent_status);
@@ -91,7 +92,7 @@ void main() {
         }
         curr_status_index = current_effect.next_list_item;
     } 
-    float speed = agent.max_speed * slow_factor *(1. - float(rooted)) * (1. - float(stunned));
+    agent_speed = agent.max_speed * slow_factor *(1. - float(rooted)) * (1. - float(stunned));
     agent_health  -= burn_damage;
     
     Target target = getTarget(agent.target_id);
@@ -99,22 +100,20 @@ void main() {
     vec2 acc = vec2(0.f);
     //! navigation towards target
     vec2 nav_dir = vec2(1.,0.);
-    if(agent_motion_state == AGENT_STATE_CHASING)
+    bool target_visible = getBit(agent_status, COMBAT_STATE_TARGET_VISIBLE);
+    float is_fighting = agent_motion_state == AGENT_STATE_FIGHTING ? 1. : 0.;
+    if(target_visible && target.entity_id != NULL_AGENT_ID) 
     {
-        bool target_visible = getBit(agent_status, COMBAT_STATE_TARGET_VISIBLE);
-        if(target_visible && target.entity_id != NULL_AGENT_ID) 
-        {
-            nav_dir = agents[target.entity_id].pos - agent.pos;
-        }
-        else
-        {
-            //! follow the flow field
-            uint pf_grid_id = pathfindingGridAt(agent_pos);
-            nav_dir = pathfinding_grid[pf_grid_id].dir_to_target;
-        }
-        nav_dir = normalize(nav_dir);
-        agent_vel += nav_dir*(speed * u_slow)*u_dt;
-     }
+        nav_dir = agents[target.entity_id].pos - agent.pos;
+    }
+    else
+    {
+        //! follow the flow field
+        uint pf_grid_id = pathfindingGridAt(agent_pos);
+        nav_dir = pathfinding_grid[pf_grid_id].dir_to_target;
+    }
+    nav_dir = normalize(nav_dir);
+    agent_vel += nav_dir*((1. - is_fighting) * agent_speed * u_slow)*u_dt;
     
     
     //! kill overlapping agents
@@ -141,7 +140,6 @@ void main() {
     
 
     //! do not navigate when fighting
-    float is_fighting = agent_motion_state == AGENT_STATE_FIGHTING ? 1. : 0.;
     //! shoot projectile
     agent_action_time += u_dt * is_fighting;
     float action_cooldown = 1.f / agent.max_attack_speed;
@@ -168,7 +166,7 @@ void main() {
             new_projectile.radius         = agent_radius*0.095f;
             new_projectile.hit_points     = 1;
             new_projectile.type           = ENEMY_PROJECTILE_TYPE;
-            new_projectile.lifetime       = 1.f;
+            new_projectile.lifetime       = 5.f;
             
             uint new_proj_id = atomicAdd(new_projectiles_count, 1);
             new_projectiles[new_proj_id] = new_projectile;
@@ -185,6 +183,7 @@ void main() {
     agents[entity_id].health = agent_health;
     agents[entity_id].action_time = agent_action_time;
     agents[entity_id].status = agent_status;
+    agents[entity_id].speed = agent_speed;
 
     // uint new_slot_id = atomicAdd(agents_alive_out_count, 1u);
     // agents_alive_out[new_slot_id].id;
