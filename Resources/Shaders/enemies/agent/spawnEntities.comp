@@ -33,14 +33,14 @@ void main() {
     agent.entity_id = encodeId(id);
     agent.status_effects_list_head = NULL_EFFECT_ID;
     agent.target_id = NULL_AGENT_ID;
-    agent.inv_mass = 1.;
-    uint entity_id = insertAgent(agent);
+    setInvMass(agent, 1.);
+    uint agent_index = insertAgent(agent);
     uint old_count = atomicAdd(agents_count, 1u);
     
     SpriteComp sprite; 
     sprite.sprite_id = 1u;
     sprite.pos = agent.pos;
-    sprite.scale = vec2(agent.radius);
+    sprite.scale = vec2(getRadius(agent));
     sprite.orient = vec2(1,0);
     sprite.time = 0.f;
     sprite.entity_id = encodeId(id);
@@ -50,8 +50,8 @@ void main() {
     sprite_comps_alive_out[new_sprites_count] = new_sprite_id;
     
     uint new_agent_slot = atomicAdd(agents_alive_out_count, 1u);
-    agents_alive_out[new_agent_slot] = encodeId(entity_id, agents[entity_id].generation);
+    agents_alive_out[new_agent_slot] = encodeId(agent_index, getGeneration(agents[agent_index]));
     
     new_agent_slot = atomicAdd(simulated_agents_alive_out_count, 1u);
-    simulated_agents_alive_out[new_agent_slot] = encodeId(entity_id, agents[entity_id].generation);
+    simulated_agents_alive_out[new_agent_slot] = encodeId(agent_index, getGeneration(agents[agent_index]));
 }

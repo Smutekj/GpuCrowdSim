@@ -48,18 +48,18 @@ void main() {
     
     new_data.agent.target_id = NULL_AGENT_ID;
     new_data.agent.entity_id = encodeId(id);
-    new_data.agent.inv_mass = 0.; //! make player controloed units push away everything 
+    setInvMass(new_data.agent, 0.); //! make player controloed units push away everything 
     uint agent_index = insertAgent(new_data.agent);
     uint old_count = atomicAdd(agents_count, 1u);
 
     EntityId agent_id;
     agent_id.id = agent_index;
-    agent_id.generation = agents[agent_index].generation;
+    agent_id.generation = getGeneration(agents[agent_index]);
     
     SpriteComp sprite; 
     sprite.sprite_id = 2;
     sprite.pos = new_data.agent.pos;
-    sprite.scale = vec2(new_data.agent.radius);
+    sprite.scale = vec2(getRadius(new_data.agent));
     sprite.orient = vec2(1,0);
     sprite.time = 0.f;
     sprite.entity_id = encodeId(id);

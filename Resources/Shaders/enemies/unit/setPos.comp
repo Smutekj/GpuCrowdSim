@@ -41,13 +41,11 @@ void main() {
     uint agent_index = decodeId(agent_id).id;
     uint generation = decodeId(agent_id).generation;
     
-    if(agents[agent_index].generation != generation)
+    if(getGeneration(agents[agent_index]) != generation)
     {
         //! agent has been erased
          
     }
     
     agents[agent_index].pos = pos; 
-    agents[agent_index].orient = orient; 
-
 }

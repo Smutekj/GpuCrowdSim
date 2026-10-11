@@ -62,7 +62,7 @@ void main() {
     Tower new_tower = new_data.tower;
     new_tower.status = 0;
     new_tower.entity_id = agent_index;
-    new_tower.entity_generation = agents[agent_index].generation;
+    new_tower.entity_generation = getGeneration(agents[agent_index]);
     Target target;
     target.entity_id = NULL_AGENT_ID;
     target.generation = 0;
@@ -71,7 +71,7 @@ void main() {
     SpriteComp sprite; 
     sprite.sprite_id = new_data.tower.sprite_id;
     sprite.pos = new_data.agent.pos;
-    sprite.scale = vec2(new_data.agent.radius);
+    sprite.scale = vec2(getRadius(new_data.agent));
     sprite.orient = vec2(1,0);
     sprite.time = 0.f;
     sprite.entity_id = encodeId(id);

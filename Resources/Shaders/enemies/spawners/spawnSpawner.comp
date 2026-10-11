@@ -58,7 +58,7 @@ void main() {
 
     EntityId agent_id;
     agent_id.id = entity_id;
-    agent_id.generation = agents[entity_id].generation;
+    agent_id.generation = getGeneration(agents[entity_id]);
 
     Spawner new_spawner = new_data.spawner;
     new_spawner.agent_id = encodeId(agent_id);
@@ -69,7 +69,7 @@ void main() {
     SpriteComp sprite; 
     sprite.sprite_id = 0;
     sprite.pos = new_data.agent.pos;
-    sprite.scale = vec2(new_data.agent.radius);
+    sprite.scale = vec2(getRadius(new_data.agent));
     sprite.orient = vec2(1,0);
     sprite.time = 0.f;
     sprite.entity_id = encodeId(id);

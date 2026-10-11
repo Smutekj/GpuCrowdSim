@@ -55,5 +55,5 @@ void main() {
     }
     
     insertToCollisionGrid(agent_index, agent_pos);
-    insertToCombatGrid(agent_index, agent.team_id);
+    insertToCombatGrid(agent_index, getTeamId(agent));
 }

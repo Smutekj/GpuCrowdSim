@@ -33,7 +33,7 @@ void main() {
     Agent agent = agents[entity_id];
     vec2 pos = agent.pos;
     vec2 vel = agent.vel;
-    float radius = agent.radius;
+    float radius = getRadius(agent);
 
 
     //! apply map constraints 

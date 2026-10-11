@@ -46,18 +46,23 @@ uint insertAgent(Agent new_agent)
     }  
 
     new_agent.next_list_item = NULL_AGENT_ID;
-    new_agent.generation = agents[new_id].generation;
+    setGeneration(new_agent, getGeneration(agents[new_id]));
     agents[new_id] = new_agent;
     
     return new_id;
 }
 
-void eraseAgent(uint entity_id) 
+void eraseAgent(uint agent_index) 
 {
-    uint gen =  agents[entity_id].generation;
-    agents[entity_id].generation = ((gen == 255u) ? 0u : gen + 1u);
+    agent_index = decodeId(agent_index).id;
 
-    pushAgentFreelist(entity_id);
+    uint generation =  getGeneration(agents[agent_index]);
+    const uint max_generation = (1u << AGENT_GENERATION_BIT_COUNT) - 1u;
+    uint new_generation = ((generation == max_generation) ? 0u : generation + 1u);
+    
+    setGeneration(agents[agent_index], new_generation);
+
+    pushAgentFreelist(agent_index);
     atomicAdd(agents_count, -1u);
 }
 

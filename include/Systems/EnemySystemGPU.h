@@ -10,6 +10,7 @@
 #include <Buffer.h>
 
 #include "../Resources/Shaders/enemies/commonBindings.h"
+#include "../Resources/Shaders/enemies/commonCombat.h"
 #include "Settings.h"
 #include "Chunk.h"
 #include "Render3D.h"
@@ -40,7 +41,7 @@ namespace agents
         "SimulateAgentsIntegrate",
         "ReturnSimulationData",
         "UpdateAgentsSimple",
-        
+
         "CountingSortCount",
         "CountingSortWriteCommand",
         "Prescan",
@@ -128,8 +129,7 @@ namespace agents
         "DrawHealingRay",
         "DrawLight",
         "DrawHealthBar",
-        "DrawSprite"
-    };
+        "DrawSprite"};
     template <size_t N>
     struct FixedString
     {
@@ -216,44 +216,100 @@ struct AgentPrototype
     float inv_mass;
     uint32_t status;
 };
+constexpr uint32_t bitfieldExtract(uint32_t value, uint32_t offset, uint32_t bits)
+{
+    const uint32_t mask = (bits >= 32) ? 0xFFFFFFFFu : ((1u << bits) - 1u);
+    return (value >> offset) & mask;
+}
+constexpr uint32_t bitfieldInsert(uint32_t base, uint32_t insert, uint32_t offset, uint32_t bits)
+{
+    const uint32_t mask = ((bits >= 32) ? 0xFFFFFFFFu : ((1u << bits) - 1u)) << offset;
+    return (base & ~mask) | ((insert << offset) & mask);
+}
+inline uint16_t packUnorm16(float v)
+{
+    v = std::clamp(v, 0.0f, 1.0f);
+    return static_cast<uint16_t>(std::lround(v * 65535.0f));
+}
+inline float unpackUnorm16(uint16_t v)
+{
+    return static_cast<float>(v) / 65535.0f;
+}
+inline uint32_t packUnorm2x16(float x, float y)
+{
+    return static_cast<uint32_t>(packUnorm16(x)) |
+          (static_cast<uint32_t>(packUnorm16(y)) << 16);
+}
+inline void unpackUnorm2x16(uint32_t packed, float& x, float& y)
+{
+    x = unpackUnorm16(static_cast<uint16_t>(packed & 0xFFFFu));
+    y = unpackUnorm16(static_cast<uint16_t>(packed >> 16));
+}
+inline float glslMod(float x, float y)
+{
+    return x - y * std::floor(x / y);
+}
+
 
 struct AgentGPU
 {
     AgentGPU();
 
-    alignas(8) Vec2 pos = {0.f};
-    alignas(8) Vec2 vel = {0.f};
-    alignas(8) Vec2 orient = {1.f, 0.f};
+    alignas(8) Vec2 pos;
+    alignas(8) Vec2 vel;
+    uint32_t radius_angle;
 
     uint32_t target_id;
     uint32_t type;
 
-    float max_speed;
-    float max_attack_speed;
-    float max_damage;
-    
-    float speed;
-    float inv_mass;
+    uint32_t generation_team_id_type_inv_mass;
+
+    // float max_attack_speed;
+    // float max_damage;
+
+    uint32_t speed_max_speed;
 
     uint32_t status;
-    uint32_t team_id;
 
-    float radius;
     float health;
     float max_health;
     float action_time;
 
     uint32_t entity_id;
-    uint32_t generation;
     uint32_t next_list_item;
     uint32_t status_effects_list_head;
 };
+constexpr auto WTF = sizeof(AgentGPU);
+inline void setTeamId(AgentGPU &agent, uint32_t team_id)
+{
+    agent.generation_team_id_type_inv_mass =
+        bitfieldInsert(agent.generation_team_id_type_inv_mass, team_id,
+                       AGENT_TEAM_ID_BIT_OFFSET, AGENT_TEAM_ID_BIT_COUNT);
+}
+inline float getRadius(const AgentGPU& agent)
+{
+    float r, a;
+    unpackUnorm2x16(agent.radius_angle, r, a);
+    return r * RADIUS_SCALE;
+}
+inline void setRadius(AgentGPU& agent, float radius)
+{
+    float r, a;
+    unpackUnorm2x16(agent.radius_angle, r, a);
+    agent.radius_angle = packUnorm2x16(radius / RADIUS_SCALE, a);
+}
+inline void setMaxSpeed(AgentGPU& agent, float max_speed)
+{
+    float sp, max_sp;
+    unpackUnorm2x16(agent.speed_max_speed, sp, max_sp);
+    agent.speed_max_speed = packUnorm2x16(sp, max_speed / MAX_SPEED_SCALE);
+}
 
 struct SimulationAgentGPU
 {
     alignas(16) Vec2 pos;
     Vec2 vel;
-    
+
     float radius;
     float speed;
     float inv_mass;
@@ -287,7 +343,7 @@ struct AreaEffectGPU
 
     float time;
     float lifetime;
-    
+
     float damage;
     float instant_damage;
 
@@ -360,12 +416,12 @@ struct HealerGPU
     uint32_t agent_id;
     uint32_t target_id;
     uint32_t cpu_id;
-    
+
     float range;
     float heal_amount;
 
     float action_time;
-    
+
     uint32_t type;
 };
 
@@ -381,7 +437,7 @@ struct SpawnerGPU
     uint32_t agent_id = 0;
     uint32_t target_id = 0;
     uint32_t cpu_id;
-    
+
     float spawn_rate = 10;
     uint32_t alive_count = 0u;
     uint32_t max_alive_count = 10u;
@@ -419,9 +475,9 @@ namespace agents
 
     void draw(Renderer &canvas, LayersHolder &layers, Assets &assets, const glm::mat4 &view_mat);
     void draw3d(Renderer &canvas, const glm::mat4 &view_mat);
-    void drawSelection(const std::vector<AgentId>& selection, Renderer& canvas, const glm::mat4& view_mat);
+    void drawSelection(const std::vector<AgentId> &selection, Renderer &canvas, const glm::mat4 &view_mat);
     void drawLights(const glm::mat4 &view_mat);
-    
+
     void killAllEnemies();
 
     void clearEnemies();
@@ -433,13 +489,13 @@ namespace agents
     void addEnemies(Vec2 pos, float region_size, AgentGPU prototype, int count);
     void insertAreaEffect(AreaEffectGPU effect);
     void eraseEnemy(uint32_t id);
-    
-    void countingSort(GlBuffer& vals_in, GlBuffer& vals_out);
 
-    void parseEvents(GameWorld& world);
+    void countingSort(GlBuffer &vals_in, GlBuffer &vals_out);
+
+    void parseEvents(GameWorld &world);
 
     void insertTower(TowerGPU tower, WeaponGPU weapon, AgentGPU agent);
-    void insertWall(TowerGPU tower,  AgentGPU agent);
+    void insertWall(TowerGPU tower, AgentGPU agent);
     void insertSpawner(SpawnerGPU spawner, AgentGPU agent);
 
     uint32_t getCPUId();
@@ -449,7 +505,7 @@ namespace agents
     void setUnitPos(uint32_t cpu_id, Vec2 pos, Vec2 orient);
 
     void recompileShaders();
-    void simulateAgents( float dt);
+    void simulateAgents(float dt);
 
     extern EnemySimulationProperties s_simulation_properties;
     extern bool s_show_targets;

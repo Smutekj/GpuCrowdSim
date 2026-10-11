@@ -60,6 +60,6 @@ void main() {
         agents[entity_id].health = -1.f;
         return;
     }
-    insertToCombatGrid(entity_id, agent.team_id);
+    insertToCombatGrid(entity_id, getTeamId(agent));
     
 }

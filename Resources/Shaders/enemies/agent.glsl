@@ -7,31 +7,138 @@
 struct Agent{
     vec2 pos;
     vec2 vel;
-    vec2 orient;
+    // vec2 orient;
+    uint radius_angle;
+
+    // uint radius_action_time;
 
     uint target_id;
     uint type;
 
-    float max_speed;
-    float max_attack_speed;
-    float max_damage;
+    uint generation_team_id_type_inv_mass;
+
+    // float max_attack_speed;
+    // float max_damage;
     
-    float speed;
-    float inv_mass;
+    uint speed_max_speed;
     
     uint status;
-    uint team_id;
     
-    float radius;
     float health;
     float max_health;
     float action_time;
 
     uint entity_id; 
-    uint generation;
     uint next_list_item;
     uint status_effects_list_head;
 };
+
+vec2 getRadiusAngle(in Agent agent)
+{
+    vec2 n = unpackUnorm2x16(agent.radius_angle);
+    return vec2(n.x * RADIUS_SCALE, n.y * ANGLE_SCALE);
+}
+float getRadius(in Agent agent)
+{
+    return unpackUnorm2x16(agent.radius_angle).x * RADIUS_SCALE;
+}
+float getAngle(in Agent agent)
+{
+    return unpackUnorm2x16(agent.radius_angle).y * ANGLE_SCALE;
+}
+
+void setRadiusAngle(inout Agent agent, float radius, float angle)
+{
+    float wrapped_angle = mod(angle, TWO_PI);   // [0, 2π), also handles negatives
+    agent.radius_angle = packUnorm2x16(vec2(radius / RADIUS_SCALE, wrapped_angle / ANGLE_SCALE));
+}
+void setAngle(inout Agent agent, float angle)
+{
+    vec2 n = unpackUnorm2x16(agent.radius_angle);
+    float wrapped_angle = mod(angle, TWO_PI);
+    agent.radius_angle = packUnorm2x16(vec2(n.x, wrapped_angle / ANGLE_SCALE));
+}
+void setRadius(inout Agent agent, float radius)
+{
+    vec2 n = unpackUnorm2x16(agent.radius_angle);
+    agent.radius_angle = packUnorm2x16(vec2(radius / RADIUS_SCALE, n.y));
+}
+
+vec2 getSpeedMaxSpeed(in Agent agent)
+{
+    vec2 n = unpackUnorm2x16(agent.speed_max_speed);
+    return vec2(n.x * SPEED_SCALE, n.y * MAX_SPEED_SCALE);
+}
+float getSpeed(in Agent agent)
+{
+    return unpackUnorm2x16(agent.speed_max_speed).x * SPEED_SCALE;
+}
+float getMaxSpeed(in Agent agent)
+{
+    return unpackUnorm2x16(agent.speed_max_speed).y * MAX_SPEED_SCALE;
+}
+
+void setSpeedMaxSpeed(inout Agent agent, float speed, float max_speed)
+{
+    agent.speed_max_speed = packUnorm2x16(vec2(speed / SPEED_SCALE, max_speed / MAX_SPEED_SCALE));
+}
+void setSpeed(inout Agent agent, float speed)
+{
+    vec2 n = unpackUnorm2x16(agent.speed_max_speed);
+    agent.speed_max_speed = packUnorm2x16(vec2(speed / SPEED_SCALE, n.y));
+}
+void setMaxSpeed(inout Agent agent, float max_speed)
+{
+    vec2 n = unpackUnorm2x16(agent.speed_max_speed);
+    agent.speed_max_speed = packUnorm2x16(vec2(n.x, max_speed / MAX_SPEED_SCALE));
+}
+
+
+uint getGeneration(in Agent agent)
+{
+    return bitfieldExtract(agent.generation_team_id_type_inv_mass, AGENT_GENERATION_BIT_OFFSET, AGENT_GENERATION_BIT_COUNT);
+}
+void setGeneration(inout Agent agent, in uint generation)
+{
+    agent.generation_team_id_type_inv_mass =
+        bitfieldInsert(agent.generation_team_id_type_inv_mass, generation, AGENT_GENERATION_BIT_OFFSET, AGENT_GENERATION_BIT_COUNT);
+}
+uint getTeamId(in Agent agent)
+{
+    return bitfieldExtract(agent.generation_team_id_type_inv_mass, AGENT_TEAM_ID_BIT_OFFSET, AGENT_TEAM_ID_BIT_COUNT);
+}
+void setTeamId(inout Agent agent, in uint team_id)
+{
+    agent.generation_team_id_type_inv_mass =
+        bitfieldInsert(agent.generation_team_id_type_inv_mass, team_id, AGENT_TEAM_ID_BIT_OFFSET, AGENT_TEAM_ID_BIT_COUNT);
+}
+uint getType(in Agent agent)
+{
+    return bitfieldExtract(agent.generation_team_id_type_inv_mass, AGENT_TYPE_BIT_OFFSET, AGENT_TYPE_BIT_COUNT);
+}
+void setType(inout Agent agent, in uint type)
+{
+    agent.generation_team_id_type_inv_mass =
+        bitfieldInsert(agent.generation_team_id_type_inv_mass, type, AGENT_TYPE_BIT_OFFSET, AGENT_TYPE_BIT_COUNT);
+}
+float getInvMass(in Agent agent)
+{
+    uint inv_mass_fixed = bitfieldExtract(agent.generation_team_id_type_inv_mass, AGENT_INV_MASS_BIT_OFFSET, AGENT_INV_MASS_BIT_COUNT);
+
+    const float max_inv_mass = float(1u << AGENT_INV_MASS_BIT_COUNT) - 1.;
+    float normalized_inv_mass = float(inv_mass_fixed) / max_inv_mass;
+    return normalized_inv_mass * INV_MASS_SCALE;
+}
+void setInvMass(inout Agent agent, in float inv_mass)
+{
+    float clamped_inv_mass = clamp(inv_mass, 0., INV_MASS_SCALE);
+    float normalized_inv_mass = clamped_inv_mass / INV_MASS_SCALE;
+    const float max_inv_mass = float(1u << AGENT_INV_MASS_BIT_COUNT) - 1.;
+    uint inv_mass_fixed = uint(floor(normalized_inv_mass * max_inv_mass));
+
+    agent.generation_team_id_type_inv_mass =
+        bitfieldInsert(agent.generation_team_id_type_inv_mass, inv_mass_fixed, AGENT_INV_MASS_BIT_OFFSET, AGENT_INV_MASS_BIT_COUNT);
+}
 
 struct AgentPrototype
 {

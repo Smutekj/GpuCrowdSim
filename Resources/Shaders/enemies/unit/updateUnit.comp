@@ -35,7 +35,7 @@ void main() {
     
     agents[agent_index].pos = units[unit_cpu_id].pos;
     agents[agent_index].vel = units[unit_cpu_id].vel;
-    agents[agent_index].orient = units[unit_cpu_id].orient;
+    setRadiusAngle(agents[agent_index], units[unit_cpu_id].radius, atan(units[unit_cpu_id].orient.y, units[unit_cpu_id].orient.x));
 
     uint entity_index = decodeId(agents[agent_index].entity_id).id;
     entities[entity_index].pos = units[unit_cpu_id].pos;

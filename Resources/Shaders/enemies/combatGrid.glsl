@@ -24,21 +24,58 @@ layout(std140, binding = COMBAT_GRID_DIMENSIONS_UNIFORM_BINDING)uniform CombatGr
     float combat_grid_dim;
 };
 
+#define COMBAT_GRID_BLOCK_SIZE 16
+#define COMBAT_GRID_BLOCK_BIT_COUNT 4 
+#ifndef MOD
+#define MOD(num, base) num - (num / base) * base
+#endif
+
+ivec2 combatGridIdToCoord(uint global_id)
+{
+    const uint chunks_cell_count = COMBAT_GRID_BLOCK_SIZE * COMBAT_GRID_BLOCK_SIZE;
+    const uint chunks_count = uint(combat_grid_size.x) / COMBAT_GRID_BLOCK_SIZE;
+
+    uint chunk_id = global_id / chunks_cell_count;
+    uint local_id = MOD(global_id, chunks_cell_count);
+
+    uint local_x = MOD(local_id, COMBAT_GRID_BLOCK_SIZE);
+    uint local_y = local_id / COMBAT_GRID_BLOCK_SIZE;
+    uint chunk_x = MOD(chunk_id, chunks_count);
+    uint chunk_y = chunk_id / chunks_count;
+    return ivec2(int(chunk_x * COMBAT_GRID_BLOCK_SIZE + local_x), int(chunk_y * COMBAT_GRID_BLOCK_SIZE + local_y));
+}
+
+uint combatGridCoordToId(ivec2 coord)
+{
+    const uint chunks_cell_count = COMBAT_GRID_BLOCK_SIZE * COMBAT_GRID_BLOCK_SIZE;
+    const uint chunks_count = uint(combat_grid_size.x) / COMBAT_GRID_BLOCK_SIZE;
+
+    uint chunk_x = coord.x / COMBAT_GRID_BLOCK_SIZE;
+    uint chunk_y = coord.y / COMBAT_GRID_BLOCK_SIZE;
+    uint local_x = MOD(coord.x, COMBAT_GRID_BLOCK_SIZE);
+    uint local_y = MOD(coord.y, COMBAT_GRID_BLOCK_SIZE);
+    uint chunk_id = chunk_x + chunk_y * chunks_count;
+
+    return chunk_id * chunks_cell_count + (local_x + local_y * COMBAT_GRID_BLOCK_SIZE);
+}
+// int combatGridCoordToId(ivec2 grid_coord)
+// {
+//     return grid_coord.x + grid_coord.y * combat_grid_size.x;
+// }
+
+
 ivec2 combatGridCoord(vec2 world_pos) {
     int ix = int(floor((world_pos.x - combat_grid_lower_left.x) / combat_grid_dim));
     int iy = int(floor((world_pos.y - combat_grid_lower_left.y) / combat_grid_dim));
     return ivec2(ix, iy);
 }
-int combatGridId(vec2 world_pos)
+uint combatGridId(vec2 world_pos)
 {
     ivec2 grid_coord = combatGridCoord(world_pos);
-    return grid_coord.x + grid_coord.y * combat_grid_size.x;
+    return combatGridCoordToId(grid_coord);
+    // return grid_coord.x + grid_coord.y * combat_grid_size.x;
 }
 
-int combatGridCoordToId(ivec2 grid_coord)
-{
-    return grid_coord.x + grid_coord.y * combat_grid_size.x;
-}
 
 bool isInCombatGrid(ivec2 grid_coord)
 {

@@ -39,9 +39,9 @@ void main() {
     Agent agent = agents[sorted_agent_ids[invocation_id]];
     SimulationAgent sim_agent;
     sim_agent.pos_vel = vec4(agent.pos, agent.vel);
-    sim_agent.radius = agent.radius;
-    sim_agent.speed = agent.max_speed;
-    sim_agent.inv_mass = agent.inv_mass;
+    sim_agent.radius = getRadius(agent);
+    sim_agent.speed = getSpeed(agent);
+    sim_agent.inv_mass = getInvMass(agent);
     sim_agent.agent_id = sorted_agent_ids[invocation_id];
     
     simulation_agents[invocation_id] = sim_agent;

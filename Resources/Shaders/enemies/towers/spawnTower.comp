@@ -75,7 +75,7 @@ void main() {
     setStatus(new_tower, TOWER_STATUS_TURNS_TO_ENEMY);
     new_tower.entity_id = agent_index;
     new_tower.cpu_id = cpu_id;
-    new_tower.entity_generation = agents[agent_index].generation;
+    new_tower.entity_generation = getGeneration(agents[agent_index]);
     Target target;
     target.entity_id = NULL_AGENT_ID;
     target.generation = 0;
@@ -84,7 +84,7 @@ void main() {
     SpriteComp sprite; 
     sprite.sprite_id = new_tower.sprite_id;
     sprite.pos = new_data.agent.pos;
-    sprite.scale = vec2(new_data.agent.radius);
+    sprite.scale = vec2(getRadius(new_data.agent));
     sprite.orient = vec2(1,0);
     sprite.time = 0.f;
     sprite.entity_id = encodeId(id);
@@ -100,7 +100,7 @@ void main() {
     //! give tower a weapon based on it's type
     EntityId agent_id;
     agent_id.id = agent_index;
-    agent_id.generation = agents[agent_index].generation;
+    agent_id.generation = getGeneration(agents[agent_index]);
     if(new_tower.type == TOWER_TYPE_HEALER)
     {
         HealingWeapon healer;

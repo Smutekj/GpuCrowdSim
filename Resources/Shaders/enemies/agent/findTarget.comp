@@ -37,7 +37,7 @@ void main() {
     bool needs_new_target = false;
     Target target = getTarget(agent.target_id);
     if(target.entity_id == NULL_AGENT_ID ||
-        target.generation != agents[target.entity_id].generation
+        target.generation != getGeneration(agents[target.entity_id])
     )
     {
         //! target does not exist or has died
@@ -86,11 +86,11 @@ void main() {
     if(needs_new_target)
     {
         // ! try finding new target
-        uint new_target_id = findFirstEnemy(agent_id, 1 - agent.team_id, u_tile_dim*4.f);
+        uint new_target_id = findFirstEnemy(agent_id, 1 - getTeamId(agent), u_tile_dim*4.f);
         if(new_target_id != NULL_AGENT_ID)
         {
             target.entity_id = new_target_id;
-            target.generation = agents[new_target_id].generation;
+            target.generation = getGeneration(agents[new_target_id]);
             agent_target_id = targetId(target);
         }
 

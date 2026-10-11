@@ -229,22 +229,22 @@ struct CollisionGridCell
 AgentGPU::AgentGPU()
     : pos({0.f}),
       vel({0.f}),
-      orient({1.f, 0.f}),
+      radius_angle(0),
       target_id(NULL_AGENT_ID),
-      max_speed(3.f * TILE_DIM),
-      max_attack_speed(1),
-      max_damage(10),
+      generation_team_id_type_inv_mass(0),
+    //   max_attack_speed(1),
+    //   max_damage(10),
+      speed_max_speed(0),
       status(0),
-      team_id(0),
-      radius(TILE_DIM / 2.f),
       health(100.f),
       max_health(100.f),
       action_time(0.f),
       entity_id(NULL_ENTITY_ID),
-      generation(0),
       next_list_item(NULL_AGENT_ID),
       status_effects_list_head(NULL_EFFECT_ID)
 {
+    setRadius(*this, TILE_DIM/4.f);
+    setMaxSpeed(*this, 3.f*TILE_DIM);
 }
 
 WeaponGPU::WeaponGPU()
@@ -2333,7 +2333,6 @@ namespace agents
     {
         std::size_t pos_offset = offsetof(AgentsDataGPU, agents) + entity_id * sizeof(AgentGPU) + offsetof(AgentGPU, pos);
         std::size_t vel_offset = offsetof(AgentsDataGPU, agents) + entity_id * sizeof(AgentGPU) + offsetof(AgentGPU, vel);
-        std::size_t orient_offset = offsetof(AgentsDataGPU, agents) + entity_id * sizeof(AgentGPU) + offsetof(AgentGPU, orient);
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_agents_array_ssbo.setData(sizeof(AgentGPU::pos),
                                     &pos,
@@ -2341,9 +2340,6 @@ namespace agents
         s_agents_array_ssbo.setData(sizeof(AgentGPU::vel),
                                     &vel,
                                     vel_offset);
-        s_agents_array_ssbo.setData(sizeof(AgentGPU::orient),
-                                    &orient,
-                                    orient_offset);
         s_agents_array_ssbo.unbind();
     }
     void setAgentTarget(uint32_t entity_id, uint32_t target_id)
@@ -2423,11 +2419,11 @@ namespace agents
 
         g_units.units[new_cpu_id].pos = agent.pos;
         g_units.units[new_cpu_id].vel = {0.f};
-        g_units.units[new_cpu_id].radius = agent.radius;
+        g_units.units[new_cpu_id].radius = getRadius(agent);
 
         g_units.gpu[new_cpu_id].pos = agent.pos;
         g_units.gpu[new_cpu_id].vel = {0.f};
-        g_units.gpu[new_cpu_id].radius = agent.radius;
+        g_units.gpu[new_cpu_id].radius = getRadius(agent);
 
         tower.cpu_id = new_cpu_id;
         s_new_towers_gpu_data.new_towers[s_new_towers_gpu_data.count] = {
@@ -2481,11 +2477,11 @@ namespace agents
         g_units.agents_count++;
 
         g_units.units[new_unit_id].pos = agent.pos;
-        g_units.units[new_unit_id].radius = agent.radius;
+        g_units.units[new_unit_id].radius = getRadius(agent);
 
         g_units.gpu[new_unit_id].pos = agent.pos;
         g_units.gpu[new_unit_id].vel = {0.f};
-        g_units.gpu[new_unit_id].radius = agent.radius;
+        g_units.gpu[new_unit_id].radius = getRadius(agent);
 
         s_new_units_gpu_data.new_units[s_new_units_gpu_data.count] = {
             .agent = agent,
@@ -2542,9 +2538,7 @@ namespace agents
             return;
         }
 
-        GLenum status = glClientWaitSync(queue_resources.readback_fence,
-                                         GL_SYNC_FLUSH_COMMANDS_BIT,
-                                         0);
+        GLenum status = glClientWaitSync(queue_resources.readback_fence, GL_SYNC_FLUSH_COMMANDS_BIT, 0);
         glCheckError();
         if (status == GL_ALREADY_SIGNALED || status == GL_CONDITION_SATISFIED)
         {

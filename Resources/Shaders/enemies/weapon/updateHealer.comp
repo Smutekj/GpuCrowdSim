@@ -38,7 +38,7 @@ void main() {
     
     Unit unit = units[weapon.cpu_id];
 
-    if(agent.generation != id.generation)
+    if(getGeneration(agent) != id.generation)
     {
         //! agent containing this component is dead or has been reused
         return; 
@@ -49,7 +49,7 @@ void main() {
     bool needs_new_target = false;
     bool target_visible =false;
     if(target.entity_id == NULL_AGENT_ID || 
-         agents[target.entity_id].generation != target.generation) 
+         getGeneration(agents[target.entity_id]) != target.generation) 
     {
         needs_new_target = true; 
     }
@@ -67,15 +67,15 @@ void main() {
     
     // if(needs_new_target)
     {
-        uint new_target_entity_id = findLowestHealthAgentInFocus(agent_index, agent.team_id, unit.focus_center, u_tile_dim/2., weapon.range);
+        uint new_target_entity_id = findLowestHealthAgentInFocus(agent_index, getTeamId(agent), unit.focus_center, u_tile_dim/2., weapon.range);
         if(new_target_entity_id == NULL_AGENT_ID)
         {
             //! if none was in focus try looking for any agent
-            new_target_entity_id = findLowestHealthAgentInFocus(agent_index, agent.team_id, weapon_pos, weapon.range, weapon.range);
+            new_target_entity_id = findLowestHealthAgentInFocus(agent_index, getTeamId(agent), weapon_pos, weapon.range, weapon.range);
         }
         if(new_target_entity_id != NULL_AGENT_ID)
         {
-            target.generation = agents[new_target_entity_id].generation;
+            target.generation = getGeneration(agents[new_target_entity_id]);
             target.entity_id = new_target_entity_id;
             if(agents[new_target_entity_id].health < agents[new_target_entity_id].max_health)
             {

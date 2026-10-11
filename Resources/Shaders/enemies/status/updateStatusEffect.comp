@@ -49,7 +49,7 @@ void main()
     EntityId id = decodeId(effect.entity_id);
     Agent agent = agents[id.id];
 
-    if(id.generation != agent.generation)
+    if(id.generation != getGeneration(agent))
     {
         //! entity containing this component is dead or has been reused
         pushStatusEffectFreelist(comp_id);

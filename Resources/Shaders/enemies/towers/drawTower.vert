@@ -46,22 +46,27 @@ void main()
     Tower tower = alive_towers_in[gl_InstanceID];
     Agent p = agents[tower.entity_id];
     
+    vec2 radius_angle = getRadiusAngle(p);
+    float radius = radius_angle.x;
+    float angle = radius_angle.y;
+    vec2 orient = vec2(cos(angle), sin(angle));
+
     vec2 tex_rect_pos = tile_atlas[tower.sprite_id].xy;
     vec2 tex_rect_size = tile_atlas[tower.sprite_id].zw;
     float aspect = tex_rect_size.y / tex_rect_size.x;
 
-    vec2 scaled_pos = p.radius * a_position;
+    vec2 scaled_pos = radius * a_position;
     scaled_pos.y *= aspect;
-    vec2 transformed_pos = vec2(p.orient.x * scaled_pos.x - p.orient.y * scaled_pos.y,
-                                p.orient.y * scaled_pos.x + p.orient.x * scaled_pos.y);
+    vec2 transformed_pos = vec2(orient.x * scaled_pos.x - orient.y * scaled_pos.y,
+                                orient.y * scaled_pos.x + orient.x * scaled_pos.y);
     
     gl_Position = u_view_projection * vec4(transformed_pos + p.pos, 0.0, 1.0);
     
-    v_resolution = vec2(2.f*p.radius);
+    v_resolution = vec2(2.f*radius);
     v_uv = a_tex_pos;
     v_fill_color = getStatusBit(p, BURN_STATUS_BIT_OFFSET) ? vec4(1.,0.,0.,1.) : vec4(1.);
     v_corner_radius = 0.1;
-    v_outline_width = p.radius * 0.15f;
+    v_outline_width = radius * 0.15f;
     
     v_tex_coord = vec2(tex_rect_pos.x + tex_rect_size.x * a_tex_pos.x, tex_rect_pos.y - tex_rect_size.y * (1.0 - a_tex_pos.y));
 }                                             

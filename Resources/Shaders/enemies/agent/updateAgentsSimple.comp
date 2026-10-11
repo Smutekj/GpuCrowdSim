@@ -37,12 +37,15 @@ void main() {
     Agent agent = agents[entity_id];
     vec2 agent_pos = agent.pos;
     vec2 agent_vel = agent.vel;
-    float agent_radius = agent.radius;
     float agent_health = agent.health;
-    float agent_speed = agent.speed;
+    float agent_speed = getSpeed(agent);
     float agent_action_time = agent.action_time;
     uint agent_status = agent.status;
     uint agent_motion_state = getMotionState(agent_status);
+    vec2 radius_angle = getRadiusAngle(agent);
+    float agent_radius = radius_angle.x;
+    float angle = radius_angle.y;
+    vec2 agent_orient = vec2(cos(angle), sin(angle));
 
     agent_status &= (~(1u<<BURN_STATUS_BIT_OFFSET)) & (~(1u<<STUN_STATUS_BIT_OFFSET)) & (~(1u<<SLOW_STATUS_BIT_OFFSET));
     //! apply status effects
@@ -52,7 +55,7 @@ void main() {
     bool stunned = false;
     bool rooted = false; 
     
-    if(agent.generation != decodeId(agents_alive_in[invocation_id]).generation)
+    if(getGeneration(agent) != decodeId(agents_alive_in[invocation_id]).generation)
     {
         //! owning entity has died
         // return;
@@ -92,7 +95,7 @@ void main() {
         }
         curr_status_index = current_effect.next_list_item;
     } 
-    agent_speed = agent.max_speed * slow_factor *(1. - float(rooted)) * (1. - float(stunned));
+    agent_speed = getMaxSpeed(agent) * slow_factor *(1. - float(rooted)) * (1. - float(stunned));
     agent_health  -= burn_damage;
     
     Target target = getTarget(agent.target_id);
@@ -117,39 +120,39 @@ void main() {
     
     
     //! kill overlapping agents
-    ivec2 grid_coord = collisionGridCoord(agent_pos);
-    int grid_id = collisionGridCoordToId(grid_coord);
-    grid_id = clamp(grid_id, 0, collision_grid_size.x * collision_grid_size.y - 1);
-    const CollisionGridCellList grid_neighbours = collision_grid[grid_id];
-    uint curr = grid_neighbours.head;
-    while(curr != NULL_AGENT_ID)
-    {
-        vec2 neighbour_pos = agents[curr].pos;
-        float neighbour_radius = agents[curr].radius;
+    // ivec2 grid_coord = collisionGridCoord(agent_pos);
+    // int grid_id = collisionGridCoordToId(grid_coord);
+    // grid_id = clamp(grid_id, 0, collision_grid_size.x * collision_grid_size.y - 1);
+    // const CollisionGridCellList grid_neighbours = collision_grid[grid_id];
+    // uint curr = grid_neighbours.head;
+    // while(curr != NULL_AGENT_ID)
+    // {
+    //     vec2 neighbour_pos = agents[curr].pos;
+    //     float neighbour_radius = getRadius(agents[curr]);
         
-        vec2 dr = agent_pos - neighbour_pos;
-        float dist2 = dot(dr,dr);
-        float diameter = neighbour_radius + agent_radius;
-        float overlap = diameter*diameter - dist2;
-        if(curr != entity_id)
-        {
-            agent_health *= (1. - step(diameter * diameter * 0.9999f, overlap));
-        }
-        curr = agents[curr].type;
-    }
+    //     vec2 dr = agent_pos - neighbour_pos;
+    //     float dist2 = dot(dr,dr);
+    //     float diameter = neighbour_radius + agent_radius;
+    //     float overlap = diameter*diameter - dist2;
+    //     if(curr != entity_id)
+    //     {
+    //         agent_health *= (1. - step(diameter * diameter * 0.9999f, overlap));
+    //     }
+    //     curr = agents[curr].type;
+    // }
     
 
     //! do not navigate when fighting
     //! shoot projectile
     agent_action_time += u_dt * is_fighting;
-    float action_cooldown = 1.f / agent.max_attack_speed;
+    float action_cooldown = 1.f / 2.f; //agent.max_attack_speed;
     if(agent_action_time >= action_cooldown && target.entity_id != NULL_AGENT_ID)
     {
         agent_action_time = 0.f;
 
         Agent target_agent = agents[target.entity_id];
         vec2 target_dr = target_agent.pos - agent_pos;
-        if(length(target_dr) < 1.2*(agent_radius + target_agent.radius))
+        if(length(target_dr) < 1.2*(agent_radius + getRadius(target_agent)))
         {
             agent_health = 0.f; 
             agents[target.entity_id].health -= 50.f;
@@ -161,8 +164,8 @@ void main() {
             new_projectile.vel            = target_dr * CONFIG_TILE_DIM * 2.;
             new_projectile.target_id      = 0;
             new_projectile.status         = 0;
-            new_projectile.team_id        = agent.team_id;
-            new_projectile.damage         = agent.max_damage;
+            new_projectile.team_id        = getTeamId(agent);
+            new_projectile.damage         = 20.f ; //agent.max_damage;
             new_projectile.radius         = agent_radius*0.095f;
             new_projectile.hit_points     = 1;
             new_projectile.type           = ENEMY_PROJECTILE_TYPE;
@@ -174,16 +177,16 @@ void main() {
     }
 
     //! turn towards it's nav position 
-    agent.orient += u_turn_speed*(2.f*nav_dir - agent.orient)*u_dt;
-    agent.orient = normalize(agent.orient);
+    agent_orient += u_turn_speed*(2.f*nav_dir - agent_orient)*u_dt;
+    agent_orient = normalize(agent_orient);
     
 
-    agents[entity_id].orient = agent.orient;
+    setAngle(agents[entity_id], atan(agent_orient.y, agent_orient.x));
     agents[entity_id].vel = agent_vel;
     agents[entity_id].health = agent_health;
     agents[entity_id].action_time = agent_action_time;
     agents[entity_id].status = agent_status;
-    agents[entity_id].speed = agent_speed;
+    setSpeed(agents[entity_id], agent_speed);
 
     // uint new_slot_id = atomicAdd(agents_alive_out_count, 1u);
     // agents_alive_out[new_slot_id].id;

@@ -39,7 +39,7 @@ void main() {
     uint agent_generation = decodeId(agent_id).generation;
     Agent agent = agents[agent_index];
 
-    if(agent_generation != agent.generation)
+    if(agent_generation != getGeneration(agent))
     {
         //! entity containing this component is dead or has been reused
         return; 
@@ -60,7 +60,7 @@ void main() {
         spawner.particle_lifetime_spread = 0.8;
         spawner.color1 = vec4(1.0,0.5,0,0.6);
         spawner.color2 = vec4(1,0,1,1);
-        spawner.scale = vec2(agent.radius/3.f);
+        spawner.scale = vec2(getRadius(agent)/3.f);
         spawner.spawn_rate = 800;
         spawner.angle_spread = 3.45f;
         spawner.angle = 0.0f;
@@ -82,11 +82,13 @@ void main() {
         
         return;
     }
+    float agent_angle = getAngle(agent);
+    float agent_radius = getRadius(agent);
     
     uint entity_index = decodeId(agent.entity_id).id;
     entities[entity_index].pos = agent.pos;
-    entities[entity_index].scale = vec2(agent.radius);
-    entities[entity_index].orient = agent.orient;
+    entities[entity_index].scale = vec2(agent_radius);
+    entities[entity_index].orient = vec2(cos(agent_angle), sin(agent_angle));
 
     // add to alive units
     uint new_unit_id = atomicAdd(units_alive_out_count, 1);

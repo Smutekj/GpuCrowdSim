@@ -30,7 +30,7 @@ void main() {
     uint agent_status = agents[agent_id].status; 
     uint motion_state = getMotionState(agent_status); 
     uint agent_target_id = agents[agent_id].target_id; 
-    float speed = agents[agent_id].max_speed; 
+    float speed = getMaxSpeed(agents[agent_id]); 
 
     float touching_wall = float(getBit(agent_status, TOUCHING_WALL_BIT_OFFSET));
 

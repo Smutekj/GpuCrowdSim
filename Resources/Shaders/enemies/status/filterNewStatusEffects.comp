@@ -29,7 +29,7 @@ void main() {
     uint agent_generation = decodeId(new_effect.entity_id).generation;
     
     //! agent has died in before the effect was processed
-    if(agent_generation != agents[agent_index].generation)
+    if(agent_generation != getGeneration(agents[agent_index]))
     {
         return;
     }

@@ -24,14 +24,14 @@ void main() {
     EntityId agent_id = decodeId(link.agent_id);
     EntityId spawner_id  = decodeId(link.spawner_id);
 
-    if(agent_id.generation != agents[agent_id.id].generation)
+    if(agent_id.generation != getGeneration(agents[agent_id.id]))
     {
         //! agent has died->  we die with him and tell the spawner 
         atomicAdd(spawners[decodeId(link.spawner_id).id].alive_count, -1u);
         return; 
     }
     
-    if(spawner_id.generation != spawners[spawner_id.generation].generation)
+    if(spawner_id.generation != spawners[spawner_id.id].generation)
     {
         //! spawner has died -> we die with him
         return;

@@ -32,6 +32,11 @@ void main()
 {                                     
     Tower tower = towers_alive_in[gl_InstanceID];
     Agent p = agents[tower.entity_id];
+
+    vec2 radius_angle = getRadiusAngle(p);
+    float radius = radius_angle.x;
+    float angle = radius_angle.y;
+    vec2 orient = vec2(cos(angle), sin(angle));
     
     vec2 tex_rect_pos = tile_atlas[tower.sprite_id].xy;
     vec2 tex_rect_size = tile_atlas[tower.sprite_id].zw;
@@ -41,7 +46,7 @@ void main()
     vec2 scaled_pos =  scale * a_position;
     vec2 transformed_pos = vec2(scaled_pos.x,  scaled_pos.y);
     
-    vec2 bar_offset = vec2(0., 1.1 * p.radius);
+    vec2 bar_offset = vec2(0., 1.1 * radius);
     gl_Position = u_view_projection * vec4(transformed_pos + p.pos + bar_offset, 0.0, 1.0);
     
     v_resolution = 2.f*scale;

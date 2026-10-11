@@ -21,7 +21,7 @@ void main() {
     }
     
     EntityId agent_id = decodeId(agents_alive_in[invocation_id]);
-    if(agent_id.generation != agents[agent_id.id].generation)
+    if(agent_id.generation != getGeneration(agents[agent_id.id]))
     {
         //! agent has died -> do not continue simulating
         return;

@@ -48,10 +48,10 @@ void main() {
     uint agent_index = agent_id.id; 
     vec2 agent_pos = agents[agent_index].pos;
     vec2 agent_vel = agents[agent_index].vel;
-    float agent_radius = agents[agent_index].radius;
-    float agent_speed = agents[agent_index].speed;
-    float agent_inv_mass = agents[agent_index].inv_mass;
-    if(agent_id.generation != agents[agent_id.id].generation)
+    float agent_radius = getRadius(agents[agent_index]);
+    float agent_speed = getSpeed(agents[agent_index]);
+    float agent_inv_mass = getInvMass(agents[agent_index]);
+    if(agent_id.generation != getGeneration(agents[agent_id.id]))
     {
         //! agent has died -> do not continue simulating
         return;

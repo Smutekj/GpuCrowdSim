@@ -67,12 +67,12 @@ void applyEffectToAllInArea(vec2 pos, float radius, uint team_id, StatusEffect e
         for(int dix = -max_delta_ind; dix <= max_delta_ind; ++dix) 
         {
             ivec2 neighbour_cell_coord = ivec2(grid_cell_coord.x + dix, grid_cell_coord.y + diy);                      
-            int neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
             if(!isInCombatGrid(neighbour_cell_coord))
             {
                 continue;
             }
             
+            uint neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
             uint curr = combat_grid[neighbour_cell_id].heads[team_id];
             while(curr != NULL_AGENT_ID)
             {
@@ -80,7 +80,7 @@ void applyEffectToAllInArea(vec2 pos, float radius, uint team_id, StatusEffect e
                 if(dist2 < radius * radius)
                 {
                     EntityId id;
-                    id.generation = agents[curr].generation;
+                    id.generation = getGeneration(agents[curr]);
                     id.id = curr;
                     effect.applier_entity_id = 0u;
                     effect.entity_id = encodeId(id);
@@ -155,17 +155,17 @@ void main() {
             {
                 Agent neighbour = agents[curr];
                 
-                float collision_radius = neighbour.radius + projectile.radius;
+                float collision_radius = getRadius(neighbour) + projectile.radius;
                 vec2 dr = neighbour.pos - projectile.pos;
                 float neighbour_dist2 = dot(neighbour.pos - projectile.pos, neighbour.pos - projectile.pos);
                 if( neighbour_dist2 < collision_radius * collision_radius &&
-                    projectile.team_id != neighbour.team_id)
+                    projectile.team_id != getTeamId(neighbour))
                 {
                     projectile.hit_points -= 1;
                     agents[curr].health -= projectile.damage; 
                     
                     EntityId id;
-                    id.generation = neighbour.generation;
+                    id.generation = getGeneration(neighbour);
                     id.id = curr;
                     // StatusEffect slow_effect;
                     // slow_effect.type = SLOW_STATUS_TYPE;

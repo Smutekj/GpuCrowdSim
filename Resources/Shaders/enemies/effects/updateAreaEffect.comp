@@ -73,17 +73,17 @@ void main() {
             {
                 continue;
             }
-            int neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
+            uint neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
             uint curr = combat_grid[neighbour_cell_id].heads[team_id];
             while(curr != NULL_AGENT_ID)
             {
-                if(isInEffect(agents[curr].pos, agents[curr].radius, effect))
+                if(isInEffect(agents[curr].pos, getRadius(agents[curr]), effect))
                 {
                     agents[curr].health -= effect.damage * u_dt;
                     
                     EntityId enemy_id;
                     enemy_id.id = curr;
-                    enemy_id.generation = agents[curr].generation;
+                    enemy_id.generation = getGeneration(agents[curr]);
                     StatusEffect slow_effect;
                     slow_effect.type = BURN_STATUS_TYPE;
                     slow_effect.total_duration = 5.1f;

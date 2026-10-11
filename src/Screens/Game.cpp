@@ -273,8 +273,8 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
         if (button.button == SDL_BUTTON_RIGHT)
         {
             m_player_turns_with_mouse = true;
-            
-            if(!m_selected_buildings.empty())
+
+            if (!m_selected_buildings.empty())
             {
                 agents::g_units.gpu[m_selected_buildings[0]].focus_center = mouse_pos;
             }
@@ -521,15 +521,14 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         if (key_sym == SDLK_k)
         {
             AgentGPU a;
-            a.team_id = 1;
-            a.max_speed = m_new_enemy_speed;
-            a.max_attack_speed = 0.8f;
-            a.max_damage = 10.f;
-            a.radius = m_new_enemy_radius;
+            setTeamId(a, 1u);
+            setMaxSpeed(a, m_new_enemy_speed);
+            // a.max_attack_speed = 0.8f;
+            // a.max_damage = 10.f;
+            setRadius(a, m_new_enemy_radius);
             a.health = m_new_enemy_health;
             a.max_health = m_new_enemy_health;
             a.status |= (1u << 24u);
-            a.target_id = 1;
             agents::addEnemies(mouse_pos,
                                std::sqrt(m_new_enemies_count / m_new_enemies_insertion_density),
                                a,
@@ -821,14 +820,14 @@ void Game::update(float dt)
             int agent_count = 20;
             Vec2 pos = m_player.pos + utils::randf(radius, 2.f * radius) * utils::angle2dir(utils::randf(0.f, 6.28f));
             AgentGPU a;
-            a.team_id = 1;
-            a.max_speed = 0.02f;
-            a.radius = TILE_DIM * 0.15f;
+            setTeamId(a, 1u);
+            setMaxSpeed(a, m_new_enemy_speed);
+            setRadius(a, m_new_enemy_radius);
             a.health = 40;
             a.target_id = 1;
             agents::addEnemies(pos, TILE_DIM * 10.25f, a, 200);
-            a.max_speed = 0.10f;
-            a.radius = TILE_DIM * 0.3f;
+            setMaxSpeed(a, m_new_enemy_speed/2.f);
+            setRadius(a, 2. * m_new_enemy_radius);
             a.health = 100.f;
             agents::addEnemies(pos, TILE_DIM * 40.25f, a, 500);
         }
@@ -2086,8 +2085,8 @@ uint32_t Game::createUnit(Vec2 pos, uint32_t type)
 {
     AgentGPU agent;
     agent.pos = pos;
-    agent.radius = TILE_DIM / 2.f;
-    agent.team_id = 0;
+    setRadius(agent, TILE_DIM / 2.f);
+    setTeamId(agent, 0u);
     agent.health = 20000;
     WeaponGPU weapon;
     weapon.attack_rate = 10.;
@@ -2095,7 +2094,7 @@ uint32_t Game::createUnit(Vec2 pos, uint32_t type)
     weapon.damage = 10.f;
     uint32_t cpu_id = agents::insertUnit(agent, weapon);
 
-    agents::g_units.units.at(cpu_id).radius = agent.radius;
+    agents::g_units.units.at(cpu_id).radius = getRadius(agent);
     return cpu_id;
 }
 
@@ -2166,9 +2165,9 @@ EntityId Game::createTower(Vec2 pos)
     }
     };
     agent.max_health = agent.health;
-    agent.radius = TILE_DIM / 2.f;
+    setRadius(agent, TILE_DIM / 2.f);
     agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f};
-    agent.team_id = 0;
+    setTeamId(agent, 0);
     agents::insertTower(tower, weapon, agent);
 
     return tower.cpu_id;
@@ -2192,8 +2191,8 @@ EntityId Game::createWall(Vec2 pos)
     tower.cpu_id = m_world.insertEntity();
     AgentGPU agent;
     agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f};
-    agent.radius = TILE_DIM / 2.f;
-    agent.team_id = 0;
+    setRadius(agent, TILE_DIM/2.f);
+    setTeamId(agent, 0u);
     agent.health = 20000;
     agent.max_health = 20000;
     m_world.get(tower.cpu_id).pos = agent.pos;
@@ -2216,8 +2215,8 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
     spawner.timer = 0.f;
     AgentGPU agent;
     agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f};
-    agent.radius = TILE_DIM / 2.f;
-    agent.team_id = 1;
+    setRadius(agent, TILE_DIM/2.f);
+    setTeamId(agent, 1);
     agent.health = 2000;
     agents::insertSpawner(spawner, agent);
     return NULL_ENTITY;
@@ -2422,18 +2421,17 @@ void Game::updateAgents(float dt)
 
 void Game::updateSpawners(float dt)
 {
-    
+
     for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
     {
         uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
         SpawnerGPU &spawner = agents::g_units.spawners_gpu[cpu_id];
 
         spawner.timer += dt;
-        if(spawner.timer >= 1./ spawner.spawn_rate)
+        if (spawner.timer >= 1. / spawner.spawn_rate)
         {
             // AgentGPU enemy;
             // agents::addEnemies(spawner.pos, 0.f, )
         }
     }
-    
 }

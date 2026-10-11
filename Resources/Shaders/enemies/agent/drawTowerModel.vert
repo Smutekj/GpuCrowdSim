@@ -30,21 +30,26 @@ void main()
     uint agent_index = decodeId(agent_id).id;
     Agent p = agents[agent_index];
     
+    vec2 radius_angle = getRadiusAngle(p);
+    float radius = radius_angle.x;
+    float angle = radius_angle.y;
+    vec2 orient = vec2(cos(angle), sin(angle));
+
     mat3 correction_from_gltf = {
         {0,1,0},
         {-1,0,0},
         {1,0,-1},
     };
-    vec3 scaled_pos = 0.5*p.radius * (correction_from_gltf * a_position);
-    vec3 transformed_pos = vec3(p.orient.x * scaled_pos.x - p.orient.y * scaled_pos.y,
-                                p.orient.y * scaled_pos.x + p.orient.x * scaled_pos.y, scaled_pos.z);
+    vec3 scaled_pos = 0.5*radius * (correction_from_gltf * a_position);
+    vec3 transformed_pos = vec3(orient.x * scaled_pos.x - orient.y * scaled_pos.y,
+                                orient.y * scaled_pos.x + orient.x * scaled_pos.y, scaled_pos.z);
     
     vec4 world_pos = u_view_projection * vec4(transformed_pos + vec3(p.pos, 0.001), 1.0);
     gl_Position = world_pos; 
     
 
     // Target target = getTarget(p.target_id);
-    v_resolution = vec2(2.f*p.radius);
+    v_resolution = vec2(2.f*radius);
     v_fill_color =  vec4(0.7,0.7,0.7,1.0);
     v_tex_coord = a_tex_pos;
     v_world_pos = world_pos.xyz;

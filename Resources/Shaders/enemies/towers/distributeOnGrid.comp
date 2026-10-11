@@ -52,20 +52,6 @@ void main() {
     }
     
     insertToCollisionGrid(entity_id, agent_pos);
-    // int grid_id = collisionGridId(agent_pos);
-    // uint entry_id = atomicAdd(collision_grid[grid_id].count, 1);
-    // if (entry_id < MAX_ENTRIES_PER_COLLISION_GRID_CELL)
-    // {
-    //     collision_grid[grid_id].entries[entry_id].pos = agent.pos;
-    //     collision_grid[grid_id].entries[entry_id].vel = agent.vel;
-    //     collision_grid[grid_id].entries[entry_id].radius = 2.f*agent.radius;
-    //     collision_grid[grid_id].entries[entry_id].entity_id = entity_id;
-    // }else{
-    //     //! no more space left -> we unde the add
-    //     atomicAdd(collision_grid[grid_id].count, -1u);
-    // }
-
-
     //! combat grid
-    insertToCombatGrid(entity_id, agent.team_id);
+    insertToCombatGrid(entity_id, getTeamId(agent));
 }

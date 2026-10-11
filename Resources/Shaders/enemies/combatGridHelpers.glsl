@@ -4,7 +4,7 @@
 #include "combatGrid.glsl"
 #line 5 1
 
-void pushToCombatCellList(uint entity_id, int cell_id, uint team_id)
+void pushToCombatCellList(uint entity_id, uint cell_id, uint team_id)
 {
     while(true)
     {
@@ -28,7 +28,7 @@ void insertToCombatGrid(uint entity_id, uint team_id)
         return;
     }
     
-    int grid_cell_id = combatGridId(pos);
+    uint grid_cell_id = combatGridId(pos);
     pushToCombatCellList(entity_id, grid_cell_id, team_id);
 }
 
@@ -52,7 +52,7 @@ uint findFirstEnemy(uint entity_id, uint team_id, float max_distance)
         for(int dix = -max_delta_ind; dix <= max_delta_ind; ++dix) 
         {
             ivec2 neighbour_cell_coord = ivec2(grid_cell_coord.x + dix, grid_cell_coord.y + diy);                      
-            int neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
+            uint neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
             
             if(!isInCombatGrid(neighbour_cell_coord))
             {
@@ -94,7 +94,7 @@ uint findLowestHealthAgentInFocus(uint entity_id, uint team_id, vec2 focus_cente
         for(int dix = -max_delta_ind; dix <= max_delta_ind; ++dix) 
         {
             ivec2 neighbour_cell_coord = ivec2(grid_cell_coord.x + dix, grid_cell_coord.y + diy);                      
-            int neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
+            uint neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
             
             if(!isInCombatGrid(neighbour_cell_coord))
             {

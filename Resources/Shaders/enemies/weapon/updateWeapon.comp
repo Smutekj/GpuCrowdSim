@@ -80,7 +80,7 @@ void main() {
     uint agent_index = id.id;
     Agent agent = agents[agent_index];
 
-    if(agent.generation != id.generation)
+    if(getGeneration(agent) != id.generation)
     {
         //! agent containing this component is dead or has been reused
           return; 
@@ -91,7 +91,7 @@ void main() {
     bool needs_new_target = false;
     bool target_visible = false;
     if(target.entity_id == NULL_AGENT_ID || 
-         agents[target.entity_id].generation != target.generation) 
+         getGeneration(agents[target.entity_id]) != target.generation) 
     {
         needs_new_target = true; 
     }
@@ -116,10 +116,10 @@ void main() {
     
     if(needs_new_target)
     {
-        uint new_target_entity_id = findFirstEnemy(agent_index, 1 - agent.team_id, weapon.range);
+        uint new_target_entity_id = findFirstEnemy(agent_index, 1 - int(getTeamId(agent)), weapon.range);
         if(new_target_entity_id != NULL_AGENT_ID)
         {
-            target.generation = agents[new_target_entity_id].generation;
+            target.generation = getGeneration(agents[new_target_entity_id]);
             target.entity_id = new_target_entity_id;
             weapon.target_id = targetId(target);
         }
@@ -142,8 +142,8 @@ void main() {
             {
                 new_projectile = spawnProjectile(
                     agent.pos,
-                    agent.radius*0.3,
-                    agent.team_id,
+                    getRadius(agent)*0.3,
+                    getTeamId(agent),
                     target_dr,
                     weapon.target_id,
                     weapon);
@@ -152,7 +152,7 @@ void main() {
             {
                 new_projectile = spawnFireProjectile(
                     agent.pos,
-                    agent.team_id,
+                    getTeamId(agent),
                     target_dr,
                     u_time,
                     i,

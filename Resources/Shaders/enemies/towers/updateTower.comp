@@ -25,17 +25,22 @@ uniform float u_dt;
 
 void spawnParticlesOnShooting(Agent agent)
 {
+    vec2 radius_angle = getRadiusAngle(agent);
+    float agent_radius = radius_angle.x;
+    float angle = radius_angle.y;
+    vec2 agent_orient = vec2(cos(angle), sin(angle));
+
     ParticleSpawner spawner;
-    spawner.pos = agent.pos + agent.orient * agent.radius;
+    spawner.pos = agent.pos + agent_orient * agent_radius;
     spawner.lifetime = 0.02;
     spawner.particle_lifetime = 0.5;
     spawner.particle_lifetime_spread = 0.0;
     spawner.color1 = vec4(0,1.2,0.5,1);
     spawner.color2 = vec4(0,0,1,1);
-    spawner.scale = vec2(agent.radius/6.f);
+    spawner.scale = vec2(agent_radius/6.f);
     spawner.spawn_rate = 200;
     spawner.angle_spread = 1.42f;
-    spawner.angle = atan(agent.orient.y, agent.orient.x);
+    spawner.angle = atan(agent_orient.y, agent_orient.x);
     spawner.vel = vec2(0.f);
     spawner.speed = 0.015; 
     spawner.speed_spread = 0.0085;
@@ -53,8 +58,13 @@ void main() {
     Tower tower =  towers_alive_in[invocation_id];
     uint entity_id = tower.entity_id;
     Agent entity = agents[tower.entity_id];
+    
+    vec2 radius_angle = getRadiusAngle(entity);
+    float agent_radius = radius_angle.x;
+    float angle = radius_angle.y;
+    vec2 agent_orient = vec2(cos(angle), sin(angle));
 
-    if(tower.entity_generation != entity.generation)
+    if(tower.entity_generation != getGeneration(entity))
     {
         //! entity containing this component is dead or has been reused
           return; 
@@ -65,7 +75,7 @@ void main() {
     bool needs_new_target = false;
     bool target_visible = false;
     if(target.entity_id == NULL_AGENT_ID || 
-         agents[target.entity_id].generation != target.generation) 
+        getGeneration(agents[target.entity_id]) != target.generation) 
     {
         needs_new_target = true; 
     }else
@@ -89,10 +99,10 @@ void main() {
     
     if(needs_new_target)
     {
-        uint new_target_entity_id = findFirstEnemy(tower.entity_id, 1 - entity.team_id, tower.range);
+        uint new_target_entity_id = findFirstEnemy(tower.entity_id, 1 - getTeamId(entity), tower.range);
         if(new_target_entity_id != NULL_AGENT_ID)
         {
-            target.generation = agents[new_target_entity_id].generation;
+            target.generation = getGeneration(agents[new_target_entity_id]);
             target.entity_id = new_target_entity_id;
             entity.target_id = targetId(target);
         }else{
@@ -116,9 +126,9 @@ void main() {
             new_projectile.vel            = target_dr * 0.6;
             new_projectile.target_id      = target.entity_id;
             new_projectile.status         = 0;
-            new_projectile.team_id        = entity.team_id;
+            new_projectile.team_id        = getTeamId(entity);
             new_projectile.damage         = tower.damage;
-            new_projectile.radius         = entity.radius*0.08f;
+            new_projectile.radius         = getRadius(entity)*0.08f;
             new_projectile.hit_points     = 1;
             new_projectile.type           = tower.projectile_type;
             
@@ -135,8 +145,8 @@ void main() {
     {
         //! turn tower towards it's target
         vec2 target_dir = normalize(agents[target.entity_id].pos - entity.pos);
-        entity.orient += (4.*target_dir - entity.orient)*u_dt;
-        entity.orient = normalize(entity.orient);
+        agent_orient += (4.*target_dir - agent_orient)*u_dt;
+        agent_orient = normalize(agent_orient);
     }
     else if(turns_idle && target.entity_id == NULL_AGENT_ID)
     {
@@ -144,14 +154,15 @@ void main() {
         float angle_change = -1.5 * u_dt;
         mat2 rotation = mat2( cos(angle_change), sin(angle_change),
                          -sin(angle_change), cos(angle_change));
-        entity.orient = rotation * entity.orient;
+        agent_orient = rotation * agent_orient;
     }
     
     agents[entity_id].status_effects_list_head = NULL_EFFECT_ID;
     agents[entity_id] = entity;
+    setAngle(agents[entity_id], atan(agent_orient.y, agent_orient.x));
     
     uint entity_index = decodeId(entity.entity_id).id;
     entities[entity_index].pos = entity.pos;
-    entities[entity_index].scale = vec2(entity.radius);
-    entities[entity_index].orient = entity.orient;
+    entities[entity_index].scale = vec2(agent_radius);
+    entities[entity_index].orient = agent_orient;
 }

@@ -42,7 +42,7 @@ void main() {
         spawner.particle_lifetime_spread = 0.4;
         spawner.color1 = vec4(1.0,0.5,0,0.6);
         spawner.color2 = vec4(1,0,1,1);
-        spawner.scale = vec2(agent.radius/2.f);
+        spawner.scale = vec2(getRadius(agent)/2.f);
         spawner.spawn_rate = 500;
         spawner.angle_spread = 3.45f;
         spawner.angle = 0.0f;
@@ -71,10 +71,15 @@ void main() {
     //! zero the status_effects list
     agents[entity_id].status_effects_list_head = NULL_EFFECT_ID;
     
+    vec2 radius_angle = getRadiusAngle(agent);
+    float radius = radius_angle.x;
+    float angle = radius_angle.y;
+    vec2 orient = vec2(cos(angle), sin(angle));
+    
     entities[decodeId(agents[entity_id].entity_id).id].pos = agent.pos;
     entities[decodeId(agents[entity_id].entity_id).id].vel = agent.vel;
-    entities[decodeId(agents[entity_id].entity_id).id].orient = agent.orient;
-    entities[decodeId(agents[entity_id].entity_id).id].scale = vec2(agent.radius);
+    entities[decodeId(agents[entity_id].entity_id).id].orient = orient;
+    entities[decodeId(agents[entity_id].entity_id).id].scale = vec2(radius);
 
     uint new_agent_id = atomicAdd(agents_alive_out_count, 1);
     agents_alive_out[new_agent_id] = agents_alive_in[invocation_id];

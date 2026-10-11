@@ -31,16 +31,15 @@ Agent spawnAgent(Agent spawner_entity, Spawner spawner, uint index)
     Agent new_agent; 
     new_agent.pos = spawner_entity.pos + vec2(0.05, 0.);
     new_agent.vel = vec2(1., 0.);
-    new_agent.orient = vec2(1.,0.);
-    new_agent.team_id = spawner_entity.team_id;
+    setRadiusAngle(new_agent, 0.0225, 0.0);
+    setTeamId(new_agent, getTeamId(spawner_entity));
     new_agent.health = 20.;
     new_agent.max_health = 20.;
     new_agent.target_id = 0;
-    new_agent.max_speed = 0.18;
-    new_agent.max_attack_speed = 2.;
-    new_agent.max_damage = 20.;
+    setMaxSpeed(new_agent, 0.18);
+    // new_agent.max_attack_speed = 2.;
+    // new_agent.max_damage = 20.;
     new_agent.status = setMotionState(0u, AGENT_STATE_CHASING);
-    new_agent.radius = 0.0225;
     new_agent.action_time = 0.;
     new_agent.next_list_item = NULL_AGENT_ID;
     new_agent.status_effects_list_head = NULL_EFFECT_ID;
@@ -61,7 +60,7 @@ void main() {
     Agent entity = agents[agent_index];
     uint entity_index = decodeId(entity.entity_id).id;
 
-    if(agent_generation != entity.generation)
+    if(agent_generation != getGeneration(entity))
     {
         //! entity containing this component is dead or has been reused
         setTileTypeAt(entity.pos, TILE_TYPE_NONE);
@@ -89,18 +88,20 @@ void main() {
             //! update count and create a link
             spawner.alive_count++;
             SpawnerAgentLink link;
-            link.agent_id = encodeId(new_agent_id, agents[new_agent_id].generation);
+            link.agent_id = encodeId(new_agent_id, getGeneration(agents[new_agent_id]));
             link.spawner_id  = encodeId(spawner_id, spawners[spawner_id].generation);
             uint link_slot = atomicAdd(spawner_agent_links_alive_out_count, 1u);
             spawner_agent_links_alive_out[link_slot] = link;
         }
     }
     
+    float agent_angle = getAngle(entity);
+    float agent_radius = getRadius(entity);
     //! make the building rotate
     float angle_change = -1.5 * u_dt;
     mat2 rotation = mat2( cos(angle_change), sin(angle_change),
                          -sin(angle_change), cos(angle_change));
-    entity.orient = rotation * entity.orient;
+    agent_angle  +=  angle_change;
     
     agents[agent_index].status_effects_list_head = NULL_EFFECT_ID;
     agents[agent_index] = entity;
@@ -118,7 +119,7 @@ void main() {
         part_spawner.particle_lifetime_spread = 0.8;
         part_spawner.color1 = vec4(1.0,0.5,3.,0.6);
         part_spawner.color2 = vec4(1,0,1,1);
-        part_spawner.scale = vec2(entity.radius/3.f);
+        part_spawner.scale = vec2(getRadius(entity)/3.f);
         part_spawner.spawn_rate = 800;
         part_spawner.angle_spread = 3.45f;
         part_spawner.angle = 0.0f;
@@ -135,8 +136,8 @@ void main() {
     }
     
     entities[entity_index].pos = entity.pos;
-    entities[entity_index].scale = vec2(entity.radius);
-    entities[entity_index].orient = entity.orient;
+    entities[entity_index].scale = vec2(agent_radius);
+    entities[entity_index].orient = vec2(cos(agent_angle), sin(agent_angle));
     
 
     // add to alive spawners

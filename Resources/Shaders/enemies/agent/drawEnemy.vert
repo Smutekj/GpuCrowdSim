@@ -31,20 +31,25 @@ void main()
     Agent p = agents[entity_id];
     p.pos += entity_id == 1 ? vec2(1000., 1000.) : vec2(0.);
     
-    vec2 scaled_pos = p.radius * a_position;
-    vec2 transformed_pos = vec2(p.orient.x * scaled_pos.x - p.orient.y * scaled_pos.y,
-                                p.orient.y * scaled_pos.x + p.orient.x * scaled_pos.y);
+    vec2 radius_angle = getRadiusAngle(p);
+    float radius = radius_angle.x;
+    float angle = radius_angle.y;
+    vec2 orient = vec2(cos(angle), sin(angle));
+    
+    vec2 scaled_pos = radius * a_position;
+    vec2 transformed_pos = vec2(orient.x * scaled_pos.x - orient.y * scaled_pos.y,
+                                orient.y * scaled_pos.x + orient.x * scaled_pos.y);
     
     gl_Position = u_view_projection * vec4(transformed_pos + p.pos, 0.0, 1.0);
     
     // Target target = getTarget(p.target_id);
     bool is_visible =  getBit(p.status, COMBAT_STATE_TARGET_VISIBLE);
     bool is_fighting =  getMotionState(p.status) == AGENT_STATE_FIGHTING;
-    v_resolution = vec2(2.f*p.radius);
+    v_resolution = vec2(2.f*radius);
     v_uv = a_tex_pos;
     v_fill_color =  is_fighting ? vec4(0.,1.,1.,1.): vec4(0.1,1.2,0.1,1.);
     v_corner_radius = 0.5;
-    v_outline_width = p.radius * 0.25f;
+    v_outline_width = radius * 0.25f;
     v_tex_coord = a_tex_pos;
     v_outline_color = vec4(3.,0.5,0.,1.);
 }                                             
