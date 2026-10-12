@@ -10,7 +10,6 @@ layout(local_size_x = PROJECTILES_LOCAL_SIZE_X, local_size_y = 1, local_size_z =
 #include "../map/mapTiles.glsl"
 #include "agent.glsl"
 #include "projectile.glsl"
-#include "collisionGrid.glsl"
 #include "combatGrid.glsl"
 #include "effects/areaEffect.glsl"
 #include "status/statusEffect.glsl"
@@ -138,19 +137,18 @@ void main() {
     
     uint entity_id = projectiles_alive_in[invocation_id];
     Projectile projectile = projectiles[entity_id];
-    ivec2 grid_coord = collisionGridCoord(projectile.pos);
+    ivec2 grid_coord = combatGridCoord(projectile.pos);
 
     for(int diy = -1; diy <= 1 && projectile.hit_points > 0; ++ diy)
     {
         for(int dix = -1; dix <= 1 && projectile.hit_points > 0; ++ dix)
         {
             ivec2 neighbour_grid_coord = ivec2(grid_coord.x + dix, grid_coord.y + diy);
-            int neighbour_grid_id = collisionGridCoordToId(neighbour_grid_coord);
-            neighbour_grid_id = clamp(neighbour_grid_id, 0, collision_grid_size.x * collision_grid_size.y - 1);
+            uint neighbour_grid_id = combatGridCoordToId(neighbour_grid_coord);
+            neighbour_grid_id = clamp(neighbour_grid_id, 0, combat_grid_size.x * combat_grid_size.y - 1u);
             
             //! collide with enemies of the opposing team
-            uint neighbour_count = collision_grid[neighbour_grid_id].count;
-            uint curr = collision_grid[neighbour_grid_id].head;
+            uint curr = combat_grid[neighbour_grid_id].heads[1u - projectile.team_id];
             while(curr != NULL_AGENT_ID && projectile.hit_points > 0)
             {
                 Agent neighbour = agents[curr];
@@ -178,7 +176,7 @@ void main() {
                     // uint new_count = atomicAdd(new_status_effects_count, 1);
                     // new_status_effects[new_count] = slow_effect;
                 }
-                curr = neighbour.type;
+                curr = neighbour.next_list_item;
             }
         }
     }

@@ -1498,7 +1498,7 @@ namespace agents
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
         glCheckError();
         nvtx3::pop_range();
-        POP_DEBUG_GL()
+        POP_DEBUG_GL();
 
         simulateAgents(dt);
 #else
@@ -1837,7 +1837,7 @@ namespace agents
 
         s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
-        s_unit_to_agents_ssbo.bind(LIGHTS_ARRAY_BUFFER_BINDING);
+        s_unit_to_agents_ssbo.bind(UNITS_ARRAY_BUFFER_BINDING);
         s_sprite_comps_array_ssbo.bind(SPRITE_COMPS_ARRAY_BUFFER_BINDING);
         s_towers_alive_out_ssbo.bind(ALIVE_OUT_BUFFER_BINDING);
         s_weapons_alive_out_ssbo.bind(SPRITES_ALIVE_IN_BUFFER_BINDING);
@@ -2053,8 +2053,6 @@ namespace agents
 
     void updateProjectiles(float dt)
     {
-        //! Projectiles Spawn that have been written to NEW_PROJECTILES buffer
-
         nvtx3::push_range("Update Step Projectiles");
         s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
@@ -2064,7 +2062,6 @@ namespace agents
         s_new_status_effects_ssbo.bind(STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING);
         s_new_area_effects_ssbo.bind(NEW_AREA_EFFECTS_BUFFER_BINDING);
         s_combat_grid_ssbo.bind(COMBAT_GRID_BUFFER_BINDING);
-        s_collision_grid_ssbo.bind(COLLISION_GRID_BUFFER_BINDING);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
         s_shaders.getShader(index_of<"UpdateProjectiles">()).setUniform("u_dt", dt);
         s_shaders.getShader(index_of<"UpdateProjectiles">()).use();
@@ -2075,6 +2072,7 @@ namespace agents
 
     void postupdateProjectiles(float dt)
     {
+        //! Spawn Projectiles that have been written to NEW_PROJECTILES buffer
 
         glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_indirect_dispatch_update_command_buffer.getHandle());
         //! update the command buffer
@@ -2423,6 +2421,7 @@ namespace agents
 
         g_units.gpu[new_cpu_id].pos = agent.pos;
         g_units.gpu[new_cpu_id].vel = {0.f};
+        g_units.gpu[new_cpu_id].focus_center= agent.pos;
         g_units.gpu[new_cpu_id].radius = getRadius(agent);
 
         tower.cpu_id = new_cpu_id;
@@ -2436,6 +2435,19 @@ namespace agents
     }
     void insertWall(TowerGPU tower, AgentGPU agent)
     {
+        uint32_t new_cpu_id = popUnitCpuId();
+        g_units.alive_tower_cpu_ids[g_units.towers_count] = new_cpu_id;
+        g_units.towers_count++;
+
+        g_units.units[new_cpu_id].pos = agent.pos;
+        g_units.units[new_cpu_id].vel = {0.f};
+        g_units.units[new_cpu_id].radius = getRadius(agent);
+
+        g_units.gpu[new_cpu_id].pos = agent.pos;
+        g_units.gpu[new_cpu_id].vel = {0.f};
+        g_units.gpu[new_cpu_id].radius = getRadius(agent);
+        tower.cpu_id = new_cpu_id;
+        
         s_new_walls_gpu_data.new_towers[s_new_walls_gpu_data.count] = {
             .entity = agent,
             .component = tower,

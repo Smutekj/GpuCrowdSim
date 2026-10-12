@@ -23,6 +23,21 @@ struct AreaEffect
     uint entity_id;
 };
 
+struct Beam
+{
+    vec2 start_pos;
+    vec2 end_pos;
+    vec2 orient;     
+    float width;     // length, width
+    
+    float damage;
+    float lifetime;
+
+    uint team_id;
+    uint status;
+    uint entity_id;
+};
+
 AreaEffect setStatusBit(AreaEffect effect, uint position)
 {
     effect.status |= (1 << position);

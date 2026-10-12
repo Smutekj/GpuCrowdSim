@@ -17,7 +17,7 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
-MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, writeonly);
+// MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, );
 
 //! simulation parameters
@@ -38,14 +38,16 @@ void main() {
     vec2 agent_pos = agent.pos;
     vec2 agent_vel = agent.vel;
     float agent_health = agent.health;
-    float agent_speed = getSpeed(agent);
+    vec2 speed_max_speed = getSpeedMaxSpeed(agent);
+    float agent_speed = speed_max_speed.x; 
+    float agent_max_speed = speed_max_speed.y;
     float agent_action_time = agent.action_time;
     uint agent_status = agent.status;
     uint agent_motion_state = getMotionState(agent_status);
     vec2 radius_angle = getRadiusAngle(agent);
     float agent_radius = radius_angle.x;
-    float angle = radius_angle.y;
-    vec2 agent_orient = vec2(cos(angle), sin(angle));
+    float agent_angle = radius_angle.y;
+    // vec2 agent_orient = vec2(cos(angle), sin(angle));
 
     agent_status &= (~(1u<<BURN_STATUS_BIT_OFFSET)) & (~(1u<<STUN_STATUS_BIT_OFFSET)) & (~(1u<<SLOW_STATUS_BIT_OFFSET));
     //! apply status effects
@@ -95,12 +97,11 @@ void main() {
         }
         curr_status_index = current_effect.next_list_item;
     } 
-    agent_speed = getMaxSpeed(agent) * slow_factor *(1. - float(rooted)) * (1. - float(stunned));
+    agent_speed = agent_max_speed * slow_factor *(1. - float(rooted)) * (1. - float(stunned));
     agent_health  -= burn_damage;
     
     Target target = getTarget(agent.target_id);
 
-    vec2 acc = vec2(0.f);
     //! navigation towards target
     vec2 nav_dir = vec2(1.,0.);
     bool target_visible = getBit(agent_status, COMBAT_STATE_TARGET_VISIBLE);
@@ -116,36 +117,15 @@ void main() {
         nav_dir = pathfinding_grid[pf_grid_id].dir_to_target;
     }
     nav_dir = normalize(nav_dir);
-    agent_vel += nav_dir*((1. - is_fighting) * agent_speed * u_slow)*u_dt;
+    // agent_vel += nav_dir*((1. - is_fighting) * agent_speed * u_slow)*u_dt;
+    agent_vel += nav_dir*(agent_speed * u_slow)*u_dt;
     
-    
-    //! kill overlapping agents
-    // ivec2 grid_coord = collisionGridCoord(agent_pos);
-    // int grid_id = collisionGridCoordToId(grid_coord);
-    // grid_id = clamp(grid_id, 0, collision_grid_size.x * collision_grid_size.y - 1);
-    // const CollisionGridCellList grid_neighbours = collision_grid[grid_id];
-    // uint curr = grid_neighbours.head;
-    // while(curr != NULL_AGENT_ID)
-    // {
-    //     vec2 neighbour_pos = agents[curr].pos;
-    //     float neighbour_radius = getRadius(agents[curr]);
-        
-    //     vec2 dr = agent_pos - neighbour_pos;
-    //     float dist2 = dot(dr,dr);
-    //     float diameter = neighbour_radius + agent_radius;
-    //     float overlap = diameter*diameter - dist2;
-    //     if(curr != entity_id)
-    //     {
-    //         agent_health *= (1. - step(diameter * diameter * 0.9999f, overlap));
-    //     }
-    //     curr = agents[curr].type;
-    // }
     
 
     //! do not navigate when fighting
     //! shoot projectile
     agent_action_time += u_dt * is_fighting;
-    float action_cooldown = 1.f / 2.f; //agent.max_attack_speed;
+    float action_cooldown = 0.f / 2.f; //agent.max_attack_speed;
     if(agent_action_time >= action_cooldown && target.entity_id != NULL_AGENT_ID)
     {
         agent_action_time = 0.f;
@@ -171,22 +151,28 @@ void main() {
             new_projectile.type           = ENEMY_PROJECTILE_TYPE;
             new_projectile.lifetime       = 5.f;
             
-            uint new_proj_id = atomicAdd(new_projectiles_count, 1);
-            new_projectiles[new_proj_id] = new_projectile;
+            // uint new_proj_id = atomicAdd(new_projectiles_count, 1);
+            // new_projectiles[new_proj_id] = new_projectile;
         }
     }
 
     //! turn towards it's nav position 
-    agent_orient += u_turn_speed*(2.f*nav_dir - agent_orient)*u_dt;
-    agent_orient = normalize(agent_orient);
+    #define PI 3.14159265359
+    #define TWO_PI 6.28318530718
+    #define TURN_RATE 5.
+    float target_angle = atan(nav_dir.y, nav_dir.x);
+    float angle_diff = mod(target_angle - agent_angle + PI, TWO_PI) - PI;
+    float max_step = TURN_RATE * u_dt;
+    agent_angle += clamp(angle_diff, -max_step, max_step);
+    agent_angle = mod(agent_angle + TWO_PI, TWO_PI);
     
 
-    setAngle(agents[entity_id], atan(agent_orient.y, agent_orient.x));
     agents[entity_id].vel = agent_vel;
     agents[entity_id].health = agent_health;
     agents[entity_id].action_time = agent_action_time;
     agents[entity_id].status = agent_status;
-    setSpeed(agents[entity_id], agent_speed);
+    agents[entity_id].radius_angle = packUnorm2x16(vec2(agent_radius / RADIUS_SCALE, agent_angle / ANGLE_SCALE));
+    agents[entity_id].speed_max_speed = packUnorm2x16(vec2(agent_speed / SPEED_SCALE, agent_max_speed / SPEED_SCALE));
 
     // uint new_slot_id = atomicAdd(agents_alive_out_count, 1u);
     // agents_alive_out[new_slot_id].id;

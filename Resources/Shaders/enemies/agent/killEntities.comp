@@ -38,12 +38,12 @@ void main() {
        ParticleSpawner spawner;
         spawner.pos = agent.pos;
         spawner.lifetime = 0.16;
-        spawner.particle_lifetime = 1.0f;
-        spawner.particle_lifetime_spread = 0.4;
-        spawner.color1 = vec4(1.0,0.5,0,0.6);
+        spawner.particle_lifetime = 0.8f;
+        spawner.particle_lifetime_spread = 0.3;
+        spawner.color1 = vec4(0.6,0.3,0.1,0.8);
         spawner.color2 = vec4(1,0,1,1);
         spawner.scale = vec2(getRadius(agent)/2.f);
-        spawner.spawn_rate = 500;
+        spawner.spawn_rate = 300;
         spawner.angle_spread = 3.45f;
         spawner.angle = 0.0f;
         spawner.vel = vec2(0.f);

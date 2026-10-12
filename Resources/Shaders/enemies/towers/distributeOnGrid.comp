@@ -28,7 +28,7 @@ void insertToCollisionGrid(uint entity_id, vec2 pos)
     while(true)
     {
         uint old_head = atomicAdd(collision_grid[cell_id].head, 0);
-        agents[entity_id].type = old_head;
+        agents[entity_id].next_list_item = old_head;
         uint prev = atomicCompSwap(collision_grid[cell_id].head, old_head, entity_id);
         if(prev == old_head)
         {
@@ -51,7 +51,7 @@ void main() {
         return;
     }
     
-    insertToCollisionGrid(entity_id, agent_pos);
+    // insertToCollisionGrid(entity_id, agent_pos);
     //! combat grid
     insertToCombatGrid(entity_id, getTeamId(agent));
 }

@@ -225,6 +225,11 @@ namespace particles
         }
     }
 
+    void recompileShaders()
+    {
+        s_shaders.refresh();
+    }
+
 #define STRINGIFY2(X) #X
 #define STRINGIFYA(X) STRINGIFY2(X)
 #define LABEL_BUFFER(buffer_name) \
@@ -515,3 +520,5 @@ GPUParticleUpdateData *GPUParticlesManager::getGPUParticlesDataP(EntityId owner_
     assert(m_entity_gpu_data_ids.contains(owner_id));
     return &m_gpu_data.at(m_entity_gpu_data_ids.at(owner_id));
 }
+
+

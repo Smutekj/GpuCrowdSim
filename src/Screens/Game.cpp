@@ -517,6 +517,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             agents::recompileShaders();
             render::recompileShaders();
             pathfinding::recompileShaders();
+            particles::recompileShaders();
         }
         if (key_sym == SDLK_k)
         {

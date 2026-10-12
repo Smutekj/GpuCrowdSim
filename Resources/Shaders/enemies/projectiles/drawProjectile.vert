@@ -36,7 +36,7 @@ void main()
     
     vec4 color = u_fill_color;
     const vec4 COLOR_TABLE[] = {
-        vec4(0., 1.7, 3., 1.),
+        vec4(0., 2.7, 5., 1.),
         vec4(2., 0.7, 0., 1.),
         vec4(0.1, 2.0, 0.1, 1.),
         vec4(1.8, 1.8, 1.8, 1.)
@@ -45,7 +45,7 @@ void main()
 
     v_resolution = vec2(2.f*p.radius);
     v_uv = a_tex_pos;
-    v_fill_color = COLOR_TABLE[p.type];
+    v_fill_color = 2.f*COLOR_TABLE[p.type];
     v_corner_radius = 0.5;
     v_outline_width = p.radius * 0.15f;
 }                                             

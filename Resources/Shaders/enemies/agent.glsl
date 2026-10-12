@@ -7,31 +7,36 @@
 struct Agent{
     vec2 pos;
     vec2 vel;
-    // vec2 orient;
+
+    uint speed_max_speed;
+    float health;
+    float action_time;
+    uint status;
+    
     uint radius_angle;
 
-    // uint radius_action_time;
-
     uint target_id;
-    uint type;
 
     uint generation_team_id_type_inv_mass;
 
-    // float max_attack_speed;
-    // float max_damage;
+    float max_attack_speed;
+    float max_damage;
     
-    uint speed_max_speed;
-    
-    uint status;
-    
-    float health;
     float max_health;
-    float action_time;
 
     uint entity_id; 
     uint next_list_item;
     uint status_effects_list_head;
 };
+
+// vec2 getOrient(in Agent agent)
+// {
+//     return normalize(unpackSnorm2x16(agent.orient));
+// }
+// void setOrient(inout Agent agent, vec2 orient)
+// {
+//    agent.orient = packSnorm2x16(normalize(orient)) ;
+// }
 
 vec2 getRadiusAngle(in Agent agent)
 {
@@ -77,7 +82,6 @@ float getMaxSpeed(in Agent agent)
 {
     return unpackUnorm2x16(agent.speed_max_speed).y * MAX_SPEED_SCALE;
 }
-
 void setSpeedMaxSpeed(inout Agent agent, float speed, float max_speed)
 {
     agent.speed_max_speed = packUnorm2x16(vec2(speed / SPEED_SCALE, max_speed / MAX_SPEED_SCALE));

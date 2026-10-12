@@ -257,23 +257,22 @@ struct AgentGPU
 
     alignas(8) Vec2 pos;
     alignas(8) Vec2 vel;
+
+    uint32_t speed_max_speed;
+    float health;
+    float action_time;
+    uint32_t status;
+    
     uint32_t radius_angle;
 
     uint32_t target_id;
-    uint32_t type;
 
     uint32_t generation_team_id_type_inv_mass;
 
-    // float max_attack_speed;
-    // float max_damage;
+    float max_attack_speed;
+    float max_damage;
 
-    uint32_t speed_max_speed;
-
-    uint32_t status;
-
-    float health;
     float max_health;
-    float action_time;
 
     uint32_t entity_id;
     uint32_t next_list_item;

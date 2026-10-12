@@ -121,6 +121,7 @@ namespace particles{
 
     void init(Assets& assets);
     
+    void recompileShaders();
     extern GlBuffer s_new_particle_spawners;
 
 }// namespace particles

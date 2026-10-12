@@ -148,7 +148,7 @@ void main() {
                 vec2 norm_dr = dr / diameter;
                 agent_vel += (u_repulsion * norm_dr / (norm_dist2 *norm_dist2))*u_dt;
                 
-                curr  = agents[curr].type;
+                curr  = agents[curr].next_list_item;
             }
         }        
     } 
@@ -189,7 +189,7 @@ void main() {
                 
                 agent_vel -= dr * vel_in_neighbour / (dist2) * (approaching * intersecting);
 
-                curr  = agents[curr].type;
+                curr  = agents[curr].next_list_item;
             }
         }        
     }
@@ -211,7 +211,7 @@ void main() {
         if(curr != entity_id)
         {
         }
-        curr = agents[curr].type;
+        curr = agents[curr].next_list_item;
     }
     
 

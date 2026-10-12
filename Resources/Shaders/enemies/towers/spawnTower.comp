@@ -8,6 +8,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "agent.glsl"
 #include "map/mapTiles.glsl"
 #include "tower.glsl"
+#include "unit/unit.glsl"
 #include "weapon/weapon.glsl"
 #include "lights/light.glsl"
 #include "render/renderComp.glsl"
@@ -24,6 +25,7 @@ struct NewTower
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(sprite_comp, SpriteComp, SPRITE_COMPS_ARRAY_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_OUT_BUFFER(tower, Tower, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_OUT_BUFFER(weapon, Weapon, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_OUT_BUFFER(healer, HealingWeapon, ALIVE_IN_BUFFER_BINDING, writeonly);
@@ -109,6 +111,8 @@ void main() {
         healer.range = 5.f*CONFIG_TILE_DIM;
         healer.cpu_id = cpu_id;
         healer.type = 0u;
+        healer.target_id = NULL_AGENT_ID;
+        units[cpu_id].focus_center = new_data.agent.pos;
         uint new_slot = atomicAdd(healers_alive_out_count, 1u);
         healers_alive_out[new_slot] = healer;
     }
