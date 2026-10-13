@@ -9,6 +9,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "weapon.glsl"
 #include "map/rayCast.glsl"
 #include "commandBuffers.glsl"
+#include "render/renderComp.glsl"
 #include "particles/particleSpawner.glsl"
 #include "bufferMacros.glsl"
 #include "unit/unit.glsl"
@@ -17,6 +18,7 @@ MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IN_BUFFER(weapon, HealingWeapon, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_ALIVE_OUT_BUFFER(weapon, HealingWeapon, ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_IN_BUFFER(beam, BeamVertexAttribute, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, NEW_PROJECTILES_BUFFER_BINDING, writeonly);
 
 #include "combatGridHelpers.glsl"
@@ -91,18 +93,33 @@ void main() {
     
     if(target.entity_id != NULL_AGENT_ID && target_visible)
     {
-        //! heal found target 
-        agents[target.entity_id].health += weapon.heal_amount * u_dt;
-        float max_health = agents[target.entity_id].max_health;
+            float max_health = agents[target.entity_id].max_health;
         if(agents[target.entity_id].health >= max_health)
         {
-            //! we healed to max -> reset the target
+            //! there is no need to heal -> reset target 
             agents[target.entity_id].health = max_health;
             weapon.target_id = NULL_AGENT_ID;
+        }else{
+            //! heal found target 
+            agents[target.entity_id].health += weapon.heal_amount * u_dt;
+            
+            //! draw the healing beam
+            BeamVertexAttribute beam;
+            beam.color = vec4(0.,3.,0.5,0.5);;
+            beam.outline_color = vec4(0.,2.,3.,0.8);
+            beam.start_pos = agent.pos;
+            beam.end_pos = agents[target.entity_id].pos;
+            beam.width = CONFIG_TILE_DIM;
+            beam.outline_width = CONFIG_TILE_DIM/4.f;
+            beam.time = 0.;
+            
+            uint beam_slot = atomicAdd(beams_alive_in_count, 1u);
+            beams_alive_in[beam_slot] = beam;
         }
     }
     
     // add to alive weapons
     uint new_weapon_slot = atomicAdd(weapons_alive_out_count, 1u);
     weapons_alive_out[new_weapon_slot] = weapon;
+    
 }

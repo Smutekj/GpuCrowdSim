@@ -10,13 +10,85 @@ struct SpriteComp
     vec2 scale;
     vec2 orient;
 
-
     uint entity_id;
     uint sprite_id;
     
     float time;
     uint data2;
 };
+
+struct SpriteVertexAttribute
+{
+    vec4 color;
+    vec2 pos;
+    vec2 scale;
+    float angle;
+    uint sprite_id;
+    float time;
+};
+
+struct BlobVertexAttributes
+{
+    vec4 color;
+    vec4 outline_color;
+    vec2 pos;
+    float radius;
+    float angle;
+
+    uint status;
+    uint motion_state;
+    float outline_width;
+    float time;
+};
+struct BeamVertexAttribute 
+{
+    vec4 color;
+    vec4 outline_color;
+
+    vec2 start_pos;
+    vec2 end_pos;
+
+    float width;
+    float outline_width;
+    float time;
+    float data;
+};
+
+
+#define ANIMATIONS_COUNT 2
+#define MAX_ANIMATION_RECTS_COUNT 200
+#define ANIMATIONS_TABLE_UNIFORM_BINDING 10
+layout (std140, binding = ANIMATIONS_TABLE_UNIFORM_BINDING) uniform AnimationsTable
+{
+    uint animations_offsets[ANIMATIONS_COUNT];
+    uvec2 texture_size;
+    uvec4 texture_rects[MAX_ANIMATION_RECTS_COUNT];
+};
+
+vec4 getAnimationRect(uint anim_id, uint frame_id)
+{
+    uint offset = animations_offsets[anim_id];
+    uint rect_count = texture_rects[offset].x;
+    uvec4 rect = texture_rects[offset + 1 + frame_id];
+    vec4 normalized_rect = {
+        float(rect.x) / float(texture_size.x),
+        float(rect.y) / float(texture_size.y),
+        float(rect.z) / float(texture_size.x),
+        float(rect.w) / float(texture_size.y)
+    };
+    return normalized_rect;
+}
+
+vec4 getAnimationRect(uint anim_id, float time, float period)
+{
+    float frame_time = mod(time, period);
+    uint offset = animations_offsets[anim_id];
+    float rect_count = texture_rects[offset].x;
+    uint frame_id = uint(floor((frame_time / period) * rect_count));
+    return getAnimationRect(anim_id, frame_id);
+}
+
+
 
 
 

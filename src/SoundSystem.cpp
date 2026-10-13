@@ -10,26 +10,30 @@
 
 SoundSystem *SoundSystem::p_instance = nullptr;
 
+#define INIT_SOUND 1
+
 SoundSystem::SoundSystem()
 {
-    // SDL_InitSubSystem(SDL_INIT_AUDIO);
-    // if (Mix_Init(MIX_INIT_MP3) == 0)
-    // {
-    //     printf("Mix_Init failed: %s\n", Mix_GetError());
-    // }
-    // // Initialize SDL_mixer
-    // if (Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 4096) < 0)
-    // {
-    //     printf("SDL_mixer could not initialize! SDL_mixer Error: %s\n", Mix_GetError());
-    // }
+#if defined INIT_SOUND && INIT_SOUND == 1
+    SDL_InitSubSystem(SDL_INIT_AUDIO);
+    if (Mix_Init(MIX_INIT_MP3) == 0)
+    {
+        printf("Mix_Init failed: %s\n", Mix_GetError());
+    }
+    // Initialize SDL_mixer
+    if (Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 4096) < 0)
+    {
+        printf("SDL_mixer could not initialize! SDL_mixer Error: %s\n", Mix_GetError());
+    }
 
-    // Mix_VolumeMusic(m_settings.music_volume);
-    // Mix_Volume(-1, m_settings.effects_volume);
-    // int numMusic = Mix_GetNumMusicDecoders();
-    // for (int i = 0; i < numMusic; i++)
-    // {
-    //     printf("Music decoder: %s\n", Mix_GetMusicDecoder(i));
-    // }
+    Mix_VolumeMusic(m_settings.music_volume);
+    Mix_Volume(-1, m_settings.effects_volume);
+    int numMusic = Mix_GetNumMusicDecoders();
+    for (int i = 0; i < numMusic; i++)
+    {
+        printf("Music decoder: %s\n", Mix_GetMusicDecoder(i));
+    }
+#endif
 }
 
 SoundSystem::~SoundSystem()
@@ -54,8 +58,8 @@ void SoundSystem::play(const std::string &id, float distance)
 
     float max_distance = SoundSystem::get().m_max_distance;
     distance = std::min(max_distance, distance); //! truncate the distance
-    auto max_dist_i = std::numeric_limits<u_int8_t>::max();
-    u_int8_t dist_i = ((distance / max_distance) * max_dist_i);
+    auto max_dist_i = std::numeric_limits<uint8_t>::max();
+    uint8_t dist_i = ((distance / max_distance) * max_dist_i);
 
     int channel_id = Mix_PlayChannel(-1, SoundSystem::get().m_chunks.at(id), 0);
     Mix_SetDistance(channel_id, dist_i);

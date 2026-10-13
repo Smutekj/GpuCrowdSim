@@ -121,7 +121,7 @@ namespace agents
 
         "DrawModel",
         "DrawTowerModel",
-        "DrawEnemy",
+        "DrawBlob",
         "DrawTargetLine",
         "DrawProjectile",
         "DrawAreaEffect",
@@ -129,7 +129,9 @@ namespace agents
         "DrawHealingRay",
         "DrawLight",
         "DrawHealthBar",
-        "DrawSprite"};
+        "DrawSprite",
+       "DrawBeam",
+    };
     template <size_t N>
     struct FixedString
     {
@@ -207,6 +209,33 @@ struct SpriteGPU
     uint32_t data2;
 };
 
+struct BeamVertexAttribute
+{
+    alignas(16) Color color;
+    alignas(16) Color outline_color;
+    Vec2 start_pos;
+    Vec2 end_pos;
+
+    float width;
+    float outline_width;
+    float time;
+    float data;
+};
+
+struct BlobVertexAttributes
+{
+    alignas(16) Color color;
+    alignas(16) Color outline_color;
+    Vec2 pos;
+    float radius;
+    float angle;
+
+    uint32_t status;
+    uint32_t motion_state;
+    float outline_width;
+    float time;
+};
+
 struct AgentPrototype
 {
     float max_speed;
@@ -238,9 +267,9 @@ inline float unpackUnorm16(uint16_t v)
 inline uint32_t packUnorm2x16(float x, float y)
 {
     return static_cast<uint32_t>(packUnorm16(x)) |
-          (static_cast<uint32_t>(packUnorm16(y)) << 16);
+           (static_cast<uint32_t>(packUnorm16(y)) << 16);
 }
-inline void unpackUnorm2x16(uint32_t packed, float& x, float& y)
+inline void unpackUnorm2x16(uint32_t packed, float &x, float &y)
 {
     x = unpackUnorm16(static_cast<uint16_t>(packed & 0xFFFFu));
     y = unpackUnorm16(static_cast<uint16_t>(packed >> 16));
@@ -249,7 +278,6 @@ inline float glslMod(float x, float y)
 {
     return x - y * std::floor(x / y);
 }
-
 
 struct AgentGPU
 {
@@ -262,7 +290,7 @@ struct AgentGPU
     float health;
     float action_time;
     uint32_t status;
-    
+
     uint32_t radius_angle;
 
     uint32_t target_id;
@@ -285,19 +313,19 @@ inline void setTeamId(AgentGPU &agent, uint32_t team_id)
         bitfieldInsert(agent.generation_team_id_type_inv_mass, team_id,
                        AGENT_TEAM_ID_BIT_OFFSET, AGENT_TEAM_ID_BIT_COUNT);
 }
-inline float getRadius(const AgentGPU& agent)
+inline float getRadius(const AgentGPU &agent)
 {
     float r, a;
     unpackUnorm2x16(agent.radius_angle, r, a);
     return r * RADIUS_SCALE;
 }
-inline void setRadius(AgentGPU& agent, float radius)
+inline void setRadius(AgentGPU &agent, float radius)
 {
     float r, a;
     unpackUnorm2x16(agent.radius_angle, r, a);
     agent.radius_angle = packUnorm2x16(radius / RADIUS_SCALE, a);
 }
-inline void setMaxSpeed(AgentGPU& agent, float max_speed)
+inline void setMaxSpeed(AgentGPU &agent, float max_speed)
 {
     float sp, max_sp;
     unpackUnorm2x16(agent.speed_max_speed, sp, max_sp);
@@ -472,6 +500,7 @@ namespace agents
 
     void update(float dt, Vec2 grid_center, Vec2 mouse_pos);
 
+    void setView(const glm::mat4& view_mat);
     void draw(Renderer &canvas, LayersHolder &layers, Assets &assets, const glm::mat4 &view_mat);
     void draw3d(Renderer &canvas, const glm::mat4 &view_mat);
     void drawSelection(const std::vector<AgentId> &selection, Renderer &canvas, const glm::mat4 &view_mat);
@@ -491,7 +520,7 @@ namespace agents
 
     void countingSort(GlBuffer &vals_in, GlBuffer &vals_out);
 
-    void parseEvents(GameWorld &world);
+    void parseEvents(GameWorld &world, Vec2 view_center);
 
     void insertTower(TowerGPU tower, WeaponGPU weapon, AgentGPU agent);
     void insertWall(TowerGPU tower, AgentGPU agent);

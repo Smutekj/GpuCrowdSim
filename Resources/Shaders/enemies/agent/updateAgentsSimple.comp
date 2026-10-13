@@ -10,6 +10,7 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 #include "../pathfinding/pathfinding.glsl"
 #include "agent.glsl"
 #include "collisionGrid.glsl"
+#include "render/renderComp.glsl"
 #include "projectiles/projectile.glsl"
 #include "commandBuffers.glsl"
 #include "status/statusEffect.glsl"
@@ -17,14 +18,32 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
-// MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_IN_BUFFER(blob, BlobVertexAttributes, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, );
 
 //! simulation parameters
 uniform float u_slow = 0.5;
 uniform float u_turn_speed = 4.f;
 uniform float u_dt = 0.016;
+uniform mat4 u_view_projection;
 
+
+bool isInScreen(vec4 screen_pos)
+{
+    return screen_pos.x >= -1. && screen_pos.x <= 1. && screen_pos.y >= -1. && screen_pos.y <= 1.; 
+}
+
+bool isInView(vec2 pos, float radius)
+{
+    vec4 view_pos1 = u_view_projection * vec4(pos.x - radius, pos.y - radius, 0., 1.);
+    vec4 view_pos2 = u_view_projection * vec4(pos.x + radius, pos.y - radius, 0., 1.);
+    vec4 view_pos3 = u_view_projection * vec4(pos.x + radius, pos.y + radius, 0., 1.);
+    vec4 view_pos4 = u_view_projection * vec4(pos.x + radius, pos.y + radius, 0., 1.);
+    return  isInScreen(view_pos1) &&
+            isInScreen(view_pos2) &&
+            isInScreen(view_pos3) &&
+            isInScreen(view_pos4);
+}
 
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
@@ -154,6 +173,24 @@ void main() {
             // uint new_proj_id = atomicAdd(new_projectiles_count, 1);
             // new_projectiles[new_proj_id] = new_projectile;
         }
+    }
+    
+    // ! draw the agent if not culled
+
+
+    if(isInView(agent_pos, agent_radius))
+    {
+        BlobVertexAttributes blob;
+        blob.pos = agent_pos;
+        blob.radius = agent_radius;
+        blob.angle = agent_angle;
+        blob.outline_color = vec4(3., 1., 0.1, 0.8f);
+        blob.color = vec4(0., 0., 0.1, 1.0f);
+        blob.time = 0.;
+        blob.outline_width = agent_radius * 0.20f;
+
+        uint new_blob_slot = atomicAdd(blobs_alive_in_count, 1u);
+        blobs_alive_in[new_blob_slot] = blob;
     }
 
     //! turn towards it's nav position 

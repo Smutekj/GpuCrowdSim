@@ -4,6 +4,7 @@
 #include <Utils/Logging.h>
 
 #include <vector>
+#include <execution>
 #include <queue>
 
 #include "Chunk.h"
@@ -34,7 +35,8 @@ static bool lineOfSight(Vec2i start_grid_coords, Vec2i end_grid_coords, const Ma
 
 void resetPathfinding()
 {
-    g_tile_g_values.fill(TilePathPoint{.blocked = 0, .g_value = std::numeric_limits<float>::infinity()});
+    TilePathPoint base_value = {.blocked = 0, .g_value = std::numeric_limits<float>::infinity()};
+    std::fill( std::execution::par_unseq, begin(g_tile_g_values), end(g_tile_g_values), base_value);
 }
 
 static float manhattanDistance(const TileCoord &coord1, const TileCoord &coord2)
@@ -59,6 +61,11 @@ std::deque<utils::Vector2f> findNewPath(utils::Vector2f start_pos, utils::Vector
     if (!g_map.isInside(start_tile_coords) || !g_map.isInside(end_tile_coords))
     {
         return {start_pos, end_pos};
+    }
+
+    if (g_map[start_tile_coords].type != TileType::None || g_map[end_tile_coords].type != TileType::None)
+    {
+        return {start_pos, end_pos} ;
     }
 
     uint32_t start_tile_id = g_map.tileId(start_tile_coords);
@@ -110,7 +117,7 @@ std::deque<utils::Vector2f> findNewPath(utils::Vector2f start_pos, utils::Vector
             {
                 continue;
             }
-            if (g_map[neighbour_coord].type != TileType::None)
+            if (g_map[neighbour_coord].type != TileType::None && g_map[neighbour_coord].type != TileType::Building)
             {
                 continue;
             }

@@ -96,13 +96,13 @@ void applyEffectToAllInArea(vec2 pos, float radius, uint team_id, StatusEffect e
 
 void onProjectileDeath(Projectile projectile)
 {
-    if(projectile.type == 1u)
+    if(projectile.type == BASIC_PROJECTILE_TYPE)
     {
         //! make explosion around projectiles pos        
         AreaEffect area;
         area.pos = projectile.pos;
         area.radius_angle = vec2(0.0625, 0.);
-        area.instant_damage = 500.f;
+        area.instant_damage = 30.f;
         area.damage = 0.;
         area.time = 0.;
         area.lifetime = 0.;
@@ -114,7 +114,7 @@ void onProjectileDeath(Projectile projectile)
         uint slot = atomicAdd(new_area_effects_count, 1u);
         new_area_effects[slot] = area;
     }
-    if(projectile.type == 2u)
+    if(projectile.type == FIRE_PROJECTILE_TYPE)
     {
         //! apply slow status effects to all enemies in area 
         StatusEffect slow_effect;
@@ -123,7 +123,7 @@ void onProjectileDeath(Projectile projectile)
         slow_effect.total_duration = 3.f;
         slow_effect.value1 = 20.0f;
         slow_effect.applier_entity_id = 1;
-        applyEffectToAllInArea(projectile.pos, u_tile_dim * 4.f, 1 - projectile.team_id, slow_effect);
+        applyEffectToAllInArea(projectile.pos, u_tile_dim * 0.5f, 1 - projectile.team_id, slow_effect);
     }
 }
 
@@ -203,7 +203,7 @@ void main() {
     projectile.lifetime -= u_dt;
     if(projectile.hit_points <= 0 || projectile.lifetime <= 0.f)
     {
-        // onProjectileDeath(projectile);
+        onProjectileDeath(projectile);
 
         eraseEntity(projectile.entity_id);
 

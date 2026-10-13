@@ -756,7 +756,8 @@ void Game::update(float dt)
         pathfinding::update(m_player.pos);
         first = false;
     }
-    agents::parseEvents(m_world);
+    SoundSystem::setMaxDistance(m_camera.getView().getScale().y * 2.f);
+    agents::parseEvents(m_world, m_camera.getView().getCenter());
 
     //! post update
     auto postupdate_system = [dt, this](auto &...system)
@@ -827,7 +828,7 @@ void Game::update(float dt)
             a.health = 40;
             a.target_id = 1;
             agents::addEnemies(pos, TILE_DIM * 10.25f, a, 200);
-            setMaxSpeed(a, m_new_enemy_speed/2.f);
+            setMaxSpeed(a, m_new_enemy_speed / 2.f);
             setRadius(a, 2. * m_new_enemy_radius);
             a.health = 100.f;
             agents::addEnemies(pos, TILE_DIM * 40.25f, a, 500);
@@ -970,33 +971,25 @@ void Game::draw(Renderer &window)
         m_layers.getCanvas("UnitTop").drawRectangle(r);
     }
 
-    //! draw player health bar
-    // BlurredRect health_bar;
-    // health_bar.pos = m_player.pos + Vec2{0.f, m_player.scale.y};
-    // health_bar.scale = {m_player.scale.x * 1.5, m_player.scale.x * 1.5f / 8.f};
-    // health_bar.fill_color = {1, 0, 0, 0.8};
-    // health_bar.outline_color = {1.0, 0.5, 0.1, 1};
-    // health_bar.corner_radius = 0.2;
-    // health_bar.outline_width = health_bar.scale.x * 0.05;
-    // health_bar.depth = 0;
-    // float max_hp = m_enemy_system.getCombat(m_player_id).max_health;
-    // //! background
-    // m_layers.getCanvas("UnitTop").drawBatched(health_bar, {}, nullptr);
-    // health_bar.fill_color = {0, 1, 0, 1.0};
-    // health_bar.outline_color = {0.0, 0.0, 0.0, 0};
-    // health_bar.depth = 1;
-    // float scale = health_bar.scale.x * 0.95;
-    // float diff = health_bar.scale.x * 0.05;
-    // health_bar.scale.x = scale * (hp / max_hp);
-    // health_bar.scale.y = health_bar.scale.y - diff / 2.f;
-    // float left_pos = health_bar.pos.x - scale;
-    // health_bar.pos.x = left_pos + health_bar.scale.x;
-    // m_layers.getCanvas("UnitTop").drawBatched(health_bar, {}, nullptr);
+    //! draw selection
+    if (m_selecting)
+    {
+        BlurredRect rect;
+        rect.pos = (m_selection_pivot + mouse_pos) / 2.f;
+        rect.scale = 0.5f * utils::Vector2f{std::abs(m_selection_pivot.x - mouse_pos.x), std::abs(m_selection_pivot.y - mouse_pos.y)};
+        rect.fill_color = Color{0, 0.5, 0.1, 0.4};
+        rect.outline_color = Color{0, 0.8, 0.3, 0.9};
+        rect.outline_width = TILE_DIM / 20.f;
+        rect.depth = std::numeric_limits<float>::infinity();
+        rect.corner_radius = 0.05;
+        m_layers.getCanvas("UnitTop").drawBatched(rect);
+    }
 
     // std::get<NavigationSystem>(m_systems).draw(m_layers.getCanvas("UnitTop"), m_world.getEntities());
     // drawPathfinder(m_player.pos, m_layers.getCanvas("UnitTop"), m_assets);
 
     m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
+    agents::setView(view_proj);
     agents::draw(m_window, m_layers, m_assets, view_proj);
     agents::drawSelection(m_selection, m_window, view_proj);
     agents::drawLights(view_proj);
@@ -2107,14 +2100,13 @@ EntityId Game::createTower(Vec2 pos)
     }
 
     TileCoord coords = tileCoordAt(pos);
-
-    SoundSystem::play("Build");
-
     if (g_map.tileAt(tileCoordAt(pos)).type != TileType::None)
     {
         return NULL_ENTITY;
     }
     g_map.setTileAt(tileCoordAt(pos), TileType::Building);
+
+    SoundSystem::play("Build");
 
     TowerGPU tower;
     AgentGPU agent;
@@ -2178,13 +2170,13 @@ EntityId Game::createWall(Vec2 pos)
 {
     TileCoord coords = tileCoordAt(pos);
 
-    SoundSystem::play("Build");
 
     if (g_map.tileAt(tileCoordAt(pos)).type != TileType::None)
     {
         return NULL_ENTITY;
     }
     g_map.setTileAt(tileCoordAt(pos), TileType::Building);
+    SoundSystem::play("Build");
 
     TowerGPU tower;
     tower.sprite_id = 4;
@@ -2192,7 +2184,7 @@ EntityId Game::createWall(Vec2 pos)
     tower.cpu_id = m_world.insertEntity();
     AgentGPU agent;
     agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f};
-    setRadius(agent, TILE_DIM/2.f);
+    setRadius(agent, TILE_DIM / 2.f);
     setTeamId(agent, 0u);
     agent.health = 20000;
     agent.max_health = 20000;
@@ -2216,7 +2208,7 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
     spawner.timer = 0.f;
     AgentGPU agent;
     agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f};
-    setRadius(agent, TILE_DIM/2.f);
+    setRadius(agent, TILE_DIM / 2.f);
     setTeamId(agent, 1);
     agent.health = 2000;
     agents::insertSpawner(spawner, agent);
