@@ -54,6 +54,23 @@ struct BeamVertexAttribute
     float data;
 };
 
+struct TriVertexAttributes
+{
+    vec4 color;
+    vec4 outline_color;
+
+    vec2 world_pos;
+    vec2 scale;
+
+    float angle;
+    float radius;
+    
+    uint status;
+    float outline_width;
+    
+    float time;
+};
+
 
 #define ANIMATIONS_COUNT 2
 #define MAX_ANIMATION_RECTS_COUNT 200

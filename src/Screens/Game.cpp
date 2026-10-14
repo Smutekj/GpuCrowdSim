@@ -32,6 +32,7 @@
 #include "FluidSystem.h"
 #include "EnemySystemGPU.h"
 #include "PathfindingGPU.h"
+#include "../Resources/Shaders/enemies/commonCombat.h"
 
 static bool s_grabbed_ability = false;
 static ItemLocationId s_grabbed_item_location = {NULL_INVENTORY, NULL_ITEM};
@@ -579,24 +580,21 @@ void Game::update(float dt)
     Vec2 old_cam_pos = m_camera.getPostition();
     if (mouse_screen_pos.x <= 5 || m_left_move)
     {
-        m_camera3d.pan(+10, 0);
         m_camera.setPostition(old_cam_pos + Vec2{-10.f * TILE_DIM * dt, 0.f});
     }
     if (mouse_screen_pos.x >= m_window.getTargetSize().x - 5 || m_right_move)
     {
-        m_camera3d.pan(-10, 0);
         m_camera.setPostition(old_cam_pos + Vec2{+10.f * TILE_DIM * dt, 0.f});
     }
     if (mouse_screen_pos.y <= 5 || m_up_move)
     {
-        m_camera3d.pan(0, +10);
         m_camera.setPostition(old_cam_pos + Vec2{0.f, +10.f * TILE_DIM * dt});
     }
     if (mouse_screen_pos.y >= m_window.getTargetSize().y - 5 || m_down_move)
     {
-        m_camera3d.pan(0, -10);
         m_camera.setPostition(old_cam_pos + Vec2{0.f, -10.f * TILE_DIM * dt});
     }
+    m_camera3d.target = glm::vec3{m_camera.getPostition().x, m_camera.getPostition().y, 0.};
 
     dt *= m_time_slow_factor * g_game_settings.speed;
     m_dt = dt;
@@ -1205,8 +1203,9 @@ void Game::initializeUI()
     static std::array s_buildings_ui_data = {
         BuildingsUIData{50, BuildingType::Wall, Text{ui_font, "Wall"}, m_assets.atlases.getSpriteDrawable("Station")},
         BuildingsUIData{100, BuildingType::GunTower, Text{ui_font, "Gun"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
-        BuildingsUIData{800, BuildingType::FlameTower, Text{ui_font, "Flame"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
-        BuildingsUIData{800, BuildingType::Healer, Text{ui_font, "Repair"}, m_assets.atlases.getSpriteDrawable("Station")},
+        BuildingsUIData{800, BuildingType::FlameTower, Text{ui_font, "Flame"}, m_assets.atlases.getSpriteDrawable("PlayerShip3")},
+        BuildingsUIData{800, BuildingType::Laser, Text{ui_font, "Laser"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+        BuildingsUIData{800, BuildingType::Healer, Text{ui_font, "Repair"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
     };
 
     for (BuildingsUIData &data : s_buildings_ui_data)
@@ -2124,7 +2123,7 @@ EntityId Game::createTower(Vec2 pos)
         weapon.attack_rate = 3.;
         weapon.range = TILE_DIM * 8.;
         weapon.damage = 50.f;
-        weapon.type = 0;
+        weapon.type = WEAPON_TYPE_GUN;
         break;
     }
     case BuildingType::FlameTower:
@@ -2137,7 +2136,19 @@ EntityId Game::createTower(Vec2 pos)
         weapon.attack_rate = 120.;
         weapon.range = TILE_DIM * 4.;
         weapon.damage = 5.f;
-        weapon.type = 1;
+        weapon.type = WEAPON_TYPE_FLAME;
+        break;
+    }
+    case BuildingType::Laser:
+    {
+        tower.range = TILE_DIM * 10.f;
+        tower.sprite_id = 3;
+        tower.type = TOWER_TYPE_GUN;
+        agent.health = 500;
+        weapon.attack_rate = 0.5;
+        weapon.range = TILE_DIM * 8.;
+        weapon.damage = 50.f;
+        weapon.type = WEAPON_TYPE_LASER;
         break;
     }
     case BuildingType::Healer:

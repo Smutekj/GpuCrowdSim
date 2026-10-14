@@ -10,12 +10,14 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "projectiles/projectile.glsl"
 #include "commandBuffers.glsl"
 #include "particles/particleSpawner.glsl"
+#include "effects/areaEffect.glsl"
 #include "weapon.glsl"
 #include "bufferMacros.glsl"
 
 MAKE_ALIVE_IN_BUFFER(weapon, Weapon, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_ALIVE_OUT_BUFFER(weapon, Weapon, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_OUT_BUFFER(beam, Beam, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, writeonly);
 
 #include "combatGridHelpers.glsl"
@@ -60,12 +62,30 @@ Projectile spawnFireProjectile(vec2 pos, uint team_id, vec2 target_dr, float tim
     new_projectile.status         = 0;
     new_projectile.team_id        = team_id;
     new_projectile.damage         = 10.5;
-    new_projectile.radius         = 0.0015f;
+    new_projectile.radius         = 0.0005f;
     new_projectile.hit_points     = 1;
     new_projectile.lifetime       = 1.0f;
     new_projectile.type           = FIRE_PROJECTILE_TYPE;
     
     return new_projectile;
+}
+
+Beam spawnBeam(vec2 start_pos, vec2 end_pos, uint team_id, Weapon weapon)
+{
+    Beam new_beam;
+    new_beam.start_pos          = start_pos;
+    new_beam.dir                = normalize(end_pos - start_pos);
+    new_beam.beam_length        = 0.;
+    new_beam.width              = CONFIG_TILE_DIM/2.f;
+    new_beam.status             = 0;
+    new_beam.team_id            = team_id;
+    new_beam.damage             = 200.;
+    new_beam.lifetime           = 1.;
+    new_beam.age                = 0.0;
+    new_beam.length_grow_speed  = distance(end_pos, start_pos) / 0.10;
+    new_beam.max_beam_length    = 10.f * CONFIG_TILE_DIM;
+    
+    return new_beam;
 }
 
 void spawnMortar(vec2 pos, uint team_id, vec2 target_dr, float time, uint i, Weapon weapon)
@@ -131,7 +151,7 @@ void main() {
     if(target.entity_id != NULL_AGENT_ID && target_visible)
     {
         //! shoot projectile
-        float attack_speed = weapon.attack_speed;
+        float attack_speed =  weapon.attack_speed;
         uint new_bullet_count = uint(floor((weapon.action_time + u_dt) * attack_speed) - floor(weapon.action_time * attack_speed)); 
         weapon.action_time += u_dt;
         for(uint i = 0; i < new_bullet_count; ++i)
@@ -147,6 +167,8 @@ void main() {
                     target_dr,
                     weapon.target_id,
                     weapon);
+                uint new_proj_id = atomicAdd(new_projectiles_count, 1);
+                new_projectiles[new_proj_id] = new_projectile;
             }
             else if(weapon.type == WEAPON_TYPE_FLAME)
             {
@@ -157,11 +179,19 @@ void main() {
                     u_time,
                     i,
                     weapon);
-            }
-            
-            uint new_proj_id = atomicAdd(new_projectiles_count, 1);
-            new_projectiles[new_proj_id] = new_projectile;
 
+                uint new_proj_id = atomicAdd(new_projectiles_count, 1);
+                new_projectiles[new_proj_id] = new_projectile;
+            }else if(weapon.type == WEAPON_TYPE_LASER)
+            {
+                Beam new_beam = spawnBeam(
+                    agent.pos, agent.pos + CONFIG_TILE_DIM * 10.f *normalize(target_dr),
+                    getTeamId(agent),
+                    weapon
+                );                        
+                uint new_slot = atomicAdd(beams_alive_out_count, 1u);
+                beams_alive_out[new_slot] = new_beam;
+            }
         }
     }
     

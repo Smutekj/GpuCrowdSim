@@ -1,0 +1,151 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonBindings.h"
+#include "agent.glsl"
+#include "entity.glsl"
+#include "combatGrid.glsl"
+#include "commandBuffers.glsl"
+#include "areaEffect.glsl"
+#include "render/renderComp.glsl"
+#include "status/statusEffect.glsl"
+#include "bufferMacros.glsl"
+#include "map/mapTiles.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IN_BUFFER(beam, Beam, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_OUT_BUFFER(beam, Beam, ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_OUT_BUFFER(draw_beam, BeamVertexAttribute, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
+MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, writeonly);
+
+uniform float u_dt;
+
+#line 25 0
+
+bool intersectsBeam(in Agent agent, vec2 beam_start, vec2 beam_end, float beam_width) 
+{
+    vec2 beam_dir = beam_end - beam_start;
+    vec2 dr1 = agent.pos - beam_start;
+    vec2 dr2 = agent.pos - beam_end;
+    float dr1_dot_t = dot(dr1, beam_dir);
+    float dr2_dot_t = dot(dr2, beam_dir);
+    
+    vec2 vec_to_beam = dr1 - beam_dir * (dr1_dot_t / dot(beam_dir, beam_dir)); 
+    float dist2_to_beam = dot(vec_to_beam, vec_to_beam);
+    return  dr1_dot_t >= 0. &&
+            dr2_dot_t <= 0. &&
+            dist2_to_beam < (beam_width * beam_width) * 0.25;
+}
+
+void collideWithBeam(inout Beam beam)
+{
+    //! raycast until we hit a wall 
+
+    vec2 end_pos = beam.start_pos + beam.beam_length * beam.dir;
+    vec2 start = beam.start_pos;
+    vec2 end = end_pos;
+
+    vec2 dir = normalize(end - start);
+    ivec2 start_grid_coords = tileCoordAt(start);
+    ivec2 end_grid_coords = tileCoordAt(end);
+    
+    int dx = dir.x > 0. ? 1 : -1;
+    int dy = dir.y > 0. ? 1 : -1;
+    
+    ivec2 tile_coords = start_grid_coords;
+    
+    uint prev_combat_grid_id = -1u;
+
+    uint steps_count =  uint(abs(start_grid_coords.x - end_grid_coords.x) +
+                             abs(start_grid_coords.y - end_grid_coords.y));
+    for(uint step_id = 1u; step_id <= steps_count; ++step_id)
+    {
+        vec2 tile_center = (vec2(tile_coords) + vec2(0.5)) * u_tile_dim;
+        //! look at combat grid that contains the tile_coord
+        ivec2 combat_grid_coord = combatGridCoord(tile_center);
+        uint combat_grid_id = combatGridCoordToId(combat_grid_coord);
+        if(combat_grid_id != prev_combat_grid_id)
+        {
+            prev_combat_grid_id = combat_grid_id;
+
+            uint curr = combat_grid[combat_grid_id].heads[1 - beam.team_id];         
+            while(curr != NULL_AGENT_ID)
+            {
+                if(intersectsBeam(agents[curr], beam.start_pos, end_pos, beam.width))
+                {
+                    agents[curr].health -= beam.damage * u_dt;
+                }
+                curr = agents[curr].next_list_item;
+            }
+        }
+
+        //! make next step
+        float step_x = dir.y * (tile_center.x + 0.5 * float(dx) * u_tile_dim - start.x);
+        float step_y = dir.x * (tile_center.y + 0.5 * float(dy) * u_tile_dim - start.y);
+        if(abs(step_x) < abs(step_y))
+        {
+            tile_coords += ivec2(dx, 0);
+        }
+        else
+        {
+            tile_coords += ivec2(0, dy);
+        }
+        
+        Tile tile = mapTileAtCoord(tile_coords);
+        if(tile.id != TILE_TYPE_NONE && tile.id != TILE_TYPE_BUILDING)
+        {
+            if(abs(step_x) < abs(step_y))
+            {
+                beam.beam_length = distance(beam.start_pos, vec2(tile_center.x + 0.5 * float(dx)*u_tile_dim, start.y + step_x / dir.x));
+            }else{
+                beam.beam_length = distance(beam.start_pos, vec2(start.x + step_y / dir.y, tile_center.y + 0.5 * float(dy)*u_tile_dim));
+            }
+            return; 
+        }
+    }
+}
+
+
+void main()
+{
+    uint invocation_id = gl_GlobalInvocationID.x;
+    
+    Beam beam = beams_alive_in[invocation_id];
+    EntityId id  = decodeId(beam.entity_id);
+    // Entity entity = entities[id.id];
+
+    // if(id.generation != entity.generation)
+    // {
+    //     //! entity containing this component is dead or has been reused
+    //     return; 
+    // }
+
+    if(beam.lifetime >= 0.f && beam.age > beam.lifetime)
+    {
+        return; 
+    }
+    
+    beam.age += u_dt;
+    beam.beam_length += beam.length_grow_speed * u_dt;
+    beam.beam_length = min(beam.beam_length, beam.max_beam_length);
+    
+    collideWithBeam(beam);
+
+    // add to alive indices 
+    uint new_slot = atomicAdd(beams_alive_out_count, 1u);
+    beams_alive_out[new_slot] = beam;
+    
+    new_slot = atomicAdd(draw_beams_alive_out_count, 1u);
+    BeamVertexAttribute draw_beam;
+    draw_beam.color = vec4(5., 0.1, 10., 0.6);;
+    draw_beam.outline_color = vec4(30., 5.1, 0.1, 1.0);
+    draw_beam.start_pos = beam.start_pos;
+    draw_beam.end_pos = beam.start_pos + beam.beam_length * beam.dir;
+    draw_beam.width = beam.width;
+    draw_beam.outline_width = 5.5*beam.width;
+    draw_beam.time = beam.age;
+    draw_beams_alive_out[new_slot] = draw_beam; 
+}

@@ -33,7 +33,6 @@ void main() {
     agent.entity_id = encodeId(id);
     agent.status_effects_list_head = NULL_EFFECT_ID;
     agent.target_id = NULL_AGENT_ID;
-    setInvMass(agent, 1.);
     uint agent_index = insertAgent(agent);
     uint old_count = atomicAdd(agents_count, 1u);
     

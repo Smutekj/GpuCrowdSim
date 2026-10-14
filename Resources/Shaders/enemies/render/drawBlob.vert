@@ -11,8 +11,10 @@ layout(location = 4) in vec2 a_world_pos;
 layout(location = 5) in float a_radius;
 layout(location = 6) in float a_angle;
 
-layout(location = 7) in float a_outline_width;
-layout(location = 8) in float a_time;
+layout(location = 7) in uint a_status;
+layout(location = 8) in uint a_motion_state;
+layout(location = 9) in float a_outline_width;
+layout(location = 10) in float a_time;
 
 
 out vec2 v_resolution;
@@ -22,6 +24,8 @@ out vec4 v_fill_color;
 out float v_corner_radius;
 out float v_outline_width;
 out vec4 v_outline_color;
+out float v_time;
+out flat uint v_status;
 
 uniform mat4 u_view_projection;
 uniform float u_outline_width = 0.f;
@@ -43,4 +47,6 @@ void main()
     v_corner_radius     = 0.5;
     v_outline_width     = a_outline_width;
     v_tex_coord         = a_tex_pos;
+    v_time              = a_time;
+    v_status            = a_status;
 }                                             

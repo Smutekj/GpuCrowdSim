@@ -217,6 +217,7 @@ public:
         Wall = 0u,
         GunTower,
         FlameTower,
+        Laser,
         Healer,
         MainBuilding,
         Count

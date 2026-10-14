@@ -130,16 +130,20 @@ namespace devui
         ImGui::Text("Camera");
         bool value_changed = false;
 
-        ImGui::InputFloat("Pitch", &m_game.m_camera3d.pitch);
-        ImGui::InputFloat("Distance", &m_game.m_camera3d.distance);
-        ImGui::InputFloat("fovY", &m_game.m_camera3d.fovY);
-        ImGui::InputFloat("aspect", &m_game.m_camera3d.aspect);
-        ImGui::InputFloat("zNear", &m_game.m_camera3d.zNear);
-        ImGui::InputFloat("zFar", &m_game.m_camera3d.zFar);
-        ImGui::InputFloat("minDistance", &m_game.m_camera3d.minDistance);
-        ImGui::InputFloat("maxDistance", &m_game.m_camera3d.maxDistance);
-        ImGui::InputFloat("minPitch", &m_game.m_camera3d.minPitch);
-        ImGui::InputFloat("maxPitch", &m_game.m_camera3d.maxPitch);
+        ImGui::SliderFloat("Pitch", &m_game.m_camera3d.pitch, 0.f, std::numbers::pi_v<float>);
+        ImGui::SliderFloat("fovY", &m_game.m_camera3d.fovY, 0.f, 10.f);
+        ImGui::SliderFloat("zNear", &m_game.m_camera3d.zNear, 0.f, 50.f);
+        ImGui::SliderFloat("zFar", &m_game.m_camera3d.zFar, 0.f, 50.f);
+        ImGui::InputFloat3("Sun Pos", &agents::g_sun_pos.x);
+        ImGui::InputFloat3("Sun Color", &agents::g_sun_color.x);
+        ImGui::InputFloat3("Ambient Color", &agents::g_ambient_color.x);
+        ImGui::InputFloat("Sun Intensity", &agents::g_sun_intensity);
+        ImGui::InputFloat("Sun Emissivity", &agents::g_emissive);
+        ImGui::NewLine();
+        ImGui::SliderFloat("minDistance", &m_game.m_camera3d.minDistance, 0., 50.f);
+        ImGui::SliderFloat("maxDistance", &m_game.m_camera3d.maxDistance, 0., 50.f);
+        ImGui::SliderFloat("minPitch", &m_game.m_camera3d.minPitch, 0.f, std::numbers::pi_v<float>);
+        ImGui::SliderFloat("maxPitch", &m_game.m_camera3d.maxPitch, 0.f, std::numbers::pi_v<float>);
     }
 
     static void drawCombatUI(Game &m_game)

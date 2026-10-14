@@ -46,4 +46,24 @@
 #define INV_MASS_SCALE 10.
 
 
+#define ENEMY_TYPE_EXPLODER     0
+#define ENEMY_TYPE_GUNNER       1
+#define ENEMY_TYPE_TANK         2
+#define ENEMY_TYPE_RAM          3
+#define ENEMY_TYPE_SIEGE        4
+#define ENEMY_TYPE_BOSS         5
+
+#define WEAPON_TYPE_GUN     0
+#define WEAPON_TYPE_FLAME   1
+#define WEAPON_TYPE_REPAIR  2
+#define WEAPON_TYPE_LASER   3
+#define WEAPON_TYPE_MORTAR  4
+
+#define TOWER_TYPE_WALL 0
+#define TOWER_TYPE_GUN 1
+#define TOWER_TYPE_FLAME 2
+#define TOWER_TYPE_LASER 3
+#define TOWER_TYPE_HEALER 4
+
+
 #endif //!COMMON_COMBAT_H

@@ -96,6 +96,8 @@ namespace agents
         "WriteCommandAreaEffects",
         "SpawnAreaEffect",
         "UpdateAreaEffect",
+        "WriteCommandBeams",
+        "UpdateBeam",
 
         "WriteCommandSpawners",
         "DistributeOnGridSpawners",
@@ -122,6 +124,7 @@ namespace agents
         "DrawModel",
         "DrawTowerModel",
         "DrawBlob",
+        "DrawTriangle",
         "DrawTargetLine",
         "DrawProjectile",
         "DrawAreaEffect",
@@ -236,6 +239,20 @@ struct BlobVertexAttributes
     float time;
 };
 
+struct TriVertexAttributes
+{
+    alignas(16) Color color;
+    alignas(16) Color outline_color;
+    Vec2 world_pos;
+    Vec2 scale;
+    float radius;
+
+    float angle;
+    uint32_t status;
+    float outline_width;
+    float time;
+};
+
 struct AgentPrototype
 {
     float max_speed;
@@ -318,6 +335,19 @@ inline float getRadius(const AgentGPU &agent)
     float r, a;
     unpackUnorm2x16(agent.radius_angle, r, a);
     return r * RADIUS_SCALE;
+}
+inline void setType(AgentGPU &agent, uint32_t type)
+{
+    agent.generation_team_id_type_inv_mass =
+        bitfieldInsert(agent.generation_team_id_type_inv_mass, type,
+                       AGENT_TYPE_BIT_OFFSET, AGENT_TYPE_BIT_COUNT);
+}
+inline void setInvMass(AgentGPU &agent, float inv_mass)
+{
+    uint32_t inv_mass_int = (uint32_t)(std::floor(inv_mass / INV_MASS_SCALE* ((float)(1 << AGENT_INV_MASS_BIT_COUNT) - 1.f)));
+    agent.generation_team_id_type_inv_mass =
+        bitfieldInsert(agent.generation_team_id_type_inv_mass, inv_mass_int,
+                       AGENT_INV_MASS_BIT_OFFSET, AGENT_INV_MASS_BIT_COUNT);
 }
 inline void setRadius(AgentGPU &agent, float radius)
 {
@@ -484,6 +514,27 @@ struct LightGPU
     uint32_t entity_id;
 };
 
+struct BeamGPU
+{
+    alignas(16) Vec2 start_pos;
+    Vec2 dir ;
+
+    float length;     
+    float width;     
+    float length_grow_speed;
+    
+    float damage;
+    float burn_damage;
+
+    float age;
+    float lifetime;
+
+    uint32_t team_id;
+    uint32_t status;
+    uint32_t type;
+    uint32_t entity_id;
+};
+
 namespace agents
 {
     struct EnemySimulationProperties
@@ -561,4 +612,10 @@ namespace agents
         std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_spawner_cpu_ids;
     };
     extern UnitArray g_units;
+    
+    extern float g_sun_intensity;
+    extern float g_emissive;
+    extern glm::vec3 g_ambient_color;
+    extern glm::vec3 g_sun_color;
+    extern glm::vec3 g_sun_pos;
 } //! namespace enemies

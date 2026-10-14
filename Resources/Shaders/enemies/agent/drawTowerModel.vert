@@ -10,6 +10,7 @@ precision highp float;
 layout(location = 0) in vec3 a_position; 
 layout(location = 1) in vec3 a_normal; 
 layout(location = 2) in vec2 a_tex_pos; 
+layout(location = 3) in vec4 a_color; 
 
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
@@ -38,19 +39,19 @@ void main()
     mat3 correction_from_gltf = {
         {0,1,0},
         {-1,0,0},
-        {1,0,-1},
+        {0,0,-1},
     };
     vec3 scaled_pos = 0.5*radius * (correction_from_gltf * a_position);
     vec3 transformed_pos = vec3(orient.x * scaled_pos.x - orient.y * scaled_pos.y,
                                 orient.y * scaled_pos.x + orient.x * scaled_pos.y, scaled_pos.z);
     
-    vec4 world_pos = u_view_projection * vec4(transformed_pos + vec3(p.pos, 0.001), 1.0);
+    vec4 world_pos = u_view_projection * vec4(transformed_pos + vec3(p.pos, 0.011), 1.0);
     gl_Position = world_pos; 
     
 
     // Target target = getTarget(p.target_id);
     v_resolution = vec2(2.f*radius);
-    v_fill_color =  vec4(0.7,0.7,0.7,1.0);
+    v_fill_color =  a_color;
     v_tex_coord = a_tex_pos;
     v_world_pos = world_pos.xyz;
     v_normal = a_normal;

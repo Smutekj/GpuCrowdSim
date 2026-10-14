@@ -116,7 +116,7 @@ void main() {
         uint new_slot = atomicAdd(healers_alive_out_count, 1u);
         healers_alive_out[new_slot] = healer;
     }
-    else if(new_tower.type == TOWER_TYPE_GUN || new_tower.type == TOWER_TYPE_FLAME)
+    else 
     {
         new_data.weapon.agent_id = encodeId(agent_id);
         uint new_slot = atomicAdd(weapons_alive_out_count, 1u);

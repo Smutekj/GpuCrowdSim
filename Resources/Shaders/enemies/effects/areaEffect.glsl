@@ -23,18 +23,33 @@ struct AreaEffect
     uint entity_id;
 };
 
+#define BEAM_STATUS_PASSES_WALLS_BIT_OFFSET 0
+#define BEAM_STATUS_ENTITY_DIES_WITH_BEAM_OFFSET 1
+#define BEAM_STATUS_BOUNCES_AT_WALL_OFFSET 2
+#define BEAM_STATUS_START_FIXED_OFFSET 3
+#define BEAM_STATUS_END_FIXED_OFFSET 4
+#define BEAM_STATUS_MOVES_RADIALLY_OFFSET 5
+#define BEAM_STATUS_STUNS_OFFSET 6
+
 struct Beam
 {
     vec2 start_pos;
-    vec2 end_pos;
-    vec2 orient;     
-    float width;     // length, width
+    vec2 dir;
+
+    float beam_length;
+    float max_beam_length;
+    float width;     
+    float length_grow_speed;
     
     float damage;
+    float burn_damage;
+
+    float age;
     float lifetime;
 
     uint team_id;
     uint status;
+    uint type;
     uint entity_id;
 };
 

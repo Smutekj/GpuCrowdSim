@@ -2,10 +2,6 @@
 #define WEAPON_H
 
 
-#define WEAPON_TYPE_GUN 0
-#define WEAPON_TYPE_FLAME 1
-#define WEAPON_TYPE_REPAIR 2
-
 struct Weapon{
     uint agent_id;
     uint target_id;
