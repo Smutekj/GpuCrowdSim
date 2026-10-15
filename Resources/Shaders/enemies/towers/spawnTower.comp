@@ -119,6 +119,7 @@ void main() {
     else 
     {
         new_data.weapon.agent_id = encodeId(agent_id);
+        new_tower.attack_speed = new_data.weapon.attack_speed;
         uint new_slot = atomicAdd(weapons_alive_out_count, 1u);
         weapons_alive_out[new_slot] = new_data.weapon;
     }
@@ -128,9 +129,9 @@ void main() {
     unit_to_agents[cpu_id] = encodeId(agent_id);
     //!########### WRITE THE CPU-GPU MAPPING ###########
 
-    uint new_sprite_id = insertSpriteComp(sprite);
-    uint new_count = atomicAdd(sprite_comps_alive_out_count, 1);
-    sprite_comps_alive_out[new_count] = new_sprite_id;
+    // uint new_sprite_id = insertSpriteComp(sprite);
+    // uint new_count = atomicAdd(sprite_comps_alive_out_count, 1);
+    // sprite_comps_alive_out[new_count] = new_sprite_id;
     
     towers_alive_out[new_tower_id] = new_tower;
     

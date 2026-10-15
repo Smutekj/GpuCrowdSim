@@ -133,7 +133,10 @@ namespace agents
         "DrawLight",
         "DrawHealthBar",
         "DrawSprite",
-       "DrawBeam",
+        "DrawBeam",
+        
+        "DrawAgentsOnMinimap",
+        "DrawMapOnMinimap",
     };
     template <size_t N>
     struct FixedString
@@ -344,7 +347,7 @@ inline void setType(AgentGPU &agent, uint32_t type)
 }
 inline void setInvMass(AgentGPU &agent, float inv_mass)
 {
-    uint32_t inv_mass_int = (uint32_t)(std::floor(inv_mass / INV_MASS_SCALE* ((float)(1 << AGENT_INV_MASS_BIT_COUNT) - 1.f)));
+    uint32_t inv_mass_int = (uint32_t)(std::floor(inv_mass / INV_MASS_SCALE * ((float)(1 << AGENT_INV_MASS_BIT_COUNT) - 1.f)));
     agent.generation_team_id_type_inv_mass =
         bitfieldInsert(agent.generation_team_id_type_inv_mass, inv_mass_int,
                        AGENT_INV_MASS_BIT_OFFSET, AGENT_INV_MASS_BIT_COUNT);
@@ -517,12 +520,12 @@ struct LightGPU
 struct BeamGPU
 {
     alignas(16) Vec2 start_pos;
-    Vec2 dir ;
+    Vec2 dir;
 
-    float length;     
-    float width;     
+    float length;
+    float width;
     float length_grow_speed;
-    
+
     float damage;
     float burn_damage;
 
@@ -547,11 +550,11 @@ namespace agents
         float m_repulsion_force;
     };
 
-    void init(Assets &assets);
+    void init(Assets &assets, utils::Vector2u map_size);
 
     void update(float dt, Vec2 grid_center, Vec2 mouse_pos);
 
-    void setView(const glm::mat4& view_mat);
+    void setView(const glm::mat4 &view_mat);
     void draw(Renderer &canvas, LayersHolder &layers, Assets &assets, const glm::mat4 &view_mat);
     void draw3d(Renderer &canvas, const glm::mat4 &view_mat);
     void drawSelection(const std::vector<AgentId> &selection, Renderer &canvas, const glm::mat4 &view_mat);
@@ -585,6 +588,8 @@ namespace agents
 
     void recompileShaders();
     void simulateAgents(float dt);
+    
+    GLuint getMinimapTextureId();
 
     extern EnemySimulationProperties s_simulation_properties;
     extern bool s_show_targets;
@@ -612,7 +617,7 @@ namespace agents
         std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_spawner_cpu_ids;
     };
     extern UnitArray g_units;
-    
+
     extern float g_sun_intensity;
     extern float g_emissive;
     extern glm::vec3 g_ambient_color;

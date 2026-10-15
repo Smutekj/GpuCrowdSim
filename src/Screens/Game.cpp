@@ -75,7 +75,7 @@ Game::Game(Renderer &window,
     srand(seed);
     utils::seed(seed);
 
-    loadChunksAroundPlayer(m_player.pos, utils::Vector2f{50, 50});
+    loadMap(g_map, "map0.dat");
     smoothWorld();
     for (ChunkId chunk_id = 0; chunk_id < CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT; ++chunk_id)
     {
@@ -99,12 +99,14 @@ void Game::initializeLayers()
     auto width = m_window.getTargetSize().x;
     auto height = m_window.getTargetSize().y;
 
+    utils::Vector2u map_size = {CHUNKS_IN_MAP_COUNT * CHUNK_SIZE, CHUNKS_IN_MAP_COUNT * CHUNK_SIZE};
+
     render::loadModels();
     render::init(m_assets, width, height);
     fluids::init(width, height);
-    agents::init(m_assets);
+    agents::init(m_assets, map_size);
     particles::init(m_assets);
-    pathfinding::init(CHUNKS_IN_MAP_COUNT * CHUNK_SIZE, CHUNKS_IN_MAP_COUNT * CHUNK_SIZE);
+    pathfinding::init(map_size.x, map_size.y);
     std::get<LightSourceSystem>(m_systems).initializeBuffer(render::getLightBuffer());
     m_collision_grid.resize(WORLD_SIZE / 2 * WORLD_SIZE / 2);
     m_collision_grid_size = {WORLD_SIZE / 2, WORLD_SIZE / 2};
@@ -497,9 +499,10 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         if (key_sym == SDLK_g)
         {
             // m_time_slow_factor = 1.f - m_time_slow_factor;
-            generateWorld();
-            loadChunksAroundPlayer(m_player.pos, m_camera.getView().getSize() * 50);
+            generateMap({WORLD_SIZE, WORLD_SIZE});
             smoothWorld();
+            saveMap(g_map, "map0.dat");
+            g_map.changed_chunk_ids.clear();
             for (ChunkId chunk_id = 0; chunk_id < CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT; ++chunk_id)
             {
                 g_map.changed_chunk_ids.push_back(chunk_id);
@@ -1238,6 +1241,26 @@ void Game::initializeUI()
         label.content = &data;
         label.draw = draw_text;
     }
+    
+    
+    auto draw_minimap = [this](const ui::UIElement &el, ui::DrawParams &params)
+    {
+        SpriteDrawable sprite;
+        sprite.trans = el.getCenter();
+        sprite.scale = el.getContentSize()/2.f;
+        sprite.tex_coords = {0, 1};
+        sprite.tex_size = {1, 1};
+        sprite.depth = params.depth;
+        TextureArray textures = {agents::getMinimapTextureId(), 0u};
+        params.canvas.drawBatched(sprite, textures);
+    };
+
+    //! minimap
+    auto [minimap, minimap_id] = m_ui.addElementToBack2(0u);
+    minimap.position = ui::ParentAnchor{ .type = ui::AnchorPosition::BottomLeft } ;
+    minimap.size_strategy_x = 300.f;
+    minimap.size_strategy_y = 200.f;
+    minimap.draw = draw_minimap;
 }
 
 void Game::activate()

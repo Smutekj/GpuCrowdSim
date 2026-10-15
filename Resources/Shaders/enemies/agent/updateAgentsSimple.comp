@@ -211,9 +211,9 @@ void main() {
             tri.world_pos = agent_pos;
             tri.radius = agent_radius;
             tri.angle = agent_angle;
-            tri.scale = vec2(agent_radius/2.f, agent_radius/3.f);
-            tri.outline_color = vec4(0., 1., 2.1, 0.8);
-            tri.color = vec4(0., 0.1, 1., 0.7);
+            tri.scale = vec2(agent_radius/2.f, agent_radius/1.f);
+            tri.outline_color = vec4(2., 0., 0.1, 0.8);
+            tri.color = vec4(0., 0.1, 0., 0.7);
             tri.outline_width = agent_radius * 5.90f;
             tri.status = agent_motion_state == AGENT_STATE_FIGHTING ? 1u : 0u;
             tri.time = agent_action_time;

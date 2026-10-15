@@ -195,6 +195,8 @@ void main() {
         }
     }
     
+    agents[agent_index].action_time = weapon.action_time;
+    
     // add to alive weapons
     uint new_weapon_slot = atomicAdd(weapons_alive_out_count, 1);
     weapons_alive_out[new_weapon_slot] = weapon;

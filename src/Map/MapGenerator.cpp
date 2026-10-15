@@ -152,23 +152,91 @@ void addNodes(MapChunk &chunk, ChunkInfo info, utils::Vector2f planet_center, fl
     }
 }
 
+void addNodes(Map &g_map)
+{
+    struct BlopNode
+    {
+        std::function<int(int)> line_generator;
+        std::function<utils::Vector2f(int i)> pos_generator;
+        std::function<bool(utils::Vector2f, utils::Vector2f, float)> shape_generator;
+        int total_count = 1000;
+        float min_distance = TILE_DIM * 10;
+        TileType type;
+    };
+
+    std::vector<BlopNode> nodes;
+    nodes.push_back(BlopNode{
+        .pos_generator = [=](int i)
+        { return utils::randomPosInBox(Vec2{0.}, Vec2{WORLD_DIM}); },
+        .shape_generator = [=](utils::Vector2f pos, utils::Vector2f node_pos, float node_size) -> bool
+        {
+            float distance = utils::dist(pos, node_pos);
+            float perturb = 2.f * TILE_DIM * open_simplex_noise2(ctx, pos.x / (0.3 * node_size), pos.y / (0.3 * node_size));
+            return distance + perturb < node_size;
+        },
+        .total_count = 20,
+        .type = TileType::Gold});
+    nodes.push_back(BlopNode{
+        .pos_generator = [=](int i)
+        { return utils::randomPosInBox(Vec2{0.}, Vec2{WORLD_DIM}); },
+        .shape_generator = [=](utils::Vector2f pos, utils::Vector2f node_pos, float node_size) -> bool
+        {
+            float distance = utils::dist(pos, node_pos);
+            float perturb = TILE_DIM * open_simplex_noise2(ctx, pos.x / (1.3 * node_size), pos.y / (1.3 * node_size));
+            return distance + perturb < node_size;
+        },
+        .total_count = 15,
+        .min_distance = TILE_DIM * 20.f,
+        .type = TileType::Uranium});
+
+    for (BlopNode &node : nodes)
+    {
+        for (int i = 0; i < node.total_count; ++i)
+        {
+            Vec2 node_pos = node.pos_generator(i);
+            float node_size = utils::randf(TILE_DIM * 1.f, TILE_DIM * 3.f);
+
+            utils::Vector2i node_tile_coord = tileCoordAt(node_pos);
+            int dx = std::floor(2 * node_size / TILE_DIM);
+            for (int diy = -dx / 2; diy <= dx / 2; ++diy)
+            {
+                for (int dix = -dx / 2; dix <= dx / 2; ++dix)
+                {
+                    Vec2 tile_pos = node_pos + TILE_DIM * Vec2{dix, diy};
+
+                    utils::Vector2i tile_coord = TileCoord{
+                        node_tile_coord.x + dix,
+                        node_tile_coord.y + diy,
+                    };
+                    if (node.shape_generator(tile_pos, node_pos, node_size) &&
+                        g_map.isInside(tile_coord) &&
+                        g_map.tileAt(tile_coord).type == TileType::Rock)
+                    {
+                        g_map.tileAt(tile_coord).type = node.type;
+                    }
+                }
+            }
+        }
+    }
+}
+
 void generateWorld()
 {
     constexpr int CHUNK_COUNT = CHUNKS_IN_MAP_COUNT;
-    constexpr int CENTER_CHUNK = chunkCoordAt({0.f, 0.f}).x;
+    constexpr int CENTER_CHUNK = chunkCoordAt(WORLD_CENTER).x;
 
     utils::Vector2f planet_center = WORLD_CENTER;
-    float planet_radius = CHUNKS_IN_MAP_COUNT * CHUNK_DIM * 0.48f;
+    float planet_radius = 1000. * CHUNKS_IN_MAP_COUNT * CHUNK_DIM * 0.48f;
 
     open_simplex_noise(utils::randi(10000), &ctx);
 
-    for (int ix = -CHUNK_COUNT / 2; ix <= CHUNK_COUNT / 2; ++ix)
+    for (int ix = 0; ix < CHUNK_COUNT; ++ix)
     {
-        for (int iy = -CHUNK_COUNT / 2; iy <= CHUNK_COUNT / 2; ++iy)
+        for (int iy = 0; iy < CHUNK_COUNT; ++iy)
         {
             MapChunk chunk;
             ChunkInfo info;
-            ChunkCoord coords = {ix + CENTER_CHUNK, iy + CENTER_CHUNK};
+            ChunkCoord coords = {ix, iy};
             chunk = generateCave(coords,
                                  planet_center,
                                  planet_radius,
@@ -176,6 +244,7 @@ void generateWorld()
                                  world_gen::g_world_gen_properties.threshold)
                         .first;
 
+            info.coords = coords;
             saveChunk(chunk, coords);
         }
     }
@@ -218,8 +287,8 @@ void smoothWorld()
 
                 if (center_pos.x <= 0 ||
                     center_pos.y <= 0 ||
-                    center_pos.x >= (CHUNKS_IN_MAP_COUNT) * CHUNK_SIZE - 1 ||
-                    center_pos.y >= (CHUNKS_IN_MAP_COUNT) * CHUNK_SIZE - 1)
+                    center_pos.x >= (CHUNKS_IN_MAP_COUNT)*CHUNK_SIZE - 1 ||
+                    center_pos.y >= (CHUNKS_IN_MAP_COUNT)*CHUNK_SIZE - 1)
                 {
                     continue;
                 }
@@ -268,10 +337,9 @@ void smoothWorld()
         TileCoord up_pos = {center_pos.x, center_pos.y + 1};
 
         if (center_pos.x <= 0 ||
-            center_pos.y <= 0||
-            center_pos.x >= (CHUNKS_IN_MAP_COUNT) * CHUNK_SIZE - 2 ||
-            center_pos.y >= (CHUNKS_IN_MAP_COUNT) * CHUNK_SIZE - 2
-        )
+            center_pos.y <= 0 ||
+            center_pos.x >= (CHUNKS_IN_MAP_COUNT)*CHUNK_SIZE - 2 ||
+            center_pos.y >= (CHUNKS_IN_MAP_COUNT)*CHUNK_SIZE - 2)
         {
             return;
         }
@@ -290,7 +358,7 @@ void smoothWorld()
             if ((u_none && d_none) || (l_none && r_none))
             {
                 c.type = TileType::None;
-                c.dir= TileDir::Center;
+                c.dir = TileDir::Center;
             }
         }
         if (c.type == TileType::None)
@@ -298,7 +366,7 @@ void smoothWorld()
             if ((!u_none && !d_none) || (!l_none && !r_none))
             {
                 c.type = TileType::Rock;
-                c.dir= TileDir::Center;
+                c.dir = TileDir::Center;
             }
         }
     };
@@ -323,4 +391,71 @@ static void generatePlanet(Vec2 planet_center, float planet_radius)
             }
         }
     }
+}
+
+void generateMap(utils::Vector2u map_size)
+{
+    g_map.map_size = map_size;
+
+    constexpr int CHUNK_COUNT = CHUNKS_IN_MAP_COUNT;
+    constexpr int CENTER_CHUNK = chunkCoordAt(WORLD_CENTER).x;
+
+    open_simplex_noise(utils::randi(10000), &ctx);
+
+    float cave_size = world_gen::g_world_gen_properties.cave_size;
+    float threshold = world_gen::g_world_gen_properties.threshold;
+
+    for (int ix = 0; ix < CHUNKS_IN_MAP_COUNT; ++ix)
+    {
+        for (int iy = 0; iy < CHUNKS_IN_MAP_COUNT; ++iy)
+        {
+            ChunkId chunk_id = ix + iy * CHUNKS_IN_MAP_COUNT;
+            g_map.chunks_info[chunk_id].coords = {ix, iy};
+        }
+    }
+
+    for (int ix = 0; ix < map_size.x; ++ix)
+    {
+        for (int iy = 0; iy < map_size.y; ++iy)
+        {
+
+            TileCoord coord = {ix, iy};
+            Vec2 tile_center = Vec2{coord} * TILE_DIM;
+            float dist_to_center = utils::dist(tile_center, WORLD_CENTER);
+            float value = open_simplex_noise2(ctx, (double)tile_center.x / (cave_size), (double)tile_center.y / (cave_size));
+            // value += 0.5 * open_simplex_noise2(ctx, 2. * (double)center.x / (cave_size) + 0.5f, 2. * (double)center.y / (cave_size) + 0.1f);
+
+            TileType tile_type;
+            if (value < threshold)
+            {
+                tile_type = TileType::None;
+            }
+            else if (value > threshold)
+            {
+                tile_type = TileType::Rock;
+            }
+
+            ChunkId chunk_id = ix + iy * CHUNKS_IN_MAP_COUNT;
+
+            g_map.tileAt(coord) = Tile{.type = tile_type};
+        }
+    }
+
+    addNodes(g_map);
+
+    // uint32_t dx = std::floor(planet_radius / TILE_DIM);
+    // TileCoord planet_center_tile_coord = tileCoordAt(planet_center);
+    // TileCoord tile_lower_left = planet_center_tile_coord - dx;
+
+    // for (uint32_t ty = tile_lower_left.y; ty <= tile_lower_left.y + dx; ++ty)
+    // {
+    //     for (uint32_t tx = tile_lower_left.x; tx <= tile_lower_left.x + dx; ++tx)
+    //     {
+    //         Vec2 center = TILE_DIM * Vec2{tx + 0.5f, ty + 0.5f};
+    //         if (utils::norm2(center - planet_center) > planet_radius * planet_radius)
+    //         {
+    //             getTileAt(TileCoord{tx, ty}).type = TileType::None;
+    //         }
+    //     }
+    // }
 }

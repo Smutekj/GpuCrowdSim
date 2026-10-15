@@ -83,11 +83,21 @@ void main() {
                         down_right_circle * down_right_pos;
     border_region *= v_include_border;
     
-    alpha = mix(alpha, 0., float(v_tile == TILE_TYPE_NONE));
+    alpha = mix(alpha, 1., float(v_tile == TILE_TYPE_NONE));
+    const vec3 tile_colors[] = {
+        {0.1, 0.1, 0.2},
+        {0.3, 0.4, 0.5},
+        {0.8, 0.8, 0.1},
+        {0.1, 0.8, 0.1},
+        {0.3, 0.3, 0.3},
+        {0.3, 0.3, 0.3},
+    };
+    tile_color.rgb = tile_colors[v_tile];
     
     // float grey = voronoise(0.1*v_uv, 0.05, 0.05);
     // tile_color.rgb = mix(tile_color.rgb, grey * vec3(0.025,0.025,0.05),  float(v_tile == TILE_TYPE_NONE));
-
-    FragColor = vec4(tile_color.rgb * alpha, alpha);//vec4(mix(tile_color.rgb, vec3(0.4804, 0.4804, 0.5804), border_region) * alpha, alpha);
+    
+    FragColor = vec4(mix(tile_color.rgb, 1.5*tile_color.rgb, border_region) * alpha, alpha);
+    // FragColor = vec4(tile_color.rgb * alpha, alpha);
     
 }
