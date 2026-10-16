@@ -35,6 +35,21 @@
 #define ORDER_BY_GRID 1
 #define SORTED_IDS 1
 
+#define PARENS ()
+
+#define EXPAND(...) EXPAND4(EXPAND4(EXPAND4(EXPAND4(__VA_ARGS__))))
+#define EXPAND4(...) EXPAND3(EXPAND3(EXPAND3(EXPAND3(__VA_ARGS__))))
+#define EXPAND3(...) EXPAND2(EXPAND2(EXPAND2(EXPAND2(__VA_ARGS__))))
+#define EXPAND2(...) EXPAND1(EXPAND1(EXPAND1(EXPAND1(__VA_ARGS__))))
+#define EXPAND1(...) __VA_ARGS__
+
+#define FOR_EACH(macro, ...) \
+    __VA_OPT__(EXPAND(FOR_EACH_HELPER(macro, __VA_ARGS__)))
+#define FOR_EACH_HELPER(macro, a1, ...) \
+    macro(a1)                           \
+        __VA_OPT__(FOR_EACH_AGAIN PARENS(macro, __VA_ARGS__))
+#define FOR_EACH_AGAIN() FOR_EACH_HELPER
+
 #ifdef DEBUG
 #define PUSH_DEBUG_LITERAL_GL(id, msg) glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, id, sizeof(msg), msg);
 #define POP_DEBUG_GL() glPopDebugGroup();
@@ -60,6 +75,34 @@
 
 #define LABEL_BUFFER(buffer_name) \
     glObjectLabel(GL_BUFFER, buffer_name.getHandle(), sizeof(STRINGIFY2(buffer_name)), STRINGIFY2(buffer_name));
+
+#define MAKE_INSTANCED_DRAW_CALL(instance_name, ShaderName)                                                       \
+    glCopyNamedBufferSubData(s_##instance_name##_instances_buffer.getHandle(),                                    \
+                             s_indirect_draw_command_buffer.getHandle(),                                          \
+                             0,                                                                                   \
+                             HEALERS_DRAW_DISPATCH_BUFFER_OFFSET + offsetof(DrawDispatchCommand, instance_count), \
+                             4);                                                                                  \
+    glMemoryBarrier(GL_COMMAND_BARRIER_BIT);                                                                      \
+    s_sprite_atlas_ubo.bind(TOWERS_TILE_ATLAS_UNIFORM_BINDING);                                                   \
+    assets.atlases.getTexture(TextureId::GameThings).bind();                                                      \
+    s_shaders.getShader(index_of<STRINGIFY(ShaderName)>()).setUniform("u_time", (float)g_time);                   \
+    s_shaders.getShader(index_of<STRINGIFY(ShaderName)>()).setUniform("u_view_projection", view_mat);             \
+    s_shaders.getShader(index_of<STRINGIFY(ShaderName)>()).use();                                                 \
+    s_##instance_name##s_vertex_array.bind();                                                                     \
+    glDrawArraysIndirect(GL_TRIANGLES, (void *)HEALERS_DRAW_DISPATCH_BUFFER_OFFSET);                              \
+    s_##instance_name##_instances_buffer.setData(4, &ZERO, 0);
+
+#define MAKE_ATTRIBUTE(Type) makeAttribute<Type>(),
+
+#define MAKE_INSTANCED_VERTEX_ARRAY(instance_name, TypeName, ...)                                                                   \
+    s_##instance_name##_instances_buffer.initialize(GlBufferType::SSBO, 16 + MAX_SPRITE_COMPS_COUNT * sizeof(TriVertexAttributes)); \
+    VAOId instance_name##s_layout;                                                                                                  \
+    instance_name##s_layout.vertex_attirbutes = {makeAttribute<Vec2>(), makeAttribute<Vec2>()};                                     \
+    instance_name##s_layout.vertex_size = 2 * sizeof(Vec2);                                                                         \
+    instance_name##s_layout.instanced_attributes = {                                                                                \
+        FOR_EACH(MAKE_ATTRIBUTE, __VA_ARGS__)};                                                                                     \
+    instance_name##s_layout.instance_size = sizeof(TypeName);                                                                       \
+    s_##instance_name##s_vertex_array.init(instance_name##s_layout, 0, s_particles_vbo, 16, s_##instance_name##_instances_buffer.getHandle());
 
 //! Command Dispatch offsets
 struct ComputeDispatchCommand
@@ -297,10 +340,14 @@ namespace agents
     }
 
     EnemySimulationProperties::EnemySimulationProperties()
-        : m_slow(2.5f),
+        : m_slow(10.5f),
           m_max_particle_vel(3.f * TILE_DIM),
           m_max_particle_acc(10000.f),
-          m_repulsion_force(1.0f)
+          m_repulsion_force(1.0f),
+          boid_push_strength(10.0f),
+          boid_align_strength(10.0f),
+        solver_iterations(3),
+        push_iterations(1)
     {
     }
 
@@ -434,6 +481,8 @@ namespace agents
     static VertexArrayObject s_blobs_vertex_array;
     static GlBuffer s_tri_instances_buffer;
     static VertexArrayObject s_tris_vertex_array;
+    static GlBuffer s_gun_tower_instances_buffer;
+    static VertexArrayObject s_gun_towers_vertex_array;
 
     static GlBuffer s_combat_grid_dimensions_ubo;
     static GlBuffer s_collision_grid_dimensions_ubo;
@@ -471,9 +520,9 @@ namespace agents
         });
 
     EnemySimulationProperties s_simulation_properties;
-    inline bool s_show_targets = false;
-    inline bool g_draw_collision_grid = false;
-    inline std::size_t g_entity_count = 0;
+    bool s_show_targets = false;
+    bool g_draw_collision_grid = false;
+    std::size_t g_entity_count = 0;
 
     static void loadShaders();
     static void initRadixSort();
@@ -649,6 +698,22 @@ namespace agents
             makeAttribute<float>(), makeAttribute<uint32_t>(), makeAttribute<float>(), makeAttribute<float>()};
         tris_layout.instance_size = sizeof(TriVertexAttributes);
         s_tris_vertex_array.init(tris_layout, 0, s_particles_vbo, 16, s_tri_instances_buffer.getHandle());
+
+        MAKE_INSTANCED_VERTEX_ARRAY(gun_tower,
+                                    GunTowerVertexAttributes,
+                                    Color,
+                                    Color,
+                                    Vec2,
+                                    Vec2,
+                                    float,
+                                    float,
+                                    uint32_t,
+                                    uint32_t,
+                                    float,
+                                    uint32_t,
+                                    float,
+                                    uint32_t,
+                                    float);
 
         struct SpriteAtlas
         {
@@ -1009,6 +1074,10 @@ namespace agents
         pipelines[index_of<"DrawTriangle">()] = {
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"render/drawTri.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"render/drawTri.frag"}},
+        };
+        pipelines[index_of<"DrawGunTower">()] = {
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"render/drawRect.vert"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"render/drawRect.frag"}},
         };
         pipelines[index_of<"DrawMapOnMinimap">()] = {
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"drawMapOnMinimap.vert"}},
@@ -1927,6 +1996,7 @@ namespace agents
         s_combat_grid_ssbo.bind(COMBAT_GRID_BUFFER_BINDING);
         s_new_projectiles_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
         s_tri_instances_buffer.bind(SPRITES_ALIVE_IN_BUFFER_BINDING);
+        s_gun_tower_instances_buffer.bind(SPRITES_ALIVE_OUT_BUFFER_BINDING);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
         s_shaders.getShader(index_of<"UpdateTowers">()).setUniform("u_dt", dt);
         s_shaders.getShader(index_of<"UpdateTowers">()).use();
@@ -2376,7 +2446,22 @@ namespace agents
         s_tris_vertex_array.bind();
         glDrawArraysIndirect(GL_TRIANGLES, (void *)HEALERS_DRAW_DISPATCH_BUFFER_OFFSET);
         s_tri_instances_buffer.setData(4, &ZERO, 0);
-        
+
+        glCopyNamedBufferSubData(s_gun_tower_instances_buffer.getHandle(),
+                                 s_indirect_draw_command_buffer.getHandle(),
+                                 0,
+                                 HEALERS_DRAW_DISPATCH_BUFFER_OFFSET + offsetof(DrawDispatchCommand, instance_count),
+                                 4);
+        glMemoryBarrier(GL_COMMAND_BARRIER_BIT);
+        s_sprite_atlas_ubo.bind(TOWERS_TILE_ATLAS_UNIFORM_BINDING);
+        assets.atlases.getTexture(TextureId::GameThings).bind();
+        s_shaders.getShader(index_of<"DrawGunTower">()).setUniform("u_time", (float)g_time);
+        s_shaders.getShader(index_of<"DrawGunTower">()).setUniform("u_view_projection", view_mat);
+        s_shaders.getShader(index_of<"DrawGunTower">()).use();
+        s_gun_towers_vertex_array.bind();
+        glDrawArraysIndirect(GL_TRIANGLES, (void *)HEALERS_DRAW_DISPATCH_BUFFER_OFFSET);
+        s_gun_tower_instances_buffer.setData(4, &ZERO, 0);
+
         window.getTarget().bind();
         s_sprite_comps_array_ssbo.bind(SPRITE_COMPS_ARRAY_BUFFER_BINDING);
         s_sprite_comps_alive_in_ssbo.bind(SPRITES_ALIVE_IN_BUFFER_BINDING);
@@ -2434,7 +2519,7 @@ namespace agents
         s_shaders.getShader(index_of<"DrawMapOnMinimap">()).use();
         glBindVertexArray(s_particles_vao);
         glDrawArraysInstanced(GL_TRIANGLES, 0, 6, WORLD_SIZE * WORLD_SIZE);
-        
+
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
         glBindBuffer(GL_DRAW_INDIRECT_BUFFER, s_indirect_draw_command_buffer.getHandle());
@@ -2442,7 +2527,7 @@ namespace agents
         s_shaders.getShader(index_of<"DrawAgentsOnMinimap">()).setUniform("u_view_projection", getMatrix(minimap_view));
         s_shaders.getShader(index_of<"DrawAgentsOnMinimap">()).use();
         glBindVertexArray(s_particles_vao);
-        glDrawArraysIndirect(GL_TRIANGLES, (void*)AGENTS_DRAW_DISPATCH_BUFFER_OFFSET);
+        glDrawArraysIndirect(GL_TRIANGLES, (void *)AGENTS_DRAW_DISPATCH_BUFFER_OFFSET);
         glCheckError();
     }
 
@@ -3270,7 +3355,7 @@ namespace agents
     {
         s_view_mat = view_mat;
     }
-    
+
     GLuint getMinimapTextureId()
     {
         return s_minimap_pixels->getHandle();

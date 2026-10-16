@@ -431,11 +431,13 @@ RayCastResultDirect lineOfSight(Vec2 start, Vec2 end)
             {
                 result.hit_point = Vec2{start.x + step_y / dir.y, tile_center.y + 0.5f * dy};
             }
+            result.reached_target = false;
             result.tile = tile.type;
             return result;
         }
     }
 
+    result.reached_target =true;
     result.tile = TileType::None;
     return result;
 }

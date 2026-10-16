@@ -123,6 +123,7 @@ namespace agents
 
         "DrawModel",
         "DrawTowerModel",
+        "DrawGunTower",
         "DrawBlob",
         "DrawTriangle",
         "DrawTargetLine",
@@ -187,6 +188,7 @@ struct UnitCPU
     Vec2 nav_goal;
     Vec2 path_pos;
     Vec2 next_path_pos;
+    uint32_t nav_goal_id;
     float radius = TILE_DIM;
     float speed = TILE_DIM * 4.f;
     UnitMotionState motion_state = UnitMotionState::Standing;
@@ -253,6 +255,28 @@ struct TriVertexAttributes
     float angle;
     uint32_t status;
     float outline_width;
+    float time;
+};
+
+
+struct GunTowerVertexAttributes 
+{
+    alignas(16) Color color;
+    alignas(16) Color outline_color;
+
+    Vec2 world_pos;
+    Vec2 scale;
+
+    float angle;
+    float radius;
+    
+    uint32_t status;
+    uint32_t level;
+    float outline_width;
+
+    uint32_t prev_anim_state_pair;
+    float prev_time;
+    uint32_t anim_state_pair;
     float time;
 };
 
@@ -548,6 +572,10 @@ namespace agents
         float m_max_particle_vel;
         float m_max_particle_acc;
         float m_repulsion_force;
+        float boid_push_strength;
+        float boid_align_strength;
+        int solver_iterations;
+        int push_iterations;
     };
 
     void init(Assets &assets, utils::Vector2u map_size);

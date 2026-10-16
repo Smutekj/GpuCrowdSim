@@ -169,6 +169,10 @@ namespace devui
         }
         ImGui::InputFloat("Repulsion Strength", &agents::s_simulation_properties.m_repulsion_force);
         ImGui::InputFloat("Slow Factor", &agents::s_simulation_properties.m_slow);
+        ImGui::InputFloat("Push Strength", &agents::s_simulation_properties.boid_push_strength);
+        ImGui::InputFloat("Boid Align", &agents::s_simulation_properties.boid_align_strength);
+        ImGui::InputInt("Solver Iterations", &agents::s_simulation_properties.solver_iterations);
+        ImGui::InputInt("Push Iterations", &agents::s_simulation_properties.push_iterations);
     }
 
     void draw(utils::Vector2i window_size, Game &m_game)

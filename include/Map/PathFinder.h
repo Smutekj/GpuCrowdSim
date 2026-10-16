@@ -17,8 +17,8 @@ struct RayCastResultDirect
 {
     utils::Vector2f hit_point;
     float distance = std::numeric_limits<float>::infinity();
-    bool reached_target = false; 
     TileType tile = TileType::None;
+    bool reached_target = false; 
 };
 
 std::deque<utils::Vector2f> findNewPath(utils::Vector2f start_pos, utils::Vector2f end_pos);

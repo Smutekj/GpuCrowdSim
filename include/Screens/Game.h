@@ -293,15 +293,50 @@ public:
         utils::Vector2f pos;
         utils::Vector2f vel;
         float radius;
-        uint32_t status;
         AgentId agent_index;
         uint32_t next;
+        UnitMotionState motion_state;
+        
     };
     std::vector<CollisionGridCell> m_collision_grid;
     std::vector<CollisionAgentData> m_collision_data;
     std::vector<CollisionAgentData> m_collision_data_prev;
-    
 
+    template <class Callable, class CumulationData>
+    void forEachNeighbour(std::size_t agent_col_id,
+                          const std::vector<CollisionAgentData> &collision_data_in,
+                          std::vector<CollisionAgentData> &collision_data_out,
+                          CumulationData &sum,
+                          Callable action);
+    template <class Callable>
+    void forEachClosePair(const std::vector<CollisionAgentData> &collision_data_in,
+                          std::vector<CollisionAgentData> &collision_data_out,
+                          Callable action);
     void updateAgents(float dt);
     void updateSpawners(float dt);
+
+    void findSelectionPath(Vec2 navigation_target);
+
+    struct NavJob
+    {
+        std::vector<AgentId> group_unit_ids;
+        utils::Vector2f target_center;
+        float target_radius;
+        uint32_t next_job_id = -1u;
+        
+        void addUnitId(AgentId id)
+        {
+            group_unit_ids.push_back(id);
+        }
+        void eraseUnitId(AgentId id)
+        {
+            auto it = std::find(begin(group_unit_ids), end(group_unit_ids), id);
+            if(it == end(group_unit_ids))
+            {
+                return;
+            }
+            group_unit_ids.erase(it);
+        }
+    };
+    utils::ArrayList<NavJob, uint32_t, 300> m_nav_jobs;
 };

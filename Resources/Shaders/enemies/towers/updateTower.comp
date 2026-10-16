@@ -17,6 +17,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IN_BUFFER(tower, Tower, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IN_BUFFER(tri, TriVertexAttributes, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_IN_BUFFER(gun_tower, GunTowerVertexAttributes, SPRITES_ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, writeonly);
 
@@ -172,7 +173,7 @@ void main() {
 
     vec4 gun_colors[5];
     gun_colors[TOWER_TYPE_FLAME] = vec4(20., 3., 0.1, 1.0);
-    gun_colors[TOWER_TYPE_GUN] = vec4(10.1, 10.1, 6.1, 0.8);
+    gun_colors[TOWER_TYPE_GUN] = vec4(5.1, 5.1, 8.1, 0.8);
     gun_colors[TOWER_TYPE_HEALER] = vec4(0.1, 9.7, 0.4, 0.8);
     gun_colors[TOWER_TYPE_LASER] = vec4(0.0, 2.7, 3.1, 0.8);
         
@@ -186,19 +187,38 @@ void main() {
     float min_x_scale = agent_radius * 0.3;
     float x_scale = mix(max_x_scale, min_x_scale, expand * (1. - contract));
 
+    
     //! draw towers
-    TriVertexAttributes tri;
-    tri.world_pos = entity.pos;
-    tri.radius = agent_radius;
-    tri.angle = agent_angle;
-    tri.scale = vec2(x_scale, agent_radius/1.f);
-    tri.outline_color = gun_colors[tower.type];
-    tri.color = vec4(0., 0.5, 0.1, 0.3);
-    tri.outline_width = agent_radius * 6.90f;
-    tri.status = 0u; //agent_motion_state == AGENT_STATE_FIGHTING ? 1u : 0u;
-    tri.time = entity.action_time;
+    if(tower.type == TOWER_TYPE_GUN)
+    {
+        GunTowerVertexAttributes tower_va;
+        tower_va.world_pos = entity.pos;
+        tower_va.scale = vec2(1.3*x_scale/agent_radius, 1.);
+        tower_va.radius = 1.5*agent_radius;
+        tower_va.angle = agent_angle;
+        tower_va.outline_color = gun_colors[tower.type];
+        tower_va.color = vec4(0.f);
+        tower_va.outline_width = agent_radius * 0.30f;
+        tower_va.status = 0u; //agent_motion_state == AGENT_STATE_FIGHTING ? 1u : 0u;
+        tower_va.time = entity.action_time;
+        
+        uint new_slot = atomicAdd(gun_towers_alive_in_count, 1u);
+        gun_towers_alive_in[new_slot] = tower_va;
+    }
+    else{
+        TriVertexAttributes tri;
+        tri.world_pos = entity.pos;
+        tri.radius = agent_radius;
+        tri.angle = agent_angle;
+        tri.scale = vec2(x_scale, agent_radius/1.f);
+        tri.outline_color = gun_colors[tower.type];
+        tri.color = vec4(0., 0.5, 0.1, 0.3);
+        tri.outline_width = agent_radius * 6.90f;
+        tri.status = 0u; //agent_motion_state == AGENT_STATE_FIGHTING ? 1u : 0u;
+        tri.time = entity.action_time;
 
-    uint new_tri_slot = atomicAdd(tris_alive_in_count, 1u);
-    tris_alive_in[new_tri_slot] = tri;
+        uint new_slot = atomicAdd(tris_alive_in_count, 1u);
+        tris_alive_in[new_slot] = tri;
+    }
 
 }

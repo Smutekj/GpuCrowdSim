@@ -53,7 +53,6 @@ struct BeamVertexAttribute
     float time;
     float data;
 };
-
 struct TriVertexAttributes
 {
     vec4 color;
@@ -68,6 +67,30 @@ struct TriVertexAttributes
     uint status;
     float outline_width;
     
+    float time;
+};
+
+#define FLAME_TOWER_ANIM_STATE_HIDDEN 0
+#define FLAME_TOWER_ANIM_STATE_DEPLOYED 1
+#define FLAME_TOWER_ANIM_STATE_SHOOT 2
+struct GunTowerVertexAttributes 
+{
+    vec4 color;
+    vec4 outline_color;
+
+    vec2 world_pos;
+    vec2 scale;
+
+    float angle;
+    float radius;
+    
+    uint status;
+    uint level;
+    float outline_width;
+
+    uint prev_anim_state_pair;
+    float prev_time;
+    uint anim_state_pair;
     float time;
 };
 
