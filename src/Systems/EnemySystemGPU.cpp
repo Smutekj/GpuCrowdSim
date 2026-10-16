@@ -346,8 +346,8 @@ namespace agents
           m_repulsion_force(1.0f),
           boid_push_strength(10.0f),
           boid_align_strength(10.0f),
-        solver_iterations(3),
-        push_iterations(1)
+          solver_iterations(3),
+          push_iterations(1)
     {
     }
 
@@ -483,6 +483,8 @@ namespace agents
     static VertexArrayObject s_tris_vertex_array;
     static GlBuffer s_gun_tower_instances_buffer;
     static VertexArrayObject s_gun_towers_vertex_array;
+    static GlBuffer s_gun_tank_instances_buffer;
+    static VertexArrayObject s_gun_tanks_vertex_array;
 
     static GlBuffer s_combat_grid_dimensions_ubo;
     static GlBuffer s_collision_grid_dimensions_ubo;
@@ -701,6 +703,22 @@ namespace agents
 
         MAKE_INSTANCED_VERTEX_ARRAY(gun_tower,
                                     GunTowerVertexAttributes,
+                                    Color,
+                                    Color,
+                                    Vec2,
+                                    Vec2,
+                                    float,
+                                    float,
+                                    uint32_t,
+                                    uint32_t,
+                                    float,
+                                    uint32_t,
+                                    float,
+                                    uint32_t,
+                                    float);
+
+        MAKE_INSTANCED_VERTEX_ARRAY(gun_tank,
+                                    GunTankVertexAttributes,
                                     Color,
                                     Color,
                                     Vec2,
@@ -1079,6 +1097,10 @@ namespace agents
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"render/drawRect.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"render/drawRect.frag"}},
         };
+        pipelines[index_of<"DrawGunTank">()] = {
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"render/drawGunTank.vert"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"render/drawGunTank.frag"}},
+        };
         pipelines[index_of<"DrawMapOnMinimap">()] = {
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"drawMapOnMinimap.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"drawMapOnMinimap.frag"}},
@@ -1104,9 +1126,13 @@ namespace agents
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"weapon/drawHealingRay.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"../general/miningLaser.frag"}},
         };
-        pipelines[index_of<"DrawHealthBar">()] = {
+        pipelines[index_of<"DrawTowerHealthBar">()] = {
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"towers/drawHealthBar.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"towers/drawHealthBar.frag"}},
+        };
+        pipelines[index_of<"DrawUnitHealthBar">()] = {
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"unit/drawHealthBar.vert"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"unit/drawHealthBar.frag"}},
         };
         pipelines[index_of<"DrawBeam">()] = {
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"render/drawBeam.vert"}},
@@ -2113,6 +2139,7 @@ namespace agents
         s_unit_to_agents_ssbo.bind(SPRITE_COMPS_ARRAY_BUFFER_BINDING);
         s_units_array_ssbo.bind(UNITS_ARRAY_BUFFER_BINDING);
         s_units_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
+        s_gun_tank_instances_buffer.bind(ALIVE_OUT_BUFFER_BINDING);
         s_shaders.getShader(index_of<"UpdateUnits">()).use();
         glDispatchComputeIndirect(UNITS_COMMAND_DISPATCH_BUFFER_OFFSET);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
@@ -2462,6 +2489,8 @@ namespace agents
         glDrawArraysIndirect(GL_TRIANGLES, (void *)HEALERS_DRAW_DISPATCH_BUFFER_OFFSET);
         s_gun_tower_instances_buffer.setData(4, &ZERO, 0);
 
+        MAKE_INSTANCED_DRAW_CALL(gun_tank, DrawGunTank);
+
         window.getTarget().bind();
         s_sprite_comps_array_ssbo.bind(SPRITE_COMPS_ARRAY_BUFFER_BINDING);
         s_sprite_comps_alive_in_ssbo.bind(SPRITES_ALIVE_IN_BUFFER_BINDING);
@@ -2485,8 +2514,22 @@ namespace agents
 
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_towers_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
-        s_shaders.getShader(index_of<"DrawHealthBar">()).setUniform("u_view_projection", view_mat);
-        s_shaders.getShader(index_of<"DrawHealthBar">()).use();
+        s_shaders.getShader(index_of<"DrawTowerHealthBar">()).setUniform("u_view_projection", view_mat);
+        s_shaders.getShader(index_of<"DrawTowerHealthBar">()).use();
+        glBindVertexArray(s_particles_vao);
+        glDrawArraysIndirect(GL_TRIANGLES, (void *)TOWERS_DRAW_DISPATCH_BUFFER_OFFSET);
+        
+        glCopyNamedBufferSubData(
+            s_units_alive_in_ssbo.getHandle(),
+            s_indirect_draw_command_buffer.getHandle(),
+            0,
+            TOWERS_DRAW_DISPATCH_BUFFER_OFFSET + offsetof(DrawDispatchCommand, instance_count),
+            4);
+        s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
+        s_units_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
+        s_unit_to_agents_ssbo.bind(SPRITE_COMPS_ARRAY_BUFFER_BINDING);
+        s_shaders.getShader(index_of<"DrawUnitHealthBar">()).setUniform("u_view_projection", view_mat);
+        s_shaders.getShader(index_of<"DrawUnitHealthBar">()).use();
         glBindVertexArray(s_particles_vao);
         glDrawArraysIndirect(GL_TRIANGLES, (void *)TOWERS_DRAW_DISPATCH_BUFFER_OFFSET);
 

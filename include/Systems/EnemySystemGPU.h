@@ -123,7 +123,10 @@ namespace agents
 
         "DrawModel",
         "DrawTowerModel",
+        "DrawUnitHealthBar",
+        "DrawTowerHealthBar",
         "DrawGunTower",
+        "DrawGunTank",
         "DrawBlob",
         "DrawTriangle",
         "DrawTargetLine",
@@ -132,7 +135,6 @@ namespace agents
         "DrawTower",
         "DrawHealingRay",
         "DrawLight",
-        "DrawHealthBar",
         "DrawSprite",
         "DrawBeam",
         
@@ -268,6 +270,27 @@ struct GunTowerVertexAttributes
     Vec2 scale;
 
     float angle;
+    float radius;
+    
+    uint32_t status;
+    uint32_t level;
+    float outline_width;
+
+    uint32_t prev_anim_state_pair;
+    float prev_time;
+    uint32_t anim_state_pair;
+    float time;
+};
+struct GunTankVertexAttributes 
+{
+    alignas(16) Color color;
+    Color outline_color;
+
+    Vec2 world_pos;
+    Vec2 scale;
+
+    float head_angle;
+    float body_angle;
     float radius;
     
     uint32_t status;

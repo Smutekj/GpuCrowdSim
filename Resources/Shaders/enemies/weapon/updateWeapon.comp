@@ -142,6 +142,7 @@ void main() {
             target.generation = getGeneration(agents[new_target_entity_id]);
             target.entity_id = new_target_entity_id;
             weapon.target_id = targetId(target);
+            agents[agent_index].target_id = targetId(target);
         }
         else{
             weapon.target_id = NULL_AGENT_ID;

@@ -12,11 +12,13 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "commandBuffers.glsl"
 #include "particles/particleSpawner.glsl"
 #include "unit.glsl"
+#include "render/renderComp.glsl"
 #include "bufferMacros.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IDS_IN_BUFFER(unit, Unit, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_OUT_BUFFER(gun_tank, GunTankVertexAttributes, ALIVE_OUT_BUFFER_BINDING, writeonly);
 layout (std430, binding =  SPRITE_COMPS_ARRAY_BUFFER_BINDING) readonly buffer Cpu2GpuIds
 {
     uint unit_to_agents_count;
@@ -25,6 +27,7 @@ layout (std430, binding =  SPRITE_COMPS_ARRAY_BUFFER_BINDING) readonly buffer Cp
 
 #include "eventQueue.glsl"
 
+#line 31 0 
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     
@@ -33,6 +36,11 @@ void main() {
     uint agent_index = decodeId(agent_id).id;
     uint agent_generation = decodeId(agent_id).generation;
     
+
+    vec2 agent_pos = units[unit_cpu_id].pos;
+    float agent_radius = units[unit_cpu_id].radius;
+    vec2 agent_orient = units[unit_cpu_id].orient;
+    float agent_angle = atan(agent_orient.y, agent_orient.x);
     agents[agent_index].pos = units[unit_cpu_id].pos;
     agents[agent_index].vel = units[unit_cpu_id].vel;
     setRadiusAngle(agents[agent_index], units[unit_cpu_id].radius, atan(units[unit_cpu_id].orient.y, units[unit_cpu_id].orient.x));
@@ -41,4 +49,27 @@ void main() {
     entities[entity_index].pos = units[unit_cpu_id].pos;
     entities[entity_index].scale = vec2(units[unit_cpu_id].radius);
     entities[entity_index].orient = units[unit_cpu_id].orient;
+    
+    Target target = getTarget(agents[agent_index].target_id);
+    float target_angle = agent_angle;
+    if(target.entity_id != NULL_AGENT_ID)
+    {
+        vec2 target_dr = agents[target.entity_id].pos - agent_pos;
+        target_angle = atan(target_dr.y, target_dr.x);
+    }  
+    
+    GunTankVertexAttributes gun_tank;
+    gun_tank.world_pos = agent_pos;
+    gun_tank.scale = vec2(1., 1.);
+    gun_tank.radius = 1.5*agent_radius;
+    gun_tank.head_angle = agent_angle;
+    gun_tank.body_angle = target_angle;
+    gun_tank.outline_color = vec4(0.1,0.7,0.9, 1.);
+    gun_tank.color = vec4(0.f);
+    gun_tank.outline_width = agent_radius * 0.30f;
+    gun_tank.status = units[unit_cpu_id].status;
+    gun_tank.time = 0.f;
+    
+    uint new_slot = atomicAdd(gun_tanks_alive_out_count, 1u);
+    gun_tanks_alive_out[new_slot] = gun_tank;
 }

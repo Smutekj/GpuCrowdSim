@@ -2706,6 +2706,7 @@ void Game::updateAgents(float dt)
         agents::g_units.gpu[cpu_id].pos = unit.pos;
         agents::g_units.gpu[cpu_id].vel = unit.vel;
         agents::g_units.gpu[cpu_id].orient = unit.orient;
+        agents::g_units.gpu[cpu_id].status = (uint32_t)unit.motion_state;
     }
 }
 

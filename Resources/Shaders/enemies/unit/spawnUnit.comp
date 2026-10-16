@@ -48,6 +48,7 @@ void main() {
     
     new_data.agent.target_id = NULL_AGENT_ID;
     new_data.agent.entity_id = encodeId(id);
+    new_data.agent.max_health = new_data.agent.health;
     setInvMass(new_data.agent, 0.); //! make player controloed units push away everything 
     uint agent_index = insertAgent(new_data.agent);
     uint old_count = atomicAdd(agents_count, 1u);
@@ -76,9 +77,9 @@ void main() {
     uint new_weapon_slot = atomicAdd(weapons_alive_out_count, 1u);
     weapons_alive_out[new_weapon_slot] = new_data.weapon;
 
-    uint new_sprite_id = insertSpriteComp(sprite);
-    uint new_count = atomicAdd(sprite_comps_alive_out_count, 1u);
-    sprite_comps_alive_out[new_count] = new_sprite_id;
+    // uint new_sprite_id = insertSpriteComp(sprite);
+    // uint new_count = atomicAdd(sprite_comps_alive_out_count, 1u);
+    // sprite_comps_alive_out[new_count] = new_sprite_id;
     
     
     //!########### WRITE THE CPU-GPU MAPPING ###########

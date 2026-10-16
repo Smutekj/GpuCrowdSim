@@ -94,6 +94,28 @@ struct GunTowerVertexAttributes
     float time;
 };
 
+struct GunTankVertexAttributes 
+{
+    vec4 color;
+    vec4 outline_color;
+
+    vec2 world_pos;
+    vec2 scale;
+
+    float body_angle;
+    float head_angle;
+    float radius;
+    
+    uint status;
+    uint level;
+    float outline_width;
+
+    uint prev_anim_state_pair;
+    float prev_time;
+    uint anim_state_pair;
+    float time;
+};
+
 
 #define ANIMATIONS_COUNT 2
 #define MAX_ANIMATION_RECTS_COUNT 200
