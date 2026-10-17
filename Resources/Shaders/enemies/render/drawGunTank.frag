@@ -1,5 +1,8 @@
 #version 460
 
+#include "lygia/animation/easing.glsl"
+
+#line 6 0
 precision highp float;
 
 in vec2 v_resolution;
@@ -53,6 +56,46 @@ float sdRoundBoxWithThickness( in vec2 p, in vec2 b, in vec4 r, in vec4 t )
     return max(d0, -d1);
 }
 
+struct Rectangle
+{
+    vec4 corner_radii;
+    vec2 pos;
+    vec2 scale;
+    float angle;
+    float outline_width;
+    float smooth_width;
+    float outline_smooth_width;
+};
+
+vec3 draw(vec2 uv, Rectangle rect)
+{
+    mat2 rot = {
+        vec2(+cos(rect.angle), sin(rect.angle)),
+        vec2(-sin(rect.angle), cos(rect.angle))
+    };
+    uv = rot * uv;
+    float sdf = sdRoundBox(uv - rect.pos, rect.scale, rect.corner_radii);
+    float shape = 1. - smoothstep(-rect.smooth_width/2. - rect.outline_width, rect.smooth_width/2.f - rect.outline_width, sdf);
+    float outline_shape = smoothstep(-rect.outline_smooth_width/2. - rect.outline_width, rect.outline_smooth_width/2.f - rect.outline_width, sdf) - 
+                          smoothstep(-rect.outline_smooth_width/2. - 0., rect.outline_smooth_width/2.f - 0., sdf);
+    float combined_shape = min(1., shape + outline_shape); 
+    return vec3(shape, outline_shape, combined_shape);
+}
+
+Rectangle interpolateBody(in Rectangle start, in Rectangle end, float x)
+{
+    Rectangle result;
+    x = clamp(0., 1., x);
+    if (x > 0.3)
+    {
+        x -= 0.3;
+         result.pos = mix(start.pos, end.pos, linearIn(x/0.7));
+        return result;
+    }
+    result.pos = mix(start.pos, end.pos, exponentialIn(x/0.3));
+    return result;
+}
+
 void main()
 {
 
@@ -68,7 +111,19 @@ void main()
     vec2 canon_scale = vec2(0.1, 0.5);
     vec2 canon_displacement = vec2(0., canon_scale.y/2.);
 
-    
+    Rectangle body;
+    body.pos = vec2(0, -0.1);
+    body.scale = vec2(0.4, 0.7);
+    body.angle = v_head_angle;
+    body.outline_width = 0.1;;
+    body.smooth_width = 0.02;
+    body.outline_smooth_width = 0.1;
+    body.corner_radii = vec4(0.15);
+    vec3 body_draw = draw(uv, body);
+    float body_shape = body_draw.x;
+    float body_outline_shape = body_draw.y;
+    float all_body = body_draw.z;
+
     float belt_sdf_left = sdRoundBox( uv - vec2(-belt_separation/2., 0.), belt_scale, vec4(0.1));
     float belt_sdf_right = sdRoundBox( uv - vec2(+belt_separation/2., 0.), belt_scale, vec4(0.1));
     float belt_sdf = min(belt_sdf_left, belt_sdf_right);
@@ -79,7 +134,7 @@ void main()
                             );
     vec2 uv_head = head_rotation * uv;
     float body_sdf = sdRoundBox( uv_head - vec2(+0., body_y_displacement), body_scale, vec4(0.1));
-    float body_shape = 1. - step(0., body_sdf);
+    // float body_shape = 1. - step(0., body_sdf);
     
     float canon_sdf = sdRoundBox( uv_head - canon_displacement, canon_scale, vec4(0.1));
     float canon_shape = 1. - step(0., canon_sdf);
@@ -95,9 +150,10 @@ void main()
 
     vec3 col = vec3(0);
     col = mix(vec3(0.5), vec3(0.), belt_shape);
-    col = mix(col, vec3(1.), belt);
-     col = mix(col, vec3(0,0.1,0.9), body_shape);
-     col = mix(col, vec3(0,0.1,0.1), canon_shape);
+    col = mix(col, vec3(0.3), belt);
+    col = mix(col, vec3(0,0.3,0.8), body_shape);
+    col = mix(col, vec3(0,1.1,5.), body_outline_shape);
+    col = mix(col, vec3(0,0.1,0.1), canon_shape);
 
 	FragColor = vec4(col * outline_shape, outline_shape);
 }
