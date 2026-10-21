@@ -128,4 +128,105 @@ uint findLowestHealthAgentInFocus(uint entity_id, uint team_id, vec2 focus_cente
     return best_agent;
 }
 
+uint findFirstAgentInFocus(uint entity_id, uint team_id, vec2 focus_center, float focus_radius, float max_distance)
+{
+    vec2 pos = agents[entity_id].pos;
+    if(!isInCombatGrid(focus_center))
+    {
+        return NULL_AGENT_ID;
+    }
+
+    uint best_agent = NULL_AGENT_ID;
+    ivec2 grid_cell_coord = combatGridCoord(focus_center);
+
+    //! find closest agent on the combat grid
+    int max_delta_ind = int(ceil((focus_radius)/combat_grid_dim));
+    for(int diy = -max_delta_ind; diy <= max_delta_ind; ++diy) 
+    {
+        for(int dix = -max_delta_ind; dix <= max_delta_ind; ++dix) 
+        {
+            ivec2 neighbour_cell_coord = ivec2(grid_cell_coord.x + dix, grid_cell_coord.y + diy);                      
+            uint neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
+            
+            if(!isInCombatGrid(neighbour_cell_coord))
+            {
+                continue;
+            }
+            
+            uint curr = combat_grid[neighbour_cell_id].heads[team_id];
+            while(curr != NULL_AGENT_ID)
+            {
+                if(curr == entity_id)
+                {
+                    curr = agents[curr].next_list_item;
+                    continue;
+                }
+                float focus_dist2 = dot(focus_center - agents[curr].pos, focus_center - agents[curr].pos);
+                float agent_dist2 = dot(pos- agents[curr].pos, pos - agents[curr].pos);
+                if( focus_dist2 < focus_radius * focus_radius && 
+                    agent_dist2 < max_distance * max_distance )
+                {
+                    best_agent = curr;
+                }
+                curr = agents[curr].next_list_item;
+            }
+        }
+    }
+    return best_agent;
+}
+
+// uint findFirstAgentInFocus2(uint entity_id, uint team_id, vec2 focus_center, float focus_radius, float max_distance)
+// {
+//     vec2 pos = agents[entity_id].pos;
+//     if(!isInCombatGrid(focus_center))
+//     {
+//         return NULL_AGENT_ID;
+//     }
+
+//     uint best_agent = NULL_AGENT_ID;
+//     ivec2 grid_cell_coord = combatGridCoord(focus_center);
+
+//     //! find closest agent on the combat grid
+//     int max_delta_ind = int(ceil((focus_radius)/combat_grid_dim));
+//     for(uint layer = 0; layer < max_delta_ind; ++layer)
+//         {
+//             for(int diy = ; diy <= max_delta_ind; ++diy) 
+//             {
+            
+//         }
+//         }
+//     for(int diy = -max_delta_ind; diy <= max_delta_ind; ++diy) 
+//     {
+//         for(int dix = -max_delta_ind; dix <= max_delta_ind; ++dix) 
+//         {
+//             ivec2 neighbour_cell_coord = ivec2(grid_cell_coord.x + dix, grid_cell_coord.y + diy);                      
+//             uint neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
+            
+//             if(!isInCombatGrid(neighbour_cell_coord))
+//             {
+//                 continue;
+//             }
+            
+//             uint curr = combat_grid[neighbour_cell_id].heads[team_id];
+//             while(curr != NULL_AGENT_ID)
+//             {
+//                 if(curr == entity_id)
+//                 {
+//                     curr = agents[curr].next_list_item;
+//                     continue;
+//                 }
+//                 float focus_dist2 = dot(focus_center - agents[curr].pos, focus_center - agents[curr].pos);
+//                 float agent_dist2 = dot(pos- agents[curr].pos, pos - agents[curr].pos);
+//                 if( focus_dist2 < focus_radius * focus_radius && 
+//                     agent_dist2 < max_distance * max_distance )
+//                 {
+//                     best_agent = curr;
+//                 }
+//                 curr = agents[curr].next_list_item;
+//             }
+//         }
+//     }
+//     return best_agent;
+// }
+
 #endif //COMBAT_GRID_HELPERS_H

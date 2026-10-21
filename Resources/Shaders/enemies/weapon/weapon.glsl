@@ -5,6 +5,7 @@
 struct Weapon{
     uint agent_id;
     uint target_id;
+    uint cpu_id;
     
     float range;
     float attack_speed;

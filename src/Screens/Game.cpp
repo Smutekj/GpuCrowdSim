@@ -101,6 +101,31 @@ void Game::initializeLayers()
 
     utils::Vector2u map_size = {CHUNKS_IN_MAP_COUNT * CHUNK_SIZE, CHUNKS_IN_MAP_COUNT * CHUNK_SIZE};
 
+    agents::g_buildings_common[(uint32_t)BuildingType::FlameTower] = {
+        .range = 4.f * TILE_DIM,
+        .angle_spread = 1.1,
+        .attack_speed = 120,
+        .damage = 2,
+    };
+    agents::g_buildings_common[(uint32_t)BuildingType::GunTower] = {
+        .range = 8.f * TILE_DIM,
+        .angle_spread = 0.1,
+        .attack_speed = 2,
+        .damage = 60,
+    };
+    agents::g_buildings_common[(uint32_t)BuildingType::Laser] = {
+        .range = 12. * TILE_DIM,
+        .angle_spread = 0.0,
+        .attack_speed = 0.5,
+        .damage = 120,
+    };
+    agents::g_buildings_common[(uint32_t)BuildingType::Healer] = {
+        .range = 5 * TILE_DIM,
+        .angle_spread = 2.f * std::numbers::pi_v<float>,
+        .attack_speed = 100,
+        .damage = 100,
+    };
+
     render::loadModels();
     render::init(m_assets, width, height);
     fluids::init(width, height);
@@ -277,9 +302,21 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
         {
             m_player_turns_with_mouse = true;
 
-            if (!m_selected_buildings.empty())
+            for (AgentId cpu_id : m_selected_buildings)
             {
-                agents::g_units.gpu[m_selected_buildings[0]].focus_center = mouse_pos;
+                uint32_t type_index = agents::g_units.units[cpu_id].type;
+                float range = agents::g_buildings_common[type_index].range;
+
+                Vec2 pos = agents::g_units.gpu[cpu_id].pos;
+                Vec2 new_center = mouse_pos;
+                Vec2 dir = new_center - pos;
+                float dist2 = utils::norm2(dir);
+                if (dist2 > range * range)
+                {
+                    new_center = pos + dir / std::sqrt(dist2) * range;
+                }
+                agents::g_units.gpu[cpu_id].focus_center = new_center;
+                agents::g_units.gpu[cpu_id].focus_radius = TILE_DIM;
             }
         }
         else if (button.button == SDL_BUTTON_LEFT)
@@ -324,9 +361,25 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
             for (uint32_t i = 0; i < agents::g_units.agents_count; i++)
             {
                 AgentId cpu_id = agents::g_units.alive_cpu_ids[i];
-                if (selection_rect.contains(agents::g_units.units[cpu_id].pos))
+                UnitCPU unit = agents::g_units.units[cpu_id];
+                Rectf unit_rect = {unit.pos.x - unit.radius, unit.pos.y - unit.radius,
+                                   unit.radius, unit.radius};
+                if (selection_rect.intersects(unit_rect))
                 {
                     m_selection.push_back(cpu_id);
+                }
+            }
+
+            m_selected_buildings.clear();
+            for (uint32_t i = 0; i < agents::g_units.towers_count; i++)
+            {
+                AgentId cpu_id = agents::g_units.alive_tower_cpu_ids[i];
+                UnitCPU unit = agents::g_units.units[cpu_id];
+                Rectf unit_rect = {unit.pos.x - unit.radius, unit.pos.y - unit.radius,
+                                   2.f * unit.radius, 2.f * unit.radius};
+                if (selection_rect.intersects(unit_rect))
+                {
+                    m_selected_buildings.push_back(cpu_id);
                 }
             }
         }
@@ -508,6 +561,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         }
         if (key_sym == SDLK_r && (key.keysym.mod & SDL_Keymod::KMOD_CTRL))
         {
+            m_assets.shaders.refresh();
             agents::recompileShaders();
             render::recompileShaders();
             pathfinding::recompileShaders();
@@ -614,6 +668,7 @@ void Game::update(float dt)
     }
 
     updateAgents(dt);
+
     // m_bone_nodes.at(g_tail_bone_head).pos = m_world.get(g_bone_head_id).pos;
     // m_bone_nodes.at(g_tail_bone_head).vel = m_world.get(g_bone_head_id).vel;
     // updateBones(dt);
@@ -750,7 +805,21 @@ void Game::update(float dt)
         first = false;
     }
     SoundSystem::setMaxDistance(m_camera.getView().getScale().y * 2.f);
-    agents::parseEvents(m_world, m_camera.getView().getCenter());
+
+    auto on_unit_erased = [&](AgentId id)
+    {
+        auto it = std::find(begin(m_selection), end(m_selection), id);
+        if (it != end(m_selection))
+        {
+            m_selection.erase(it);
+        }
+        it = std::find(begin(m_selected_buildings), end(m_selected_buildings), id);
+        if (it != end(m_selected_buildings))
+        {
+            m_selected_buildings.erase(it);
+        }
+    };
+    agents::parseEvents(m_world, m_camera.getView().getCenter(), on_unit_erased);
 
     //! post update
     auto postupdate_system = [dt, this](auto &...system)
@@ -900,6 +969,19 @@ void Game::draw(Renderer &window)
 
     render::getShader(render::MapShaderId::Tiles).setUniform("u_mined_tile_coord", utils::Vector2i{m_mined_tile_coord});
     render::getShader(render::MapShaderId::Tiles).setUniform("u_mining_time", (float)(m_time - m_mine_start_time));
+
+    float max_caster_height = 10.f * TILE_DIM;
+    float map_size_x = WORLD_DIM;
+    Vec2 camera_size = m_camera.getView().getSize();
+    float r = glm::length(glm::vec2(camera_size.x, camera_size.y)) + max_caster_height; 
+    float dist = m_light_dist_factor *  r;
+    glm::vec3 light_target = glm::vec3(WORLD_CENTER.x, WORLD_CENTER.y, 0.f);
+    m_light_pos = light_target - glm::normalize(m_light_dir) * dist;
+    glm::mat4 light_proj = glm::ortho(-r, r, -r, r, 0.f, 2.1f * dist);
+    glm::mat4 light_view = glm::lookAt(m_light_pos, light_target, glm::vec3(0.f, 0.f, 1.f));
+    glm::mat4 light_vp = light_proj * light_view;
+    render::renderMapShadow(m_window, m_assets, light_vp);
+
     render::renderMap(Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
                             m_camera.getPostition().y - m_camera.getView().getScale().y,
                             m_camera.getView().getSize().x,
@@ -907,7 +989,8 @@ void Game::draw(Renderer &window)
                       m_window,
                       m_layers.getCanvas("Bloom"),
                       m_assets,
-                      view_proj);
+                      view_proj,
+                      light_vp);
 
     m_layers.clearAllLayers();
 
@@ -985,6 +1068,7 @@ void Game::draw(Renderer &window)
     agents::setView(view_proj);
     agents::draw(m_window, m_layers, m_assets, view_proj);
     agents::drawSelection(m_selection, m_window, view_proj);
+    drawPlayerUI();
     agents::drawLights(view_proj);
     m_layers.drawInto(m_window, view_proj);
     m_particles_manager.draw(m_window, m_assets, view_proj);
@@ -2107,6 +2191,11 @@ uint32_t Game::createUnit(Vec2 pos, uint32_t type)
 
 EntityId Game::createTower(Vec2 pos)
 {
+    if (!g_map.contains(pos))
+    {
+        return NULL_ENTITY;
+    }
+
     if (m_selected_bulding_type == BuildingType::Count)
     {
         return NULL_ENTITY;
@@ -2124,6 +2213,9 @@ EntityId Game::createTower(Vec2 pos)
     TowerGPU tower;
     AgentGPU agent;
     WeaponGPU weapon;
+    weapon.attack_rate = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].attack_speed;
+    weapon.range = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].range;
+    weapon.damage = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].damage;
     tower.type = (uint32_t)m_selected_bulding_type;
     switch ((BuildingType)m_selected_bulding_type)
     {
@@ -2132,11 +2224,9 @@ EntityId Game::createTower(Vec2 pos)
         tower.attack_rate = 2;
         tower.range = TILE_DIM * 12.f;
         tower.sprite_id = 0;
+        tower.type = TOWER_TYPE_GUN;
         tower.damage = 100.f;
         agent.health = 2000;
-        weapon.attack_rate = 3.;
-        weapon.range = TILE_DIM * 8.;
-        weapon.damage = 50.f;
         weapon.type = WEAPON_TYPE_GUN;
         break;
     }
@@ -2146,10 +2236,8 @@ EntityId Game::createTower(Vec2 pos)
         tower.range = TILE_DIM * 10.f;
         tower.sprite_id = 1;
         tower.damage = 50.f;
+        tower.type = TOWER_TYPE_FLAME;
         agent.health = 2000;
-        weapon.attack_rate = 120.;
-        weapon.range = TILE_DIM * 4.;
-        weapon.damage = 5.f;
         weapon.type = WEAPON_TYPE_FLAME;
         break;
     }
@@ -2157,11 +2245,8 @@ EntityId Game::createTower(Vec2 pos)
     {
         tower.range = TILE_DIM * 10.f;
         tower.sprite_id = 3;
-        tower.type = TOWER_TYPE_GUN;
+        tower.type = TOWER_TYPE_LASER;
         agent.health = 500;
-        weapon.attack_rate = 0.5;
-        weapon.range = TILE_DIM * 8.;
-        weapon.damage = 50.f;
         weapon.type = WEAPON_TYPE_LASER;
         break;
     }
@@ -2171,9 +2256,6 @@ EntityId Game::createTower(Vec2 pos)
         tower.range = TILE_DIM * 10.f;
         tower.sprite_id = 2;
         agent.health = 200;
-        weapon.attack_rate = 120.;
-        weapon.range = TILE_DIM * 4.;
-        weapon.damage = 5.f;
         weapon.type = 1;
         break;
     }
@@ -2390,7 +2472,7 @@ void Game::updateAgents(float dt)
     }
 
     //! create force by navigating
-    float slow_factor = agents::s_simulation_properties.m_slow;
+    float slow_factor = agents::s_simulation_properties.m_cpu_unit_slow;
 
     for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
     {
@@ -2816,4 +2898,51 @@ void Game::findSelectionPath(Vec2 navigation_target)
         agents::g_units.units[id].nav_goal_id = nav_job_id;
     }
     LOGI("Finding path took: %f ms", utils::getDt(utils::timeNow(), tic));
+}
+
+void Game::drawPlayerUI()
+{
+    Renderer &canvas = m_layers.getCanvas("Unit");
+    std::span units_gpu = agents::g_units.gpu;
+    std::span units_cpu = agents::g_units.units;
+
+    for (AgentId cpu_id : m_selected_buildings)
+    {
+        uint32_t type_index = units_cpu[cpu_id].type;
+        BuildingType type = (BuildingType)type_index;
+
+        float range = agents::g_buildings_common[type_index].range;
+        Vec2 pos = units_cpu[cpu_id].pos;
+        Vec2 focus_center = units_gpu[cpu_id].focus_center;
+        float focus_radius = units_gpu[cpu_id].focus_radius;
+
+        BlurredRect range_circle;
+        range_circle.corner_radius = 0.5;
+        range_circle.fill_color = Color{0., 1.0, 0.7, 0.3};
+        range_circle.pos = focus_center;
+        range_circle.scale = {focus_radius};
+        TextureArray texs = {0, 0};
+        canvas.drawBatched(range_circle, texs, &m_assets.shaders.getShader(ShaderId::RangeCircle));
+
+        std::vector<Vertex> line_verts(6);
+        Color line_color = range_circle.fill_color;
+        Vec2 dir = focus_center - pos;
+        float focus_distance = utils::norm(dir);
+        if (focus_distance > TILE_DIM * 0.1)
+        {
+            Vec2 perp_dir = Vec2{dir.y, -dir.x} / focus_distance;
+            line_verts[0] = Vertex{.pos = pos - perp_dir * 0.006, .color = line_color, .tex_coord = {0., -1.}};
+            line_verts[1] = Vertex{.pos = pos + perp_dir * 0.006, .color = line_color, .tex_coord = {0., +1.}};
+            line_verts[2] = Vertex{.pos = focus_center + perp_dir * 0.006, .color = line_color, .tex_coord = {1., +1.}};
+            line_verts[3] = Vertex{.pos = pos + perp_dir * 0.006, .color = line_color, .tex_coord = {0., -1.}};
+            line_verts[4] = Vertex{.pos = focus_center + perp_dir * 0.006, .color = line_color, .tex_coord = {1., +1.}};
+            line_verts[5] = Vertex{.pos = focus_center - perp_dir * 0.006, .color = line_color, .tex_coord = {1., -1.}};
+            canvas.drawVertices(line_verts, m_assets.shaders.getShader(ShaderId::SmoothLine));
+        }
+
+        range_circle.fill_color = Color{0.5, 0.7, 0.6, 0.3};
+        range_circle.pos = pos;
+        range_circle.scale = {range};
+        canvas.drawBatched(range_circle, texs, &m_assets.shaders.getShader(ShaderId::RangeCircle));
+    }
 }

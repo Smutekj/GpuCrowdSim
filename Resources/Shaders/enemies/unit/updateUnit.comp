@@ -35,7 +35,6 @@ void main() {
     uint agent_id = unit_to_agents[unit_cpu_id];
     uint agent_index = decodeId(agent_id).id;
     uint agent_generation = decodeId(agent_id).generation;
-    
 
     vec2 agent_pos = units[unit_cpu_id].pos;
     float agent_radius = units[unit_cpu_id].radius;
@@ -45,12 +44,19 @@ void main() {
     agents[agent_index].vel = units[unit_cpu_id].vel;
     setRadiusAngle(agents[agent_index], units[unit_cpu_id].radius, atan(units[unit_cpu_id].orient.y, units[unit_cpu_id].orient.x));
 
+    //! update Entity 
     uint entity_index = decodeId(agents[agent_index].entity_id).id;
     entities[entity_index].pos = units[unit_cpu_id].pos;
     entities[entity_index].scale = vec2(units[unit_cpu_id].radius);
     entities[entity_index].orient = units[unit_cpu_id].orient;
     
     Target target = getTarget(agents[agent_index].target_id);
+    if(target.entity_id != NULL_AGENT_ID && target.generation != getGeneration(agents[target.entity_id]))
+    {
+        //! target has died -> set target to NULL_AGENT_ID
+        agents[agent_index].target_id = NULL_AGENT_ID;
+        target.entity_id = NULL_AGENT_ID;
+    }
     float target_angle = agent_angle;
     if(target.entity_id != NULL_AGENT_ID)
     {
@@ -60,7 +66,7 @@ void main() {
     
     GunTankVertexAttributes gun_tank;
     gun_tank.world_pos = agent_pos;
-    gun_tank.scale = vec2(1., 1.);
+    gun_tank.scale = vec2(mod(agents[agent_index].action_time, 0.5), 1.);
     gun_tank.radius = 1.5*agent_radius;
     gun_tank.head_angle = agent_angle;
     gun_tank.body_angle = target_angle;

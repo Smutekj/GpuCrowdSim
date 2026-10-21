@@ -7,6 +7,7 @@
 #define AGENT_STATE_IDLE                        0
 #define AGENT_STATE_FIGHTING                    1
 #define AGENT_STATE_CHASING                     2
+#define AGENT_STATE_TURNING                     3
 
 #define STUN_STATUS_TYPE                        0
 #define SLOW_STATUS_TYPE                        1

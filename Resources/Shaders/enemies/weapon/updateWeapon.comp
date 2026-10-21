@@ -12,18 +12,20 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "particles/particleSpawner.glsl"
 #include "effects/areaEffect.glsl"
 #include "weapon.glsl"
+#include "unit/unit.glsl"
 #include "bufferMacros.glsl"
 
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IN_BUFFER(weapon, Weapon, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_ALIVE_OUT_BUFFER(weapon, Weapon, ALIVE_OUT_BUFFER_BINDING, writeonly);
-MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_OUT_BUFFER(beam, Beam, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, writeonly);
 
 #include "combatGridHelpers.glsl"
 #include "agentArray.glsl"
 
-#line 25 0
+#line 28 0
 uniform float u_dt;
 uniform float u_time;
 
@@ -99,6 +101,7 @@ void main() {
     EntityId id = decodeId(weapon.agent_id);
     uint agent_index = id.id;
     Agent agent = agents[agent_index];
+    Unit unit = units[weapon.cpu_id];
 
     if(getGeneration(agent) != id.generation)
     {
@@ -136,7 +139,13 @@ void main() {
     
     if(needs_new_target)
     {
-        uint new_target_entity_id = findFirstEnemy(agent_index, 1 - int(getTeamId(agent)), weapon.range);
+        uint new_target_entity_id = findFirstAgentInFocus(agent_index, 1u - getTeamId(agent), unit.focus_center, unit.focus_radius, weapon.range);
+        if(new_target_entity_id == NULL_AGENT_ID)
+        {
+            //! if none was in focus try looking for any agent
+            new_target_entity_id = findFirstAgentInFocus(agent_index, 1u - getTeamId(agent), agent.pos, weapon.range, weapon.range);
+        }
+        
         if(new_target_entity_id != NULL_AGENT_ID)
         {
             target.generation = getGeneration(agents[new_target_entity_id]);

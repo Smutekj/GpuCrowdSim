@@ -137,7 +137,7 @@ namespace agents
         "DrawLight",
         "DrawSprite",
         "DrawBeam",
-        
+
         "DrawAgentsOnMinimap",
         "DrawMapOnMinimap",
     };
@@ -195,14 +195,33 @@ struct UnitCPU
     float speed = TILE_DIM * 4.f;
     UnitMotionState motion_state = UnitMotionState::Standing;
     uint32_t status;
+    uint32_t type;
     bool needs_next_path = false;
 };
-
-struct UnitPositionGPU
+//! data that is shared by all instances of a  given unit type
+enum class BuildingType
 {
-    alignas(8) Vec2 pos;
-    alignas(8) Vec2 orient;
-    uint cpu_id;
+    Wall = 0u,
+    GunTower,
+    FlameTower,
+    Laser,
+    Healer,
+    MainBuilding,
+    Count
+};
+struct UnitCommonData
+{
+    float range;
+    float angle_spread;
+    float attack_speed;
+    float movement_speed;
+    float damage;
+    
+    float health;
+
+    Vec2i grid_size;
+
+    uint32_t status;
 };
 
 struct SpriteGPU
@@ -260,8 +279,7 @@ struct TriVertexAttributes
     float time;
 };
 
-
-struct GunTowerVertexAttributes 
+struct GunTowerVertexAttributes
 {
     alignas(16) Color color;
     alignas(16) Color outline_color;
@@ -271,7 +289,7 @@ struct GunTowerVertexAttributes
 
     float angle;
     float radius;
-    
+
     uint32_t status;
     uint32_t level;
     float outline_width;
@@ -281,7 +299,7 @@ struct GunTowerVertexAttributes
     uint32_t anim_state_pair;
     float time;
 };
-struct GunTankVertexAttributes 
+struct GunTankVertexAttributes
 {
     alignas(16) Color color;
     Color outline_color;
@@ -292,7 +310,7 @@ struct GunTankVertexAttributes
     float head_angle;
     float body_angle;
     float radius;
-    
+
     uint32_t status;
     uint32_t level;
     float outline_width;
@@ -504,6 +522,7 @@ struct WeaponGPU
 
     uint32_t agent_id;
     uint32_t target_id;
+    uint32_t cpu_id;
 
     float range;
     float attack_rate;
@@ -592,6 +611,7 @@ namespace agents
         EnemySimulationProperties();
 
         float m_slow;
+        float m_cpu_unit_slow;
         float m_max_particle_vel;
         float m_max_particle_acc;
         float m_repulsion_force;
@@ -625,7 +645,7 @@ namespace agents
 
     void countingSort(GlBuffer &vals_in, GlBuffer &vals_out);
 
-    void parseEvents(GameWorld &world, Vec2 view_center);
+    void parseEvents(GameWorld &world, Vec2 view_center, std::function<void(AgentId)> on_unit_erased);
 
     void insertTower(TowerGPU tower, WeaponGPU weapon, AgentGPU agent);
     void insertWall(TowerGPU tower, AgentGPU agent);
@@ -635,11 +655,9 @@ namespace agents
     uint32_t insertUnit(AgentGPU agent, WeaponGPU weapon);
     void onUnitErasedOnGpu(uint32_t cpu_id);
 
-    void setUnitPos(uint32_t cpu_id, Vec2 pos, Vec2 orient);
-
     void recompileShaders();
     void simulateAgents(float dt);
-    
+
     GLuint getMinimapTextureId();
 
     extern EnemySimulationProperties s_simulation_properties;
@@ -667,6 +685,7 @@ namespace agents
         std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_tower_cpu_ids;
         std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_spawner_cpu_ids;
     };
+    extern std::array<UnitCommonData, (uint32_t)BuildingType::Count> g_buildings_common;
     extern UnitArray g_units;
 
     extern float g_sun_intensity;

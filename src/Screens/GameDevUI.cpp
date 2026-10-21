@@ -136,6 +136,8 @@ namespace devui
         ImGui::SliderFloat("zFar", &m_game.m_camera3d.zFar, 0.f, 50.f);
         ImGui::InputFloat3("Sun Pos", &agents::g_sun_pos.x);
         ImGui::InputFloat3("Sun Color", &agents::g_sun_color.x);
+        ImGui::InputFloat3("Sun Dir", &m_game.m_light_dir.x);
+        ImGui::SliderFloat("Sun Dist", &m_game.m_light_dist_factor, 0.5f, 4.f);
         ImGui::InputFloat3("Ambient Color", &agents::g_ambient_color.x);
         ImGui::InputFloat("Sun Intensity", &agents::g_sun_intensity);
         ImGui::InputFloat("Sun Emissivity", &agents::g_emissive);
@@ -169,6 +171,7 @@ namespace devui
         }
         ImGui::InputFloat("Repulsion Strength", &agents::s_simulation_properties.m_repulsion_force);
         ImGui::InputFloat("Slow Factor", &agents::s_simulation_properties.m_slow);
+        ImGui::InputFloat("Cpu Unit Slow", &agents::s_simulation_properties.m_cpu_unit_slow);
         ImGui::InputFloat("Push Strength", &agents::s_simulation_properties.boid_push_strength);
         ImGui::InputFloat("Boid Align", &agents::s_simulation_properties.boid_align_strength);
         ImGui::InputInt("Solver Iterations", &agents::s_simulation_properties.solver_iterations);

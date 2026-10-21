@@ -42,6 +42,8 @@ void main() {
     if(agent_generation != getGeneration(agent))
     {
         //! entity containing this component is dead or has been reused
+        atomicAdd(unit_to_agents_count, -1u);
+        // unit_to_agents[unit_cpu_id] = NULL_AGENT_ID;
         return; 
     }
     
@@ -52,6 +54,9 @@ void main() {
     {
         eraseEntity(agent.entity_id);
         eraseAgent(agent_index);
+        
+        atomicAdd(unit_to_agents_count, -1u);
+        // unit_to_agents[unit_cpu_id] = NULL_AGENT_ID;
         
         ParticleSpawner spawner;
         spawner.pos = agent.pos;

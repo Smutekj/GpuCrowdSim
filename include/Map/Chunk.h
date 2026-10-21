@@ -9,8 +9,8 @@
 
 #define CONFIG_TILE_DIM 0.0625f
 #define CONFIG_CHUNK_SIZE 64
-#define CONFIG_CHUNKS_IN_MAP_COUNT 8
-#define CONFIG_WORLD_CHUNK_COUNT 8
+#define CONFIG_CHUNKS_IN_MAP_COUNT 3
+#define CONFIG_WORLD_CHUNK_COUNT 3
 
 inline constexpr float TILE_DIM = CONFIG_TILE_DIM;
 inline constexpr uint32_t CHUNK_SIZE = CONFIG_CHUNK_SIZE;
@@ -111,6 +111,11 @@ struct Map
                                             //
     utils::Vector2u map_size;
                                             
+    bool contains(Vec2 pos) const
+        {
+            return pos.x > 0.f && pos.x < map_size.x * TILE_DIM && pos.y > 0.f && pos.y < map_size.y * TILE_DIM;
+        }
+
     const uint32_t tileId(TileCoord coord) const
     {
         uint32_t chunk_x = coord.x / CHUNK_SIZE;
@@ -181,13 +186,7 @@ struct Map
     void setTileAt(TileCoord coord, TileType type)
     {
         ChunkId chunk_id = chunkIdAt(coord);
-
-        MapChunk &chunk = chunks.at(chunk_id);
-        ChunkInfo info = chunks_info[chunk_id];
-        int x = coord.x - info.coords.x * CHUNK_SIZE;
-        int y = coord.y - info.coords.y * CHUNK_SIZE;
-        chunk.tiles.at(x + y * CHUNK_SIZE).type = type;
-
+        tileAt(coord).type = type;
         changed_chunk_ids.push_back(chunk_id);
     }
 

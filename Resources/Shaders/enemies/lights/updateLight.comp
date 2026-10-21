@@ -11,9 +11,14 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "commandBuffers.glsl"
 #include "bufferMacros.glsl"
 
-MAKE_ALIVE_IDS_IN_BUFFER(light, Light, ALIVE_IN_BUFFER_BINDING, )
-MAKE_ALIVE_IDS_OUT_BUFFER(light, Light, ALIVE_OUT_BUFFER_BINDING, )
+#line 15 0
+MAKE_ARRAY_BUFFER(light, Light, LIGHTS_ARRAY_BUFFER_BINDING, )
+MAKE_ALIVE_IDS_IN_BUFFER(light, Light, ALIVE_IN_BUFFER_BINDING, readonly)
+MAKE_ALIVE_IDS_OUT_BUFFER(light, Light, ALIVE_OUT_BUFFER_BINDING, writeonly)
+    
+#include "lightArray.glsl"
 
+#line 22 1
 uniform float u_dt;
 
 void main() {
@@ -29,6 +34,7 @@ void main() {
     {
         //! entity containing this component is dead or has been reused
         pushLightFreelist(comp_id);
+        atomicAdd(lights_count, -1u);
         return; 
     }
     
@@ -37,6 +43,6 @@ void main() {
 
     lights[comp_id] = comp;
 
-    uint new_alive_index = atomicAdd(lights_alive_out_count, 1);
+    uint new_alive_index = atomicAdd(lights_alive_out_count, 1u);
     lights_alive_out[new_alive_index] = comp_id;
 }

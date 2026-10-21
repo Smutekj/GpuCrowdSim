@@ -437,6 +437,10 @@ void Application::loadAssets()
         {ShaderType::Vertex, std::filesystem::path{"general/blurredRect.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"general/lightCircle.frag"}},
     };
+    pipelines[(int)ShaderId::RangeCircle] = {
+        {ShaderType::Vertex, std::filesystem::path{"general/blurredRect.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"general/rangeCircle.frag"}},
+    };
     pipelines[(int)ShaderId::MiningLaser] = {
         {ShaderType::Vertex, std::filesystem::path{"general/blurredRect.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"general/miningLaser.frag"}},

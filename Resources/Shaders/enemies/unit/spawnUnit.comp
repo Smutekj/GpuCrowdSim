@@ -58,18 +58,21 @@ void main() {
     agent_id.id = agent_index;
     agent_id.generation = getGeneration(agents[agent_index]);
     
-    SpriteComp sprite; 
-    sprite.sprite_id = 2;
-    sprite.pos = new_data.agent.pos;
-    sprite.scale = vec2(getRadius(new_data.agent));
-    sprite.orient = vec2(1,0);
-    sprite.time = 0.f;
-    sprite.entity_id = encodeId(id);
+    // SpriteComp sprite; 
+    // sprite.sprite_id = 2;
+    // sprite.pos = new_data.agent.pos;
+    // sprite.scale = vec2(getRadius(new_data.agent));
+    // sprite.orient = vec2(1,0);
+    // sprite.time = 0.f;
+    // sprite.entity_id = encodeId(id);
+    // uint new_sprite_id = insertSpriteComp(sprite);
+    // uint new_count = atomicAdd(sprite_comps_alive_out_count, 1u);
+    // sprite_comps_alive_out[new_count] = new_sprite_id;
     
     Light light;
     light.pos = new_data.agent.pos;
-    light.radius = 0.1f;
-    light.color = vec4(400.,100., 100., 1.);
+    light.radius = 0.12f;
+    light.color = vec4(600.,200., 200., 1.);
     light.entity_id = encodeId(id);
     uint new_light_index = atomicAdd(new_lights_count, 1u);
     new_lights[new_light_index] = light;
@@ -77,10 +80,6 @@ void main() {
     new_data.weapon.agent_id = encodeId(agent_id);
     uint new_weapon_slot = atomicAdd(weapons_alive_out_count, 1u);
     weapons_alive_out[new_weapon_slot] = new_data.weapon;
-
-    // uint new_sprite_id = insertSpriteComp(sprite);
-    // uint new_count = atomicAdd(sprite_comps_alive_out_count, 1u);
-    // sprite_comps_alive_out[new_count] = new_sprite_id;
     
     
     //!########### WRITE THE CPU-GPU MAPPING ###########

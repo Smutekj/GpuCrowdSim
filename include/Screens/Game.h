@@ -86,6 +86,7 @@ public:
 
     void drawUI();
     void drawGameUI();
+    void drawPlayerUI();
 
     void restartGame();
 
@@ -211,17 +212,10 @@ public:
 
     ui::UI m_ui;
     ui::UIElementId m_ui_inventory_id;
-
-    enum class BuildingType
-    {
-        Wall = 0u,
-        GunTower,
-        FlameTower,
-        Laser,
-        Healer,
-        MainBuilding,
-        Count
-    };
+    
+    glm::vec3 m_light_pos = glm::vec3(1.f, 1.f, 5.f);
+    glm::vec3 m_light_dir  = glm::normalize(glm::vec3(0.1f, 0.1f, -1.f)); 
+    float m_light_dist_factor  = 1.1f;
     BuildingType m_selected_bulding_type = BuildingType::Count;
 
     InventoryId m_player_inventory_id;
@@ -296,7 +290,6 @@ public:
         AgentId agent_index;
         uint32_t next;
         UnitMotionState motion_state;
-        
     };
     std::vector<CollisionGridCell> m_collision_grid;
     std::vector<CollisionAgentData> m_collision_data;
@@ -323,7 +316,7 @@ public:
         utils::Vector2f target_center;
         float target_radius;
         uint32_t next_job_id = -1u;
-        
+
         void addUnitId(AgentId id)
         {
             group_unit_ids.push_back(id);
@@ -331,7 +324,7 @@ public:
         void eraseUnitId(AgentId id)
         {
             auto it = std::find(begin(group_unit_ids), end(group_unit_ids), id);
-            if(it == end(group_unit_ids))
+            if (it == end(group_unit_ids))
             {
                 return;
             }
