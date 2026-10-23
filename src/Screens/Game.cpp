@@ -337,6 +337,12 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
                     m_selected_buildings.push_back(cpu_id);
                 }
             }
+
+            if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_F])
+            {
+                world_gen::removeInside(tileCoordAt(mouse_pos), 3);
+                smoothWorld();
+            }
         }
     }
     if (button.type == SDL_MOUSEBUTTONUP)
@@ -432,19 +438,19 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         m_player_holds_left_shift = key_down;
     }
 
-    if (key_sym == SDLK_w || key_sym == SDLK_UP)
+    if (key_sym == SDLK_UP)
     {
         m_up_move = key_down ? 1 : 0;
     }
-    if (key_sym == SDLK_s || key_sym == SDLK_DOWN)
+    if (key_sym == SDLK_DOWN)
     {
         m_down_move = key_down ? 1 : 0;
     }
-    if (key_sym == SDLK_d || key_sym == SDLK_RIGHT)
+    if (key_sym == SDLK_RIGHT)
     {
         m_right_move = key_down ? 1 : 0;
     }
-    if (key_sym == SDLK_a || key_sym == SDLK_LEFT)
+    if (key_sym == SDLK_LEFT)
     {
         m_left_move = key_down ? 1 : 0;
     }
@@ -475,6 +481,14 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         if (key_sym == SDLK_ESCAPE)
         {
             m_messenger.send(StateChangeEvent{.type = StateChangeEventType::Pause});
+        }
+        if (key_sym == SDLK_s)
+        {
+            std::span units = agents::g_units.units;
+            for (AgentId cpu_id : m_selection)
+            {
+                units[cpu_id].motion_state = UnitMotionState::Standing;
+            }
         }
         if (key_sym == SDLK_SPACE)
         {
@@ -973,8 +987,8 @@ void Game::draw(Renderer &window)
     float max_caster_height = 10.f * TILE_DIM;
     float map_size_x = WORLD_DIM;
     Vec2 camera_size = m_camera.getView().getSize();
-    float r = glm::length(glm::vec2(camera_size.x, camera_size.y)) + max_caster_height; 
-    float dist = m_light_dist_factor *  r;
+    float r = glm::length(glm::vec2(camera_size.x, camera_size.y)) + max_caster_height;
+    float dist = m_light_dist_factor * r;
     glm::vec3 light_target = glm::vec3(WORLD_CENTER.x, WORLD_CENTER.y, 0.f);
     m_light_pos = light_target - glm::normalize(m_light_dir) * dist;
     glm::mat4 light_proj = glm::ortho(-r, r, -r, r, 0.f, 2.1f * dist);
@@ -2145,9 +2159,19 @@ EntityId Game::createPlayer()
     m_player.pos = WORLD_CENTER;
     m_world.insertComponent(m_player_id, c_comp, light_comp);
 
+    GPUParticleUpdateData gpu_data;
+    gpu_data.sprite_id = m_assets.atlases.getSpriteAtlasIndex(spriteId("fire_01"));
+    gpu_data.angle_vel = 10.f;
+    uint32_t fire_owner_id = m_assets.particles.addOwner(gpu_data, "Fire");
+    gpu_data.sprite_id = m_assets.atlases.getSpriteAtlasIndex(spriteId("circle_01"));
+    gpu_data.angle_vel = 0.;
+    gpu_data.slow_factor = 2.5;
+    m_assets.particles.addOwner(gpu_data, "Blood");
+    particles::setOwners(m_assets.particles);
     GPUParticleEmitter emitter;
+
     emitter.spawn_period = 0.01f;
-    emitter.emitter = [this](Vec2 pos, EntityId owner_id, float time)
+    emitter.emitter = [=, this](Vec2 pos, EntityId owner_id, float time)
     {
         GPUParticle particle;
         const Entity &entity = m_world.get(owner_id);
@@ -2161,13 +2185,11 @@ EntityId Game::createPlayer()
         particle.v1 = 0.5;
         particle.v2 = particle.size.x * 0.1f;
         particle.life_time = 0.4f;
+        particle.owner_id = fire_owner_id;
         return particle;
     };
-    GPUParticleUpdateData gpu_data;
-    gpu_data.sprite_id = m_assets.atlases.getSpriteAtlasIndex(spriteId("fire_01"));
-    gpu_data.angle_vel = 10.f;
     emitter.spawn_period = 0.002;
-    m_particles_manager.insert(m_player_id, emitter, gpu_data);
+    m_particles_manager.insert(m_player_id, emitter);
 
     return m_player_id;
 }

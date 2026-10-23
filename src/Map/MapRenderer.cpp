@@ -26,7 +26,7 @@ namespace render
     //! light stuff
     LightProperties s_light_properties;
     inline static Vec2 s_light_buffer_world_center = WORLD_CENTER;
-    inline constexpr static int LIGHT_TILES_PER_CHUNK_TILE = 1;
+    inline constexpr static int LIGHT_TILES_PER_CHUNK_TILE = 4;
     inline constexpr static float LIGHT_GRID_TILE_DIM = TILE_DIM / LIGHT_TILES_PER_CHUNK_TILE;
     inline constexpr static ChunkId LIGHT_CHUNK_COUNT = CHUNKS_IN_MAP_COUNT;
     inline constexpr static ChunkId LIGHT_GRID_SIZE = LIGHT_TILES_PER_CHUNK_TILE * CHUNK_SIZE * LIGHT_CHUNK_COUNT;
@@ -76,17 +76,15 @@ namespace render
                          Assets &assets,
                          const glm::mat4 &light_view_proj)
     {
-        glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, sizeof("Map Render"), "Map Render Shadows");
+        glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, sizeof("Shadows"), "Shadows");
 
-        ShaderProgram &chunk_shader = s_shaders.getShader(MapShaderId::TilesShadow);
-        chunk_shader.setUniform("u_view_projection", light_view_proj);
+        s_shaders.getShader(MapShaderId::TilesShadow).setUniform("u_view_projection", light_view_proj);
 
         s_shadow_buffer->bind();
         glClearDepth(1.f);
         glClear(GL_DEPTH_BUFFER_BIT);
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LESS);
-        glViewport(0, 0, s_shadow_buffer->getSize().x, s_shadow_buffer->getSize().y);
 
         //! update tile_ssbo but only for changed chunks
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, s_map_ssbo);
@@ -106,18 +104,15 @@ namespace render
             const MapChunk &chunk = g_map.chunks.at(chunk_id);
             const ChunkInfo &info = g_map.chunks_info.at(chunk_id);
 
-            // if (!isVisible(chunk_id, light_view_proj))
-            // {
-            //     continue;
-            // }
-            chunk_shader.setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
-            chunk_shader.use();
+            if (!isVisible(chunk_id, light_view_proj))
+            {
+                continue;
+            }
+            s_shaders.getShader(MapShaderId::TilesShadow).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
+            s_shaders.getShader(MapShaderId::TilesShadow).use();
             glActiveTexture(GL_TEXTURE0 + 0);
             glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
             glCheckError();
-
-            // glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(chunk.tiles), chunk.tiles.data());
-
             glDrawArraysInstanced(GL_TRIANGLES, 0, 6, CHUNK_SIZE * CHUNK_SIZE);
             glCheckError();
         }
@@ -133,8 +128,8 @@ namespace render
 
     bool isVisible(ChunkId chunk_id, const glm::mat4 &view_proj)
     {
-        uint32_t chunk_x = chunk_id / CHUNKS_IN_MAP_COUNT;
-        uint32_t chunk_y = chunk_id % CHUNKS_IN_MAP_COUNT;
+        uint32_t chunk_x = chunk_id % CHUNKS_IN_MAP_COUNT;
+        uint32_t chunk_y = chunk_id / CHUNKS_IN_MAP_COUNT;
         Vec2 lower_left = Vec2{chunk_x * CHUNK_DIM, chunk_y * CHUNK_DIM};
 
         std::array<Vec2, 4> chunk_corners = {lower_left,
@@ -152,22 +147,14 @@ namespace render
             corner = camera(corner);
         }
 
-        float left_x = std::min_element(begin(chunk_corners),
-                                        end(chunk_corners), [](auto &a, auto &b)
-                                        { return a.x < b.x; })
-                           ->x;
-        float right_x = std::max_element(begin(chunk_corners),
-                                         end(chunk_corners), [](auto &a, auto &b)
-                                         { return a.x < b.x; })
-                            ->x;
-        float bot_y = std::min_element(begin(chunk_corners),
-                                       end(chunk_corners), [](auto &a, auto &b)
-                                       { return a.y < b.y; })
-                          ->y;
-        float top_y = std::max_element(begin(chunk_corners),
-                                       end(chunk_corners), [](auto &a, auto &b)
-                                       { return a.y < b.y; })
-                          ->y;
+        auto x_less = [](auto &a, auto &b)
+        { return a.x < b.x; };
+        auto y_less = [](auto &a, auto &b)
+        { return a.y < b.y; };
+        float left_x = std::min_element(begin(chunk_corners), end(chunk_corners), x_less)->x;
+        float right_x = std::max_element(begin(chunk_corners), end(chunk_corners), x_less)->x;
+        float bot_y = std::min_element(begin(chunk_corners), end(chunk_corners), y_less)->y;
+        float top_y = std::max_element(begin(chunk_corners), end(chunk_corners), y_less)->y;
         Rectf chunk_camera_bounds = {left_x, bot_y, right_x - left_x, top_y - bot_y};
         Rectf screen_bounds = {-1, -1, 2, 2};
 
@@ -208,15 +195,13 @@ namespace render
         glBindBufferBase(GL_UNIFORM_BUFFER, 3, s_tileset_ubo);
         glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(g_tile_atlas), g_tile_atlas.data());
 
-        //! bind shadows
+        //! draw ground frist then everything else 
         for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
         {
             if (!isVisible(chunk_id, view_proj))
             {
                 continue;
             }
-
-            const MapChunk &chunk = g_map.chunks.at(chunk_id);
 
             s_shaders.getShader(MapShaderId::Ground).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
             s_shaders.getShader(MapShaderId::Ground).use();
@@ -225,38 +210,30 @@ namespace render
             glActiveTexture(GL_TEXTURE1);
             glBindTexture(GL_TEXTURE_2D, s_shadow_buffer->getHandle());
             glCheckError();
-
-            // glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(chunk.tiles), chunk.tiles.data());
-
             glDrawArraysInstanced(GL_TRIANGLES, 0, 6, CHUNK_SIZE * CHUNK_SIZE);
+            glCheckError();
 
             s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
             s_shaders.getShader(MapShaderId::Tiles).use();
             glDrawArraysInstanced(GL_TRIANGLES, 0, 6, CHUNK_SIZE * CHUNK_SIZE);
-
             glCheckError();
         }
 
         shiny_canvas.getTarget().bind();
-        ShaderProgram &shiny_chunk_shader = s_shaders.getShader(MapShaderId::TilesShiny);
-        shiny_chunk_shader.setUniform("u_view_projection", view_proj);
-        glActiveTexture(GL_TEXTURE0 + 0);
-        glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
+        s_shaders.getShader(MapShaderId::TilesShiny).setUniform("u_view_projection", view_proj);
         glCheckError();
         for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
         {
             const MapChunk &chunk = g_map.chunks.at(chunk_id);
-            const ChunkInfo &info = g_map.chunks_info.at(chunk_id);
-
-            if (info.state != ChunkState::Loaded || !info.intersetcts(bounds))
+            if (!isVisible(chunk_id, view_proj))
             {
                 continue;
             }
 
-            shiny_chunk_shader.setUniform("u_chunk_coord", utils::Vector2i{info.coords});
-            glCheckError();
-            shiny_chunk_shader.use();
-
+            s_shaders.getShader(MapShaderId::TilesShiny).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
+            s_shaders.getShader(MapShaderId::TilesShiny).use();
+            glActiveTexture(GL_TEXTURE0 + 0);
+            glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
             glDrawArraysInstanced(GL_TRIANGLES, 0, 6, chunk.tiles.size());
             glCheckError();
         }
@@ -527,7 +504,7 @@ namespace render
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"groundTile.frag"}},
         };
         pipelines[(int)MapShaderId::TilesShiny] = {
-            {ShaderType::Vertex, absolute_path / std::filesystem::path{"chunk.vert"}},
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"tiles.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"shinyTile.frag"}},
         };
         pipelines[(int)MapShaderId::TilesShadow] = {

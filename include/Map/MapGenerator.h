@@ -18,5 +18,7 @@ namespace world_gen
     };
 
     extern WorldGenerationProperties g_world_gen_properties;
+    
+    void removeInside(TileCoord coord, uint32_t thickness);
 
 } // world_gen

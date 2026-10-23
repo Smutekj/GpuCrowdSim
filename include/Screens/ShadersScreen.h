@@ -73,6 +73,7 @@ private:
 
 private:
     PostOffice &m_messenger;
+    ParticleOwnersStorage& m_particles;
     Assets &m_assets;
     Renderer &m_window;
     LayersHolder m_layers;
@@ -102,6 +103,7 @@ private:
     
     std::string m_new_entity_name;
     EntityId m_selected_entity_id = NULL_ENTITY;
+    uint32_t m_selected_particle_def_id = 0;
     GPUParticlesManager m_gpu_particles;
 };
 

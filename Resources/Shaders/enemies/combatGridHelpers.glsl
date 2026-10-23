@@ -2,7 +2,7 @@
 #define COMBAT_GRID_HELPERS_H
 
 #include "combatGrid.glsl"
-#line 5 1
+#line 6 1
 
 void pushToCombatCellList(uint entity_id, uint cell_id, uint team_id)
 {

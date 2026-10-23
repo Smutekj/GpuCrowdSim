@@ -10,10 +10,7 @@ layout(location = 1)in vec2 a_tex_pos;
 layout(std140, binding = 7)uniform ParticleSpriteAtlas{
     vec4 sprite_atlas[100];
 };
-
-layout(std430, binding = 1)readonly buffer ParticleOwners {
-    ParticlesDefinition definitions[];
-};
+;
 
 MAKE_ALIVE_IN_BUFFER(particle, Particle, PARTICLES_IN_BUFFER_BINDING, readonly);
 
@@ -40,7 +37,7 @@ void main()
     v_resolution = p.scale * 2.0;
     v_uv = a_tex_pos;
     
-    ParticlesDefinition definition = definitions[p.owner_id];
+    ParticlesDefinition definition = particle_definitions[p.owner_id];
     vec4 tex_rect = sprite_atlas[definition.sprite_id];
     vec2 tex_rect_pos = tex_rect.xy;
     vec2 tex_rect_size = tex_rect.zw;

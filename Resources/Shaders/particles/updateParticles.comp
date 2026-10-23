@@ -7,10 +7,6 @@ precision highp float;
 
 #include "particle.glsl"
 
-layout(std430, binding = 1)buffer ParticleOwners {
-    ParticlesDefinition owners[];
-};
-
 layout(std430, binding = PARTICLES_IN_BUFFER_BINDING)readonly buffer ParticlesIn {
     uint particles_max_count_in;
     uint particles_in_padding1;
@@ -38,7 +34,7 @@ void main() {
     }
     
     Particle p_in = particles_in[part_id];
-    ParticlesDefinition owner = owners[p_in.owner_id];
+    ParticlesDefinition owner = particle_definitions[p_in.owner_id];
     
     p_in.age += u_dt;
     if (p_in.age >= p_in.life_time)

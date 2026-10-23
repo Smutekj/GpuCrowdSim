@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <string>
 
 #include <Color.h>
 #include <View.h>
@@ -12,8 +13,7 @@
 
 #include "Entity.h"
 #include "ComponentHolder.h"
-
-
+#include "../Resources/Shaders/particles/commonBindings.h"
 
 using GPUDataId = uint32_t;
 struct GPUParticle
@@ -51,15 +51,62 @@ struct GPUParticleUpdateData
 {
     alignas(16) Color target_color1;
     alignas(16) Color target_color2;
-    alignas(8) Vec2 force = {0.f, 0.f};
-    alignas(8) Vec2 size_change_speed = {0.f, 0.f};
+    Vec2 force = {0.f, 0.f};
+    Vec2 size_change_speed = {0.f, 0.f};
     float slow_factor = 0.f;
     float alpha_change_speed1 = 0.f;
     float alpha_change_speed2 = 0.f;
     float angle_vel = 0.f;
-    uint sprite_id;
+    uint sprite_id = 0;
 };
 
+struct ParticleOwner
+{
+    std::string name;
+    uint32_t next;
+};
+struct ParticleOwnersStorage
+{
+    uint32_t alive_count = 0;
+    std::array<GPUParticleUpdateData, PARTICLE_DEFINITIONS_MAX_COUNT> data;
+    std::array<ParticleOwner, PARTICLE_DEFINITIONS_MAX_COUNT> owners;
+
+    GPUParticleUpdateData* getOwner(uint32_t owner_id)
+    {
+        if(owner_id >= owners.size())
+        {
+            return nullptr;
+        }
+
+        return &data.at(owner_id);
+    }
+   GPUParticleUpdateData* getOwner(std::string name)
+    {
+        auto it = std::find_if(begin(owners), begin(owners) + alive_count, [&](auto &a)
+                     { return a.name == name; });
+        if(it == begin(owners) + alive_count)
+        {
+            return nullptr;
+        }
+        std::size_t index = it - begin(owners);
+        return &(data.at(index));
+    }
+    uint32_t addOwner(GPUParticleUpdateData new_data, std::string name)
+    {
+        if (alive_count >= owners.size())
+        {
+            return owners.size();
+        }
+
+        uint32_t new_id = alive_count;
+        alive_count++;
+
+        data.at(new_id) = new_data;
+        owners.at(new_id).name = name;
+
+        return new_id;
+    }
+};
 
 struct Assets;
 class Renderer;
@@ -75,20 +122,17 @@ public:
 
     void initialize(Assets &assets);
 
-    void insert(EntityId owner_id, GPUParticleEmitter particles, GPUParticleUpdateData gpu_data);
+    void insert(EntityId owner_id, GPUParticleEmitter particles);
     bool erase(EntityId owner_id);
 
     void preUpdate(float dt, EntityArray &entities);
     void update(float dt, EntityArray &entities);
     void postUpdate(float dt, EntityArray &entities);
 
-    void draw(Renderer &canvas,  Assets &assets, const glm::mat4& view_proj);
+    void draw(Renderer &canvas, Assets &assets, const glm::mat4 &view_proj);
 
     GPUParticleEmitter *getEmitterP(EntityId owner_id);
     GPUParticleEmitter &getEmitter(EntityId owner_id);
-
-    GPUParticleUpdateData *getGPUParticlesDataP(EntityId owner_id);
-    void setParticlesData(EntityId owner_id, GPUParticleUpdateData new_particles_data);
 
 private:
     uint32_t m_emitted_particles_count = 0;
@@ -96,14 +140,7 @@ private:
 
     Components<GPUParticleEmitter, 1000> m_emitters; //! emitters are owned by the CPU
 
-    GPUDataId m_max_gpu_data_count = 0;
-    std::unordered_map<EntityId, GPUDataId> m_entity_gpu_data_ids;
-    std::vector<GPUDataId> m_free_gpu_data_ids;
-    alignas(16) std::array<GPUParticleUpdateData, 1000> m_gpu_data; //!< this data is sent to GPU, it is owned by the entity contains data to update and draw particles
-
-
     //! opengl buffer handles
-    GLuint m_owners_ssbo;                             //! binding 1
     GLuint m_particles_in_ssbo;                       //! binding 2
     GLuint m_particles_out_ssbo;                      //! binding 3
     GLuint m_particles_emitted_ssbo;                  //! binding 4
@@ -117,11 +154,14 @@ private:
     TextureArray m_textures = {};
 };
 
-namespace particles{
+namespace particles
+{
 
-    void init(Assets& assets);
+    void init(Assets &assets);
     
+    void setOwners(ParticleOwnersStorage& particles);
+
     void recompileShaders();
     extern GlBuffer s_new_particle_spawners;
 
-}// namespace particles
+} // namespace particles

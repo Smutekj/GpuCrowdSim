@@ -401,6 +401,7 @@ namespace agents
 
     static std::unique_ptr<FrameBuffer> s_minimap_pixels;
 
+    GlBuffer s_heights_grid_ssbo;
     GlBuffer s_entity_array_ssbo;
     GlBuffer s_agents_array_ssbo;
     GlBuffer s_agents_array_out_ssbo;
@@ -598,6 +599,7 @@ namespace agents
         s_entity_array_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_GPU_ENTITY_COUNT * sizeof(EntityGPU));
         s_collision_grid_ssbo.initialize(GlBufferType::SSBO, sizeof(CollisionGridGPU));
         s_combat_grid_ssbo.initialize(GlBufferType::SSBO, sizeof(CombatGridGPU));
+        // s_heights_grid_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) * (WORLD_SIZE * WORLD_SIZE));
 
         s_agents_array_ssbo.initialize(GlBufferType::SSBO, sizeof(AgentsDataGPU));
         s_new_agents_ssbo.initialize(GlBufferType::SSBO, sizeof(NewAgentsGPU));
@@ -2660,6 +2662,7 @@ namespace agents
                 //! exploder
                 setType(p, 0);
                 setInvMass(p, 2);
+                setStatusBit(p, LIVING_STATUS_BIT_OFFSET);
             }
             if (tileAt(p.pos).type == TileType::None)
             {

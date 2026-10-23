@@ -25,8 +25,9 @@ MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_
 #include "agentArray.glsl"
 
 uniform float u_dt;
+uniform float u_turn_speed = 3.f;
 
-#line 29 0
+#line 31 0
 void spawnParticlesOnShooting(Agent agent)
 {
     vec2 radius_angle = getRadiusAngle(agent);
@@ -63,6 +64,8 @@ void main() {
     uint entity_id = tower.entity_id;
     Agent entity = agents[tower.entity_id];
     
+    uint agent_status = entity.status;
+    uint agent_motion_state = getMotionState(agent_status);
     vec2 radius_angle = getRadiusAngle(entity);
     float agent_radius = radius_angle.x;
     float agent_angle = radius_angle.y;
@@ -147,10 +150,25 @@ void main() {
     bool turns_idle = isStatusSet(tower, TOWER_STATUS_TURNS_IDLE);
     if(turns_to_enemy && target.entity_id != NULL_AGENT_ID)
     {
-        //! turn tower towards it's target
         vec2 target_dir = normalize(agents[target.entity_id].pos - entity.pos);
-        agent_orient += (4.*target_dir - agent_orient)*u_dt;
-        agent_orient = normalize(agent_orient);
+        //! turn tower towards it's target
+        float sin_target_orient = target_dir.y * agent_orient.x - target_dir.x * agent_orient.y;
+        float cos_target_orient = dot(target_dir, agent_orient); 
+        float angle_diff = atan(-sin_target_orient, cos_target_orient);
+        bool points_towards_target_dir = abs(angle_diff) < 0.01;
+        if(abs(angle_diff) < u_turn_speed * u_dt)
+        {
+            agent_orient = target_dir;
+            agent_status = setMotionState(agent_status, AGENT_STATE_FIGHTING);
+        }
+       else 
+        {
+            float angle_change = -1.*sign(angle_diff) * u_turn_speed * u_dt;
+            mat2 rotation = mat2( cos(angle_change), sin(angle_change),
+                             -sin(angle_change), cos(angle_change));
+            agent_orient = normalize(rotation * agent_orient);
+            agent_status = setMotionState(agent_status, AGENT_STATE_TURNING);
+        }
     }
     else if(turns_idle && target.entity_id == NULL_AGENT_ID)
     {
@@ -161,9 +179,10 @@ void main() {
         agent_orient = rotation * agent_orient;
     }
     
-    agents[entity_id].status_effects_list_head = NULL_EFFECT_ID;
     agents[entity_id] = entity;
+    agents[entity_id].status_effects_list_head = NULL_EFFECT_ID;
     setAngle(agents[entity_id], atan(agent_orient.y, agent_orient.x));
+    agents[entity_id].status = agent_status;
     
     uint entity_index = decodeId(entity.entity_id).id;
     entities[entity_index].pos = entity.pos;

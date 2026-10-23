@@ -98,7 +98,7 @@ namespace devui
         static float tentacles_r_factor = 0.8f;
         static float tentacles_wiggle_freq = 1.f;
         static float tentacles_wiggle_amp = TILE_DIM;
-        
+
         ImGui::InputFloat("Turn Speed", (float *)&m_game.turn_speed_factor);
         ImGui::InputFloat("Turn Reactivity", (float *)&m_game.turn_responsivity_factor);
         ImGui::InputFloat("Mining Time", (float *)&m_game.m_mining_time);
@@ -125,6 +125,88 @@ namespace devui
         value_changed |= ImGui::InputFloat("Threshold", &world_gen::g_world_gen_properties.threshold);
     }
 
+    static bool drawParticleOwner(GPUParticleUpdateData &data)
+    {
+        ImGui::Text("Particles");
+        bool changed = false;
+        changed |= ImGui::InputFloat4("target_color1", &data.target_color1.r);
+        changed |= ImGui::InputFloat4("target_color2", &data.target_color2.r);
+        changed |= ImGui::InputFloat2("force ", &data.force.x);
+        changed |= ImGui::InputFloat2("size_change_speed ", &data.size_change_speed.x);
+        changed |= ImGui::InputFloat("slow_factor ", &data.slow_factor);
+        changed |= ImGui::InputFloat("alpha_change_speed1 ", &data.alpha_change_speed1);
+        changed |= ImGui::InputFloat("alpha_change_speed2 ", &data.alpha_change_speed2);
+        changed |= ImGui::InputFloat("angle_vel ", &data.angle_vel);
+        return changed;
+    }
+    static void drawParticlesUI(Game &m_game)
+    {
+        ParticleOwnersStorage &owner_storage = m_game.m_assets.particles;
+
+        static uint32_t selected_storage_id = owner_storage.owners.size();
+
+        if (ImGui::BeginListBox("Entity Selection"))
+        {
+            for (uint32_t id = 0; id < owner_storage.alive_count; ++id)
+            {
+                bool is_selected = (id == selected_storage_id);
+                if (ImGui::Selectable(owner_storage.owners.at(id).name.c_str(), is_selected))
+                {
+                    selected_storage_id = id;
+                }
+                if (is_selected)
+                {
+                    ImGui::SetItemDefaultFocus();
+                }
+            }
+            ImGui::EndListBox();
+        }
+
+        bool changed = false;
+        if (selected_storage_id != owner_storage.owners.size())
+        {
+            GPUParticleUpdateData *data = owner_storage.getOwner(selected_storage_id);
+            changed |= drawParticleOwner(*data);
+
+            //! selecte sprite
+            if (ImGui::BeginListBox("Sprite Selection"))
+            {
+                uint32_t selected_sprite_id = data->sprite_id;
+                auto &sprite_atlas = m_game.m_assets.atlases.getAtlas(TextureId::ParticlesAtlas);
+                for (uint32_t sprite_atlas_id = 0; sprite_atlas_id < sprite_atlas.size(); ++sprite_atlas_id)
+                {
+                    std::string name = sprite_atlas.at(sprite_atlas_id).sprite_name;
+                    bool is_selected = sprite_atlas_id == selected_sprite_id;
+                    if (ImGui::Selectable(name.c_str(), is_selected))
+                    {
+                        data->sprite_id = sprite_atlas_id;
+                        changed = true;
+                    }
+                    if (is_selected)
+                    {
+                        ImGui::SetItemDefaultFocus();
+                    }
+                }
+                ImGui::EndListBox();
+            }
+        }
+        if (changed)
+        {
+            particles::setOwners(owner_storage);
+        }
+
+        static std::string s_new_owner_name = "New Owner";
+        ImGui::InputText("New Name", &s_new_owner_name);
+        if (ImGui::Button("Insert Owner"))
+        {
+            //! add only when name is unique
+            if (!owner_storage.getOwner(s_new_owner_name))
+            {
+                uint32_t new_owner_id = owner_storage.addOwner({}, s_new_owner_name);
+                selected_storage_id = new_owner_id;
+            }
+        }
+    }
     static void drawCameraUI(Game &m_game)
     {
         ImGui::Text("Camera");
@@ -199,6 +281,10 @@ namespace devui
                 .draw = drawLightsUI,
             },
             UIWindowState{
+                .name = "Particles",
+                .draw = drawParticlesUI,
+            },
+            UIWindowState{
                 .name = "Camera",
                 .draw = drawCameraUI,
             },
@@ -216,8 +302,8 @@ namespace devui
             },
             UIWindowState{
                 .name = "2D",
-                .on_click = [](Game& game){game.m_is_2d = !game.m_is_2d;}
-            },
+                .on_click = [](Game &game)
+                { game.m_is_2d = !game.m_is_2d; }},
         };
 
         constexpr int NAV_BAR_HEIGHT = 20;

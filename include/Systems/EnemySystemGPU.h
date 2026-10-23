@@ -398,6 +398,10 @@ inline void setTeamId(AgentGPU &agent, uint32_t team_id)
         bitfieldInsert(agent.generation_team_id_type_inv_mass, team_id,
                        AGENT_TEAM_ID_BIT_OFFSET, AGENT_TEAM_ID_BIT_COUNT);
 }
+inline void setStatusBit(AgentGPU &agent, uint32_t bit_offset)
+{
+    agent.status = bitfieldInsert(agent.status, 1u, bit_offset, 1u);
+}
 inline float getRadius(const AgentGPU &agent)
 {
     float r, a;

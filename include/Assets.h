@@ -10,6 +10,7 @@
 #include "Shader.h"
 
 #include "Settings.h"
+#include "ParticleSystemGPU.h"
 // #include "nlohmann/json.hpp"
 
 DESCRIBED_ENUM(ShaderId,
@@ -74,4 +75,5 @@ struct Assets
     // std::unordered_map<std::string, nlohmann::json> jsons;
     //! sounds...
     ShaderProgramHolder shaders;
+    ParticleOwnersStorage particles;
 };

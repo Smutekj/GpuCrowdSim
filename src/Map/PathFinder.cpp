@@ -419,8 +419,14 @@ RayCastResultDirect lineOfSight(Vec2 start, Vec2 end)
         {
             tile_coords += Vec2i{0, dy};
         }
-
         Tile tile = g_map.tileAt(TileCoord{tile_coords});
+        if(!g_map.contains(TileCoord{tile_coords}))
+        {
+            result.reached_target = false;
+            result.tile = tile.type;
+            return result;
+        }
+
         if (tile.type != TileType::None)
         {
             if (std::abs(step_x) < std::abs(step_y))

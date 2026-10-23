@@ -1,0 +1,28 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1)in;
+
+#include "commonBindings.h"
+#include "../map/mapTiles.glsl"
+
+
+MAKE_HEIGHT_MAP(0, );
+
+
+uniform uint u_mode;
+uniform uint u_max_distance;
+uniform ivec2 u_center_square;
+uniform uint u_height_value = 1u;
+
+void main() {
+    ivec2 grid_coord = ivec2(gl_GlobalInvocationID.x, gl_GlobalInvocationID.y);
+    uint grid_id = mapIdFromTileCoord(grid_coord);
+    
+    uint center_square_distance = abs(grid_coord - u_center_square); 
+    if(center_square_distance < u_max_distance)
+    {
+        heights[grid_id] = u_height_value;  
+    }
+}

@@ -33,7 +33,7 @@ void main()
     vec4 tile_color = texture(u_atlas, v_tex_coord);
     
     const vec3 tile_colors[] = {
-        {0.3, 0.4, 0.1},
+        {0.5, 0.53, 0.53},
         {0.3, 0.4, 0.5},
         {0.8, 0.8, 0.1},
         {0.1, 0.8, 0.1},
@@ -62,11 +62,11 @@ void main()
     float alpha = 1.;
     //! ground 
     grass_noise = fbm(v_world_pos/u_tile_dim); 
-    color = mix(color, vec3(19.,109.,21.)/255., grass_shape);
+    color = mix(color, vec3(8.,9.,1.)/255., grass_shape);
     color += 0.1*grass_noise * grass_shape;
     color -= 0.1*grass_noise * (1.-grass_shape);
-    dirt_noise = fbm(v_world_pos/u_tile_dim/1.2f); 
-    color = mix(color, vec3(60., 100., 10.)/255., dirt_shape);
+    dirt_noise = grass_noise; 
+    color = mix(color, vec3(60., 50., 40.)/255., dirt_shape);
     color += 0.1*dirt_noise * dirt_shape;
     
     FragColor = vec4(color * shadow * alpha, alpha);

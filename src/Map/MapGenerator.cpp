@@ -1,6 +1,8 @@
 #include "MapGenerator.h"
 
 #include <functional>
+#include <unordered_set>
+#include <unordered_map>
 
 #include "Utils/RandomTools.h"
 #include "Simplex.h"
@@ -269,17 +271,155 @@ void forEachTile(Callback callback)
     }
 }
 
+bool inInterior(TileCoord p)
+{
+    return p.x >= 1 &&
+           p.y >= 1 &&
+           p.x < g_map.map_size.x - 1 &&
+           p.y < g_map.map_size.y - 1;
+}
+
+struct Neighbors
+{
+    const Tile &l;
+    const Tile &r;
+    const Tile &d;
+    const Tile &u;
+    bool l_none;
+    bool r_none;
+    bool d_none;
+    bool u_none;
+};
+
+Neighbors neighborsOf(const Map &map, TileCoord p)
+{
+    TileCoord left_pos = {p.x - 1, p.y};
+    TileCoord right_pos = {p.x + 1, p.y};
+    TileCoord down_pos = {p.x, p.y - 1};
+    TileCoord up_pos = {p.x, p.y + 1};
+
+    const Tile &l = map.tileAt(left_pos);
+    const Tile &r = map.tileAt(right_pos);
+    const Tile &d = map.tileAt(down_pos);
+    const Tile &u = map.tileAt(up_pos);
+
+    return Neighbors{
+        l, r, d, u,
+        l.type == TileType::None,
+        r.type == TileType::None,
+        d.type == TileType::None,
+        u.type == TileType::None};
+}
+
+// Writes type/dir and reports whether anything actually changed.
+bool setTile(Tile &t, TileType type, TileDir dir)
+{
+    if (t.type == type && t.dir == dir)
+    {
+        return false;
+    }
+    t.type = type;
+    t.dir = dir;
+    return true;
+}
+
+static void removePointyCorners()
+{
+    const Map old_map = g_map;
+    forEachTile([&](TileCoord pos)
+                {
+        if (!inInterior(pos))
+        {
+            return;
+        }
+ 
+        Tile &c = g_map.tileAt(pos);
+        const Neighbors n = neighborsOf(old_map, pos);
+ 
+        bool open_ok;
+        bool support_ok;
+        switch (c.dir)
+        {
+        case TileDir::UpRight:
+            open_ok = n.u_none && n.r_none;
+            support_ok = n.l.dir == TileDir::Center && n.d.dir == TileDir::Center;
+            break;
+        case TileDir::UpLeft:
+            open_ok = n.u_none && n.l_none;
+            support_ok = n.r.dir == TileDir::Center && n.d.dir == TileDir::Center;
+            break;
+        case TileDir::DownLeft:
+            open_ok = n.d_none && n.l_none;
+            support_ok = n.r.dir == TileDir::Center && n.u.dir == TileDir::Center;
+            break;
+        case TileDir::DownRight:
+            open_ok = n.d_none && n.r_none;
+            support_ok = n.l.dir == TileDir::Center && n.u.dir == TileDir::Center;
+            break;
+        default:
+            return;
+        }
+ 
+        if (!open_ok)
+        {
+            setTile(c, TileType::Rock, TileDir::Center);
+        }
+        else if (!support_ok)
+        {
+            setTile(c, TileType::None, TileDir::Center);
+        } });
+}
+
+// Removes one-tile-thick walls and fills one-tile-wide gaps.
+// Returns true if any tile changed.
+bool removeTightHalls()
+{
+    const Map old_map = g_map;
+    bool changed = false;
+
+    forEachTile([&](TileCoord pos)
+                {
+        if (!inInterior(pos))
+        {
+            return;
+        }
+ 
+        Tile &c = g_map.tileAt(pos);
+        const Neighbors n = neighborsOf(old_map, pos);
+ 
+        const bool thin = (n.u_none && n.d_none) || (n.l_none && n.r_none);
+        const bool pinched = (!n.u_none && !n.d_none) || (!n.l_none && !n.r_none);
+ 
+        if (c.type != TileType::None)
+        {
+            // If the tile is both thin and pinched, clearing it would just get
+            // it refilled, so leave it (and its original type/dir) alone.
+            if (thin && !pinched)
+            {
+                changed |= setTile(c, TileType::None, TileDir::Center);
+            }
+        }
+        else if (pinched)
+        {
+            changed |= setTile(c, TileType::Rock, TileDir::Center);
+        } });
+
+    return changed;
+}
+
 void smoothWorld()
 {
+    Map old_map = g_map;
     for (ChunkId chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
     {
+        MapChunk &old_chunk = old_map.chunks.at(chunk_id);
         MapChunk &chunk = g_map.chunks.at(chunk_id);
-        ChunkCoord chunk_coords = g_map.chunks_info.at(chunk_id).coords;
+        ChunkCoord chunk_coord = g_map.chunkCoord(chunk_id);
         for (int yi = 0; yi < CHUNK_SIZE; ++yi)
         {
             for (int xi = 0; xi < CHUNK_SIZE; ++xi)
             {
-                TileCoord center_pos = {chunk_coords.x * CHUNK_SIZE + xi, chunk_coords.y * CHUNK_SIZE + yi};
+                TileCoord center_pos = {chunk_coord.x * CHUNK_SIZE + xi, chunk_coord.y * CHUNK_SIZE + yi};
                 TileCoord left_pos = {center_pos.x - 1, center_pos.y};
                 TileCoord right_pos = {center_pos.x + 1, center_pos.y};
                 TileCoord down_pos = {center_pos.x, center_pos.y - 1};
@@ -294,10 +434,10 @@ void smoothWorld()
                 }
 
                 Tile &c = g_map.tileAt(center_pos);
-                Tile &l = g_map.tileAt(left_pos);
-                Tile &r = g_map.tileAt(right_pos);
-                Tile &d = g_map.tileAt(down_pos);
-                Tile &u = g_map.tileAt(up_pos);
+                Tile &l = old_map.tileAt(left_pos);
+                Tile &r = old_map.tileAt(right_pos);
+                Tile &d = old_map.tileAt(down_pos);
+                Tile &u = old_map.tileAt(up_pos);
                 bool l_none = l.type == TileType::None;
                 bool r_none = r.type == TileType::None;
                 bool u_none = u.type == TileType::None;
@@ -329,48 +469,8 @@ void smoothWorld()
         }
     }
 
-    auto remove_tight_halls = [](TileCoord center_pos)
-    {
-        TileCoord left_pos = {center_pos.x - 1, center_pos.y};
-        TileCoord right_pos = {center_pos.x + 1, center_pos.y};
-        TileCoord down_pos = {center_pos.x, center_pos.y - 1};
-        TileCoord up_pos = {center_pos.x, center_pos.y + 1};
-
-        if (center_pos.x <= 0 ||
-            center_pos.y <= 0 ||
-            center_pos.x >= (CHUNKS_IN_MAP_COUNT)*CHUNK_SIZE - 2 ||
-            center_pos.y >= (CHUNKS_IN_MAP_COUNT)*CHUNK_SIZE - 2)
-        {
-            return;
-        }
-
-        Tile &c = g_map.tileAt(center_pos);
-        Tile &l = g_map.tileAt(left_pos);
-        Tile &r = g_map.tileAt(right_pos);
-        Tile &d = g_map.tileAt(down_pos);
-        Tile &u = g_map.tileAt(up_pos);
-        bool l_none = l.type == TileType::None;
-        bool r_none = r.type == TileType::None;
-        bool u_none = u.type == TileType::None;
-        bool d_none = d.type == TileType::None;
-        if (c.type != TileType::None)
-        {
-            if ((u_none && d_none) || (l_none && r_none))
-            {
-                c.type = TileType::None;
-                c.dir = TileDir::Center;
-            }
-        }
-        if (c.type == TileType::None)
-        {
-            if ((!u_none && !d_none) || (!l_none && !r_none))
-            {
-                c.type = TileType::Rock;
-                c.dir = TileDir::Center;
-            }
-        }
-    };
-    forEachTile(remove_tight_halls);
+    removeTightHalls();
+    removePointyCorners();
 }
 
 static void generatePlanet(Vec2 planet_center, float planet_radius)
@@ -459,3 +559,215 @@ void generateMap(utils::Vector2u map_size)
     //     }
     // }
 }
+
+std::vector<TileCoord> getAllInSameComponent(TileCoord seed)
+{
+    TileType component_type = g_map.tileAt(seed).type;
+    std::vector<TileCoord> coords;
+
+    std::unordered_set<uint32_t> visited;
+
+    std::deque<TileCoord> to_visit;
+    to_visit.emplace_back(seed);
+    while (!to_visit.empty())
+    {
+        TileCoord coord = to_visit.front();
+        to_visit.pop_front();
+
+        uint32_t tile_id = g_map.tileId(coord);
+        visited.insert(tile_id);
+
+        coords.push_back(coord);
+
+        TileCoord right = {coord.x + 1, coord.y + 0};
+        TileCoord left = {coord.x - 1, coord.y + 0};
+        TileCoord up = {coord.x + 0, coord.y + 1};
+        TileCoord down = {coord.x + 0, coord.y - 1};
+        if (g_map.contains(right) && g_map.tileAt(right).type == component_type && !visited.contains(g_map.tileId(right)))
+        {
+            to_visit.push_back(right);
+        }
+        if (g_map.contains(left) && g_map.tileAt(left).type == component_type && !visited.contains(g_map.tileId(left)))
+        {
+            to_visit.push_back(left);
+        }
+        if (g_map.contains(up) && g_map.tileAt(up).type == component_type && !visited.contains(g_map.tileId(up)))
+        {
+            to_visit.push_back(up);
+        }
+        if (g_map.contains(down) && g_map.tileAt(down).type == component_type && !visited.contains(g_map.tileId(down)))
+        {
+            to_visit.push_back(down);
+        }
+    }
+
+    return coords;
+}
+
+std::vector<TileCoord> getSurfaceOfSameComponent(TileCoord seed, uint32_t thickness)
+{
+    using LevelId = uint32_t;
+
+    TileType component_type = g_map.tileAt(seed).type;
+    std::vector<TileCoord> coords;
+
+    std::unordered_map<uint32_t, LevelId> visited_lvl;
+
+    //! extract outer edge
+    std::deque<std::pair<TileCoord, LevelId>> to_visit_surface;
+    std::deque<std::pair<TileCoord, LevelId>> to_visit;
+    to_visit.emplace_back(seed, 0);
+    while (!to_visit.empty())
+    {
+        auto [coord, level] = to_visit.front();
+        to_visit.pop_front();
+
+        uint32_t tile_id = g_map.tileId(coord);
+        visited_lvl[tile_id] = level;
+
+        std::array<TileCoord, 4> neighbour_coords = {
+            TileCoord{coord.x + 1, coord.y + 0},
+            {coord.x - 1, coord.y + 0},
+            {coord.x + 0, coord.y + 1},
+            {coord.x + 0, coord.y - 1}};
+        bool is_surface = false;
+        for (TileCoord neighbour : neighbour_coords)
+        {
+            if (g_map.contains(neighbour) && g_map.tileAt(neighbour).type == component_type && !visited_lvl.contains(g_map.tileId(neighbour)))
+            {
+                to_visit.emplace_back(neighbour, level + 1);
+            }
+            if (g_map.contains(neighbour) && g_map.tileAt(neighbour).type != component_type && !visited_lvl.contains(g_map.tileId(neighbour)))
+            {
+                is_surface = true;
+            }
+        }
+        if (is_surface)
+        {
+            to_visit_surface.emplace_back(coord, 0);
+        }
+    }
+
+    visited_lvl.clear();
+    while (!to_visit_surface.empty())
+    {
+        auto [coord, level] = to_visit_surface.front();
+        to_visit_surface.pop_front();
+        if (level >= thickness)
+        {
+            continue;
+        }
+
+        uint32_t tile_id = g_map.tileId(coord);
+        visited_lvl[tile_id] = level;
+
+        coords.push_back(coord);
+
+        std::array<TileCoord, 4> neighbour_coords = {
+            TileCoord{coord.x + 1, coord.y + 0},
+            {coord.x - 1, coord.y + 0},
+            {coord.x + 0, coord.y + 1},
+            {coord.x + 0, coord.y - 1}};
+        bool is_surface = false;
+        for (TileCoord neighbour : neighbour_coords)
+        {
+            if (g_map.contains(neighbour) && g_map.tileAt(neighbour).type == component_type && !visited_lvl.contains(g_map.tileId(neighbour)))
+            {
+                to_visit.emplace_back(neighbour, level + 1);
+            }
+        }
+    }
+
+    return coords;
+}
+
+namespace world_gen
+{
+    void removeInside(TileCoord seed, uint32_t thickness)
+    {
+        using LevelId = uint32_t;
+
+        TileType component_type = g_map.tileAt(seed).type;
+        if (component_type == TileType::None)
+        {
+            return;
+        }
+        std::vector<TileCoord> coords;
+
+        std::unordered_map<uint32_t, LevelId> visited_lvl;
+
+        //! extract outer edge
+        std::deque<std::pair<TileCoord, LevelId>> to_visit_surface;
+        std::deque<std::pair<TileCoord, LevelId>> to_visit;
+        to_visit.emplace_back(seed, 0);
+        visited_lvl[g_map.tileId(seed)] = 0;
+        while (!to_visit.empty())
+        {
+            auto [coord, level] = to_visit.front();
+            to_visit.pop_front();
+
+            std::array<TileCoord, 4> neighbour_coords = {
+                TileCoord{coord.x + 1, coord.y + 0},
+                {coord.x - 1, coord.y + 0},
+                {coord.x + 0, coord.y + 1},
+                {coord.x + 0, coord.y - 1}};
+            bool is_surface = false;
+            for (TileCoord neighbour : neighbour_coords)
+            {
+                bool neighbour_shares_component = g_map.tileAt(neighbour).type == component_type;
+                if (g_map.contains(neighbour) && !visited_lvl.contains(g_map.tileId(neighbour)))
+                {
+                    if (neighbour_shares_component)
+                    {
+                        to_visit.emplace_back(neighbour, level + 1);
+                        visited_lvl[g_map.tileId(neighbour)] = level + 1;
+                    }
+                    else
+                    {
+                        is_surface = true;
+                    }
+                }
+            }
+            if (is_surface)
+            {
+                to_visit_surface.emplace_back(coord, 0);
+            }
+        }
+
+        visited_lvl.clear();
+        while (!to_visit_surface.empty())
+        {
+            auto [coord, level] = to_visit_surface.front();
+            to_visit_surface.pop_front();
+            if(visited_lvl.contains(g_map.tileId(coord)))
+            {
+                continue;
+            }
+            if (level >= thickness)
+            {
+                g_map.setTileAt(coord, TileType::None);
+            }
+
+            visited_lvl[g_map.tileId(coord)] = level;
+
+            uint32_t tile_id = g_map.tileId(coord);
+
+            coords.push_back(coord);
+
+            std::array<TileCoord, 4> neighbour_coords = {
+                TileCoord{coord.x + 1, coord.y + 0},
+                {coord.x - 1, coord.y + 0},
+                {coord.x + 0, coord.y + 1},
+                {coord.x + 0, coord.y - 1}};
+            bool is_surface = false;
+            for (TileCoord neighbour : neighbour_coords)
+            {
+                if (g_map.contains(neighbour) &&  g_map.tileAt(neighbour).type == component_type)
+                {
+                    to_visit_surface.emplace_back(neighbour, level + 1);
+                }
+            }
+        }
+    }
+
+}; // namespace world_gen

@@ -38,7 +38,7 @@ struct ParticlesDefinition {
 
 
 layout(std140, binding = PARTICLE_DEFINITIONS_UNIFORM_BINDING)uniform ParticleDefinitionsGPU{
-    ParticlesDefinition particle_definitions[50];
+    ParticlesDefinition particle_definitions[PARTICLE_DEFINITIONS_MAX_COUNT];
 };
 
 #endif //PARTICLE_H

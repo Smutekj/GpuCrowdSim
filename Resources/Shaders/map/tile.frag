@@ -136,7 +136,7 @@ void main() {
         {0.3, 0.3, 0.3},
         {0.3, 0.3, 0.3},
     };
-    tile_color.rgb = tile_colors[v_tile];
+    tile_color.rgb = v_tile != TILE_TYPE_ROCK ? tile_color.rgb : tile_colors[v_tile];
 
     
     float height = float(v_tile != TILE_TYPE_NONE) * (3.f*u_tile_dim);
@@ -149,11 +149,7 @@ void main() {
     float shadow_factor = float((new_fragment_depth - bias) > fragment_depth); //! pixel we are drawing is occluded
     float shadow = mix(1.0, 0.5, shadow_factor);
 
-    float noise = voronoise( v_world_pos/u_tile_dim, 0.1, 1.15); 
-    float noise_shape =  1. - step(0.8,noise);
-        
     vec3 color = mix(tile_color.rgb, 1.5*tile_color.rgb, border_region);
     
     FragColor = vec4(color * shadow * alpha, alpha);
-    // FragColor = vec4(vec3(0.5)* corner_shape, 1.);
 }

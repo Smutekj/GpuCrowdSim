@@ -13,6 +13,117 @@
 
 static inline constexpr uint32_t ZERO = 0u;
 
+DESCRIBED_ENUM(
+    ParticlesShaderId,
+    uint8_t,
+    SpawnParticles,
+    SpawnParticleSpawners,
+    UpdateAndKillParticle,
+    WriteCommand,
+    WriteCommandSpawners,
+    KillSpawner,
+    DrawParticle,
+    Count, )
+namespace particles
+{
+    static GlBuffer s_particle_owners_ubo;
+
+    static ShaderProgramHolder s_shaders = ShaderProgramHolder{
+        {{std::filesystem::path{RESOURCES_DIR} / "Shaders/"},
+         {std::filesystem::path{RESOURCES_DIR} / "Shaders/enemies/"},
+         {std::filesystem::path{RESOURCES_DIR} / "Shaders/general/"},
+         {std::filesystem::path{RESOURCES_DIR} / "Shaders/lygia/"}}};
+
+    GlBuffer s_particle_spawners_array;
+    GlBuffer s_particle_spawners_in;
+    GlBuffer s_particle_spawners_out;
+    GlBuffer s_new_particle_spawners;
+
+    static void loadShaders()
+    {
+        std::filesystem::path absolute_path = {std::string{RESOURCES_DIR} + "Shaders/particles/"};
+
+        std::array<std::vector<ShaderRepresentation>, (int)ParticlesShaderId::Count> pipelines;
+        //! load shaders
+        pipelines[(int)ParticlesShaderId::SpawnParticles] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"spawnParticles.comp"}},
+        };
+        pipelines[(int)ParticlesShaderId::SpawnParticleSpawners] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"spawnParticleSpawners.comp"}},
+        };
+        pipelines[(int)ParticlesShaderId::UpdateAndKillParticle] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"updateParticles.comp"}},
+        };
+        pipelines[(int)ParticlesShaderId::WriteCommand] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"writeCommandBuffers.comp"}},
+        };
+        pipelines[(int)ParticlesShaderId::WriteCommandSpawners] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"writeCommandSpanwers.comp"}},
+        };
+        pipelines[(int)ParticlesShaderId::KillSpawner] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"killSpawner.comp"}},
+        };
+        pipelines[(int)ParticlesShaderId::DrawParticle] = {
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"drawParticles.vert"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"drawParticles.frag"}},
+        };
+
+        int i = 0;
+        for (auto &pipeline : pipelines)
+        {
+            for (ShaderRepresentation &item : pipeline)
+            {
+                //! prepend absolute path
+                if (std::holds_alternative<std::filesystem::path>(item.code))
+                {
+                    auto path = std::get<std::filesystem::path>(item.code);
+                    if (!std::filesystem::exists(path))
+                    {
+                        throw std::runtime_error{"Path: " + (path).string() + " does not exist!"};
+                    }
+                }
+            }
+            s_shaders.insertShader(enumToString((ParticlesShaderId)(i)), pipeline);
+            i++;
+        }
+    }
+
+    void setOwners(ParticleOwnersStorage &particles)
+    {
+        auto &data = particles.data;
+        s_particle_owners_ubo.bind(GlBufferType::UBO);
+        s_particle_owners_ubo.setData(sizeof(data), &data, 0);
+    }
+
+    void recompileShaders()
+    {
+        s_shaders.refresh();
+    }
+
+#define STRINGIFY2(X) #X
+#define STRINGIFYA(X) STRINGIFY2(X)
+#define LABEL_BUFFER(buffer_name) \
+    glObjectLabel(GL_BUFFER, buffer_name.getHandle(), sizeof(STRINGIFY2(buffer_name)), STRINGIFY2(buffer_name));
+
+    void init(Assets &assets)
+    {
+
+        loadShaders();
+
+        //! create buffers
+        s_particle_spawners_array.initialize(GlBufferType::SSBO, 16 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(GPUParticleEmitter));
+        s_particle_spawners_in.initialize(GlBufferType::SSBO, 4 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(uint32_t));
+        s_particle_spawners_out.initialize(GlBufferType::SSBO, 4 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(uint32_t));
+        s_new_particle_spawners.initialize(GlBufferType::SSBO, 16 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(GPUParticleEmitter));
+
+        LABEL_BUFFER(s_particle_spawners_array);
+        LABEL_BUFFER(s_particle_spawners_in);
+        LABEL_BUFFER(s_particle_spawners_out);
+        LABEL_BUFFER(s_new_particle_spawners);
+    }
+
+};
+
 GPUParticlesManager::GPUParticlesManager(Assets &assets)
 {
     initialize(assets);
@@ -23,7 +134,6 @@ GPUParticlesManager::~GPUParticlesManager()
     glDeleteBuffers(1, &m_particles_in_ssbo);
     glDeleteBuffers(1, &m_particles_out_ssbo);
     glDeleteBuffers(1, &m_particles_emitted_ssbo);
-    glDeleteBuffers(1, &m_owners_ssbo);
     glDeleteBuffers(1, &m_indirect_draw_command_buffer);
     glDeleteBuffers(1, &m_indirect_dispatch_update_command_buffer);
     glDeleteBuffers(1, &m_particles_vbo);
@@ -75,16 +185,11 @@ void GPUParticlesManager::initialize(Assets &assets)
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindVertexArray(0);
 
-    glCreateBuffers(1, &m_owners_ssbo);
     glCreateBuffers(1, &m_particles_in_ssbo);
     glCreateBuffers(1, &m_particles_out_ssbo);
     glCreateBuffers(1, &m_particles_emitted_ssbo);
     glCreateBuffers(1, &m_indirect_draw_command_buffer);
     glCreateBuffers(1, &m_indirect_dispatch_update_command_buffer);
-
-    glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_owners_ssbo);
-    glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(m_gpu_data.at(0)) * 1000, nullptr, GL_STREAM_DRAW);
-    glObjectLabel(GL_BUFFER, m_owners_ssbo, sizeof("particles_owners"), "particles_owners");
 
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_particles_in_ssbo);
     glBufferData(GL_SHADER_STORAGE_BUFFER, 16u + sizeof(GPUParticle) * PARTICLES_MAX_COUNT, nullptr, GL_STATIC_DRAW);
@@ -148,111 +253,11 @@ void GPUParticlesManager::initialize(Assets &assets)
     m_tex_atlases_ubo.initialize(GlBufferType::UBO, sizeof(sprite_tex_rects));
     m_tex_atlases_ubo.bind(PARTICLE_SPRITE_ATLAS_UNIFORM_BINDING);
     m_tex_atlases_ubo.setData(sizeof(sprite_tex_rects), sprite_tex_rects.data(), 0);
+
+    particles::s_particle_owners_ubo.initialize(GlBufferType::UBO, sizeof(assets.particles.data));
+    particles::s_particle_owners_ubo.bind(PARTICLE_DEFINITIONS_UNIFORM_BINDING);
+    particles::s_particle_owners_ubo.setData(sizeof(assets.particles.data), assets.particles.data.data(), 0);
 }
-
-DESCRIBED_ENUM(
-    ParticlesShaderId,
-    uint8_t,
-    SpawnParticles,
-    SpawnParticleSpawners,
-    UpdateAndKillParticle,
-    WriteCommand,
-    WriteCommandSpawners,
-    KillSpawner,
-    DrawParticle,
-    Count, )
-
-namespace particles
-{
-
-    static ShaderProgramHolder s_shaders = ShaderProgramHolder{
-        {{std::filesystem::path{RESOURCES_DIR} / "Shaders/"},
-         {std::filesystem::path{RESOURCES_DIR} / "Shaders/enemies/"},
-         {std::filesystem::path{RESOURCES_DIR} / "Shaders/general/"},
-         {std::filesystem::path{RESOURCES_DIR} / "Shaders/lygia/"}}};
-
-    GlBuffer s_particle_spawners_array;
-    GlBuffer s_particle_spawners_in;
-    GlBuffer s_particle_spawners_out;
-    GlBuffer s_new_particle_spawners;
-
-    static void loadShaders()
-    {
-        std::filesystem::path absolute_path = {std::string{RESOURCES_DIR} + "Shaders/particles/"};
-
-        std::array<std::vector<ShaderRepresentation>, (int)ParticlesShaderId::Count> pipelines;
-        //! load shaders
-        pipelines[(int)ParticlesShaderId::SpawnParticles] = {
-            {ShaderType::Compute, absolute_path / std::filesystem::path{"spawnParticles.comp"}},
-        };
-        pipelines[(int)ParticlesShaderId::SpawnParticleSpawners] = {
-            {ShaderType::Compute, absolute_path / std::filesystem::path{"spawnParticleSpawners.comp"}},
-        };
-        pipelines[(int)ParticlesShaderId::UpdateAndKillParticle] = {
-            {ShaderType::Compute, absolute_path / std::filesystem::path{"updateParticles.comp"}},
-        };
-        pipelines[(int)ParticlesShaderId::WriteCommand] = {
-            {ShaderType::Compute, absolute_path / std::filesystem::path{"writeCommandBuffers.comp"}},
-        };
-        pipelines[(int)ParticlesShaderId::WriteCommandSpawners] = {
-            {ShaderType::Compute, absolute_path / std::filesystem::path{"writeCommandSpanwers.comp"}},
-        };
-        pipelines[(int)ParticlesShaderId::KillSpawner] = {
-            {ShaderType::Compute, absolute_path / std::filesystem::path{"killSpawner.comp"}},
-        };
-        pipelines[(int)ParticlesShaderId::DrawParticle] = {
-            {ShaderType::Vertex, absolute_path / std::filesystem::path{"drawParticles.vert"}},
-            {ShaderType::Fragment, absolute_path / std::filesystem::path{"drawParticles.frag"}},
-        };
-
-        int i = 0;
-        for (auto &pipeline : pipelines)
-        {
-            for (ShaderRepresentation &item : pipeline)
-            {
-                //! prepend absolute path
-                if (std::holds_alternative<std::filesystem::path>(item.code))
-                {
-                    auto path = std::get<std::filesystem::path>(item.code);
-                    if (!std::filesystem::exists(path))
-                    {
-                        throw std::runtime_error{"Path: " + (path).string() + " does not exist!"};
-                    }
-                }
-            }
-            s_shaders.insertShader(enumToString((ParticlesShaderId)(i)), pipeline);
-            i++;
-        }
-    }
-
-    void recompileShaders()
-    {
-        s_shaders.refresh();
-    }
-
-#define STRINGIFY2(X) #X
-#define STRINGIFYA(X) STRINGIFY2(X)
-#define LABEL_BUFFER(buffer_name) \
-    glObjectLabel(GL_BUFFER, buffer_name.getHandle(), sizeof(STRINGIFY2(buffer_name)), STRINGIFY2(buffer_name));
-
-    void init(Assets &assets)
-    {
-
-        loadShaders();
-
-        //! create buffers
-        s_particle_spawners_array.initialize(GlBufferType::SSBO, 16 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(GPUParticleEmitter));
-        s_particle_spawners_in.initialize(GlBufferType::SSBO, 4 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(uint32_t));
-        s_particle_spawners_out.initialize(GlBufferType::SSBO, 4 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(uint32_t));
-        s_new_particle_spawners.initialize(GlBufferType::SSBO, 16 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(GPUParticleEmitter));
-
-        LABEL_BUFFER(s_particle_spawners_array);
-        LABEL_BUFFER(s_particle_spawners_in);
-        LABEL_BUFFER(s_particle_spawners_out);
-        LABEL_BUFFER(s_new_particle_spawners);
-    }
-
-};
 
 void GPUParticlesManager::preUpdate(float dt, EntityArray &entities)
 {
@@ -275,7 +280,6 @@ void GPUParticlesManager::update(float dt, EntityArray &entities)
         {
             continue;
         }
-        GPUDataId gpu_data_id = m_entity_gpu_data_ids.at(entity_id);
 
         uint32_t spawned_particles = std::floor((emitter.timer + dt) / emitter.spawn_period) -
                                      std::floor(emitter.timer / emitter.spawn_period);
@@ -293,7 +297,6 @@ void GPUParticlesManager::update(float dt, EntityArray &entities)
         for (std::size_t part_id = 0; part_id < spawned_particles; part_id++)
         {
             m_new_particles_buffer[m_emitted_particles_count] = emitter.emitter(entity.pos, entity_id, emitter.timer);
-            m_new_particles_buffer[m_emitted_particles_count].owner_id = gpu_data_id;
             m_emitted_particles_count++;
         }
     }
@@ -301,9 +304,6 @@ void GPUParticlesManager::update(float dt, EntityArray &entities)
     constexpr int LOCAL_SIZE = 1;
 
     //! update particles
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, m_owners_ssbo);
-    glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(GPUParticleUpdateData) * m_max_gpu_data_count, m_gpu_data.data());
-
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PARTICLES_IN_BUFFER_BINDING, m_particles_in_ssbo);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PARTICLES_OUT_BUFFER_BINDING, m_particles_out_ssbo);
     glCheckError();
@@ -360,6 +360,7 @@ void GPUParticlesManager::update(float dt, EntityArray &entities)
     glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, sizeof("Simulate Particles"), "Simulate Particles");
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PARTICLES_IN_BUFFER_BINDING, m_particles_in_ssbo);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PARTICLES_OUT_BUFFER_BINDING, m_particles_out_ssbo);
+    particles::s_particle_owners_ubo.bind(PARTICLE_DEFINITIONS_UNIFORM_BINDING);
     particles::s_shaders.getShader(ParticlesShaderId::UpdateAndKillParticle).setUniform("u_dt", dt);
     particles::s_shaders.getShader(ParticlesShaderId::UpdateAndKillParticle).use();
     glDispatchComputeIndirect(12 * PARTICLE_COMMAND_DISPATCH_BUFFER_ID);
@@ -412,7 +413,8 @@ void GPUParticlesManager::draw(Renderer &canvas, Assets &assets, const glm::mat4
     glViewport(0, 0, canvas.getTargetSize().x, canvas.getTargetSize().y);
 
     canvas.getTarget().bind();
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, m_owners_ssbo);
+    glCheckError();
+    particles::s_particle_owners_ubo.bind(PARTICLE_DEFINITIONS_UNIFORM_BINDING);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PARTICLES_IN_BUFFER_BINDING, m_particles_in_ssbo);
     glBindBuffer(GL_DRAW_INDIRECT_BUFFER, m_indirect_draw_command_buffer);
     m_tex_atlases_ubo.bind(PARTICLE_SPRITE_ATLAS_UNIFORM_BINDING);
@@ -442,57 +444,40 @@ void GPUParticlesManager::draw(Renderer &canvas, Assets &assets, const glm::mat4
     glPopDebugGroup();
 }
 
-void GPUParticlesManager::insert(EntityId owner_id,
-                                 GPUParticleEmitter particles,
-                                 GPUParticleUpdateData gpu_data)
+void GPUParticlesManager::insert(EntityId owner_id, GPUParticleEmitter particles)
 {
     m_emitters.insert(particles, owner_id);
 
-    //! get new id
-    GPUDataId new_gpu_id = m_max_gpu_data_count;
-    if (!m_free_gpu_data_ids.empty())
-    {
-        new_gpu_id = m_free_gpu_data_ids.back();
-        m_free_gpu_data_ids.pop_back();
-    }
-    else
-    {
-        m_max_gpu_data_count++;
-    }
-    assert(new_gpu_id < m_gpu_data.size());
-    m_gpu_data.at(new_gpu_id) = gpu_data;
-    m_entity_gpu_data_ids[owner_id] = new_gpu_id;
+    // //! get new id
+    // GPUDataId new_gpu_id = m_max_gpu_data_count;
+    // if (!m_free_gpu_data_ids.empty())
+    // {
+    //     new_gpu_id = m_free_gpu_data_ids.back();
+    //     m_free_gpu_data_ids.pop_back();
+    // }
+    // else
+    // {
+    //     m_max_gpu_data_count++;
+    // }
+    // assert(new_gpu_id < m_gpu_data.size());
+    // m_gpu_data.at(new_gpu_id) = gpu_data;
+    // m_entity_gpu_data_ids[owner_id] = new_gpu_id;
 
     //! send new data to gpu
-    uint32_t byte_offset = sizeof(GPUParticleUpdateData) * new_gpu_id;
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, m_owners_ssbo);
-    // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, 4, &m_max_gpu_data_count);
-    glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0 + byte_offset, sizeof(GPUParticleUpdateData), m_gpu_data.data() + byte_offset);
-}
-
-void GPUParticlesManager::setParticlesData(EntityId owner_id,
-                                           GPUParticleUpdateData new_particles_data)
-{
-    if (!m_entity_gpu_data_ids.contains(owner_id))
-    {
-        return;
-    }
-    GPUDataId gpu_id = m_entity_gpu_data_ids.at(owner_id);
-    m_gpu_data.at(gpu_id) = new_particles_data;
-    uint32_t byte_offset = sizeof(GPUParticleUpdateData) * gpu_id;
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, m_owners_ssbo);
-    glBufferSubData(GL_SHADER_STORAGE_BUFFER, byte_offset, sizeof(GPUParticleUpdateData), m_gpu_data.data() + byte_offset);
+    // uint32_t byte_offset = sizeof(GPUParticleUpdateData) * new_gpu_id;
+    // // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, 4, &m_max_gpu_data_count);
+    // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0 + byte_offset, sizeof(GPUParticleUpdateData), m_gpu_data.data() + byte_offset);
 }
 
 bool GPUParticlesManager::erase(EntityId owner_id)
 {
-    if (!m_entity_gpu_data_ids.contains(owner_id))
-    {
-        return false;
-    }
-    GPUDataId gpu_id = m_entity_gpu_data_ids.at(owner_id);
-    m_free_gpu_data_ids.push_back(gpu_id);
-    m_entity_gpu_data_ids.erase(owner_id);
+    // if (!m_entity_gpu_data_ids.contains(owner_id))
+    // {
+    //     return false;
+    // }
+    // GPUDataId gpu_id = m_entity_gpu_data_ids.at(owner_id);
+    // m_free_gpu_data_ids.push_back(gpu_id);
+    // m_entity_gpu_data_ids.erase(owner_id);
     m_emitters.erase(owner_id);
     return true;
 }
@@ -509,16 +494,3 @@ GPUParticleEmitter *GPUParticlesManager::getEmitterP(EntityId owner_id)
     }
     return &m_emitters.get(owner_id);
 }
-
-GPUParticleUpdateData *GPUParticlesManager::getGPUParticlesDataP(EntityId owner_id)
-{
-    if (!m_emitters.contains(owner_id))
-    {
-        return nullptr;
-    }
-
-    assert(m_entity_gpu_data_ids.contains(owner_id));
-    return &m_gpu_data.at(m_entity_gpu_data_ids.at(owner_id));
-}
-
-

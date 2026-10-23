@@ -60,7 +60,7 @@ out float v_include_border;
 
 uniform mat4 u_view_projection;
 
-uniform uint u_id_offset = 0u;
+uniform uint u_id_offset = 0;
 uniform ivec2 u_mined_tile_coord;
 uniform float u_mining_time;
 uniform float u_mining_displacement_speed = 10.0;

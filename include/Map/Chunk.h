@@ -110,11 +110,15 @@ struct Map
     std::vector<ChunkId> changed_chunk_ids; //! holds ids of chunks that have changes
                                             //
     utils::Vector2u map_size;
-                                            
+
     bool contains(Vec2 pos) const
-        {
-            return pos.x > 0.f && pos.x < map_size.x * TILE_DIM && pos.y > 0.f && pos.y < map_size.y * TILE_DIM;
-        }
+    {
+        return pos.x > 0.f && pos.x < map_size.x * TILE_DIM && pos.y > 0.f && pos.y < map_size.y * TILE_DIM;
+    }
+    bool contains(TileCoord coord) const
+    {
+        return coord.x >= 0 && coord.x < map_size.x && coord.y >= 0  && coord.y < map_size.y;
+    }
 
     const uint32_t tileId(TileCoord coord) const
     {
@@ -168,6 +172,11 @@ struct Map
         return {chunk_x * CHUNK_SIZE + local_x, chunk_y * CHUNK_SIZE + local_y};
     }
 
+    ChunkCoord chunkCoord(uint32_t chunk_id) const
+    {
+        return {chunk_id % CHUNKS_IN_MAP_COUNT, chunk_id / CHUNKS_IN_MAP_COUNT};
+    }
+
     Tile &tileAt(TileCoord coord)
     {
         assert(coord.x >= 0 && coord.x < WORLD_SIZE);
@@ -180,6 +189,21 @@ struct Map
         ChunkId chunk_id = chunk_x + chunk_y * CHUNKS_IN_MAP_COUNT;
 
         MapChunk &chunk = chunks.at(chunk_id);
+        return chunk.tiles.at(local_x + local_y * CHUNK_SIZE);
+    }
+    
+    const Tile &tileAt(TileCoord coord)const
+    {
+        assert(coord.x >= 0 && coord.x < WORLD_SIZE);
+        assert(coord.y >= 0 && coord.y < WORLD_SIZE);
+
+        uint32_t chunk_x = coord.x / CHUNK_SIZE;
+        uint32_t chunk_y = coord.y / CHUNK_SIZE;
+        uint32_t local_x = coord.x % CHUNK_SIZE;
+        uint32_t local_y = coord.y % CHUNK_SIZE;
+        ChunkId chunk_id = chunk_x + chunk_y * CHUNKS_IN_MAP_COUNT;
+
+        const MapChunk &chunk = chunks.at(chunk_id);
         return chunk.tiles.at(local_x + local_y * CHUNK_SIZE);
     }
 
@@ -271,7 +295,7 @@ inline Tile &getTileAt(TileCoord coord)
 inline Tile tileAt(utils::Vector2f pos)
 {
     TileCoord tile_coord = tileCoordAt(pos);
-    if(!g_map.isInside(tile_coord))
+    if (!g_map.isInside(tile_coord))
     {
         return Tile{.type = TileType::None};
     }
@@ -311,7 +335,6 @@ inline utils::Vector2f centerPos(TileCoord coord)
 {
     return utils::Vector2f{coord} * TILE_DIM + utils::Vector2f{TILE_DIM / 2.f};
 }
-
 
 void saveMap(const Map &map, std::string map_filename);
 void loadMap(Map &map, std::string map_filename);

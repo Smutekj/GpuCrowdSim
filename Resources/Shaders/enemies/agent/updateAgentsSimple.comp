@@ -5,6 +5,7 @@ precision highp float;
 #include "commonBindings.h"
 layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
 
+#include "map/mapTiles.glsl"
 #include "bufferMacros.glsl"
 #include "commonCombat.h"
 #include "../pathfinding/pathfinding.glsl"
@@ -234,6 +235,12 @@ void main() {
     agent_angle += clamp(angle_diff, -max_step, max_step);
     agent_angle = mod(agent_angle + TWO_PI, TWO_PI);
     
+    //! kill agent if he leaves the map
+    if( agent_pos.x < 0. || agent_pos.x > u_chunk_size * u_chunks_in_map_count * u_tile_dim ||
+        agent_pos.y < 0. || agent_pos.y > u_chunk_size * u_chunks_in_map_count * u_tile_dim)
+    {
+        agent_health = 0.f;
+    }
 
     agents[entity_id].vel = agent_vel;
     agents[entity_id].health = agent_health;

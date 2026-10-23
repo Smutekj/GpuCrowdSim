@@ -8,6 +8,15 @@ struct Tile {
     int dir;
 };
 
+#define MAKE_HEIGHT_MAP(buffer_binding, mode)  \
+layout(std430, binding = buffer_binding) buffer mode HeightMap{ \
+uint heights[]; \
+}; 
+
+struct Tile2 {
+    uint dir_navigable;
+};
+
 layout(std430, binding = MAP_TILES_BUFFER_BINDING)buffer Map {
     Tile chunks[];
 };

@@ -26,7 +26,8 @@
 #define COMBAT_STATE_AVOIDING_STATIC            18
 #define COMBAT_STATE_AVOIDING_STATIC_RIGHT      19
 #define TOUCHING_WALL_BIT_OFFSET                20
-#define MOTION_STATE_BIT_OFFSET                 21
+#define LIVING_STATUS_BIT_OFFSET                21
+#define MOTION_STATE_BIT_OFFSET                 22
 #define MOTION_STATE_BIT_COUNT                  3
 
 #define ANGLE_SCALE 7.

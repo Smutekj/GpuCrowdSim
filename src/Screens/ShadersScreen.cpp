@@ -197,6 +197,7 @@ ShadersScreen::ShadersScreen(Renderer &window,
                              Assets &assets,
                              PostOffice &messenger)
     : m_messenger(messenger),
+      m_particles(assets.particles),
       m_assets(assets),
       m_window(window),
       m_world(messenger),
@@ -428,7 +429,7 @@ void ShadersScreen::makeUI()
             m_entities[m_selected_entity_id] = m_new_entity_name;
             GPUParticleEmitter emitter;
             emitter.emitter = createEmitter();
-            m_gpu_particles.insert(m_selected_entity_id, emitter, {});
+            m_gpu_particles.insert(m_selected_entity_id, emitter);
         }
         ImGui::SameLine();
         if (m_selected_entity_id != NULL_ENTITY && ImGui::Button("Delete Particle Entity"))
@@ -461,13 +462,30 @@ void ShadersScreen::makeUI()
         }
 
         ImGui::Text("GPU Particles");
-        GPUParticleUpdateData *p_gpu_data = m_gpu_particles.getGPUParticlesDataP(m_selected_entity_id);
+        GPUParticleUpdateData *p_gpu_data = m_particles.getOwner(m_selected_particle_def_id);
         GPUParticleEmitter *p_emitter = m_gpu_particles.getEmitterP(m_selected_entity_id);
+        if (ImGui::BeginListBox("Particles Selection"))
+        {
+            for (uint32_t id = 0; id < m_particles.alive_count; ++id)
+            {
+                std::string name = m_particles.owners.at(id).name;
+                bool is_selected = id == m_selected_particle_def_id;
+                if (ImGui::Selectable(name.c_str(), is_selected))
+                {
+                    m_selected_particle_def_id = id;
+                    p_gpu_data = m_particles.getOwner(id);
+                }
+                if (is_selected)
+                {
+                    ImGui::SetItemDefaultFocus();
+                }
+            }
+            ImGui::EndListBox();
+        }
 
         if (ImGui::BeginListBox("Sprite Selection"))
         {
-            auto *gpu_data_p = m_gpu_particles.getGPUParticlesDataP(m_selected_entity_id);
-            uint32_t selected_sprite_id = gpu_data_p->sprite_id;
+            uint32_t selected_sprite_id = p_gpu_data->sprite_id;
             auto &sprite_atlas = m_assets.atlases.getAtlas(TextureId::ParticlesAtlas);
             for (uint32_t sprite_atlas_id = 0; sprite_atlas_id < sprite_atlas.size(); ++sprite_atlas_id)
             {
@@ -475,8 +493,8 @@ void ShadersScreen::makeUI()
                 bool is_selected = sprite_atlas_id == selected_sprite_id;
                 if (ImGui::Selectable(name.c_str(), is_selected))
                 {
-                    gpu_data_p->sprite_id = sprite_atlas_id;
-                    m_gpu_particles.setParticlesData(m_selected_entity_id, *gpu_data_p);
+                    p_gpu_data->sprite_id = sprite_atlas_id;
+                    particles::setOwners(m_particles);
                 }
                 if (is_selected)
                 {
