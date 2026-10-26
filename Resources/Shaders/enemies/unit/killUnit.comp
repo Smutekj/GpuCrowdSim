@@ -39,64 +39,54 @@ void main() {
     uint agent_generation = decodeId(agent_id).generation;
     Agent agent = agents[agent_index];
 
-    if(agent_generation != getGeneration(agent))
+    agents[agent_index].status_effects_list_head = NULL_EFFECT_ID;
+    if(agent_generation == getGeneration(agent))
     {
-        //! entity containing this component is dead or has been reused
         atomicAdd(unit_to_agents_count, -1u);
         // unit_to_agents[unit_cpu_id] = NULL_AGENT_ID;
+        float agent_angle = getAngle(agent);
+        float agent_radius = getRadius(agent);
+        
+        uint entity_index = decodeId(agent.entity_id).id;
+        entities[entity_index].pos = agent.pos;
+        entities[entity_index].scale = vec2(agent_radius);
+        entities[entity_index].orient = vec2(cos(agent_angle), sin(agent_angle));
+
+        // add to alive units
+        uint new_unit_id = atomicAdd(units_alive_out_count, 1);
+        units_alive_out[new_unit_id] = unit_cpu_id;
         return; 
     }
-    
-    
-    agents[agent_index].status_effects_list_head = NULL_EFFECT_ID;
 
-    if(agent.health <= 0)
-    {
-        eraseEntity(agent.entity_id);
-        eraseAgent(agent_index);
-        
-        atomicAdd(unit_to_agents_count, -1u);
-        // unit_to_agents[unit_cpu_id] = NULL_AGENT_ID;
-        
-        ParticleSpawner spawner;
-        spawner.pos = agent.pos;
-        spawner.lifetime = 0.20;
-        spawner.particle_lifetime = 1.0f;
-        spawner.particle_lifetime_spread = 0.8;
-        spawner.color1 = vec4(1.0,0.0,1.,0.1);
-        spawner.color2 = vec4(1,0,1,1);
-        spawner.scale = vec2(getRadius(agent)/3.f);
-        spawner.spawn_rate = 300;
-        spawner.angle_spread = 3.45f;
-        spawner.angle = 0.0f;
-        spawner.vel = agent.vel;
-        spawner.speed = 0.075; 
-        spawner.speed_spread = 0.0525;
-        spawner.definition_index = 1;
-        spawner.timer = 0.;
-        spawner.entity_id = NULL_ENTITY_ID;
-        
-        uint new_count = atomicAdd(new_particle_spawners_count, 1u);
-        new_particle_spawners[new_count] = spawner;
-        
-        Event e;
-        e.data = unit_cpu_id;
-        e.pos  = agent.pos;
-        e.type = 1;
-        pushEvent(e);
-        
-        return;
-    }
-    float agent_angle = getAngle(agent);
-    float agent_radius = getRadius(agent);
+    //! agent containing this component is dead or has been reused
     
-    uint entity_index = decodeId(agent.entity_id).id;
-    entities[entity_index].pos = agent.pos;
-    entities[entity_index].scale = vec2(agent_radius);
-    entities[entity_index].orient = vec2(cos(agent_angle), sin(agent_angle));
-
-    // add to alive units
-    uint new_unit_id = atomicAdd(units_alive_out_count, 1);
-    units_alive_out[new_unit_id] = unit_cpu_id;
+    atomicAdd(unit_to_agents_count, -1u);
+    // unit_to_agents[unit_cpu_id] = NULL_AGENT_ID;
     
+    ParticleSpawner spawner;
+    spawner.pos = agent.pos;
+    spawner.lifetime = 0.20;
+    spawner.particle_lifetime = 1.0f;
+    spawner.particle_lifetime_spread = 0.8;
+    spawner.color1 = vec4(1.0,0.0,1.,0.1);
+    spawner.color2 = vec4(1,0,1,1);
+    spawner.scale = vec2(getRadius(agent)/3.f);
+    spawner.spawn_rate = 300;
+    spawner.angle_spread = 3.45f;
+    spawner.angle = 0.0f;
+    spawner.vel = agent.vel;
+    spawner.speed = 0.075; 
+    spawner.speed_spread = 0.0525;
+    spawner.definition_index = 1;
+    spawner.timer = 0.;
+    spawner.entity_id = NULL_ENTITY_ID;
+    
+    uint new_count = atomicAdd(new_particle_spawners_count, 1u);
+    new_particle_spawners[new_count] = spawner;
+    
+    Event e;
+    e.data = unit_cpu_id;
+    e.pos  = agent.pos;
+    e.type = 1;
+    pushEvent(e);
 }

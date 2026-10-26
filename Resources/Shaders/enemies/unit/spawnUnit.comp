@@ -22,11 +22,10 @@ struct NewUnit
 };
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
-MAKE_ARRAY_BUFFER(sprite_comp, SpriteComp, SPRITE_COMPS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_OUT_BUFFER(unit, Unit, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_IDS_OUT_BUFFER(simulated_agent, SimulatedAgent, ALIVE_IN_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, NEW_PROJECTILES_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_OUT_BUFFER(weapon, Weapon, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
-MAKE_ALIVE_IDS_OUT_BUFFER(sprite_comp, SpriteComp, SPRITES_ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(unit, NewUnit, NEW_AGENTS_BUFFER_BINDING, readonly);
 MAKE_NEW_OBJECTS_BUFFER(light, Light, NEW_LIGHTS_BUFFER_BINDING, writeonly);
 layout (std430, binding =  LIGHTS_ARRAY_BUFFER_BINDING) writeonly buffer Cpu2GpuIds
@@ -36,9 +35,8 @@ layout (std430, binding =  LIGHTS_ARRAY_BUFFER_BINDING) writeonly buffer Cpu2Gpu
 };
 
 #include "agentArray.glsl"
-#include "render/renderCompArray.glsl"
 
-#line 40 0
+#line 43 0
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     
@@ -57,17 +55,6 @@ void main() {
     EntityId agent_id;
     agent_id.id = agent_index;
     agent_id.generation = getGeneration(agents[agent_index]);
-    
-    // SpriteComp sprite; 
-    // sprite.sprite_id = 2;
-    // sprite.pos = new_data.agent.pos;
-    // sprite.scale = vec2(getRadius(new_data.agent));
-    // sprite.orient = vec2(1,0);
-    // sprite.time = 0.f;
-    // sprite.entity_id = encodeId(id);
-    // uint new_sprite_id = insertSpriteComp(sprite);
-    // uint new_count = atomicAdd(sprite_comps_alive_out_count, 1u);
-    // sprite_comps_alive_out[new_count] = new_sprite_id;
     
     Light light;
     light.pos = new_data.agent.pos;
@@ -92,4 +79,7 @@ void main() {
     
     uint new_agent_slot = atomicAdd(simulated_agents_alive_out_count, 1u);
     simulated_agents_alive_out[new_agent_slot] = encodeId(agent_id);
+    
+    new_agent_slot = atomicAdd(agents_alive_out_count, 1u);
+    agents_alive_out[new_agent_slot] = encodeId(agent_id);
 }

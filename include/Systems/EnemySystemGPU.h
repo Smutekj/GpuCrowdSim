@@ -15,6 +15,7 @@
 #include "Chunk.h"
 #include "Render3D.h"
 #include "Camera3D.h"
+#include "Agent.h"
 
 class GameWorld;
 class Renderer;
@@ -52,11 +53,6 @@ namespace agents
         "RadixSortScanInds",
         "RadixSortScatterInds",
 
-        // ScatterAgents,
-        // DistributeOnGridDense,
-        // CollectAgents,
-        // UpdateAgentsDense,
-
         "ZeroGrid",
         "ZeroCombatGrid",
 
@@ -83,11 +79,9 @@ namespace agents
         "SpawnProjectiles",
 
         "WriteCommandTowers",
-        "DistributeOnGridTowers",
         "UpdateTowers",
         "KillTowers",
         "SpawnTowers",
-        "SpawnWalls",
 
         "WriteCommandWeapons",
         "UpdateWeapons",
@@ -100,7 +94,6 @@ namespace agents
         "UpdateBeam",
 
         "WriteCommandSpawners",
-        "DistributeOnGridSpawners",
         "UpdateSpawnerAgentLinks",
         "UpdateSpawners",
         "SpawnSpawners",
@@ -114,7 +107,6 @@ namespace agents
         "ResetStatusEffectList",
         "UpdateStatusEffect",
 
-        "DistributeOnGridUnits",
         "WriteCommandUnits",
         "UpdateUnits",
         "KillUnits",
@@ -132,12 +124,11 @@ namespace agents
         "DrawTargetLine",
         "DrawProjectile",
         "DrawAreaEffect",
-        "DrawTower",
         "DrawHealingRay",
         "DrawLight",
         "DrawSprite",
         "DrawBeam",
-
+        
         "DrawAgentsOnMinimap",
         "DrawMapOnMinimap",
     };
@@ -162,67 +153,6 @@ struct EntityGPU
     uint32_t next_list_id;
 };
 
-struct UnitGPU
-{
-    alignas(8) Vec2 focus_center;
-    alignas(8) Vec2 focus_dir;
-    float focus_radius;
-    float focus_angle_spread;
-
-    Vec2 pos;
-    Vec2 vel;
-    Vec2 orient;
-    float radius;
-
-    uint32_t status;
-};
-
-enum class UnitMotionState
-{
-    Standing = 0,
-    Navigating,
-};
-struct UnitCPU
-{
-    Vec2 pos = {0.f, 0.f};
-    Vec2 vel = {0.f, 0.f};
-    Vec2 orient = {1.f, 0.f};
-    Vec2 nav_goal;
-    Vec2 path_pos;
-    Vec2 next_path_pos;
-    uint32_t nav_goal_id;
-    float radius = TILE_DIM;
-    float speed = TILE_DIM * 4.f;
-    UnitMotionState motion_state = UnitMotionState::Standing;
-    uint32_t status;
-    uint32_t type;
-    bool needs_next_path = false;
-};
-//! data that is shared by all instances of a  given unit type
-enum class BuildingType
-{
-    Wall = 0u,
-    GunTower,
-    FlameTower,
-    Laser,
-    Healer,
-    MainBuilding,
-    Count
-};
-struct UnitCommonData
-{
-    float range;
-    float angle_spread;
-    float attack_speed;
-    float movement_speed;
-    float damage;
-    
-    float health;
-
-    Vec2i grid_size;
-
-    uint32_t status;
-};
 
 struct SpriteGPU
 {
@@ -386,6 +316,7 @@ struct AgentGPU
     float max_damage;
 
     float max_health;
+    float max_range;
 
     uint32_t entity_id;
     uint32_t next_list_item;
@@ -505,19 +436,16 @@ struct ProjectileGPU
 
 struct TowerGPU
 {
-    uint32_t agent_id;
-    uint32_t target_id;
+    TileCoord grid_size;
+    TileCoord grid_pos;
 
-    float range = TILE_DIM * 10.f;
-    float attack_rate = 1.f;
-    float damage = 20.f;
+    float turn_speed = 3.14f;
+    float action_time = 0.f;
+    uint32_t agent_id;
+    uint32_t cpu_id;
 
     uint32_t status = 0;
     uint32_t type = 0;
-
-    uint32_t sprite_id = 0;
-    uint32_t entity_generation;
-    uint32_t cpu_id;
 };
 
 struct WeaponGPU
@@ -553,6 +481,7 @@ struct HealerGPU
     float action_time;
 
     uint32_t type;
+    uint32_t upgrade;
 };
 
 struct NewUnitGPU
@@ -610,20 +539,6 @@ struct BeamGPU
 
 namespace agents
 {
-    struct EnemySimulationProperties
-    {
-        EnemySimulationProperties();
-
-        float m_slow;
-        float m_cpu_unit_slow;
-        float m_max_particle_vel;
-        float m_max_particle_acc;
-        float m_repulsion_force;
-        float boid_push_strength;
-        float boid_align_strength;
-        int solver_iterations;
-        int push_iterations;
-    };
 
     void init(Assets &assets, utils::Vector2u map_size);
 
@@ -648,50 +563,27 @@ namespace agents
     void eraseEnemy(uint32_t id);
 
     void countingSort(GlBuffer &vals_in, GlBuffer &vals_out);
-
-    void parseEvents(GameWorld &world, Vec2 view_center, std::function<void(AgentId)> on_unit_erased);
-
-    void insertTower(TowerGPU tower, WeaponGPU weapon, AgentGPU agent);
-    void insertWall(TowerGPU tower, AgentGPU agent);
-    void insertSpawner(SpawnerGPU spawner, AgentGPU agent);
-
-    uint32_t getCPUId();
-    uint32_t insertUnit(AgentGPU agent, WeaponGPU weapon);
-    void onUnitErasedOnGpu(uint32_t cpu_id);
-
+    
     void recompileShaders();
     void simulateAgents(float dt);
 
+    void parseEvents(GameWorld &world, Vec2 view_center, std::function<void(AgentId)> on_unit_erased);
+
+    AgentId insertTower(TowerGPU tower, WeaponGPU weapon, AgentGPU agent);
+    AgentId insertWall(TowerGPU tower, AgentGPU agent);
+    AgentId insertUnit(AgentGPU agent, WeaponGPU weapon);
+    void insertSpawner(SpawnerGPU spawner, AgentGPU agent);
+
     GLuint getMinimapTextureId();
 
-    extern EnemySimulationProperties s_simulation_properties;
     extern bool s_show_targets;
     extern bool g_draw_collision_grid;
-    extern std::size_t g_entity_count;
     extern GlBuffer s_alive_in_ssbo;
     extern GlBuffer s_entity_array_ssbo;
     extern GlBuffer s_agents_array_ssbo;
     extern GlBuffer s_towers_alive_in_ssbo;
     extern GlBuffer s_indirect_dispatch_update_command_buffer;
-
-    struct UnitArray
-    {
-        uint32_t freelist_head;
-        uint32_t agents_count;
-        uint32_t towers_count;
-        uint32_t max_count;
-        static inline constexpr uint32_t MAX_UNITS_COUNT_GPU = MAX_UNITS_COUNT;
-        std::array<UnitCPU, MAX_UNITS_COUNT_GPU + 1> units;
-        std::array<UnitGPU, MAX_UNITS_COUNT_GPU + 1> gpu;
-        std::array<SpawnerGPU, MAX_UNITS_COUNT_GPU + 1> spawners_gpu;
-
-        std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_cpu_ids;
-        std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_tower_cpu_ids;
-        std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_spawner_cpu_ids;
-    };
-    extern std::array<UnitCommonData, (uint32_t)BuildingType::Count> g_buildings_common;
-    extern UnitArray g_units;
-
+    extern std::size_t g_entity_count;
     extern float g_sun_intensity;
     extern float g_emissive;
     extern glm::vec3 g_ambient_color;

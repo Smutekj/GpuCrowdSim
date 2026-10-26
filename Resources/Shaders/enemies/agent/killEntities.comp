@@ -83,12 +83,12 @@ void main() {
         eraseAgent(entity_id);
         
         ParticleSpawner spawner;
-            if(getStatusBit(agent, LIVING_STATUS_BIT_OFFSET))
-            {
-                spawner = makeBloodExplosion(agent);
-            }else{
-                spawner = makeFireExplosion(agent) ;
-            }
+        if(getStatusBit(agent, LIVING_STATUS_BIT_OFFSET))
+        {
+            spawner = makeBloodExplosion(agent);
+        }else{
+            spawner = makeFireExplosion(agent) ;
+        }
         uint new_count = atomicAdd(new_particle_spawners_count, 1u);
         new_particle_spawners[new_count] = spawner;
         

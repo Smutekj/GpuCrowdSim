@@ -27,8 +27,9 @@ MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(sprite_comp, SpriteComp, SPRITE_COMPS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_OUT_BUFFER(tower, Tower, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_OUT_BUFFER(weapon, Weapon, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
-MAKE_ALIVE_OUT_BUFFER(healer, HealingWeapon, ALIVE_IN_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, NEW_PROJECTILES_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_IDS_OUT_BUFFER(sprite_comp, SpriteComp, SPRITES_ALIVE_OUT_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_OUT_BUFFER(healer, HealingWeapon, ALIVE_IN_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(tower, NewTower, NEW_AGENTS_BUFFER_BINDING, readonly);
 MAKE_NEW_OBJECTS_BUFFER(light, Light, NEW_LIGHTS_BUFFER_BINDING, writeonly);
 layout (std430, binding =  UNITS_ARRAY_BUFFER_BINDING) writeonly buffer Cpu2GpuIds
@@ -36,6 +37,11 @@ layout (std430, binding =  UNITS_ARRAY_BUFFER_BINDING) writeonly buffer Cpu2GpuI
     uint unit_to_agents_count;
     uint unit_to_agents[];
 };
+// layout (std430, binding =  ALIVE_OUT_BUFFER_BINDING) writeonly buffer Towers
+// {
+//     uint towers_alive_out_counts[TOWER_TYPES_COUNT];
+//     Tower towers_alive_out[];
+// };
 
 #include "agentArray.glsl"
 #include "render/renderCompArray.glsl"
@@ -45,14 +51,16 @@ void main() {
     
     NewTower new_data =  new_towers[invocation_id];
     uint cpu_id = new_data.cpu_id;
+    uvec2 building_grid_size = new_data.tower.grid_size;
     if(tileTypeAt(new_data.agent.pos) != TILE_TYPE_NONE)
     {
         //! do not build if not empty space
         return; 
     }
     
-    uint new_tower_id = atomicAdd(towers_alive_out_count, 1u);
-    if(new_tower_id >= MAX_TOWERS_COUNT)
+    // uint new_tower_slot = atomicAdd(towers_alive_out_counts[new_tower.type], 1u);
+    uint new_tower_slot = atomicAdd(towers_alive_out_count, 1u);
+    if(new_tower_slot >= MAX_TOWERS_COUNT)
     {
         //! do not spawn if we exceeded the limit
         atomicAdd(towers_alive_out_count, -1u);
@@ -65,43 +73,30 @@ void main() {
 
     vec2 pos = new_data.agent.pos;
 
-    EntityId id = insertEntity();
+    EntityId entity_id = insertEntity();
     
     new_data.agent.target_id = NULL_AGENT_ID;
-    new_data.agent.entity_id = encodeId(id);
+    new_data.agent.entity_id = encodeId(entity_id);
     uint agent_index = insertAgent(new_data.agent);
+    EntityId agent_id;
+    agent_id.id = agent_index;
+    agent_id.generation = getGeneration(agents[agent_index]);
 
     Tower new_tower = new_data.tower;
     setStatus(new_tower, TOWER_STATUS_TURNS_IDLE);
     setStatus(new_tower, TOWER_STATUS_TURNS_TO_ENEMY);
-    new_tower.entity_id = agent_index;
+    new_tower.agent_id = encodeId(agent_id);
     new_tower.cpu_id = cpu_id;
-    new_tower.entity_generation = getGeneration(agents[agent_index]);
-    Target target;
-    target.entity_id = NULL_AGENT_ID;
-    target.generation = 0;
-    new_tower.target_id = targetId(target);
-    
-    SpriteComp sprite; 
-    sprite.sprite_id = new_tower.sprite_id;
-    sprite.pos = new_data.agent.pos;
-    sprite.scale = vec2(getRadius(new_data.agent));
-    sprite.orient = vec2(1,0);
-    sprite.time = 0.f;
-    sprite.entity_id = encodeId(id);
     
     Light light;
     light.pos = new_data.agent.pos;
     light.radius = 0.1f;
     light.color = vec4(400.,100., 100., 1.);
-    light.entity_id = encodeId(id);
+    light.entity_id = encodeId(entity_id);
     uint new_light_index = atomicAdd(new_lights_count, 1u);
     new_lights[new_light_index] = light;
     
     //! give tower a weapon based on it's type
-    EntityId agent_id;
-    agent_id.id = agent_index;
-    agent_id.generation = getGeneration(agents[agent_index]);
     if(new_tower.type == TOWER_TYPE_HEALER)
     {
         HealingWeapon healer;
@@ -116,11 +111,10 @@ void main() {
     }
     else 
     {
-        new_data.weapon.agent_id = encodeId(agent_id);
-        new_data.weapon.cpu_id = cpu_id;
-        new_tower.attack_speed = new_data.weapon.attack_speed;
-        uint new_slot = atomicAdd(weapons_alive_out_count, 1u);
-        weapons_alive_out[new_slot] = new_data.weapon;
+        // new_data.weapon.agent_id = encodeId(agent_id);
+        // new_data.weapon.cpu_id = cpu_id;
+        // uint new_slot = atomicAdd(weapons_alive_out_count, 1u);
+        // weapons_alive_out[new_slot] = new_data.weapon;
     }
 
     //!########### WRITE THE CPU-GPU MAPPING ###########
@@ -128,10 +122,10 @@ void main() {
     unit_to_agents[cpu_id] = encodeId(agent_id);
     //!########### WRITE THE CPU-GPU MAPPING ###########
 
-    // uint new_sprite_id = insertSpriteComp(sprite);
-    // uint new_count = atomicAdd(sprite_comps_alive_out_count, 1);
-    // sprite_comps_alive_out[new_count] = new_sprite_id;
-    
-    towers_alive_out[new_tower_id] = new_tower;
-    
+    uint new_agent_slot = atomicAdd(agents_alive_out_count, 1u);
+    agents_alive_out[new_agent_slot] = encodeId(agent_id);
+
+    // uint tower_type_offset = MAX_TOWERS_COUNT * new_tower.type;
+    // towers_alive_out[new_tower_slot + tower_type_offset] = new_tower;
+    towers_alive_out[new_tower_slot] = new_tower;
 }

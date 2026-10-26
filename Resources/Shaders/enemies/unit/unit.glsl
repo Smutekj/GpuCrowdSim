@@ -1,7 +1,7 @@
 #ifndef UNIT_H
 #define UNIT_H
 
-#define UNIT_STATUS_IS_SELECTED 0
+#include "commonCombat.h"
 
 
 struct Unit{
@@ -15,6 +15,7 @@ struct Unit{
     vec2 orient;
     float radius;
 
+    uint target_mode;
     uint status;
 };
 

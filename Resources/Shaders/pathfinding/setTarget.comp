@@ -31,7 +31,7 @@ void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     
     Tower tower = alive_towers_in[invocation_id];
-    Agent agent = agents[decodeId(tower.entity_id).id];
+    Agent agent = agents[decodeId(tower.agent_id).id];
     
     ivec2 grid_coord = pathfindingGridCoordAt(agent.pos);
     if(isAtPathfindingGridBorder(grid_coord))

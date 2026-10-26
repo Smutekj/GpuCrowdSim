@@ -21,7 +21,9 @@ struct RayCastResultDirect
     bool reached_target = false; 
 };
 
+void resetPathfinding();
 std::deque<utils::Vector2f> findNewPath(utils::Vector2f start_pos, utils::Vector2f end_pos);
+std::deque<utils::Vector2f> resetAndFindNewPath(utils::Vector2f start_pos, utils::Vector2f end_pos);
 
 RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vector2f dir, float max_distance);
 RayCastResultDirect rayCastDirect(const Map &map, utils::Vector2f start, utils::Vector2f target);

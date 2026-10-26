@@ -1,0 +1,128 @@
+#include "Agent.h"
+
+#include <cassert>
+
+#include "Chunk.h"
+
+namespace agents
+{
+
+    std::array<UnitCommonData, (uint32_t)BuildingType::Count> g_buildings_common;
+    UnitArray g_units;
+    EnemySimulationProperties s_simulation_properties;
+    
+    EnemySimulationProperties::EnemySimulationProperties()
+        : m_slow(1.0f),
+          m_cpu_unit_slow(12.5f),
+          m_max_particle_vel(3.f * TILE_DIM),
+          m_max_particle_acc(10000.f),
+          m_repulsion_force(1.0f),
+          boid_push_strength(10.0f),
+          boid_align_strength(10.0f),
+          solver_iterations(3),
+          push_iterations(1)
+    {
+    }
+
+    static uint32_t popUnitCpuId();
+    static void pushUnitCpuId(uint32_t cpu_id);
+
+    uint32_t insertTowerCPU(Vec2 pos, uint32_t type, float radius)
+    {
+        uint32_t new_cpu_id = popUnitCpuId();
+        g_units.alive_tower_cpu_ids[g_units.towers_count] = new_cpu_id;
+        g_units.towers_count++;
+
+        g_units.units[new_cpu_id].pos = pos;
+        g_units.units[new_cpu_id].vel = {0.f};
+        g_units.units[new_cpu_id].radius = radius;
+        g_units.units[new_cpu_id].type = type;
+
+        g_units.gpu[new_cpu_id].pos = pos;
+        g_units.gpu[new_cpu_id].vel = {0.f};
+        g_units.gpu[new_cpu_id].focus_center = pos;
+        g_units.gpu[new_cpu_id].radius = radius;
+
+        return new_cpu_id;
+    }
+    uint32_t insertWallCPU(Vec2 pos, uint32_t type, float radius)
+    {
+        uint32_t new_cpu_id = popUnitCpuId();
+        g_units.alive_tower_cpu_ids[g_units.towers_count] = new_cpu_id;
+        g_units.towers_count++;
+
+        g_units.units[new_cpu_id].pos = pos;
+        g_units.units[new_cpu_id].vel = {0.f};
+        g_units.units[new_cpu_id].radius = radius;
+
+        g_units.gpu[new_cpu_id].pos = pos;
+        g_units.gpu[new_cpu_id].vel = {0.f};
+        g_units.gpu[new_cpu_id].radius = radius;
+
+        return new_cpu_id;
+    }
+    uint32_t insertUnitCPU(Vec2 pos, uint32_t type, float radius)
+    {
+        if (g_units.agents_count >= MAX_UNITS_COUNT)
+        {
+            return NULL_UNIT_ID;
+        }
+
+        uint32_t new_cpu_id = popUnitCpuId();
+        g_units.alive_cpu_ids[g_units.agents_count] = new_cpu_id;
+        g_units.agents_count++;
+
+        g_units.units[new_cpu_id].pos = pos;
+        g_units.units[new_cpu_id].radius = radius;
+
+        g_units.gpu[new_cpu_id].pos = pos;
+        g_units.gpu[new_cpu_id].vel = {0.f};
+        g_units.gpu[new_cpu_id].radius = radius;
+
+        return new_cpu_id;
+    }
+
+    uint32_t popUnitCpuId()
+    {
+        uint32_t new_unit_id = g_units.freelist_head;
+        if (g_units.freelist_head != NULL_UNIT_ID)
+        {
+            new_unit_id = g_units.freelist_head;
+            g_units.freelist_head = g_units.units[g_units.freelist_head].status;
+        }
+        else
+        {
+            new_unit_id = g_units.max_count + 1;
+            g_units.max_count++;
+        }
+        return new_unit_id;
+    }
+
+    void pushUnitCpuId(uint32_t cpu_id)
+    {
+        g_units.units[cpu_id].status = g_units.freelist_head;
+        g_units.freelist_head = cpu_id;
+    }
+
+    void onUnitErasedOnGpu(uint32_t cpu_id)
+    {
+        assert(g_units.agents_count > 0);
+
+        pushUnitCpuId(cpu_id);
+
+        g_units.agents_count--;
+        g_units.alive_cpu_ids[cpu_id] = g_units.alive_cpu_ids[g_units.agents_count];
+    }
+    void onTowerErasedOnGpu(uint32_t cpu_id)
+    {
+        assert(g_units.towers_count > 0);
+
+        g_map.setTileAt(tileCoordAt(g_units.gpu.at(cpu_id).pos), TileType::None);
+
+        pushUnitCpuId(cpu_id);
+
+        g_units.towers_count--;
+        g_units.alive_tower_cpu_ids[cpu_id] = g_units.alive_tower_cpu_ids[g_units.towers_count];
+    }
+    
+} // namespace agents

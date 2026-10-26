@@ -12,6 +12,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 MAKE_NEW_OBJECTS_BUFFER(agent, Agent, NEW_AGENTS_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_IDS_OUT_BUFFER(simulated_agent, SimulatedAgent, ALIVE_IN_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_IDS_OUT_BUFFER(swarm_agent, SwarmAgent, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_OUT_BUFFER(sprite_comp, SpriteComp, SPRITES_ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_ARRAY_BUFFER(sprite_comp, SpriteComp, SPRITE_COMPS_ARRAY_BUFFER_BINDING, );
@@ -53,4 +54,7 @@ void main() {
     
     new_agent_slot = atomicAdd(simulated_agents_alive_out_count, 1u);
     simulated_agents_alive_out[new_agent_slot] = encodeId(agent_index, getGeneration(agents[agent_index]));
+    
+    new_agent_slot = atomicAdd(swarm_agents_alive_out_count, 1u);
+    swarm_agents_alive_out[new_agent_slot] = encodeId(agent_index, getGeneration(agents[agent_index]));
 }

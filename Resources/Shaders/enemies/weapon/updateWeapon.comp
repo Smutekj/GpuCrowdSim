@@ -154,7 +154,8 @@ void main() {
             weapon.target_id = targetId(target);
             agents[agent_index].target_id = targetId(target);
         }
-        else{
+        else
+        {
             weapon.target_id = NULL_AGENT_ID;
         }
     }

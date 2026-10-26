@@ -23,6 +23,7 @@ struct Agent{
     float max_damage;
     
     float max_health;
+    float max_range;
 
     uint entity_id; 
     uint next_list_item;

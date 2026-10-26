@@ -24,80 +24,50 @@ MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_
 
 uniform float u_dt;
 
-void spawnParticlesOnShooting(Agent agent)
-{
-    vec2 radius_angle = getRadiusAngle(agent);
-    float agent_radius = radius_angle.x;
-    float angle = radius_angle.y;
-    vec2 agent_orient = vec2(cos(angle), sin(angle));
-
-    ParticleSpawner spawner;
-    spawner.pos = agent.pos + agent_orient * agent_radius;
-    spawner.lifetime = 0.02;
-    spawner.particle_lifetime = 0.5;
-    spawner.particle_lifetime_spread = 0.0;
-    spawner.color1 = vec4(0,1.2,0.5,1);
-    spawner.color2 = vec4(0,0,1,1);
-    spawner.scale = vec2(agent_radius/6.f);
-    spawner.spawn_rate = 200;
-    spawner.angle_spread = 1.42f;
-    spawner.angle = angle;
-    spawner.vel = vec2(0.f);
-    spawner.speed = 0.015; 
-    spawner.speed_spread = 0.0085;
-    spawner.definition_index = 0;
-    spawner.timer = 0.;
-    spawner.entity_id = NULL_ENTITY_ID;
-
-    uint new_count = atomicAdd(new_particle_spawners_count, 1u);
-    new_particle_spawners[new_count] = spawner;
-}
-
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     
     Tower tower =  towers_alive_in[invocation_id];
-    uint agent_index = tower.entity_id;
+    uint agent_index = decodeId(tower.agent_id).id;
+    uint agent_generation = decodeId(tower.agent_id).generation;
     Agent agent = agents[agent_index];
 
-    
     agents[agent_index].status_effects_list_head = NULL_EFFECT_ID;
-    if(agents[agent_index].health <= 0)
+    if(agent_generation == getGeneration(agent))
     {
-        eraseEntity(agent.entity_id);
-        eraseAgent(agent_index);
-        setTileTypeAt(agent.pos, TILE_TYPE_NONE);
-        dispatch_command[RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
-        
-        Event e;
-        e.type = 2;
-        e.data = tower.cpu_id;
-        pushEvent(e);
-        
-        ParticleSpawner spawner;
-        spawner.pos = agent.pos;
-        spawner.lifetime = 0.20;
-        spawner.particle_lifetime = 1.0f;
-        spawner.particle_lifetime_spread = 0.8;
-        spawner.color1 = vec4(1.0,0.5,0,0.6);
-        spawner.color2 = vec4(1,0,1,1);
-        spawner.scale = vec2(getRadius(agent)/3.f);
-        spawner.spawn_rate = 800;
-        spawner.angle_spread = 3.45f;
-        spawner.angle = 0.0f;
-        spawner.vel = agent.vel;
-        spawner.speed = 0.075; 
-        spawner.speed_spread = 0.0525;
-        spawner.definition_index = 1;
-        spawner.timer = 0.;
-        spawner.entity_id = NULL_ENTITY_ID;
-        
-        uint new_count = atomicAdd(new_particle_spawners_count, 1u);
-        new_particle_spawners[new_count] = spawner;
+        //! tower is alive 
+        uint new_tower_slot = atomicAdd(towers_alive_out_count, 1);
+        towers_alive_out[new_tower_slot] = tower;
         return;
     }
 
-    // add to alive towers
-    uint new_tower_id = atomicAdd(towers_alive_out_count, 1);
-    towers_alive_out[new_tower_id] = tower;
+    //! entity containing this component is dead or has been reused
+    setTileTypeAt(ivec2(tower.grid_pos), TILE_TYPE_NONE);
+    dispatch_command[RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
+    
+    Event e;
+    e.type = 2;
+    e.data = tower.cpu_id;
+    pushEvent(e);
+    
+    ParticleSpawner spawner;
+    spawner.pos = agent.pos;
+    spawner.lifetime = 0.20;
+    spawner.particle_lifetime = 1.0f;
+    spawner.particle_lifetime_spread = 0.8;
+    spawner.color1 = vec4(1.0,0.5,0,0.6);
+    spawner.color2 = vec4(1,0,1,1);
+    spawner.scale = vec2(getRadius(agent)/3.f);
+    spawner.spawn_rate = 800;
+    spawner.angle_spread = 3.45f;
+    spawner.angle = 0.0f;
+    spawner.vel = agent.vel;
+    spawner.speed = 0.075; 
+    spawner.speed_spread = 0.0525;
+    spawner.definition_index = 1;
+    spawner.timer = 0.;
+    spawner.entity_id = NULL_ENTITY_ID;
+    
+    uint new_count = atomicAdd(new_particle_spawners_count, 1u);
+    new_particle_spawners[new_count] = spawner;
 }

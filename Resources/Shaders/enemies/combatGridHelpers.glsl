@@ -2,7 +2,8 @@
 #define COMBAT_GRID_HELPERS_H
 
 #include "combatGrid.glsl"
-#line 6 1
+#include "map/rayCast.glsl"
+#line 7 8
 
 void pushToCombatCellList(uint entity_id, uint cell_id, uint team_id)
 {
@@ -161,10 +162,14 @@ uint findFirstAgentInFocus(uint entity_id, uint team_id, vec2 focus_center, floa
                     curr = agents[curr].next_list_item;
                     continue;
                 }
+                bool visible = lineOfSight(pos, agents[curr].pos).hit_tile_id == TILE_TYPE_NONE;
+
                 float focus_dist2 = dot(focus_center - agents[curr].pos, focus_center - agents[curr].pos);
                 float agent_dist2 = dot(pos- agents[curr].pos, pos - agents[curr].pos);
                 if( focus_dist2 < focus_radius * focus_radius && 
-                    agent_dist2 < max_distance * max_distance )
+                    agent_dist2 < max_distance * max_distance &&
+                    visible
+                    )
                 {
                     best_agent = curr;
                 }

@@ -44,7 +44,7 @@ uniform mat4 u_view_projection;
 void main()                                   
 {                                     
     Tower tower = alive_towers_in[gl_InstanceID];
-    Agent p = agents[tower.entity_id];
+    Agent p = agents[decodeId(tower.agent_id)];
     
     vec2 radius_angle = getRadiusAngle(p);
     float radius = radius_angle.x;

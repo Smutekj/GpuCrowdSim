@@ -33,6 +33,7 @@
 #include "EnemySystemGPU.h"
 #include "PathfindingGPU.h"
 #include "../Resources/Shaders/enemies/commonCombat.h"
+#include "Agent.h"
 
 static bool s_grabbed_ability = false;
 static ItemLocationId s_grabbed_item_location = {NULL_INVENTORY, NULL_ITEM};
@@ -2239,44 +2240,39 @@ EntityId Game::createTower(Vec2 pos)
     weapon.range = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].range;
     weapon.damage = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].damage;
     tower.type = (uint32_t)m_selected_bulding_type;
+    tower.grid_pos = tileCoordAt(pos);
+    tower.grid_size = {1u, 1u};
     switch ((BuildingType)m_selected_bulding_type)
     {
     case BuildingType::GunTower:
     {
-        tower.attack_rate = 2;
-        tower.range = TILE_DIM * 12.f;
-        tower.sprite_id = 0;
-        tower.type = TOWER_TYPE_GUN;
-        tower.damage = 100.f;
         agent.health = 2000;
+        agent.max_attack_speed = 1;
+        agent.max_damage = 50.f;
+        agent.max_range = 8.f * TILE_DIM;
         weapon.type = WEAPON_TYPE_GUN;
         break;
     }
     case BuildingType::FlameTower:
     {
-        tower.attack_rate = 120;
-        tower.range = TILE_DIM * 10.f;
-        tower.sprite_id = 1;
-        tower.damage = 50.f;
-        tower.type = TOWER_TYPE_FLAME;
         agent.health = 2000;
+        agent.max_range = 4.f * TILE_DIM;
+        agent.max_attack_speed = 120.f;
+        agent.max_damage = 5.f;
         weapon.type = WEAPON_TYPE_FLAME;
         break;
     }
     case BuildingType::Laser:
     {
-        tower.range = TILE_DIM * 10.f;
-        tower.sprite_id = 3;
-        tower.type = TOWER_TYPE_LASER;
         agent.health = 500;
+        agent.max_range = 10.f * TILE_DIM;
+        agent.max_attack_speed = 0.5;
+        agent.max_damage = 200.f;
         weapon.type = WEAPON_TYPE_LASER;
         break;
     }
     case BuildingType::Healer:
     {
-        tower.attack_rate = 120;
-        tower.range = TILE_DIM * 10.f;
-        tower.sprite_id = 2;
         agent.health = 200;
         weapon.type = 1;
         break;
@@ -2307,8 +2303,7 @@ EntityId Game::createWall(Vec2 pos)
     SoundSystem::play("Build");
 
     TowerGPU tower;
-    tower.sprite_id = 4;
-    tower.damage = 0.;
+    tower.type = (uint32_t)BuildingType::Wall;
     tower.cpu_id = m_world.insertEntity();
     AgentGPU agent;
     agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f};
@@ -2549,6 +2544,7 @@ void Game::updateAgents(float dt)
             unit.orient = {cos_omega * unit.orient.x + sin_omega * unit.orient.y, -sin_omega * unit.orient.x + cos_omega * unit.orient.y};
         }
     }
+    
     for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
     {
         uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
@@ -2558,7 +2554,7 @@ void Game::updateAgents(float dt)
             continue;
         }
 
-        m_path = findNewPath(unit.pos, unit.nav_goal);
+        m_path = resetAndFindNewPath(unit.pos, unit.nav_goal);
         unit.needs_next_path = false;
         unit.path_pos = m_path[1];
         unit.next_path_pos = m_path.size() > 2 ? m_path[2] : m_path[1];
@@ -2820,14 +2816,14 @@ void Game::updateSpawners(float dt)
     for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
     {
         uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
-        SpawnerGPU &spawner = agents::g_units.spawners_gpu[cpu_id];
+        // SpawnerGPU &spawner = agents::g_units.spawners_gpu[cpu_id];
 
-        spawner.timer += dt;
-        if (spawner.timer >= 1. / spawner.spawn_rate)
-        {
-            // AgentGPU enemy;
-            // agents::addEnemies(spawner.pos, 0.f, )
-        }
+        // spawner.timer += dt;
+        // if (spawner.timer >= 1. / spawner.spawn_rate)
+        // {
+        //     // AgentGPU enemy;
+        //     // agents::addEnemies(spawner.pos, 0.f, )
+        // }
     }
 }
 
@@ -2909,6 +2905,7 @@ void Game::findSelectionPath(Vec2 navigation_target)
     new_job.target_center = navigation_target;
     new_job.target_radius = 0.3 * TILE_DIM;
     uint32_t nav_job_id = m_nav_jobs.insert(new_job);
+    resetPathfinding();
     for (AgentId id : m_selection)
     {
         agents::g_units.units[id].nav_goal = navigation_target;

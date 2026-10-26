@@ -10,6 +10,7 @@
 #include "Chunk.h"
 #include "Assets.h"
 #include "Utils/Time.h"
+#include "Agent.h"
 
 struct TilePathPoint
 {
@@ -50,8 +51,6 @@ static float manhattanDistance(const TileCoord &coord1, const TileCoord &coord2)
 /// @return
 std::deque<utils::Vector2f> findNewPath(utils::Vector2f start_pos, utils::Vector2f end_pos)
 {
-    resetPathfinding();
-
     std::deque<Vec2> path;
 
     //! find path from tiles
@@ -176,6 +175,13 @@ std::deque<utils::Vector2f> findNewPath(utils::Vector2f start_pos, utils::Vector
     path.push_back(end_pos);
     return path;
 }
+
+std::deque<utils::Vector2f> resetAndFindNewPath(utils::Vector2f start_pos, utils::Vector2f end_pos)
+{
+    resetPathfinding();
+    return findNewPath(start_pos, end_pos);
+}
+
 RayCastResultDirect rayCastDirect(const Map &map, utils::Vector2f start, utils::Vector2f target)
 {
     RayCastResultDirect result;

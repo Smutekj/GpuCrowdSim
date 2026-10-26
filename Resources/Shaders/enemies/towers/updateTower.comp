@@ -10,24 +10,30 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "projectiles/projectile.glsl"
 #include "commandBuffers.glsl"
 #include "particles/particleSpawner.glsl"
+#include "unit/unit.glsl"
 #include "tower.glsl"
 #include "render/renderComp.glsl"
 #include "bufferMacros.glsl"
+#include "upgrades.glsl"
+#include "effects/areaEffect.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
-MAKE_ALIVE_IN_BUFFER(tower, Tower, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IN_BUFFER(tower, Tower, ALIVE_IN_BUFFER_BINDING, );
 MAKE_ALIVE_IN_BUFFER(tri, TriVertexAttributes, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_IN_BUFFER(gun_tower, GunTowerVertexAttributes, SPRITES_ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_OUT_BUFFER(beam, Beam, NEW_AGENTS_BUFFER_BINDING, writeonly);
 
 #include "combatGridHelpers.glsl"
 #include "agentArray.glsl"
 
 uniform float u_dt;
+uniform float u_time;
 uniform float u_turn_speed = 3.f;
 
-#line 31 0
+#line 34 0
 void spawnParticlesOnShooting(Agent agent)
 {
     vec2 radius_angle = getRadiusAngle(agent);
@@ -57,187 +63,306 @@ void spawnParticlesOnShooting(Agent agent)
     new_particle_spawners[new_count] = spawner;
 }
 
-void main() {
-    uint invocation_id = gl_GlobalInvocationID.x;
-    
-    Tower tower =  towers_alive_in[invocation_id];
-    uint entity_id = tower.entity_id;
-    Agent entity = agents[tower.entity_id];
-    
-    uint agent_status = entity.status;
-    uint agent_motion_state = getMotionState(agent_status);
-    vec2 radius_angle = getRadiusAngle(entity);
-    float agent_radius = radius_angle.x;
-    float agent_angle = radius_angle.y;
-    vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
 
-    if(tower.entity_generation != getGeneration(entity))
-    {
-        //! entity containing this component is dead or has been reused
-          return; 
-    }
-
-    //! check if we need new target or if our target has died
-    Target target = getTarget(entity.target_id);
+uint findTarget(inout Agent agent, uint agent_index, uint team_id, uint cpu_id)
+{
     bool needs_new_target = false;
-    bool target_visible = false;
-    if(target.entity_id == NULL_AGENT_ID || 
-        getGeneration(agents[target.entity_id]) != target.generation) 
+    Target target = getTarget(agent.target_id);
+    uint target_agent_index = target.entity_id;
+    if(target.entity_id == NULL_AGENT_ID || getGeneration(agents[target.entity_id]) != target.generation) 
     {
         needs_new_target = true; 
-    }else
+        target_agent_index = NULL_AGENT_ID;
+    }
+    else
     {
         //! check if target is still visible
         vec2 cast_target = agents[target.entity_id].pos;
 
-        float vision_range = 10.f * u_tile_dim;
-        float target_distance2 = dot(cast_target - entity.pos, cast_target - entity.pos);
+        float vision_range = agent.max_range;
+        float target_distance2 = dot(cast_target - agent.pos, cast_target - agent.pos);
         bool target_in_vision_range = target_distance2 < vision_range * vision_range;
         if(target_in_vision_range)
         {
-            RayCast cast_result = lineOfSight(entity.pos, cast_target);
-            target_visible = cast_result.hit_tile_id == 0;
+            RayCast cast_result = lineOfSight(agent.pos, cast_target);
+            bool target_visible = cast_result.hit_tile_id == TILE_TYPE_NONE;
+            needs_new_target = !target_visible;
         }
     }
-    if(!target_visible)
-    {
-        needs_new_target = true;
-    }
-    
-    if(needs_new_target)
-    {
-        uint new_target_entity_id = findFirstEnemy(tower.entity_id, 1 - getTeamId(entity), tower.range);
-        if(new_target_entity_id != NULL_AGENT_ID)
-        {
-            target.generation = getGeneration(agents[new_target_entity_id]);
-            target.entity_id = new_target_entity_id;
-            entity.target_id = targetId(target);
-        }else{
-            entity.target_id = NULL_AGENT_ID;
-        }
-    }
-    
-    /* if(target.entity_id != NULL_AGENT_ID && target_visible)
-    {
-        //! shoot projectile
-        entity.action_time += u_dt;
-        float attack_cooldown = 1. / tower.attack_speed;
-        if(entity.action_time > attack_cooldown)
-        {
-            entity.action_time = 0.f;
 
-            vec2 target_dr = normalize(agents[target.entity_id].pos - entity.pos);
-            
-            Projectile new_projectile;
-            new_projectile.pos            = entity.pos;
-            new_projectile.vel            = target_dr * 0.6;
-            new_projectile.target_id      = target.entity_id;
-            new_projectile.status         = 0;
-            new_projectile.team_id        = getTeamId(entity);
-            new_projectile.damage         = tower.damage;
-            new_projectile.radius         = getRadius(entity)*0.08f;
-            new_projectile.hit_points     = 1;
-            new_projectile.type           = tower.projectile_type;
-            
-            uint new_proj_id = atomicAdd(new_projectiles_count, 1);
-            new_projectiles[new_proj_id] = new_projectile;
-            
-            spawnParticlesOnShooting(entity);
+    if(!needs_new_target)
+    {
+        return target_agent_index;
+    }
+    target_agent_index = NULL_AGENT_ID;
+
+    //! look for new target
+    Unit unit = units[cpu_id];
+    bool is_focused = getBit(unit.status, FOCUSED_UNIT_STATUS_BIT_OFFSET);
+    uint new_target_entity_id = NULL_AGENT_ID;
+    float max_search_radius = agent.max_range;
+    float search_radius = is_focused ? unit.focus_radius : max_search_radius;
+    vec2 search_center = is_focused ? unit.focus_center : agent.pos;
+    switch(unit.target_mode)
+    {
+        case CLOSEST_TARGET_SEARCH_MODE: 
+        {
+            target_agent_index =
+                findFirstAgentInFocus(agent_index, team_id, search_center, search_radius, max_search_radius);
+            break;
         }
-    } */
-    
+        case FURTHEST_TARGET_SEARCH_MODE:
+        {
+            target_agent_index = findFirstAgentInFocus(agent_index, team_id,
+                                                          search_center,  search_radius, max_search_radius);
+            break;
+        }
+        case MOST_HP_TARGET_SEARCH_MODE:
+        {
+            target_agent_index = findFirstAgentInFocus(agent_index, team_id,
+                                                          search_center,  search_radius, max_search_radius);
+            break;
+        }
+        case LEAST_HP_TARGET_SEARCH_MODE:
+        {
+            target_agent_index = findFirstAgentInFocus(agent_index, team_id,
+                                                          search_center,  search_radius, max_search_radius);
+            break;
+        }
+    }
+
+    if(target_agent_index != NULL_AGENT_ID)
+    {
+        agent.target_id = encodeId(target_agent_index , getGeneration(agents[target_agent_index]));
+    }else
+    {
+        agent.target_id = NULL_AGENT_ID;
+    }
+    return target_agent_index;
+}
+
+void turnTower(in Tower tower, in uint target_agent_index,  vec2 agent_pos, inout vec2 agent_orient, inout uint agent_status)
+{
     bool turns_to_enemy = isStatusSet(tower, TOWER_STATUS_TURNS_TO_ENEMY);
     bool turns_idle = isStatusSet(tower, TOWER_STATUS_TURNS_IDLE);
-    if(turns_to_enemy && target.entity_id != NULL_AGENT_ID)
+    if(turns_to_enemy && target_agent_index != NULL_AGENT_ID)
     {
-        vec2 target_dir = normalize(agents[target.entity_id].pos - entity.pos);
+        vec2 target_dir = normalize(agents[target_agent_index].pos - agent_pos);
         //! turn tower towards it's target
         float sin_target_orient = target_dir.y * agent_orient.x - target_dir.x * agent_orient.y;
         float cos_target_orient = dot(target_dir, agent_orient); 
-        float angle_diff = atan(-sin_target_orient, cos_target_orient);
-        bool points_towards_target_dir = abs(angle_diff) < 0.01;
-        if(abs(angle_diff) < u_turn_speed * u_dt)
+        float angle_diff = -atan(sin_target_orient, cos_target_orient);
+        if(abs(angle_diff) < 2.f*tower.turn_speed * u_dt)
         {
             agent_orient = target_dir;
             agent_status = setMotionState(agent_status, AGENT_STATE_FIGHTING);
         }
-       else 
+        else 
         {
-            float angle_change = -1.*sign(angle_diff) * u_turn_speed * u_dt;
+            float angle_change = -1.*sign(angle_diff) * tower.turn_speed * u_dt;
             mat2 rotation = mat2( cos(angle_change), sin(angle_change),
                              -sin(angle_change), cos(angle_change));
             agent_orient = normalize(rotation * agent_orient);
             agent_status = setMotionState(agent_status, AGENT_STATE_TURNING);
         }
     }
-    else if(turns_idle && target.entity_id == NULL_AGENT_ID)
+    else if(turns_idle && target_agent_index == NULL_AGENT_ID)
     {
         //! make the tower rotate
-        float angle_change = -1.5 * u_dt;
+        float angle_change = -tower.turn_speed / 4.f * u_dt;
         mat2 rotation = mat2( cos(angle_change), sin(angle_change),
                          -sin(angle_change), cos(angle_change));
-        agent_orient = rotation * agent_orient;
+        agent_orient = normalize(rotation * agent_orient);
     }
-    
-    agents[entity_id] = entity;
-    agents[entity_id].status_effects_list_head = NULL_EFFECT_ID;
-    setAngle(agents[entity_id], atan(agent_orient.y, agent_orient.x));
-    agents[entity_id].status = agent_status;
-    
-    uint entity_index = decodeId(entity.entity_id).id;
-    entities[entity_index].pos = entity.pos;
-    entities[entity_index].scale = vec2(agent_radius);
-    entities[entity_index].orient = agent_orient;
-    
+}
 
-    vec4 gun_colors[5];
-    gun_colors[TOWER_TYPE_FLAME] = vec4(20., 3., 0.1, 1.0);
-    gun_colors[TOWER_TYPE_GUN] = vec4(5.1, 5.1, 8.1, 0.8);
-    gun_colors[TOWER_TYPE_HEALER] = vec4(0.1, 9.7, 0.4, 0.8);
-    gun_colors[TOWER_TYPE_LASER] = vec4(0.0, 2.7, 3.1, 0.8);
+void updateGunTower(inout Tower tower, inout Agent agent, uint target_agent_index, float dt)
+{
+    if(target_agent_index != NULL_AGENT_ID)
+    {
+        //! shoot projectile
+        agent.action_time += dt;
+        float attack_cooldown = 1. / agent.max_attack_speed;
+        if(agent.action_time > attack_cooldown)
+        {
+            agent.action_time = 0.f;
+
+            vec2 target_dr = normalize(agents[target_agent_index].pos - agent.pos);
+            
+            float projectile_speed = 0.6;
+            Projectile new_projectile;
+            new_projectile.pos            = agent.pos;
+            new_projectile.vel            = target_dr * projectile_speed;
+            new_projectile.target_id      = target_agent_index;
+            new_projectile.status         = 0;
+            new_projectile.team_id        = getTeamId(agent);
+            new_projectile.damage         = agent.max_damage;
+            new_projectile.radius         = getRadius(agent)*0.08f;
+            new_projectile.hit_points     = 1;
+            new_projectile.type           = 0;
+            new_projectile.lifetime       = agent.max_range / projectile_speed;
+            
+            uint new_proj_id = atomicAdd(new_projectiles_count, 1);
+            new_projectiles[new_proj_id] = new_projectile;
+            
+            spawnParticlesOnShooting(agent);
+        }
+    }
+}
+
+float rand(vec2 co){
+    return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453);
+}
+void updateFlameTower(inout Tower tower, inout Agent agent, uint target_agent_index, float dt)
+{
+    Unit unit = units[tower.cpu_id];
+    bool is_focused = getBit(unit.status, FOCUSED_UNIT_STATUS_BIT_OFFSET);
+    bool is_fighting = getMotionState(agent.status) == AGENT_STATE_FIGHTING;
+    bool shoots = is_focused || (is_fighting && target_agent_index != NULL_AGENT_ID);
+    
+    vec2 target_dr = normalize(agents[target_agent_index].pos - agent.pos);
+    float projectile_speed = 0.5f;
+    
+    if(!shoots)
+    {
+        return;
+    }
+    tower.action_time += u_dt ;
+    float attack_speed =  agent.max_attack_speed;
+    uint spawned_count = uint(floor((tower.action_time + u_dt) * attack_speed) - floor(tower.action_time * attack_speed)); 
+    for(int i = 0; i < spawned_count; ++i)
+    {
+        float angle_spread = 0.3*(2.f*rand(vec2(u_time, u_time*4.42141f + float(i)*12.123))-1.);
+
+        mat2 rot = {
+            {cos(angle_spread), sin(angle_spread)},
+            {-sin(angle_spread), cos(angle_spread)},
+        };
+        Projectile new_projectile;
+        new_projectile.pos            = agent.pos;
+        new_projectile.vel            = rot * target_dr * projectile_speed;
+        new_projectile.target_id      = NULL_AGENT_ID;
+        new_projectile.status         = 0;
+        new_projectile.team_id        = getTeamId(agent);
+        new_projectile.damage         = agent.max_damage;
+        new_projectile.radius         = 0.0005f;
+        new_projectile.hit_points     = 1;
+        new_projectile.lifetime       = agent.max_range / projectile_speed;
+        new_projectile.type           = FIRE_PROJECTILE_TYPE;
+            
+        uint new_proj_id = atomicAdd(new_projectiles_count, 1u);
+        new_projectiles[new_proj_id] = new_projectile;
+    }
+}
+
+void updateLaserTower(inout Tower tower, inout Agent agent, uint target_agent_index, float dt)
+{
+    Unit unit = units[tower.cpu_id];
+    bool is_focused = getBit(unit.status, FOCUSED_UNIT_STATUS_BIT_OFFSET);
+    bool is_fighting = getMotionState(agent.status) == AGENT_STATE_FIGHTING;
+    vec2 start_pos = agent.pos;
+    vec2 end_pos  = is_focused ? unit.focus_center : agents[target_agent_index].pos;
+    bool shoots = is_focused || (is_fighting && target_agent_index != NULL_AGENT_ID);
+
+    if(!shoots)
+    {
+        return;
+    }
+    tower.action_time += dt;
+    if(tower.action_time >= 1. / agent.max_attack_speed)
+    {
+        tower.action_time = 0.f;
         
-    float anim_period = 1. / tower.attack_speed;
+        Beam new_beam;
+        new_beam.start_pos          = start_pos;
+        new_beam.dir                = normalize(end_pos - start_pos);
+        new_beam.beam_length        = 0.;
+        new_beam.width              = CONFIG_TILE_DIM/2.f;
+        new_beam.status             = 0;
+        new_beam.team_id            = getTeamId(agent);
+        new_beam.damage             = agent.max_damage;
+        new_beam.lifetime           = 1.;
+        new_beam.age                = 0.0;
+        new_beam.length_grow_speed  = distance(end_pos, start_pos) / 0.10;
+        new_beam.max_beam_length    = 10.f * CONFIG_TILE_DIM;
+        
+        uint new_spot = atomicAdd(beams_alive_out_count, 1u);
+        beams_alive_out[new_spot] = new_beam;
+    }
+}
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    
+    Tower tower =  towers_alive_in[invocation_id];
+    EntityId id = decodeId(tower.agent_id);
+    uint agent_index = id.id;
+    Agent agent = agents[agent_index];
+    
+    vec2 agent_pos = agent.pos;
+    uint agent_status = agent.status;
+    uint agent_motion_state = getMotionState(agent_status);
+    vec2 radius_angle = getRadiusAngle(agent);
+    float agent_radius = radius_angle.x;
+    float agent_angle = radius_angle.y;
+    vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
+
+    uint target_agent_index = findTarget(agent, agent_index, 1 - getTeamId(agent), tower.cpu_id);
+    turnTower(tower, target_agent_index, agent_pos, agent_orient, agent_status);
+
+    switch(tower.type)
+    {
+        case TOWER_TYPE_GUN: 
+            updateGunTower(tower, agent, target_agent_index, u_dt);
+            break;
+        case TOWER_TYPE_LASER:
+            updateLaserTower(tower, agent, target_agent_index, u_dt);
+            break;
+        case TOWER_TYPE_FLAME:
+            updateFlameTower(tower, agent, target_agent_index, u_dt);
+            break;
+    }
+    towers_alive_in[invocation_id] = tower;
+         
+    float anim_period = 0.5;
     float expansion_time = anim_period * 0.7;
     float contraction_time = anim_period * 0.3;
-    float agent_action_time = mod(entity.action_time, anim_period);
+    float agent_action_time = mod(agent.action_time, anim_period);
     float expand   = clamp(agent_action_time / expansion_time, 0., 1.);
     float contract = clamp((agent_action_time - expansion_time) / contraction_time, 0., 1.);
     float max_x_scale = agent_radius * 0.5;
     float min_x_scale = agent_radius * 0.3;
     float x_scale = mix(max_x_scale, min_x_scale, expand * (1. - contract));
 
-    
     //! draw towers
-    if(tower.type == TOWER_TYPE_GUN)
-    {
-        GunTowerVertexAttributes tower_va;
-        tower_va.world_pos = entity.pos;
-        tower_va.scale = vec2(1.3*x_scale/agent_radius, 1.);
-        tower_va.radius = 1.5*agent_radius;
-        tower_va.angle = agent_angle;
-        tower_va.outline_color = gun_colors[tower.type];
-        tower_va.color = vec4(0.f);
-        tower_va.outline_width = agent_radius * 0.30f;
-        tower_va.status = 0u; //agent_motion_state == AGENT_STATE_FIGHTING ? 1u : 0u;
-        tower_va.time = entity.action_time;
-        
-        uint new_slot = atomicAdd(gun_towers_alive_in_count, 1u);
-        gun_towers_alive_in[new_slot] = tower_va;
-    }
-    else{
-        TriVertexAttributes tri;
-        tri.world_pos = entity.pos;
-        tri.radius = agent_radius;
-        tri.angle = agent_angle;
-        tri.scale = vec2(x_scale, agent_radius/1.f);
-        tri.outline_color = gun_colors[tower.type];
-        tri.color = vec4(0., 0.5, 0.1, 0.3);
-        tri.outline_width = agent_radius * 6.90f;
-        tri.status = 0u; //agent_motion_state == AGENT_STATE_FIGHTING ? 1u : 0u;
-        tri.time = entity.action_time;
+    vec4 gun_colors = vec4(5.1, 5.1, 8.1, 0.8);
+    GunTowerVertexAttributes tower_va;
+    tower_va.world_pos = agent_pos;
+    tower_va.scale = vec2(1.3*x_scale/CONFIG_TILE_DIM, 1.);
+    tower_va.radius = 1.5*agent_radius;
+    tower_va.angle = agent_angle;
+    tower_va.outline_color = gun_colors;
+    tower_va.color = vec4(vec3(0.f), 1.f);
+    tower_va.outline_width = agent_radius * 0.30f;
+    tower_va.status = 0u; //agent_motion_state == AGENT_STATE_FIGHTING ? 1u : 0u;
+    tower_va.time = agent.action_time;
+    
+    uint new_slot = atomicAdd(gun_towers_alive_in_count, 1u);
+    gun_towers_alive_in[new_slot] = tower_va;
+    gun_towers_alive_in_padding1 = agent_index;
+    
 
-        uint new_slot = atomicAdd(tris_alive_in_count, 1u);
-        tris_alive_in[new_slot] = tri;
-    }
-
+    agents[agent_index] = agent;
+    agents[agent_index].status_effects_list_head = NULL_EFFECT_ID;
+    setRadiusAngle(agents[agent_index], agent_radius, atan(agent_orient.y, agent_orient.x));
+    agents[agent_index].status = agent_status;
+    
+    uint entity_index = decodeId(agent.entity_id).id;
+    entities[entity_index].pos = agent_pos;
+    entities[entity_index].scale = vec2(agent_radius);
+    entities[entity_index].orient = agent_orient;
+    
+    
 }
+
+

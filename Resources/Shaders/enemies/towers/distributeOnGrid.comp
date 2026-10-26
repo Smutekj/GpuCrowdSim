@@ -22,14 +22,14 @@ layout(std430, binding = ALIVE_IN_BUFFER_BINDING)buffer AliveTowersIn{
     Tower alive_in_towers[];
 };
 
-void insertToCollisionGrid(uint entity_id, vec2 pos)
+void insertToCollisionGrid(uint agent_index, vec2 pos)
 {
     int cell_id = collisionGridId(pos);
     while(true)
     {
         uint old_head = atomicAdd(collision_grid[cell_id].head, 0);
-        agents[entity_id].next_list_item = old_head;
-        uint prev = atomicCompSwap(collision_grid[cell_id].head, old_head, entity_id);
+        agents[agent_index].next_list_item = old_head;
+        uint prev = atomicCompSwap(collision_grid[cell_id].head, old_head, agent_index);
         if(prev == old_head)
         {
             atomicAdd(collision_grid[cell_id].count, 1);
@@ -40,10 +40,10 @@ void insertToCollisionGrid(uint entity_id, vec2 pos)
 }
 
 void main() {
-    uint agent_id = gl_GlobalInvocationID.x;
+    uint invocation_id = gl_GlobalInvocationID.x;
 
-    uint entity_id = alive_in_towers[agent_id].entity_id;
-    Agent agent = agents[entity_id];
+    uint agent_index = decodeId(alive_in_towers[invocation_id].agent_id).id;
+    Agent agent = agents[agent_index];
     vec2 agent_pos = agent.pos;
     ivec2 grid_coord = collisionGridCoord(agent_pos);
     if(!isInCollisionGrid(grid_coord))
@@ -53,5 +53,5 @@ void main() {
     
     // insertToCollisionGrid(entity_id, agent_pos);
     //! combat grid
-    insertToCombatGrid(entity_id, getTeamId(agent));
+    insertToCombatGrid(agent_index, getTeamId(agent));
 }

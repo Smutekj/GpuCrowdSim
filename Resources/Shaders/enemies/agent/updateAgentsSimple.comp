@@ -23,6 +23,7 @@ MAKE_ALIVE_IN_BUFFER(blob, BlobVertexAttributes, ALIVE_OUT_BUFFER_BINDING, write
 MAKE_ALIVE_IN_BUFFER(tri, TriVertexAttributes, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, );
 
+#line 28 0
 //! simulation parameters
 uniform float u_slow = 0.5;
 uniform float u_turn_speed = 4.f;
@@ -54,8 +55,8 @@ void main() {
         return;
     }
     
-    uint entity_id = decodeId(agents_alive_in[invocation_id]).id;
-    Agent agent = agents[entity_id];
+    uint agent_index = decodeId(agents_alive_in[invocation_id]).id;
+    Agent agent = agents[agent_index];
     vec2 agent_pos = agent.pos;
     vec2 agent_vel = agent.vel;
     float agent_health = agent.health;
@@ -79,11 +80,11 @@ void main() {
     bool stunned = false;
     bool rooted = false; 
     
-    if(getGeneration(agent) != decodeId(agents_alive_in[invocation_id]).generation)
-    {
-        //! owning entity has died
-        // return;
-    }
+    // if(getGeneration(agent) != decodeId(agents_alive_in[invocation_id]).generation)
+    // {
+    //     // ! owning entity has died
+    //     return;
+    // }
 
     float is_fighting = agent_motion_state == AGENT_STATE_FIGHTING ? 1. : 0.;
 
@@ -242,13 +243,11 @@ void main() {
         agent_health = 0.f;
     }
 
-    agents[entity_id].vel = agent_vel;
-    agents[entity_id].health = agent_health;
-    agents[entity_id].action_time = agent_action_time;
-    agents[entity_id].status = agent_status;
-    agents[entity_id].radius_angle = packUnorm2x16(vec2(agent_radius / RADIUS_SCALE, agent_angle / ANGLE_SCALE));
-    agents[entity_id].speed_max_speed = packUnorm2x16(vec2(agent_speed / SPEED_SCALE, agent_max_speed / SPEED_SCALE));
+    agents[agent_index].vel = agent_vel;
+    agents[agent_index].health = agent_health;
+    agents[agent_index].action_time = agent_action_time;
+    agents[agent_index].status = agent_status;
+    agents[agent_index].radius_angle = packUnorm2x16(vec2(agent_radius / RADIUS_SCALE, agent_angle / ANGLE_SCALE));
+    agents[agent_index].speed_max_speed = packUnorm2x16(vec2(agent_speed / SPEED_SCALE, agent_max_speed / SPEED_SCALE));
 
-    // uint new_slot_id = atomicAdd(agents_alive_out_count, 1u);
-    // agents_alive_out[new_slot_id].id;
 }

@@ -62,7 +62,7 @@ void main()
     float alpha = 1.;
     //! ground 
     grass_noise = fbm(v_world_pos/u_tile_dim); 
-    color = mix(color, vec3(8.,9.,1.)/255., grass_shape);
+    color = mix(color, vec3(60.,50.,40.)/255., grass_shape);
     color += 0.1*grass_noise * grass_shape;
     color -= 0.1*grass_noise * (1.-grass_shape);
     dirt_noise = grass_noise; 

@@ -1,25 +1,20 @@
 #ifndef TOWER_H
 #define TOWER_H
 
-
 #define TOWER_STATUS_TURNS_IDLE 0
-#define TOWER_STATUS_TURNS_TO_ENEMY 1
 #define TOWER_STATUS_TURNS_TO_ENEMY 1
 
 struct Tower{
-    uint entity_id;
-    uint target_id;
-    
-    float range;
-    float attack_speed;
-    float damage;
+    uvec2 grid_size;
+    uvec2 grid_pos;
 
+    float turn_speed;
+    float action_time;
+    uint agent_id;
+    uint cpu_id;
+    
     uint status;
     uint type;
-
-    uint sprite_id;
-    uint entity_generation;
-    uint cpu_id;
 };
 
 void setStatus(inout Tower tower, uint bit_position)

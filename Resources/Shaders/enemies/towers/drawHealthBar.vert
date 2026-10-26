@@ -36,17 +36,13 @@ uniform mat4 u_view_projection;
 void main()                                   
 {                                     
     Tower tower = towers_alive_in[gl_InstanceID];
-    Agent p = agents[tower.entity_id];
+    Agent p = agents[decodeId(tower.agent_id).id];
 
     vec2 radius_angle = getRadiusAngle(p);
     float radius = radius_angle.x;
     float angle = radius_angle.y;
     vec2 orient = vec2(cos(angle), sin(angle));
     
-    vec2 tex_rect_pos = tile_atlas[tower.sprite_id].xy;
-    vec2 tex_rect_size = tile_atlas[tower.sprite_id].zw;
-    float aspect = tex_rect_size.y / tex_rect_size.x;
-
     vec2 scale = vec2(0.5 * CONFIG_TILE_DIM, 0.08 * CONFIG_TILE_DIM);
     vec2 scaled_pos =  scale * a_position;
     vec2 transformed_pos = vec2(scaled_pos.x,  scaled_pos.y);
@@ -59,6 +55,4 @@ void main()
     v_fill_color = vec4(1.);
     v_corner_radius = 0.1;
     v_health_fraction = p.health / p.max_health;
-    
-    v_tex_coord = vec2(tex_rect_pos.x + tex_rect_size.x * a_tex_pos.x, tex_rect_pos.y - tex_rect_size.y * (1.0 - a_tex_pos.y));
 }                                             

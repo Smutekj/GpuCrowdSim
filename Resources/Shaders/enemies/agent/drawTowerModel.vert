@@ -27,8 +27,7 @@ uniform mat4 u_view_projection;
 
 void main()                                   
 {                                     
-    uint agent_id = towers_alive_in[gl_InstanceID].entity_id;
-    uint agent_index = decodeId(agent_id).id;
+    uint agent_index = decodeId(towers_alive_in[gl_InstanceID].agent_id).id;
     Agent p = agents[agent_index];
     
     vec2 radius_angle = getRadiusAngle(p);
