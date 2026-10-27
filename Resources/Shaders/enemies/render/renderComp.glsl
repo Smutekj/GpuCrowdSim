@@ -70,6 +70,18 @@ struct TriVertexAttributes
     float time;
 };
 
+struct RoundedRectVertexAttributes 
+{
+    vec4 color;
+    vec4 outline_color;
+    vec2 pos;
+    vec2 scale;
+    float angle;
+    float corner_radius;
+    float outline_width;
+    float smooth_factor;
+};
+
 #define FLAME_TOWER_ANIM_STATE_HIDDEN 0
 #define FLAME_TOWER_ANIM_STATE_DEPLOYED 1
 #define FLAME_TOWER_ANIM_STATE_SHOOT 2

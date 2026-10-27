@@ -67,11 +67,23 @@ void drawLaserTower(in Tower tower, in Agent agent)
     tri.scale = vec2(x_scale, agent_radius/1.f);
     tri.outline_color = gun_color;
     tri.color = gun_color * 0.2f;
-    tri.outline_width = agent_radius * 6.90f;
+    tri.outline_width = agent_radius * 9.90f;
+    tri.status = 0u; //agent_motion_state == AGENT_STATE_FIGHTING ? 1u : 0u;
+    tri.time = agent.action_time;
+    uint new_slot = atomicAdd(tris_alive_in_count, 1u);
+    tris_alive_in[new_slot] = tri; 
+
+    tri.world_pos = agent.pos + vec2(0., -agent_radius*0.25f);
+    tri.radius = agent_radius;
+    tri.angle = agent_angle;
+    tri.scale = vec2(x_scale, agent_radius/1.f);
+    tri.outline_color = gun_color*0.5;
+    tri.color = gun_color * 0.2f;
+    tri.outline_width = agent_radius * 3.90f;
     tri.status = 0u; //agent_motion_state == AGENT_STATE_FIGHTING ? 1u : 0u;
     tri.time = agent.action_time;
 
-    uint new_slot = atomicAdd(tris_alive_in_count, 1u);
+    new_slot = atomicAdd(tris_alive_in_count, 1u);
     tris_alive_in[new_slot] = tri; 
 }
 #endif

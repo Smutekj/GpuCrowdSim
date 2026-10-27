@@ -10,17 +10,9 @@ layout(location = 3) in vec4 a_outline_color;
 layout(location = 4) in vec2 a_world_pos;
 layout(location = 5) in vec2 a_scale;
 layout(location = 6) in float a_angle;
-layout(location = 7) in float a_radius;
-
-layout(location = 8) in uint a_status;
-layout(location = 9) in uint  a_level;
-layout(location = 10) in float a_outline_width;
-layout(location = 11) in uint  a_prev_anim_state_pair;
-layout(location = 12) in float a_prev_time;
-layout(location = 13) in uint  a_anim_state_pair;
-layout(location = 14) in float a_time;
-
-    
+layout(location = 7) in float a_corner_radius;
+layout(location = 8) in float a_outline_width;
+layout(location = 9) in float a_smooth_factor;
 
 
 out vec2 v_resolution;
@@ -30,8 +22,7 @@ out vec4 v_outline_color;
 out vec2 v_scale;
 out float v_corner_radius;
 out float v_outline_width;
-out float v_time;
-out flat uint v_status;
+out float v_smooth_factor;
 
 uniform mat4 u_view_projection;
 uniform float u_outline_width = 0.f;
@@ -40,19 +31,18 @@ void main()
 {                                     
     vec2 orient = vec2(cos(a_angle), sin(a_angle));
     
-    vec2 scaled_pos = a_radius * a_position;
+    vec2 scaled_pos = a_scale * a_position;
     vec2 transformed_pos = vec2(orient.x * scaled_pos.x - orient.y * scaled_pos.y,
                                 orient.y * scaled_pos.x + orient.x * scaled_pos.y);
     
     gl_Position = u_view_projection * vec4(transformed_pos + a_world_pos, 0.0, 1.0);
     
-    v_resolution        = vec2(2.f*a_radius);
+    v_resolution        = vec2(2.f*a_scale);
     v_uv                = a_tex_pos;
     v_fill_color        = a_color;
     v_outline_color     = a_outline_color;   
-    v_corner_radius     = 0.5;
+    v_corner_radius     = a_corner_radius;
     v_outline_width     = a_outline_width;
-    v_time              = a_time;
-    v_status            = a_status;
     v_scale             = a_scale;
+    v_smooth_factor     = a_smooth_factor;
 }                                             

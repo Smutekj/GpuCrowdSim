@@ -458,6 +458,8 @@ namespace agents
     static VertexArrayObject s_blobs_vertex_array;
     static GlBuffer s_tri_instances_buffer;
     static VertexArrayObject s_tris_vertex_array;
+    static GlBuffer s_rounded_rect_instances_buffer;
+    static VertexArrayObject s_rounded_rects_vertex_array;
     static GlBuffer s_gun_tower_instances_buffer;
     static VertexArrayObject s_gun_towers_vertex_array;
     static GlBuffer s_gun_tank_instances_buffer;
@@ -687,6 +689,17 @@ namespace agents
             makeAttribute<float>(), makeAttribute<uint32_t>(), makeAttribute<float>(), makeAttribute<float>()};
         tris_layout.instance_size = sizeof(TriVertexAttributes);
         s_tris_vertex_array.init(tris_layout, 0, s_particles_vbo, 16, s_tri_instances_buffer.getHandle());
+
+        MAKE_INSTANCED_VERTEX_ARRAY(rounded_rect,
+                                    RoundedRectVertexAttributes,
+                                    Color,
+                                    Color,
+                                    Vec2,
+                                    Vec2,
+                                    float,
+                                    float,
+                                    float,
+                                    float);
 
         MAKE_INSTANCED_VERTEX_ARRAY(gun_tower,
                                     GunTowerVertexAttributes,
@@ -1069,6 +1082,10 @@ namespace agents
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"render/drawTri.frag"}},
         };
         pipelines[index_of<"DrawGunTower">()] = {
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"render/drawGunTower.vert"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"render/drawGunTower.frag"}},
+        };
+        pipelines[index_of<"DrawRoundedRect">()] = {
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"render/drawRect.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"render/drawRect.frag"}},
         };
@@ -1944,6 +1961,7 @@ namespace agents
         s_units_array_ssbo.bind(UNITS_ARRAY_BUFFER_BINDING);
         s_tri_instances_buffer.bind(SPRITES_ALIVE_IN_BUFFER_BINDING);
         s_gun_tower_instances_buffer.bind(SPRITES_ALIVE_OUT_BUFFER_BINDING);
+        s_rounded_rect_instances_buffer.bind(NEW_PROJECTILES_BUFFER_BINDING);
         particles::s_new_particle_spawners.bind(PARTICLE_SPAWNERS_IN_BUFFER_BINDING);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
         s_shaders.getShader(index_of<"DrawTowers">()).setUniform("u_time", (float)g_time);
@@ -2359,21 +2377,23 @@ namespace agents
         glDrawArraysIndirect(GL_TRIANGLES, (void *)HEALERS_DRAW_DISPATCH_BUFFER_OFFSET);
         s_tri_instances_buffer.setData(4, &ZERO, 0);
 
-        glCopyNamedBufferSubData(s_gun_tower_instances_buffer.getHandle(),
-                                 s_indirect_draw_command_buffer.getHandle(),
-                                 0,
-                                 HEALERS_DRAW_DISPATCH_BUFFER_OFFSET + offsetof(DrawDispatchCommand, instance_count),
-                                 4);
-        glMemoryBarrier(GL_COMMAND_BARRIER_BIT);
-        s_sprite_atlas_ubo.bind(TOWERS_TILE_ATLAS_UNIFORM_BINDING);
-        assets.atlases.getTexture(TextureId::GameThings).bind();
-        s_shaders.getShader(index_of<"DrawGunTower">()).setUniform("u_time", (float)g_time);
-        s_shaders.getShader(index_of<"DrawGunTower">()).setUniform("u_view_projection", view_mat);
-        s_shaders.getShader(index_of<"DrawGunTower">()).use();
-        s_gun_towers_vertex_array.bind();
-        glDrawArraysIndirect(GL_TRIANGLES, (void *)HEALERS_DRAW_DISPATCH_BUFFER_OFFSET);
-        s_gun_tower_instances_buffer.setData(4, &ZERO, 0);
+        // glCopyNamedBufferSubData(s_gun_tower_instances_buffer.getHandle(),
+        //                          s_indirect_draw_command_buffer.getHandle(),
+        //                          0,
+        //                          HEALERS_DRAW_DISPATCH_BUFFER_OFFSET + offsetof(DrawDispatchCommand, instance_count),
+        //                          4);
+        // glMemoryBarrier(GL_COMMAND_BARRIER_BIT);
+        // s_sprite_atlas_ubo.bind(TOWERS_TILE_ATLAS_UNIFORM_BINDING);
+        // assets.atlases.getTexture(TextureId::GameThings).bind();
+        // s_shaders.getShader(index_of<"DrawGunTower">()).setUniform("u_time", (float)g_time);
+        // s_shaders.getShader(index_of<"DrawGunTower">()).setUniform("u_view_projection", view_mat);
+        // s_shaders.getShader(index_of<"DrawGunTower">()).use();
+        // s_gun_towers_vertex_array.bind();
+        // glDrawArraysIndirect(GL_TRIANGLES, (void *)HEALERS_DRAW_DISPATCH_BUFFER_OFFSET);
+        // s_gun_tower_instances_buffer.setData(4, &ZERO, 0);
 
+        MAKE_INSTANCED_DRAW_CALL(rounded_rect, DrawRoundedRect);
+        MAKE_INSTANCED_DRAW_CALL(gun_tower, DrawGunTower);
         MAKE_INSTANCED_DRAW_CALL(gun_tank, DrawGunTank);
 
         window.getTarget().bind();

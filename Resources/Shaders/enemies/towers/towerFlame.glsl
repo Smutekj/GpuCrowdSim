@@ -41,7 +41,7 @@ void updateFlameTower(inout Tower tower, inout Agent agent, uint target_agent_in
     Unit unit = units[tower.cpu_id];
     bool is_focused = getBit(unit.status, FOCUSED_UNIT_STATUS_BIT_OFFSET);
     bool is_fighting = getMotionState(agent.status) == AGENT_STATE_FIGHTING;
-    bool shoots = is_focused || (is_fighting && target_agent_index != NULL_AGENT_ID);
+    bool shoots = (target_agent_index != NULL_AGENT_ID) && (is_focused || is_fighting);
     
     vec2 target_dr = normalize(agents[target_agent_index].pos - agent.pos);
     float projectile_speed = 0.5f;

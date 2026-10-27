@@ -119,6 +119,7 @@ namespace agents
         "DrawUnitHealthBar",
         "DrawTowerHealthBar",
         "DrawGunTower",
+        "DrawRoundedRect",
         "DrawGunTank",
         "DrawBlob",
         "DrawTriangle",
@@ -210,6 +211,17 @@ struct TriVertexAttributes
     float time;
 };
 
+struct RoundedRectVertexAttributes 
+{
+    alignas (16) Color color;
+    Color outline_color;
+    Vec2 pos;
+    Vec2 scale;
+    float angle;
+    float corner_radius;
+    float outline_width;
+    float smooth_factor;
+};
 struct GunTowerVertexAttributes
 {
     alignas(16) Color color;
