@@ -14,6 +14,11 @@ struct Unit{
     vec2 vel;
     vec2 orient;
     float radius;
+    
+    float damage;
+    float attack_speed;
+    float movement_speed;
+    float max_health;
 
     uint target_mode;
     uint status;

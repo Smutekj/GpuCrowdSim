@@ -78,7 +78,7 @@ void main()
                     // slow_effect.type = BURN_STATUS_TYPE;
                     // slow_effect.total_duration = 5.1f;
                     // slow_effect.value1 = 25.5f;
-                    // slow_effect.applier_entity_id = 50;
+                    // slow_effect.applier_agent_id = 50;
                     // slow_effect.entity_id = encodeId(enemy_id);
                 
                     // uint new_slot= atomicAdd(new_status_effects_count, 1u);

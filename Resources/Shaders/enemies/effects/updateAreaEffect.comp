@@ -24,7 +24,7 @@ MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUF
 uniform float u_dt;
 
 
-#line 41 0
+#line 28 0
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     
@@ -83,17 +83,41 @@ void main() {
                     
                     EntityId enemy_id;
                     enemy_id.id = curr;
-                    enemy_id.generation = getGeneration(agents[curr]);
-                    StatusEffect slow_effect;
-                    slow_effect.type = BURN_STATUS_TYPE;
-                    slow_effect.total_duration = 5.1f;
-                    slow_effect.value1 = 25.5f;
-                    slow_effect.applier_entity_id = 50;
-                    slow_effect.entity_id = encodeId(enemy_id);
+                    StatusEffect status_effect;
+                    status_effect.applier_agent_id = effect.applier_agent_id;
+                    status_effect.entity_id = encodeId(curr, getGeneration(agents[curr]));
+                    status_effect.total_duration = effect.status_effect_duration;
+                    status_effect.value1 = effect.status_effect_value1;
+                    status_effect.value2 = effect.status_effect_value2;
+                    switch(effect.type)
+                    {
+                        case FREEZE_AREA_EFFECT_TYPE:
+                            status_effect.type = FREEZE_STATUS_TYPE;
+                            break;
+                        case BURN_AREA_EFFECT_TYPE:
+                            status_effect.type = BURN_STATUS_TYPE;
+                            break;
+                        case STUN_AREA_EFFECT_TYPE:
+                            status_effect.type = STUN_STATUS_TYPE;
+                            break;
+                        case SLOW_AREA_EFFECT_TYPE:
+                            status_effect.type = SLOW_STATUS_TYPE;
+                            break;
+                        case ATTACK_SPEED_AREA_EFFECT_TYPE:
+                            // status_effect.type = SLOW_STATUS_TYPE;
+                            break;
+                        case MOVE_SPEED_AREA_EFFECT_TYPE:
+                            // status_effect.type = SLOW_STATUS_TYPE;
+                            break;
+                        case DAMAGE_AREA_EFFECT_TYPE:
+                            break;
+                        case HEALTH_AREA_EFFECT_TYPE:
+                            break;
+                    }
+
                 
                     uint new_slot= atomicAdd(new_status_effects_count, 1u);
-                    new_status_effects[new_slot] = slow_effect;
-
+                    new_status_effects[new_slot] = status_effect;
                 }
                 curr = agents[curr].next_list_item;
             }

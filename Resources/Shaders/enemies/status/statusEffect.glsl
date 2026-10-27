@@ -9,7 +9,7 @@ struct StatusEffect{
     float total_duration;  
 
     uint entity_id;         //! who the effect is applied to 
-    uint applier_entity_id; //! who applied the effect
+    uint applier_agent_id; //! who applied the effect
     
     uint type;              //! what the effect is
 

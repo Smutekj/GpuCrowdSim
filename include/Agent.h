@@ -19,6 +19,11 @@ struct UnitGPU
     Vec2 vel;
     Vec2 orient;
     float radius;
+    
+    float damage;
+    float attack_speed;
+    float movement_speed;
+    float max_health;
 
     uint32_t target_mode = 0;
     uint32_t status = 0;
@@ -51,9 +56,10 @@ enum class BuildingType
     Wall = TOWER_TYPE_WALL,
     GunTower = TOWER_TYPE_GUN,
     FlameTower = TOWER_TYPE_FLAME,
-    Laser = TOWER_TYPE_LASER,
+    LaserTower = TOWER_TYPE_LASER,
     Healer = TOWER_TYPE_HEALER,
     MainBuilding = TOWER_TYPE_MAIN_BUILDING,
+    FreezeTower  = TOWER_TYPE_FREEZE,
     Count = TOWER_TYPES_COUNT
 };
 struct UnitCommonData

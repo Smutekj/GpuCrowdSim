@@ -14,20 +14,20 @@
 #define SHOCK_STATUS_TYPE                       2
 #define FREEZE_STATUS_TYPE                      3
 #define BURN_STATUS_TYPE                        4
-#define ROOT_STATUS_TYPE                      5
+#define ROOT_STATUS_TYPE                        5
 
 #define STUN_STATUS_BIT_OFFSET                  0
 #define SLOW_STATUS_BIT_OFFSET                  1
-#define SHOCK_STATUS_BIT_OFFSET                 5
-#define FREEZE_STATUS_BIT_OFFSET                11
-#define BURN_STATUS_BIT_OFFSET                  12
-#define ROOT_STATUS_BIT_OFFSET                16
-#define COMBAT_STATE_TARGET_VISIBLE             17 
-#define COMBAT_STATE_AVOIDING_STATIC            18
-#define COMBAT_STATE_AVOIDING_STATIC_RIGHT      19
-#define TOUCHING_WALL_BIT_OFFSET                20
-#define LIVING_STATUS_BIT_OFFSET                21
-#define MOTION_STATE_BIT_OFFSET                 22
+#define SHOCK_STATUS_BIT_OFFSET                 2
+#define FREEZE_STATUS_BIT_OFFSET                3
+#define BURN_STATUS_BIT_OFFSET                  4
+#define ROOT_STATUS_BIT_OFFSET                  5
+#define COMBAT_STATE_TARGET_VISIBLE             6
+#define COMBAT_STATE_AVOIDING_STATIC            7
+#define COMBAT_STATE_AVOIDING_STATIC_RIGHT      8  
+#define TOUCHING_WALL_BIT_OFFSET                9 
+#define LIVING_STATUS_BIT_OFFSET                10 
+#define MOTION_STATE_BIT_OFFSET                 11 
 #define MOTION_STATE_BIT_COUNT                  3
 
 #define ANGLE_SCALE 7.
@@ -67,7 +67,8 @@
 #define TOWER_TYPE_LASER 3
 #define TOWER_TYPE_HEALER 4
 #define TOWER_TYPE_MAIN_BUILDING 5
-#define TOWER_TYPES_COUNT 6
+#define TOWER_TYPE_FREEZE 6
+#define TOWER_TYPES_COUNT 7
 
 #define CLOSEST_TARGET_SEARCH_MODE 0
 #define FURTHEST_TARGET_SEARCH_MODE 1
@@ -76,5 +77,15 @@
 
 #define SELECTED_UNIT_STATUS_BIT_OFFSET 0
 #define FOCUSED_UNIT_STATUS_BIT_OFFSET 1 //! target will be searched inside focused region
+                                         
+
+#define FREEZE_AREA_EFFECT_TYPE 0
+#define BURN_AREA_EFFECT_TYPE 1
+#define STUN_AREA_EFFECT_TYPE 2
+#define SLOW_AREA_EFFECT_TYPE 3
+#define ATTACK_SPEED_AREA_EFFECT_TYPE 4
+#define MOVE_SPEED_AREA_EFFECT_TYPE 5
+#define DAMAGE_AREA_EFFECT_TYPE 6
+#define HEALTH_AREA_EFFECT_TYPE 7
 
 #endif //!COMMON_COMBAT_H

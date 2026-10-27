@@ -3,6 +3,9 @@
 
 #include "../commonBindings.h"
 
+#define DIES_WITH_ENTITY_AREA_STATUS_BIT 0
+#define MOVES_WITH_ENTITY_AREA_STATUS_BIT 1
+
 struct AreaEffect
 {
     vec2 pos;
@@ -21,6 +24,12 @@ struct AreaEffect
 
     uint team_id;
     uint entity_id;
+    
+    uint applier_agent_id;
+    
+    float status_effect_duration;
+    float status_effect_value1;
+    float status_effect_value2;
 };
 
 #define BEAM_STATUS_PASSES_WALLS_BIT_OFFSET 0

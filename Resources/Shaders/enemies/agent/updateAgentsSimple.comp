@@ -112,6 +112,12 @@ void main() {
                 slow_factor *= 1. - current_effect.value1;
                 break;
             }
+            case FREEZE_STATUS_TYPE:                        
+            {
+                agent_status = setBit(agent_status, FREEZE_STATUS_BIT_OFFSET);
+                stunned = true;
+                break;
+            }
             case ROOT_STATUS_TYPE:                        
             {
                 agent_status = setBit(agent_status, ROOT_STATUS_BIT_OFFSET);
@@ -215,7 +221,7 @@ void main() {
             tri.angle = agent_angle;
             tri.scale = vec2(agent_radius/2.f, agent_radius/1.f);
             tri.outline_color = vec4(2., 0., 0.1, 0.8);
-            tri.color = vec4(0., 0.1, 0., 0.7);
+            tri.color = vec4(0.2, 0.0, 0.01, 0.7);
             tri.outline_width = agent_radius * 5.90f;
             tri.status = agent_motion_state == AGENT_STATE_FIGHTING ? 1u : 0u;
             tri.time = agent_action_time;

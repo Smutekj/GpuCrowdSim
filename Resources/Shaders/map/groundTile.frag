@@ -69,5 +69,6 @@ void main()
     color = mix(color, vec3(60., 50., 40.)/255., dirt_shape);
     color += 0.1*dirt_noise * dirt_shape;
     
+    color = vec3(0.1, 0.1, 0.2);
     FragColor = vec4(color * shadow * alpha, alpha);
 }

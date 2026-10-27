@@ -39,6 +39,7 @@ struct ElectroTowerUpgrade
     float chain_duration;
 };
 
+//! slows/freezes enemies in place 
 struct FreezingTowerUpgrade
 {
     float freeze_radius;
@@ -49,6 +50,8 @@ struct FreezingTowerUpgrade
     float shatter_probability;
     uint can_freeze_mechanical;
 };
+
+//! shoots projectiles through the air that hit a focused target
 struct MortarTowerUpgrade
 {
     float max_health;

@@ -80,6 +80,7 @@ namespace agents
 
         "WriteCommandTowers",
         "UpdateTowers",
+        "DrawTowers",
         "KillTowers",
         "SpawnTowers",
 
@@ -382,7 +383,7 @@ struct StatusEffectGPU
     float total_duration;
 
     uint32_t entity_id;         //! who the effect is applied to
-    uint32_t applier_entity_id; //! who applied the effect
+    uint32_t applier_agent_id; //! who applied the effect
 
     uint32_t type; //! what the effect is
 
@@ -412,6 +413,12 @@ struct AreaEffectGPU
 
     uint32_t team_id;
     uint32_t entity_id;
+    
+    uint32_t applier_agent_id; //! who applied the effect
+    
+    float status_effect_duration;
+    float status_effect_value1;
+    float status_effect_value2;
 };
 
 struct ProjectileGPU

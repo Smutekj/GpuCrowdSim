@@ -81,7 +81,7 @@ void applyEffectToAllInArea(vec2 pos, float radius, uint team_id, StatusEffect e
                     EntityId id;
                     id.generation = getGeneration(agents[curr]);
                     id.id = curr;
-                    effect.applier_entity_id = 0u;
+                    effect.applier_agent_id = 0u;
                     effect.entity_id = encodeId(id);
 
                     uint new_count = atomicAdd(new_status_effects_count, 1);
@@ -122,7 +122,7 @@ void onProjectileDeath(Projectile projectile)
         slow_effect.duration = 0.f;
         slow_effect.total_duration = 3.f;
         slow_effect.value1 = 20.0f;
-        slow_effect.applier_entity_id = 1;
+        slow_effect.applier_agent_id = 1;
         applyEffectToAllInArea(projectile.pos, u_tile_dim * 0.5f, 1 - projectile.team_id, slow_effect);
     }
 }
@@ -170,7 +170,7 @@ void main() {
                     // slow_effect.duration = 0.f;
                     // slow_effect.total_duration = 2.f;
                     // slow_effect.value1 = 0.5f;
-                    // slow_effect.applier_entity_id = 1;
+                    // slow_effect.applier_agent_id = 1;
                     // slow_effect.entity_id = encodeId(id);
 
                     // uint new_count = atomicAdd(new_status_effects_count, 1);

@@ -77,7 +77,7 @@ void main()
     float gun_end_width = 0.15;
     float gun_sdf = sdRoundedBox(uv - vec2(gun_length/2., 0.), vec2(gun_length, gun_width), 0.03);
     float gun_end_sdf = sdRoundedBox(uv - vec2(gun_length - gun_end_length, 0.), vec2(gun_end_length, gun_end_width), 0.02);
-    float head_sdf = sdRoundedBox(uv - vec2(0., 0.), vec2(0.4, 0.6), 0.2);
+    float head_sdf = sdRoundedBox(uv - vec2(0., 0.), vec2(0.5, 0.5), 0.2);
     float sdf_guns =  gun_sdf;
     float head_shape = 1.0 - smoothstep(-border_width / 2.0, border_width / 2.0, head_sdf);
     float shape_guns = 1.0 - smoothstep(-border_width / 2.0, border_width / 2.0, sdf_guns);
@@ -100,11 +100,11 @@ void main()
         eye_color = attack_eye_color;
     }
     
-    float alpha =  shape_all;
+    float alpha = shape_all;//v_outline_color.a * head_sdf;
+    alpha = mix(alpha, v_fill_color.a, head_shape);
     vec3 color = v_fill_color.rgb * shape_guns;
     color = mix(color, v_outline_color.rgb, border_guns);
-    color = mix(color, v_outline_color.rgb, border_guns);
-    color = mix(color, v_fill_color.rgb, head_shape);
+    color = mix(color, v_fill_color.rgb * head_shape, head_shape);
     color = mix(color, v_outline_color.rgb, border_head);
     // color = mix(color, eye_color, eye);
     FragColor = vec4(color * alpha , alpha);

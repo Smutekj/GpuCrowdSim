@@ -265,8 +265,9 @@ AgentGPU::AgentGPU()
       radius_angle(0),
       target_id(NULL_AGENT_ID),
       generation_team_id_type_inv_mass(0),
-      //   max_attack_speed(1),
-      //   max_damage(10),
+      max_attack_speed(1),
+      max_damage(10),
+      max_range(0.f),
       speed_max_speed(0),
       status(0),
       health(100.f),
@@ -504,7 +505,7 @@ namespace agents
         uint32_t tower_type;
         uint32_t dispatch_offset;
     };
-    
+
     double g_time = 0.f;
     bool s_show_targets = false;
     bool g_draw_collision_grid = false;
@@ -1088,6 +1089,9 @@ namespace agents
         //     {ShaderType::Fragment, absolute_path / std::filesystem::path{"agent/drawTargetLine.frag"}},
         // };
 
+        pipelines[index_of<"DrawTowers">()] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"towers/drawTower.comp"}},
+        };
         pipelines[index_of<"DrawTowerModel">()] = {
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"agent/drawTowerModel.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"agent/drawModel.frag"}},
@@ -1911,15 +1915,17 @@ namespace agents
         glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_indirect_dispatch_update_command_buffer.getHandle());
         glCheckError();
 
+        PUSH_DEBUG_LITERAL_GL(0, "Update Towers");
         nvtx3::push_range("Update Towers");
         s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_towers_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
+        s_units_array_ssbo.bind(UNITS_ARRAY_BUFFER_BINDING);
         s_combat_grid_ssbo.bind(COMBAT_GRID_BUFFER_BINDING);
-        s_new_projectiles_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
-        s_tri_instances_buffer.bind(SPRITES_ALIVE_IN_BUFFER_BINDING);
-        s_gun_tower_instances_buffer.bind(SPRITES_ALIVE_OUT_BUFFER_BINDING);
         s_beams_alive_out_ssbo.bind(NEW_AGENTS_BUFFER_BINDING);
+        s_new_projectiles_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
+        s_new_area_effects_ssbo.bind(NEW_AREA_EFFECTS_BUFFER_BINDING);
+        particles::s_new_particle_spawners.bind(PARTICLE_SPAWNERS_IN_BUFFER_BINDING);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
         s_shaders.getShader(index_of<"UpdateTowers">()).setUniform("u_time", (float)g_time);
         s_shaders.getShader(index_of<"UpdateTowers">()).setUniform("u_dt", dt);
@@ -1928,6 +1934,26 @@ namespace agents
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
         glCheckError();
         nvtx3::pop_range();
+        POP_DEBUG_GL();
+        
+        PUSH_DEBUG_LITERAL_GL(0, "Draw Towers");
+        nvtx3::push_range("Draw Towers");
+        s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
+        s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
+        s_towers_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
+        s_units_array_ssbo.bind(UNITS_ARRAY_BUFFER_BINDING);
+        s_tri_instances_buffer.bind(SPRITES_ALIVE_IN_BUFFER_BINDING);
+        s_gun_tower_instances_buffer.bind(SPRITES_ALIVE_OUT_BUFFER_BINDING);
+        particles::s_new_particle_spawners.bind(PARTICLE_SPAWNERS_IN_BUFFER_BINDING);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
+        s_shaders.getShader(index_of<"DrawTowers">()).setUniform("u_time", (float)g_time);
+        s_shaders.getShader(index_of<"DrawTowers">()).setUniform("u_dt", dt);
+        s_shaders.getShader(index_of<"DrawTowers">()).use();
+        glDispatchComputeIndirect(TOWERS_COMMAND_DISPATCH_BUFFER_OFFSET);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        glCheckError();
+        nvtx3::pop_range();
+        POP_DEBUG_GL();
     }
     void postupdateTowers(float dt)
     {
@@ -2067,7 +2093,6 @@ namespace agents
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_COMMAND_BARRIER_BIT);
         glCheckError();
     }
-
 
     void updateWeapons(float dt)
     {

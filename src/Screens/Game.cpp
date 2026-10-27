@@ -114,7 +114,7 @@ void Game::initializeLayers()
         .attack_speed = 2,
         .damage = 60,
     };
-    agents::g_buildings_common[(uint32_t)BuildingType::Laser] = {
+    agents::g_buildings_common[(uint32_t)BuildingType::LaserTower] = {
         .range = 12. * TILE_DIM,
         .angle_spread = 0.0,
         .attack_speed = 0.5,
@@ -318,6 +318,7 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
                 }
                 agents::g_units.gpu[cpu_id].focus_center = new_center;
                 agents::g_units.gpu[cpu_id].focus_radius = TILE_DIM;
+                agents::g_units.gpu[cpu_id].status |= (1u << FOCUSED_UNIT_STATUS_BIT_OFFSET);
             }
         }
         else if (button.button == SDL_BUTTON_LEFT)
@@ -467,6 +468,10 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             effect.time = 0.f;
             effect.damage = 0.f;
             effect.instant_damage = 100.f;
+            effect.type = BURN_AREA_EFFECT_TYPE;
+            effect.status_effect_duration = 5.f;
+            effect.status_effect_value1 = 15.f;
+            effect.status_effect_value2 = 0.f;
             agents::insertAreaEffect(effect);
         }
         m_player.m_strafing_left = key_down;
@@ -489,6 +494,10 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             for (AgentId cpu_id : m_selection)
             {
                 units[cpu_id].motion_state = UnitMotionState::Standing;
+            }
+            for (AgentId cpu_id : m_selected_buildings)
+            {
+                agents::g_units.gpu[cpu_id].status &= (~(1u << FOCUSED_UNIT_STATUS_BIT_OFFSET));
             }
         }
         if (key_sym == SDLK_SPACE)
@@ -1296,9 +1305,10 @@ void Game::initializeUI()
     Font *ui_font = m_assets.fonts.at("MoonhouseTiny").get();
     static std::array s_buildings_ui_data = {
         BuildingsUIData{50, BuildingType::Wall, Text{ui_font, "Wall"}, m_assets.atlases.getSpriteDrawable("Station")},
-        BuildingsUIData{100, BuildingType::GunTower, Text{ui_font, "Gun"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+        BuildingsUIData{200, BuildingType::GunTower, Text{ui_font, "Gun"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
         BuildingsUIData{800, BuildingType::FlameTower, Text{ui_font, "Flame"}, m_assets.atlases.getSpriteDrawable("PlayerShip3")},
-        BuildingsUIData{800, BuildingType::Laser, Text{ui_font, "Laser"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+        BuildingsUIData{800, BuildingType::LaserTower, Text{ui_font, "Laser"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+        BuildingsUIData{1000, BuildingType::FreezeTower, Text{ui_font, "Freeze"}, m_assets.atlases.getSpriteDrawable("PlayerShip1")},
         BuildingsUIData{800, BuildingType::Healer, Text{ui_font, "Repair"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
     };
 
@@ -2250,7 +2260,6 @@ EntityId Game::createTower(Vec2 pos)
         agent.max_attack_speed = 1;
         agent.max_damage = 50.f;
         agent.max_range = 8.f * TILE_DIM;
-        weapon.type = WEAPON_TYPE_GUN;
         break;
     }
     case BuildingType::FlameTower:
@@ -2259,16 +2268,22 @@ EntityId Game::createTower(Vec2 pos)
         agent.max_range = 4.f * TILE_DIM;
         agent.max_attack_speed = 120.f;
         agent.max_damage = 5.f;
-        weapon.type = WEAPON_TYPE_FLAME;
         break;
     }
-    case BuildingType::Laser:
+    case BuildingType::FreezeTower:
+    {
+        agent.health = 4000;
+        agent.max_range = 4.f * TILE_DIM;
+        agent.max_attack_speed = 0.4f;
+        agent.max_damage = 0.f;
+        break;
+    }
+    case BuildingType::LaserTower:
     {
         agent.health = 500;
         agent.max_range = 10.f * TILE_DIM;
         agent.max_attack_speed = 0.5;
         agent.max_damage = 200.f;
-        weapon.type = WEAPON_TYPE_LASER;
         break;
     }
     case BuildingType::Healer:
@@ -2276,6 +2291,13 @@ EntityId Game::createTower(Vec2 pos)
         agent.health = 200;
         weapon.type = 1;
         break;
+    }
+    case BuildingType::Wall:
+    {
+        agent.health = 5000;
+        agent.max_range = 0.f;
+        agent.max_attack_speed = 0.;
+        agent.max_damage = 0.f;
     }
     default:
     {
@@ -2544,7 +2566,7 @@ void Game::updateAgents(float dt)
             unit.orient = {cos_omega * unit.orient.x + sin_omega * unit.orient.y, -sin_omega * unit.orient.x + cos_omega * unit.orient.y};
         }
     }
-    
+
     for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
     {
         uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
@@ -2937,7 +2959,7 @@ void Game::drawPlayerUI()
 
         BlurredRect range_circle;
         range_circle.corner_radius = 0.5;
-        range_circle.fill_color = Color{0., 1.0, 0.7, 0.3};
+        range_circle.fill_color = Color{0., 1.0, 0.7, 0.1};
         range_circle.pos = focus_center;
         range_circle.scale = {focus_radius};
         TextureArray texs = {0, 0};
