@@ -107,7 +107,7 @@ void drawGunTower(in Tower tower, in Agent agent)
     tower_va.radius = 1.3*agent_radius;
     tower_va.angle = agent_angle;
     tower_va.outline_color = gun_colors;
-    tower_va.color = vec4(vec3(0.f), 1.f);
+    tower_va.color = vec4(vec3(0.f), 0.f);
     tower_va.outline_width = agent_radius * 0.30f;
     tower_va.status = 0u; //agent_motion_state == AGENT_STATE_FIGHTING ? 1u : 0u;
     tower_va.time = agent.action_time;

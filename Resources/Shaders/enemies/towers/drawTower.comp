@@ -18,6 +18,7 @@ MAKE_ALIVE_IN_BUFFER(tower, Tower, ALIVE_IN_BUFFER_BINDING, );
 MAKE_ALIVE_IN_BUFFER(tri, TriVertexAttributes, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_IN_BUFFER(gun_tower, GunTowerVertexAttributes, SPRITES_ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_IN_BUFFER(rounded_rect, RoundedRectVertexAttributes, NEW_PROJECTILES_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_IN_BUFFER(shape, ShapeVertexAttributes, NEW_AREA_EFFECTS_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, writeonly);
 
 uniform float u_dt;

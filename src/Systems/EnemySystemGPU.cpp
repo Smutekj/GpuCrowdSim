@@ -465,6 +465,10 @@ namespace agents
     static GlBuffer s_gun_tank_instances_buffer;
     static VertexArrayObject s_gun_tanks_vertex_array;
 
+    static GlBuffer s_draw_shape_sorted_indices_buffer;
+    static GlBuffer s_draw_shape_instances_buffer;
+    static VertexArrayObject s_draw_shapes_vertex_array;
+
     static GlBuffer s_combat_grid_dimensions_ubo;
     static GlBuffer s_collision_grid_dimensions_ubo;
     static GlBuffer s_map_grid_dimensions_ubo;
@@ -690,8 +694,7 @@ namespace agents
         tris_layout.instance_size = sizeof(TriVertexAttributes);
         s_tris_vertex_array.init(tris_layout, 0, s_particles_vbo, 16, s_tri_instances_buffer.getHandle());
 
-        MAKE_INSTANCED_VERTEX_ARRAY(rounded_rect,
-                                    RoundedRectVertexAttributes,
+        MAKE_INSTANCED_VERTEX_ARRAY(rounded_rect, RoundedRectVertexAttributes,
                                     Color,
                                     Color,
                                     Vec2,
@@ -701,8 +704,7 @@ namespace agents
                                     float,
                                     float);
 
-        MAKE_INSTANCED_VERTEX_ARRAY(gun_tower,
-                                    GunTowerVertexAttributes,
+        MAKE_INSTANCED_VERTEX_ARRAY(gun_tower, GunTowerVertexAttributes,
                                     Color,
                                     Color,
                                     Vec2,
@@ -717,8 +719,7 @@ namespace agents
                                     uint32_t,
                                     float);
 
-        MAKE_INSTANCED_VERTEX_ARRAY(gun_tank,
-                                    GunTankVertexAttributes,
+        MAKE_INSTANCED_VERTEX_ARRAY(gun_tank, GunTankVertexAttributes,
                                     Color,
                                     Color,
                                     Vec2,
@@ -732,6 +733,22 @@ namespace agents
                                     float,
                                     uint32_t,
                                     float);
+
+        s_draw_shape_sorted_indices_buffer.initialize(GlBufferType::SSBO, (1024 * 1024 + 1) * sizeof(uint32_t));
+        MAKE_INSTANCED_VERTEX_ARRAY(draw_shape, ShapeVertexAttributes);
+        // MAKE_INSTANCED_VERTEX_ARRAY(draw_shape, ShapeVertexAttributes,
+        //                             Color,
+        //                             Color,
+        //                             Vec2,
+        //                             Vec2,
+        //                             float,
+        //                             float,
+        //                             float,
+        //                             float,
+        //                             uint32_t,
+        //                             uint32_t,
+        //                             uint32_t,
+        //                             uint32_t);
 
         struct SpriteAtlas
         {
@@ -901,6 +918,15 @@ namespace agents
         };
         pipelines[index_of<"CountingSortSort">()] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"unit/countingSortSort.comp"}},
+        };
+        pipelines[index_of<"CountingSortWriteCommandGeneral">()] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"../CountingSort/countingSortWriteCommand.comp"}},
+        };
+        pipelines[index_of<"CountingSortSortGeneral">()] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"../CountingSort/countingSortSort2.comp"}},
+        };
+        pipelines[index_of<"CountingSortCountGeneral">()] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"../CountingSort/countingSortCount.comp"}},
         };
 
         //! #######################################
@@ -1092,6 +1118,10 @@ namespace agents
         pipelines[index_of<"DrawGunTank">()] = {
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"render/drawGunTank.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"render/drawGunTank.frag"}},
+        };
+        pipelines[index_of<"DrawShape">()] = {
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"render/drawShape2.vert"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"render/drawShape.frag"}},
         };
         pipelines[index_of<"DrawMapOnMinimap">()] = {
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"drawMapOnMinimap.vert"}},
@@ -1952,7 +1982,7 @@ namespace agents
         glCheckError();
         nvtx3::pop_range();
         POP_DEBUG_GL();
-        
+
         PUSH_DEBUG_LITERAL_GL(0, "Draw Towers");
         nvtx3::push_range("Draw Towers");
         s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
@@ -1962,6 +1992,7 @@ namespace agents
         s_tri_instances_buffer.bind(SPRITES_ALIVE_IN_BUFFER_BINDING);
         s_gun_tower_instances_buffer.bind(SPRITES_ALIVE_OUT_BUFFER_BINDING);
         s_rounded_rect_instances_buffer.bind(NEW_PROJECTILES_BUFFER_BINDING);
+        s_draw_shape_instances_buffer.bind(NEW_AREA_EFFECTS_BUFFER_BINDING);
         particles::s_new_particle_spawners.bind(PARTICLE_SPAWNERS_IN_BUFFER_BINDING);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
         s_shaders.getShader(index_of<"DrawTowers">()).setUniform("u_time", (float)g_time);
@@ -2395,6 +2426,25 @@ namespace agents
         MAKE_INSTANCED_DRAW_CALL(rounded_rect, DrawRoundedRect);
         MAKE_INSTANCED_DRAW_CALL(gun_tower, DrawGunTower);
         MAKE_INSTANCED_DRAW_CALL(gun_tank, DrawGunTank);
+
+        countingSortGeneral(s_draw_shape_instances_buffer,
+                            s_draw_shape_sorted_indices_buffer,
+                            sizeof(ShapeVertexAttributes),
+                            offsetof(ShapeVertexAttributes, depth));
+        glCopyNamedBufferSubData(s_draw_shape_instances_buffer.getHandle(),
+                                 s_indirect_draw_command_buffer.getHandle(),
+                                 0,
+                                 HEALERS_DRAW_DISPATCH_BUFFER_OFFSET + offsetof(DrawDispatchCommand, instance_count),
+                                 4);
+        glMemoryBarrier(GL_COMMAND_BARRIER_BIT);
+        s_sprite_atlas_ubo.bind(TOWERS_TILE_ATLAS_UNIFORM_BINDING);
+        assets.atlases.getTexture(TextureId::GameThings).bind();
+        s_shaders.getShader(index_of<"DrawShape">()).setUniform("u_view_projection", view_mat);
+        s_shaders.getShader(index_of<"DrawShape">()).use();
+        s_draw_shape_instances_buffer.bind(0);
+        s_draw_shape_sorted_indices_buffer.bind(1);
+        glDrawArraysIndirect(GL_TRIANGLES, (void *)HEALERS_DRAW_DISPATCH_BUFFER_OFFSET);
+        s_draw_shape_instances_buffer.setData(4, &ZERO, 0);
 
         window.getTarget().bind();
         s_sprite_comps_array_ssbo.bind(SPRITE_COMPS_ARRAY_BUFFER_BINDING);
@@ -3186,6 +3236,80 @@ namespace agents
 
         glCheckError();
         swapBuffers(vals_in, vals_out);
+
+        POP_DEBUG_GL();
+    }
+
+    void countingSortGeneral(GlBuffer &vals_in, GlBuffer &vals_out, uint32_t sorted_struct_size, uint32_t sorted_key_offset, uint32_t max_key)
+    {
+        PUSH_DEBUG_LITERAL_GL(0, "Counting Sort General");
+
+        constexpr uint32_t zero = 0;
+        glClearNamedBufferData(s_prescan_in_ssbo.getHandle(), GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_BYTE, nullptr);
+        glClearNamedBufferData(s_prescan_out_ssbo.getHandle(), GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_BYTE, nullptr);
+        glClearNamedBufferData(s_prescan_blocksum_in_ssbo.getHandle(), GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_BYTE, nullptr);
+        glClearNamedBufferData(s_prescan_blocksum_out_ssbo.getHandle(), GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_BYTE, nullptr);
+        glCheckError();
+
+        glCopyNamedBufferSubData(vals_in.getHandle(), vals_out.getHandle(), 0, 0, 4);
+
+        s_indirect_dispatch_update_command_buffer.bind(GlBufferType::SSBO, AGENT_COMMAND_DISPATCH_BUFFER_BINDING);
+        s_shaders.getShader(index_of<"CountingSortWriteCommandGeneral">()).setUniform("u_max_key", max_key);
+        s_shaders.getShader(index_of<"CountingSortWriteCommandGeneral">()).use();
+        glDispatchCompute(1, 1, 1);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_COMMAND_BARRIER_BIT);
+        glCheckError();
+
+        glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_indirect_dispatch_update_command_buffer.getHandle());
+
+        PUSH_DEBUG_LITERAL_GL(0, "Counting Sort Count Count");
+        vals_in.bind(1);
+        s_prescan_in_ssbo.bind(2);
+        s_counting_sort_ranks_ssbo.bind(3);
+        s_shaders.getShader(index_of<"CountingSortCountGeneral">()).setUniform("u_sorted_struct_size", sorted_struct_size);
+        s_shaders.getShader(index_of<"CountingSortCountGeneral">()).setUniform("u_sorted_key_offset", sorted_key_offset);
+        s_shaders.getShader(index_of<"CountingSortCountGeneral">()).use();
+        glDispatchComputeIndirect(SORT_COMMAND_DISPATCH_BUFFER_OFFSET);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        glCheckError();
+        POP_DEBUG_GL();
+
+        //! not implemented higher key values yet :(
+        assert(max_key < 1024 * 1024);
+
+        PUSH_DEBUG_LITERAL_GL(0, "Prescan1");
+        s_prescan_in_ssbo.bind(1);
+        s_prescan_out_ssbo.bind(2);
+        s_prescan_blocksum_out_ssbo.bind(3);
+        s_shaders.getShader(index_of<"Prescan">()).use();
+        glDispatchComputeIndirect(SORT_COMMAND_DISPATCH_BUFFER_OFFSET);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        glCheckError();
+        POP_DEBUG_GL();
+
+        PUSH_DEBUG_LITERAL_GL(0, "Prescan2");
+        s_prescan_blocksum_out_ssbo.bind(1);
+        s_prescan_blocksum_in_ssbo.bind(2);
+        s_prescan_blocksum_garbage_ssbo.bind(3);
+        s_shaders.getShader(index_of<"Prescan">()).use();
+        glDispatchComputeIndirect(SORT2_COMMAND_DISPATCH_BUFFER_OFFSET);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        glCheckError();
+        POP_DEBUG_GL();
+
+        PUSH_DEBUG_LITERAL_GL(0, "Counting Sort Sort");
+        s_prescan_out_ssbo.bind(1);
+        vals_in.bind(2);
+        vals_out.bind(3);
+        s_prescan_blocksum_in_ssbo.bind(4);
+        s_counting_sort_ranks_ssbo.bind(5);
+        s_shaders.getShader(index_of<"CountingSortSortGeneral">()).setUniform("u_sorted_struct_size", sorted_struct_size);
+        s_shaders.getShader(index_of<"CountingSortSortGeneral">()).setUniform("u_sorted_key_offset", sorted_key_offset);
+        s_shaders.getShader(index_of<"CountingSortSortGeneral">()).use();
+        glDispatchComputeIndirect(SORT_COMMAND_DISPATCH_BUFFER_OFFSET);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        glCheckError();
+        POP_DEBUG_GL();
 
         POP_DEBUG_GL();
     }

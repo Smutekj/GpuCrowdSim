@@ -1,0 +1,44 @@
+#version 430
+
+#define BLOCK_SIZE 1024
+layout(local_size_x = BLOCK_SIZE) in;
+
+//! vals_in contains structs that we are sorting
+layout (std430, binding = 1) readonly buffer ValsIn
+{
+    uint vals_count_in;
+    uint vals_in_padding1;
+    uint vals_in_padding2;
+    uint vals_in_padding3;
+    uint vals_in[];
+};
+layout (std430, binding = 2) writeonly buffer KeysOut
+{
+    uint keys_count_out;
+    uint keys_out[];
+};
+layout (std430, binding = 3) writeonly buffer RanksOut
+{
+    uint ranks_count_out;
+    uint ranks_out[];
+};
+
+uniform uint u_sorted_struct_size;
+uniform uint u_sorted_key_offset;
+
+void main() {
+    
+    uint global_id = gl_GlobalInvocationID.x;
+    
+    if(global_id >= vals_count_in)
+    {
+        return;
+    }
+    
+    //! the division by 4 is because we store data in 4-bytes not bytes, but from cpu it is better to supply sizes via sizeof(...)
+    uint sorted_value_offset = global_id * u_sorted_struct_size/4u  + u_sorted_key_offset/4u;
+    
+    uint index = vals_in[sorted_value_offset];
+    uint rank = atomicAdd(keys_out[index], 1u);    
+    ranks_out[global_id] = rank;    
+}

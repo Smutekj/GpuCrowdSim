@@ -1,0 +1,57 @@
+#version 460
+
+#define BLOCK_SIZE 1024
+layout(local_size_x = BLOCK_SIZE) in;
+
+#include "entityId.glsl"
+
+layout (std430, binding = 1) readonly buffer PrescanIn 
+{
+    uint prescan_in_count;
+    uint prescan_in[];
+};
+layout (std430, binding = 2) readonly buffer ValsIn 
+{
+    uint vals_count_in;
+    uint vals_in_padding1;
+    uint vals_in_padding2;
+    uint vals_in_padding3;
+    uint vals_in[];
+};
+layout (std430, binding = 3) writeonly buffer ValsOut
+{
+    uint sorted_vals_count_out;
+    uint sorted_vals_out[];
+};
+layout (std430, binding = 4) readonly buffer BlockSumsIn 
+{
+    uint block_sums_count_in;
+    uint block_sums_in[];
+};
+layout (std430, binding = 5) readonly buffer RanksIn 
+{
+    uint ranks_in_count;
+    uint ranks_in[];
+};
+
+uniform uint u_sorted_struct_size;
+uniform uint u_sorted_key_offset;
+
+void main() {
+    int work_group_id = int(gl_WorkGroupID.x);
+    int thid = int(gl_LocalInvocationID.x);
+    
+    uint global_id = gl_GlobalInvocationID.x;
+    if(global_id >= vals_count_in)
+    {
+        return;
+    }
+
+    uint sorted_value_offset = global_id * u_sorted_struct_size/4u  + u_sorted_key_offset/4u;
+    uint index = vals_in[sorted_value_offset];
+
+    uint block_id = index / BLOCK_SIZE;
+    uint offset  = prescan_in[index] + block_sums_in[block_id] + ranks_in[global_id]; 
+
+    sorted_vals_out[offset] = global_id;
+}

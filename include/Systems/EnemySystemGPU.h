@@ -49,6 +49,10 @@ namespace agents
         "PrescanCollect",
         "CountingSortSort",
 
+        "CountingSortCountGeneral",
+        "CountingSortWriteCommandGeneral",
+        "CountingSortSortGeneral",
+
         "RadixSortCountInds",
         "RadixSortScanInds",
         "RadixSortScatterInds",
@@ -119,6 +123,7 @@ namespace agents
         "DrawUnitHealthBar",
         "DrawTowerHealthBar",
         "DrawGunTower",
+        "DrawShape",
         "DrawRoundedRect",
         "DrawGunTank",
         "DrawBlob",
@@ -181,6 +186,22 @@ struct BeamVertexAttribute
     float outline_width;
     float time;
     float data;
+};
+
+struct ShapeVertexAttributes 
+{
+    Color color;
+    Color outline_color;
+    Vec2 pos;
+    Vec2 scale;
+    float angle;
+    float corner_radius;
+    float outline_width;
+    float smooth_factor;
+    uint32_t value1;
+    uint32_t value2;
+    uint32_t shape_type;
+    uint32_t depth;
 };
 
 struct BlobVertexAttributes
@@ -582,6 +603,7 @@ namespace agents
     void eraseEnemy(uint32_t id);
 
     void countingSort(GlBuffer &vals_in, GlBuffer &vals_out);
+    void countingSortGeneral(GlBuffer &vals_in, GlBuffer& vals_out, uint32_t sorted_struct_size = 4, uint32_t sorted_key_offset = 0, uint32_t max_key = 1024u * 1024u - 1u);
     
     void recompileShaders();
     void simulateAgents(float dt);

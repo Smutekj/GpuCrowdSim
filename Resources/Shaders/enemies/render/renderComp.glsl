@@ -82,6 +82,29 @@ struct RoundedRectVertexAttributes
     float smooth_factor;
 };
 
+#define RECT_SHAPE_TYPE     0
+#define TRI_SHAPE_TYPE      1    // isosceles triangle
+#define BLOB_SHAPE_TYPE     2  
+#define HEXAGON_SHAPE_TYPE  3
+#define OCTAGON_SHAPE_TYPE  4
+#define STAR_SHAPE_TYPE     5
+
+struct ShapeVertexAttributes 
+{
+    vec4 color;
+    vec4 outline_color;
+    vec2 pos;
+    vec2 scale;
+    float angle;
+    float corner_radius;
+    float outline_width;
+    float smooth_factor;
+    uint value1;
+    uint value2;
+    uint shape_type;
+    uint depth;
+};
+
 #define FLAME_TOWER_ANIM_STATE_HIDDEN 0
 #define FLAME_TOWER_ANIM_STATE_DEPLOYED 1
 #define FLAME_TOWER_ANIM_STATE_SHOOT 2

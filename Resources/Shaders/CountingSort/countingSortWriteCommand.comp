@@ -1,0 +1,21 @@
+#version 430
+
+#include "commonBindings.h"
+#define BLOCK_SIZE 1024
+layout(local_size_x = 1) in;
+
+#include "commandBuffers.glsl"
+
+uniform uint u_max_key;
+
+void main() {
+    //! the maximum number needs to be the possible maximum index + 1  
+    uint block_count = (u_max_key + 1 + BLOCK_SIZE -1) / BLOCK_SIZE;
+    dispatch_command[SORT_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = block_count;
+    dispatch_command[SORT_COMMAND_DISPATCH_BUFFER_ID].num_groups_y = 1;
+    dispatch_command[SORT_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
+    
+    dispatch_command[SORT2_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = (block_count + BLOCK_SIZE -1) / BLOCK_SIZE;
+    dispatch_command[SORT2_COMMAND_DISPATCH_BUFFER_ID].num_groups_y = 1;
+    dispatch_command[SORT2_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
+}
