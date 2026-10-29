@@ -212,10 +212,10 @@ public:
 
     ui::UI m_ui;
     ui::UIElementId m_ui_inventory_id;
-    
+
     glm::vec3 m_light_pos = glm::vec3(1.f, 1.f, 5.f);
-    glm::vec3 m_light_dir  = glm::normalize(glm::vec3(0.1f, 0.1f, -1.f)); 
-    float m_light_dist_factor  = 1.1f;
+    glm::vec3 m_light_dir = glm::normalize(glm::vec3(0.1f, 0.1f, -1.f));
+    float m_light_dist_factor = 1.1f;
     BuildingType m_selected_bulding_type = BuildingType::Count;
 
     InventoryId m_player_inventory_id;
@@ -332,4 +332,45 @@ public:
         }
     };
     utils::ArrayList<NavJob, uint32_t, 300> m_nav_jobs;
+};
+
+struct Spawner
+{
+    Vec2 pos;
+    float radius;
+    float spawn_rate;
+    float time;
+
+    uint32_t spawned_count;
+    uint32_t max_spawned_count;
+
+    uint32_t enemy_type;
+    float enemy_damage;
+    float enemy_radius;
+    float enemy_range;
+    float enemy_attack_speed;
+    float enemy_health;
+    float enemy_speed;
+
+    void update(float dt)
+    {
+        uint32_t spawn_count = std::floor((time + dt) * spawn_rate) -
+                               std::floor((time) * spawn_rate);
+        time += dt;
+        
+        AgentGPU agent;
+        for(uint32_t i = 0; i < spawn_count; ++i)
+        {
+            agent.pos = pos;// + radius*utils::angle2dir(utils::randf(0.f, 6.28f));
+            agent.max_attack_speed = enemy_type;
+            agent.max_damage = enemy_damage;
+            agent.max_health = enemy_health;
+            agent.health     = enemy_health;
+            setMaxSpeed(agent, enemy_speed);
+            setType(agent, enemy_type);
+            setRadius(agent, enemy_radius);
+            setTeamId(agent, 1);
+            agents::insertEnemy(agent);
+        }
+    }
 };

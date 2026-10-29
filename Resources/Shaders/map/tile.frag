@@ -17,6 +17,7 @@ flat in Neighbours v_neighbour_dirs;
 in float v_include_border;
 
 uniform float u_smooth_width = 0.12;
+uniform float u_color_factor = 1.;
 uniform sampler2D u_atlas;
 uniform sampler2D u_shadows;
 uniform mat4 u_light_view;
@@ -136,20 +137,22 @@ void main() {
         {0.3, 0.3, 0.3},
         {0.3, 0.3, 0.3},
     };
-    tile_color.rgb = v_tile != TILE_TYPE_ROCK ? tile_color.rgb : tile_colors[v_tile];
+    tile_color.rgb = (v_tile != TILE_TYPE_ROCK) ? tile_color.rgb : tile_colors[v_tile];
 
     
-    float height = float(v_tile != TILE_TYPE_NONE) * (3.f*u_tile_dim);
-    vec4 light_pos = u_light_view * vec4(v_world_pos, height, 1.f);
-    vec3 light_uv =  light_pos.xyz / light_pos.w * 0.5 + 0.5;
-    float new_fragment_depth = light_uv.z; 
-    float fragment_depth = texture(u_shadows, light_uv.xy).r; 
+    // float height = float(v_tile != TILE_TYPE_NONE) * (3.f*u_tile_dim);
+    // vec4 light_pos = u_light_view * vec4(v_world_pos, height, 1.f);
+    // vec3 light_uv =  light_pos.xyz / light_pos.w * 0.5 + 0.5;
+    // float new_fragment_depth = light_uv.z; 
+    // float fragment_depth = texture(u_shadows, light_uv.xy).r; 
     
-    float bias = 0.00002;
-    float shadow_factor = float((new_fragment_depth - bias) > fragment_depth); //! pixel we are drawing is occluded
-    float shadow = mix(1.0, 0.5, shadow_factor);
+    // float bias = 0.00002;
+    // float shadow_factor = float((new_fragment_depth - bias) > fragment_depth); //! pixel we are drawing is occluded
+    // float shadow = mix(1.0, 0.5, shadow_factor);
 
-    vec3 color = mix(tile_color.rgb, 1.5*tile_color.rgb, border_region);
+    // vec3 color = mix(tile_color.rgb, 1.5*tile_color.rgb, border_region);
+    // FragColor = vec4(color * shadow * alpha, alpha);
     
-    FragColor = vec4(color * shadow * alpha, alpha);
+    vec3 color = tile_color.rgb * u_color_factor;
+    FragColor = vec4(color *  alpha, alpha);
 }

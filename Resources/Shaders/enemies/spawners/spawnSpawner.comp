@@ -20,10 +20,10 @@ struct NewSpawner
 MAKE_NEW_OBJECTS_BUFFER(spawner, NewSpawner, NEW_SPAWNERS_BUFFER_BINDING, readonly);
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(spawner, Spawner, SPAWNERS_ARRAY_BUFFER_BINDING, );
-MAKE_ALIVE_IDS_OUT_BUFFER(spawner, Spawner, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_ARRAY_BUFFER(sprite_comp, SpriteComp, SPRITE_COMPS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IDS_OUT_BUFFER(spawner, Spawner, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_IDS_OUT_BUFFER(sprite_comp, SpriteComp, SPRITES_ALIVE_OUT_BUFFER_BINDING, writeonly);
-
+MAKE_ALIVE_IDS_OUT_BUFFER(agent, AgentIds, ALIVE_IN_BUFFER_BINDING, writeonly);
 #include "agentArray.glsl"
 #include "spawnerArray.glsl"
 #include "render/renderCompArray.glsl"
@@ -54,15 +54,15 @@ void main() {
     new_data.agent.target_id = NULL_AGENT_ID;
     new_data.agent.entity_id = encodeId(id);
     new_data.agent.status_effects_list_head = NULL_EFFECT_ID;
-    uint entity_id = insertAgent(new_data.agent);
-
-    EntityId agent_id;
-    agent_id.id = entity_id;
-    agent_id.generation = getGeneration(agents[entity_id]);
+    uint agent_index = insertAgent(new_data.agent);
+    uint agent_id = encodeId(agent_index, getGeneration(agents[agent_index]));
+    
+    uint new_agent_slot = atomicAdd(agents_alive_out_count, 1u);
+    agents_alive_out[new_agent_slot] = agent_id;
 
     Spawner new_spawner = new_data.spawner;
-    new_spawner.agent_id = encodeId(agent_id);
-    new_spawner.target_id = 0;
+    new_spawner.agent_id = agent_id;
+    new_spawner.target_id = NULL_AGENT_ID;
     new_spawner.timer = 0.;
     uint new_spawner_id = insertSpawner(new_spawner);
     

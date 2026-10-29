@@ -11,6 +11,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "tower.glsl"
 #include "render/renderComp.glsl"
 #include "bufferMacros.glsl"
+#include "lygia/animation/easing.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, readonly);
@@ -26,7 +27,9 @@ uniform float u_time;
 uniform float u_turn_speed = 3.f;
 
 #define DRAW
+#include "animUtils.glsl"
 #include "upgrades.glsl"
+#include "towerWall.glsl"
 #include "towerGun.glsl"
 #include "towerFlame.glsl"
 #include "towerLaser.glsl"
@@ -50,6 +53,9 @@ void main() {
 
     switch(tower.type)
     {
+        case TOWER_TYPE_WALL:
+            drawWallTower(tower, agent);
+            break;
         case TOWER_TYPE_GUN: 
             drawGunTower(tower, agent);
             break;

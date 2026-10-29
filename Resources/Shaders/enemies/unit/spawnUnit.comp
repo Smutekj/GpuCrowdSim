@@ -59,14 +59,14 @@ void main() {
     Light light;
     light.pos = new_data.agent.pos;
     light.radius = 0.12f;
-    light.color = vec4(600.,200., 200., 1.);
+    light.color = vec4(200.,600., 200., 1.);
     light.entity_id = encodeId(id);
     uint new_light_index = atomicAdd(new_lights_count, 1u);
     new_lights[new_light_index] = light;
     
-    new_data.weapon.agent_id = encodeId(agent_id);
-    uint new_weapon_slot = atomicAdd(weapons_alive_out_count, 1u);
-    weapons_alive_out[new_weapon_slot] = new_data.weapon;
+    // new_data.weapon.agent_id = encodeId(agent_id);
+    // uint new_weapon_slot = atomicAdd(weapons_alive_out_count, 1u);
+    // weapons_alive_out[new_weapon_slot] = new_data.weapon;
     
     
     //!########### WRITE THE CPU-GPU MAPPING ###########

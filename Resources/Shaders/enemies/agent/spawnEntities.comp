@@ -36,19 +36,7 @@ void main() {
     agent.target_id = NULL_AGENT_ID;
     uint agent_index = insertAgent(agent);
     uint old_count = atomicAdd(agents_count, 1u);
-    
-    SpriteComp sprite; 
-    sprite.sprite_id = 1u;
-    sprite.pos = agent.pos;
-    sprite.scale = vec2(getRadius(agent));
-    sprite.orient = vec2(1,0);
-    sprite.time = 0.f;
-    sprite.entity_id = encodeId(id);
-    
-    // uint new_sprite_id = insertSpriteComp(sprite);
-    // uint new_sprites_count = atomicAdd(sprite_comps_alive_out_count, 1u);
-    // sprite_comps_alive_out[new_sprites_count] = new_sprite_id;
-    
+     
     uint new_agent_slot = atomicAdd(agents_alive_out_count, 1u);
     agents_alive_out[new_agent_slot] = encodeId(agent_index, getGeneration(agents[agent_index]));
     

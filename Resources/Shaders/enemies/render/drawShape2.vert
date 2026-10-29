@@ -25,7 +25,7 @@ out vec4 v_outline_color;
 out vec2 v_scale;
 out float v_corner_radius;
 out float v_outline_width;
-out float v_smooth_factor;
+out float v_smooth_width;
 out flat uint v_value1;
 out flat uint v_value2;
 out flat uint v_shape_type;
@@ -42,7 +42,7 @@ void main()
     float a_angle = shapes[sorted_indices[gl_InstanceID]].angle;
     float a_corner_radius = shapes[sorted_indices[gl_InstanceID]].corner_radius;
     float a_outline_width = shapes[sorted_indices[gl_InstanceID]].outline_width;
-    float a_smooth_factor = shapes[sorted_indices[gl_InstanceID]].smooth_factor;
+    float a_smooth_width = shapes[sorted_indices[gl_InstanceID]].smooth_factor;
     uint a_value1 = shapes[sorted_indices[gl_InstanceID]].value1;
     uint a_value2 = shapes[sorted_indices[gl_InstanceID]].value2;
     uint a_shape_type = shapes[sorted_indices[gl_InstanceID]].shape_type;
@@ -63,7 +63,7 @@ void main()
     v_corner_radius     = a_corner_radius;
     v_outline_width     = a_outline_width;
     v_scale             = a_scale;
-    v_smooth_factor     = a_smooth_factor;
+    v_smooth_width      = a_smooth_width;
     v_value1            = a_value1;
     v_value2            = a_value2;
     v_shape_type        = a_shape_type;

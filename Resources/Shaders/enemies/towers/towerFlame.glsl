@@ -88,30 +88,57 @@ void drawFlameTower(in Tower tower, in Agent agent)
     float agent_angle = radius_angle.y;
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
 
-    float anim_period = 0.5;
-    float expansion_time = anim_period * 0.7;
-    float contraction_time = anim_period * 0.3;
-    float agent_action_time = mod(agent.action_time, anim_period);
-    float expand   = clamp(agent_action_time / expansion_time, 0., 1.);
-    float contract = clamp((agent_action_time - expansion_time) / contraction_time, 0., 1.);
-    float max_x_scale = agent_radius * 0.5;
-    float min_x_scale = agent_radius * 0.3;
-    float x_scale = mix(max_x_scale, min_x_scale, expand * (1. - contract));
+    // float anim_period = 0.5;
+    // float expansion_time = anim_period * 0.7;
+    // float contraction_time = anim_period * 0.3;
+    // float agent_action_time = mod(agent.action_time, anim_period);
+    // float expand   = clamp(agent_action_time / expansion_time, 0., 1.);
+    // float contract = clamp((agent_action_time - expansion_time) / contraction_time, 0., 1.);
+    // float max_x_scale = agent_radius * 0.5;
+    // float min_x_scale = agent_radius * 0.3;
+    // float x_scale = mix(max_x_scale, min_x_scale, expand * (1. - contract));
 
+    // TriVertexAttributes tri;
+    // tri.world_pos = agent.pos;
+    // tri.radius = agent_radius;
+    // tri.angle = agent_angle;
+    // tri.scale = vec2(x_scale, agent_radius/1.f);
+    // tri.outline_color = gun_color;
+    // tri.color = gun_color * 0.3;
+    // tri.outline_width = agent_radius * 6.90f;
+    // tri.status = 0u; //agent_motion_state == AGENT_STATE_FIGHTING ? 1u : 0u;
+    // tri.time = agent.action_time;
+
+    // uint new_slot = atomicAdd(tris_alive_in_count, 1u);
+    // tris_alive_in[new_slot] = tri; 
     vec4 gun_color = vec4(8., 3., 0.1, 2.);
-    TriVertexAttributes tri;
-    tri.world_pos = agent.pos;
-    tri.radius = agent_radius;
-    tri.angle = agent_angle;
-    tri.scale = vec2(x_scale, agent_radius/1.f);
-    tri.outline_color = gun_color;
-    tri.color = gun_color * 0.3;
-    tri.outline_width = agent_radius * 6.90f;
-    tri.status = 0u; //agent_motion_state == AGENT_STATE_FIGHTING ? 1u : 0u;
-    tri.time = agent.action_time;
-
-    uint new_slot = atomicAdd(tris_alive_in_count, 1u);
-    tris_alive_in[new_slot] = tri; 
+    float anim_period = 10. / agent.max_attack_speed;
+    float t0 = anim_period * 0.0;
+    float t1 = anim_period * 0.4;
+    float t2 = anim_period * 1.0;
+    float time0 = clamp(agent.action_time - t0, 0., t1 - t0) / (t1 - t0);
+    float time1 = clamp(agent.action_time - t1, 0., t2 - t1) / (t2 - t1);
+    float max_offset  = -agent_radius * 0.25;
+    float animated_offset1  = mix(0.f, max_offset, exponentialIn(time0));
+    float animated_offset2 = mix(max_offset, 0.f, linearIn(time1));
+    float animated_offset = rect(agent.action_time, t0, t1)  * animated_offset1 +
+                            step(t1, agent.action_time)  * animated_offset2 ;
+    float animated_radius = agent_radius;
+    
+    ShapeVertexAttributes tower_va;
+    tower_va.pos = agent.pos + vec2(0., -agent_radius*0.23f);
+    tower_va.scale = vec2(animated_radius*0.8);
+    tower_va.corner_radius = tower_va.scale.x/8.f;
+    tower_va.angle = agent_angle;
+    tower_va.outline_color = vec4(gun_color.rgb, 1.);
+    tower_va.color = vec4(gun_color.rgb*0.3, 0.);
+    tower_va.outline_width = animated_radius * 0.15f;
+    tower_va.smooth_factor = animated_radius * 0.35f;
+    tower_va.depth = 1u;//uint(round((agent.pos.y/(CONFIG_TILE_DIM*256.) * 100000.f)));
+    tower_va.shape_type = TRI_SHAPE_TYPE;
+    uint new_slot = atomicAdd(shapes_alive_in_count, 1u);
+    shapes_alive_in[new_slot] = tower_va;
+    
 }
 #endif //DRAW
 

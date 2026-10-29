@@ -213,32 +213,42 @@ namespace render
             glDrawArraysInstanced(GL_TRIANGLES, 0, 6, CHUNK_SIZE * CHUNK_SIZE);
             glCheckError();
 
+            //! dropdown shadow of the map
+            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_color_factor", 0.5f);
+            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, -TILE_DIM*0.4f});
+            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
+            s_shaders.getShader(MapShaderId::Tiles).use();
+            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, CHUNK_SIZE * CHUNK_SIZE);
+            glCheckError();
+
+            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_color_factor", 1.0f);
+            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, 0.f});
             s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
             s_shaders.getShader(MapShaderId::Tiles).use();
             glDrawArraysInstanced(GL_TRIANGLES, 0, 6, CHUNK_SIZE * CHUNK_SIZE);
             glCheckError();
         }
 
-        shiny_canvas.getTarget().bind();
-        s_shaders.getShader(MapShaderId::TilesShiny).setUniform("u_view_projection", view_proj);
-        glCheckError();
-        for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
-        {
-            const MapChunk &chunk = g_map.chunks.at(chunk_id);
-            if (!isVisible(chunk_id, view_proj))
-            {
-                continue;
-            }
+        // shiny_canvas.getTarget().bind();
+        // s_shaders.getShader(MapShaderId::TilesShiny).setUniform("u_view_projection", view_proj);
+        // glCheckError();
+        // for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
+        // {
+        //     const MapChunk &chunk = g_map.chunks.at(chunk_id);
+        //     if (!isVisible(chunk_id, view_proj))
+        //     {
+        //         continue;
+        //     }
 
-            s_shaders.getShader(MapShaderId::TilesShiny).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
-            s_shaders.getShader(MapShaderId::TilesShiny).use();
-            glActiveTexture(GL_TEXTURE0 + 0);
-            glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
-            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, chunk.tiles.size());
-            glCheckError();
-        }
-        s_bloom_effect->process(static_cast<FrameBuffer &>(shiny_canvas.getTarget()).getTexture(), canvas);
-        glCheckError();
+        //     s_shaders.getShader(MapShaderId::TilesShiny).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
+        //     s_shaders.getShader(MapShaderId::TilesShiny).use();
+        //     glActiveTexture(GL_TEXTURE0 + 0);
+        //     glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
+        //     glDrawArraysInstanced(GL_TRIANGLES, 0, 6, chunk.tiles.size());
+        //     glCheckError();
+        // }
+        // s_bloom_effect->process(static_cast<FrameBuffer &>(shiny_canvas.getTarget()).getTexture(), canvas);
+        // glCheckError();
 
         glBindBuffer(GL_ARRAY_BUFFER, 0);
         glBindVertexArray(0);

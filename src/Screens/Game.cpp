@@ -647,25 +647,35 @@ void Game::update(float dt)
     {
         view_proj = m_camera3d.viewProj();
     }
+    //! move camera
     utils::Vector2i mouse_screen_pos = m_window.getMouseInScreen();
-    Vec2 old_cam_pos = m_camera.getPostition();
-    Vec2 camera_displacement = {m_camera.getView().getSize().x / (TILE_DIM * 10.f) * (10.f * TILE_DIM) * dt,
-                                m_camera.getView().getSize().y / (TILE_DIM * 10.f) * (10.f * TILE_DIM) * dt};
-    if (mouse_screen_pos.x <= 5 || m_left_move)
+    SDL_Window *window = SDL_GetMouseFocus();
+    if (window)
     {
-        m_camera.setPostition(old_cam_pos + Vec2{-camera_displacement.x, 0.f});
-    }
-    if (mouse_screen_pos.x >= m_window.getTargetSize().x - 5 || m_right_move)
-    {
-        m_camera.setPostition(old_cam_pos + Vec2{+camera_displacement.x, 0.f});
-    }
-    if (mouse_screen_pos.y <= 5 || m_up_move)
-    {
-        m_camera.setPostition(old_cam_pos + Vec2{0.f, +camera_displacement.y});
-    }
-    if (mouse_screen_pos.y >= m_window.getTargetSize().y - 5 || m_down_move)
-    {
-        m_camera.setPostition(old_cam_pos + Vec2{0.f, -camera_displacement.y});
+        //! if window is focused we can move the camera
+        Vec2 old_cam_pos = m_camera.getPostition();
+        Vec2 cam_scale = m_camera.getView().getScale();
+        Vec2 camera_displacement = {m_camera.getView().getSize().x / (TILE_DIM * 10.f) * (10.f * TILE_DIM) * dt,
+                                    m_camera.getView().getSize().y / (TILE_DIM * 10.f) * (10.f * TILE_DIM) * dt};
+        Vec2 new_pos = old_cam_pos;
+        if (mouse_screen_pos.x <= 5 || m_left_move)
+        {
+            new_pos = old_cam_pos + Vec2{-camera_displacement.x, 0.f};
+        }
+        if (mouse_screen_pos.x >= m_window.getTargetSize().x - 5 || m_right_move)
+        {
+            new_pos = old_cam_pos + Vec2{+camera_displacement.x, 0.f};
+        }
+        if (mouse_screen_pos.y <= 5 || m_up_move)
+        {
+            new_pos = old_cam_pos + Vec2{0.f, +camera_displacement.y};
+        }
+        if (mouse_screen_pos.y >= m_window.getTargetSize().y - 5 || m_down_move)
+        {
+            new_pos = old_cam_pos + Vec2{0.f, -camera_displacement.y};
+        }
+        new_pos = {std::clamp(new_pos.x, cam_scale.x, WORLD_DIM - cam_scale.x), std::clamp(new_pos.y, cam_scale.y, WORLD_DIM - cam_scale.y)};
+        m_camera.setPostition(new_pos);
     }
     m_camera3d.target = glm::vec3{m_camera.getPostition().x, m_camera.getPostition().y, 0.};
 
@@ -1004,7 +1014,7 @@ void Game::draw(Renderer &window)
     glm::mat4 light_proj = glm::ortho(-r, r, -r, r, 0.f, 2.1f * dist);
     glm::mat4 light_view = glm::lookAt(m_light_pos, light_target, glm::vec3(0.f, 0.f, 1.f));
     glm::mat4 light_vp = light_proj * light_view;
-    render::renderMapShadow(m_window, m_assets, light_vp);
+    // render::renderMapShadow(m_window, m_assets, light_vp);
 
     render::renderMap(Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
                             m_camera.getPostition().y - m_camera.getView().getScale().y,
@@ -2212,6 +2222,9 @@ uint32_t Game::createUnit(Vec2 pos, uint32_t type)
     setRadius(agent, TILE_DIM / 2.f);
     setTeamId(agent, 0u);
     agent.health = 2000;
+    agent.max_range = 6. * TILE_DIM;
+    agent.max_attack_speed = 3;
+    agent.max_damage = 100;
     WeaponGPU weapon;
     weapon.attack_rate = 2.;
     weapon.range = TILE_DIM * 8.;
@@ -2267,7 +2280,7 @@ EntityId Game::createTower(Vec2 pos)
         agent.health = 2000;
         agent.max_range = 4.f * TILE_DIM;
         agent.max_attack_speed = 120.f;
-        agent.max_damage = 5.f;
+        agent.max_damage = 10.f;
         break;
     }
     case BuildingType::FreezeTower:

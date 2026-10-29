@@ -1904,9 +1904,10 @@ namespace agents
         s_spawners_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
         s_spawners_alive_out_ssbo.bind(ALIVE_OUT_BUFFER_BINDING);
         s_spawner_agent_links_alive_out_ssbo.bind(SPRITES_ALIVE_IN_BUFFER_BINDING);
+        s_simulated_agents_alive_out_ssbo.bind(NEW_AGENTS_BUFFER_BINDING);
+        s_swarm_agents_alive_out_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
         s_alive_out_ssbo.bind(SPRITE_COMPS_ARRAY_BUFFER_BINDING);
         s_combat_grid_ssbo.bind(COMBAT_GRID_BUFFER_BINDING);
-        s_new_agents_ssbo.bind(NEW_AGENTS_BUFFER_BINDING);
         s_shaders.getShader(index_of<"UpdateSpawners">()).setUniform("u_dt", dt);
         s_shaders.getShader(index_of<"UpdateSpawners">()).use();
         glDispatchComputeIndirect(SPAWNERS_COMMAND_DISPATCH_BUFFER_OFFSET);
@@ -1921,6 +1922,7 @@ namespace agents
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_new_spawners_ssbo.bind(NEW_SPAWNERS_BUFFER_BINDING);
         s_spawners_alive_out_ssbo.bind(ALIVE_OUT_BUFFER_BINDING);
+        s_alive_out_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
         s_shaders.getShader(index_of<"SpawnSpawners">()).use();
         glDispatchCompute(s_new_spawners_gpu_data.count, 1, 1);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
@@ -2084,6 +2086,10 @@ namespace agents
         s_units_array_ssbo.bind(UNITS_ARRAY_BUFFER_BINDING);
         s_units_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
         s_gun_tank_instances_buffer.bind(ALIVE_OUT_BUFFER_BINDING);
+        s_new_projectiles_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
+        s_draw_shape_instances_buffer.bind(NEW_AGENTS_BUFFER_BINDING);
+        particles::s_new_particle_spawners.bind(PARTICLE_SPAWNERS_IN_BUFFER_BINDING);
+        s_shaders.getShader(index_of<"UpdateUnits">()).setUniform("u_dt", dt);
         s_shaders.getShader(index_of<"UpdateUnits">()).use();
         glDispatchComputeIndirect(UNITS_COMMAND_DISPATCH_BUFFER_OFFSET);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
@@ -2113,7 +2119,7 @@ namespace agents
         s_unit_to_agents_ssbo.bind(LIGHTS_ARRAY_BUFFER_BINDING);
         s_units_alive_out_ssbo.bind(ALIVE_OUT_BUFFER_BINDING);
         s_simulated_agents_alive_out_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
-        s_alive_in_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
+        s_alive_out_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
         s_weapons_alive_out_ssbo.bind(SPRITES_ALIVE_IN_BUFFER_BINDING);
         s_new_units_ssbo.bind(NEW_AGENTS_BUFFER_BINDING);
         s_new_lights_ssbo.bind(NEW_LIGHTS_BUFFER_BINDING);
@@ -2602,6 +2608,11 @@ namespace agents
             end(projectiles),
             begin(s_new_projectiles_gpu_data.new_projectiles) + s_new_projectiles_gpu_data.count);
         s_new_projectiles_gpu_data.count += projectiles.size();
+    }
+    void insertEnemy(AgentGPU agent)
+    { 
+        s_new_agents_gpu_data.new_agents.at(s_new_agents_gpu_data.count) = agent;
+        s_new_agents_gpu_data.count++;
     }
     void addEnemies(Vec2 pos, float region_size, AgentGPU prototype, int count)
     {

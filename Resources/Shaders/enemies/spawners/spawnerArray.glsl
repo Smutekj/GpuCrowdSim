@@ -53,12 +53,13 @@ uint insertSpawner(Spawner new_spawner)
     return new_index;
 }
 
-void eraseSpawner(uint entity_id) 
+void eraseSpawner(uint id) 
 {
-    uint gen =  spawners[entity_id].generation;
-    spawners[entity_id].generation = ((gen == 255u) ? 0u : gen + 1u);
+    uint index = decodeId(id).id;
+    uint gen =  spawners[index].generation;
+    spawners[index].generation = ((gen == 255u) ? 0u : gen + 1u);
 
-    pushSpawnerFreelist(entity_id);
+    pushSpawnerFreelist(index);
     atomicAdd(spawners_count, -1u);
 }
 

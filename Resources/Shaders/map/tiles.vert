@@ -60,7 +60,8 @@ out float v_include_border;
 
 uniform mat4 u_view_projection;
 
-uniform uint u_id_offset = 0;
+uniform vec2 u_offset = vec2(0., 0.);
+uniform uint u_id_offset = 0u;
 uniform ivec2 u_mined_tile_coord;
 uniform float u_mining_time;
 uniform float u_mining_displacement_speed = 10.0;
@@ -75,7 +76,6 @@ void main() {
     float t = u_mining_time * u_mining_displacement_speed;
     vec2 mining_disp = u_mining_displacement_amplitude * u_tile_dim * vec2(sin(3.12312 * t) + cos(1.212412 * t + 0.12312), cos(4.1232 * t));
     float is_mined = float(tile_coord == u_mined_tile_coord);
-    
     
     //! determine neighbourhood
     ivec2 up_coord = ivec2(tile_coord.x, tile_coord.y + 1);
@@ -123,7 +123,7 @@ void main() {
     
     float height = float(tile_set_id != TILE_TYPE_NONE) * (3.f*u_tile_dim);
     vec2 pos = a_position * u_tile_dim + tile_pos + is_mined * (mining_disp);
-    gl_Position = u_view_projection * vec4(pos - u_origin, height, 1.0);
+    gl_Position = u_view_projection * vec4(pos + u_offset, height, 1.0);
 
     v_world_pos = pos;
     

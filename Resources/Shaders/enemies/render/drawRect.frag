@@ -23,12 +23,15 @@ float sdRoundedBox(vec2 p, vec2 size, float radius) {
     return length(max(d, 0.0f)) + min(max(d.x, d.y), 0.0f) - radius;
 }
 
+
+
 void main()
 {
     float border_width = v_outline_width;
     
     vec2 uv = 2.0 * v_uv - vec2(1.0);
     vec2 uv_world = uv * v_resolution/2.f;
+
 
     float sdf = sdRoundedBox(uv_world, v_scale*0.5, v_corner_radius);
     float shape_in = 1.0 - smoothstep(-v_smooth_factor/2.f - border_width / 2.0, v_smooth_factor/2.f - border_width / 2.0, sdf);
