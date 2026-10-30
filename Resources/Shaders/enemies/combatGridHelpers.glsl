@@ -33,7 +33,7 @@ void insertToCombatGrid(uint entity_id, uint team_id)
     pushToCombatCellList(entity_id, grid_cell_id, team_id);
 }
 
-uint findFirstEnemy(uint entity_id, uint team_id, float max_distance)
+uint findFirstEnemy(uint entity_id, uint team_id, float max_distance, bool see_through_walls)
 {
     uint closest_agent = NULL_AGENT_ID;
 
@@ -64,7 +64,8 @@ uint findFirstEnemy(uint entity_id, uint team_id, float max_distance)
             while(curr != NULL_AGENT_ID)
             {
                 float dist = distance(pos, agents[curr].pos);
-                if(dist < min_dist)
+                bool visible = see_through_walls || lineOfSight(pos, agents[curr].pos).hit_tile_id == TILE_TYPE_NONE;
+                if(dist < min_dist && visible)
                 {
                     min_dist = dist;
                     closest_agent = curr;

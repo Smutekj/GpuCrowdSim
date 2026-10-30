@@ -34,6 +34,7 @@ enum class UnitMotionState
     Standing = 0,
     Navigating,
 };
+constexpr uint32_t NULL_NAV_GOAL = -1u;
 struct UnitCPU
 {
     Vec2 pos = {0.f, 0.f};
@@ -42,7 +43,7 @@ struct UnitCPU
     Vec2 nav_goal;
     Vec2 path_pos;
     Vec2 next_path_pos;
-    uint32_t nav_goal_id;
+    uint32_t nav_goal_id = NULL_NAV_GOAL;
     float radius = 0.0625;
     float speed = 0.0625 * 4.f;
     UnitMotionState motion_state = UnitMotionState::Standing;

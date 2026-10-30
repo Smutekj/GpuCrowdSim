@@ -143,11 +143,11 @@ void Game::initializeLayers()
     TextureOptions bloom_tex_options;
     bloom_tex_options.wrap_x = TexWrapParam::ClampEdge;
     bloom_tex_options.wrap_y = TexWrapParam::ClampEdge;
-    bloom_tex_options.internal_format = TextureFormat::RGBA16F;
+    bloom_tex_options.internal_format = TextureFormat::RGBA32F;
     bloom_tex_options.format = TextureFormat::RGBA;
     // bloom_options.internal_format = TextureFormat::R11G11B10F;
     // bloom_options.format = TextureFormat::RGB;
-    bloom_tex_options.data_type = TextureDataTypes::HalfFloat;
+    bloom_tex_options.data_type = TextureDataTypes::Float;
     bloom_tex_options.mag_param = TexMappingParam::Linear;
     bloom_tex_options.min_param = TexMappingParam::Linear;
     bloom_tex_options.mipmap_levels = 0;
@@ -175,8 +175,7 @@ void Game::initializeLayers()
     LOGD("width: %d : height: %d", width, height);
 
     auto &bloom_layer = m_layers.addLayer("Bloom", 7, bloom_tex_options, width, height);
-    bloom_layer.m_canvas.m_blend_factors = {BlendFactor::One, BlendFactor::One, BlendFactor::One,
-                                            BlendFactor::OneMinusSrcAlpha};
+    bloom_layer.m_canvas.m_blend_factors = {BlendFactor::One, BlendFactor::One, BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
     bloom_layer.m_canvas.setShadersPath(shaders_directory);
     bloom_layer.m_canvas.registerDrawable<AnimatedSpritex>();
     bloom_layer.m_canvas.registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
@@ -850,6 +849,12 @@ void Game::update(float dt)
         if (it != end(m_selected_buildings))
         {
             m_selected_buildings.erase(it);
+        }
+
+        UnitCPU unit = agents::g_units.units.at(id);
+        if(unit.nav_goal_id != NULL_NAV_GOAL)
+        {
+            m_nav_jobs.at(unit.nav_goal_id).eraseUnitId(id);
         }
     };
     agents::parseEvents(m_world, m_camera.getView().getCenter(), on_unit_erased);
@@ -2579,9 +2584,9 @@ void Game::updateAgents(float dt)
             float dot_directions = utils::dot(target - unit.pos, unit.orient);
             float delta_angle = -std::atan2(cross_directions, dot_directions);
             float sign = std::signbit(delta_angle);
-            float omega = (2.f * sign - 1.f) * std::min(std::abs(delta_angle), 6.f);
-            float sin_omega = std::sin(omega * dt);
-            float cos_omega = std::cos(omega * dt);
+            float omega = (2.f * sign - 1.f) * std::min(std::abs(delta_angle), m_unit_turn_speed * dt);
+            float sin_omega = std::sin(omega);
+            float cos_omega = std::cos(omega);
             unit.orient = {cos_omega * unit.orient.x + sin_omega * unit.orient.y, -sin_omega * unit.orient.x + cos_omega * unit.orient.y};
         }
     }

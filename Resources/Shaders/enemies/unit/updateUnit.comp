@@ -114,7 +114,8 @@ void main() {
     setRadiusAngle(agents[agent_index], units[unit_cpu_id].radius, atan(units[unit_cpu_id].orient.y, units[unit_cpu_id].orient.x));
 
     Agent agent = agents[agent_index];
-    uint target_agent_index = findTarget(agent, agent_index, 1 - getTeamId(agent), unit_cpu_id);
+    bool see_through_wall = false;
+    uint target_agent_index = findTarget(agent, agent_index, 1 - getTeamId(agent), unit_cpu_id, see_through_wall);
     agent.target_id = encodeId(target_agent_index, getGeneration(agents[target_agent_index]));
     agent.status = setMotionState(agent.status, AGENT_STATE_FIGHTING);
     updateGunUnit(units[unit_cpu_id], agent, agent_id, target_agent_index, u_dt);

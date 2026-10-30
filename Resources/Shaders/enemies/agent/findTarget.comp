@@ -56,7 +56,7 @@ void main() {
         if(target_in_vision_range)
         {
             RayCast cast_result = lineOfSight(agent.pos, cast_target);
-            target_visible = cast_result.hit_tile_id == 0;
+            target_visible = cast_result.hit_tile_id == TILE_TYPE_NONE;
             if(target_visible)
             {
                 agent_status = setBit(agent_status, COMBAT_STATE_TARGET_VISIBLE);
@@ -83,10 +83,11 @@ void main() {
             agent_motion_state = AGENT_STATE_CHASING;
         }
     }
-    // if(needs_new_target)
+    if(needs_new_target)
     {
         // ! try finding new target
-        uint new_target_id = findFirstEnemy(agent_id, 1 - getTeamId(agent), u_tile_dim*4.f);
+        bool see_through_wall = false;
+        uint new_target_id = findFirstEnemy(agent_id, 1 - getTeamId(agent), u_tile_dim*4.f, see_through_wall);
         if(new_target_id != NULL_AGENT_ID)
         {
             target.entity_id = new_target_id;

@@ -318,7 +318,7 @@ public:
         std::vector<AgentId> group_unit_ids;
         utils::Vector2f target_center;
         float target_radius;
-        uint32_t next_job_id = -1u;
+        uint32_t next_job_id = NULL_NAV_GOAL;
 
         void addUnitId(AgentId id)
         {
@@ -343,6 +343,8 @@ public:
     float m_border_radius = TILE_DIM * 0.05f;
     Color m_border_color1 = {0,1,1,1};
     Color m_border_color2 = {0,1,1,1};
+    
+    float m_unit_turn_speed = 6.f;
 };
 
 struct Spawner

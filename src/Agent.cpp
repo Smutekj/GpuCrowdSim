@@ -110,8 +110,12 @@ namespace agents
 
         pushUnitCpuId(cpu_id);
 
+        auto it = std::find(begin(g_units.alive_cpu_ids), begin(g_units.alive_cpu_ids) + g_units.agents_count, cpu_id);
+        std::size_t removed_pos = it - begin(g_units.alive_cpu_ids);
+        assert(it != begin(g_units.alive_cpu_ids) + g_units.agents_count);
+
         g_units.agents_count--;
-        g_units.alive_cpu_ids[cpu_id] = g_units.alive_cpu_ids[g_units.agents_count];
+        g_units.alive_cpu_ids[removed_pos] = g_units.alive_cpu_ids[g_units.agents_count];
     }
     void onTowerErasedOnGpu(uint32_t cpu_id)
     {
@@ -121,8 +125,12 @@ namespace agents
 
         pushUnitCpuId(cpu_id);
 
+        auto it = std::find(begin(g_units.alive_tower_cpu_ids), begin(g_units.alive_tower_cpu_ids) + g_units.towers_count, cpu_id);
+        std::size_t removed_pos = it - begin(g_units.alive_tower_cpu_ids);
+        assert(it != begin(g_units.alive_tower_cpu_ids) + g_units.towers_count);
+
         g_units.towers_count--;
-        g_units.alive_tower_cpu_ids[cpu_id] = g_units.alive_tower_cpu_ids[g_units.towers_count];
+        g_units.alive_tower_cpu_ids[removed_pos] = g_units.alive_tower_cpu_ids[g_units.towers_count];
     }
     
 } // namespace agents

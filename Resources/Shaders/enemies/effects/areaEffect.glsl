@@ -62,6 +62,7 @@ struct Beam
     uint entity_id;
 };
 
+
 AreaEffect setStatusBit(AreaEffect effect, uint position)
 {
     effect.status |= (1 << position);
@@ -100,5 +101,15 @@ bool isInEffect(vec2 pos, float radius, AreaEffect effect)
     return sdf < radius;
 }
 
+//! links two agents and does somthing to them
+struct AgentLink
+{
+    uint agent_id;              //! the agent this link is on
+    uint prev_agent_id;          
+    uint shooter_agent_id;      //! link dies when the shooter dies
+
+    float damage;
+    
+};
 
 #endif // AREA_EFFECT_H

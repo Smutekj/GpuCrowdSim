@@ -45,7 +45,7 @@ void main()
 
     v_resolution = vec2(2.f*p.radius);
     v_uv = a_tex_pos;
-    v_fill_color = 6.f*COLOR_TABLE[p.type];
+    v_fill_color = 2.f*COLOR_TABLE[p.type];
     v_corner_radius = 0.5;
     v_outline_width = p.radius * 0.15f;
 }                                             
