@@ -12,7 +12,7 @@ namespace agents
     EnemySimulationProperties s_simulation_properties;
     
     EnemySimulationProperties::EnemySimulationProperties()
-        : m_slow(1.0f),
+        : m_slow(0.10f),
           m_cpu_unit_slow(12.5f),
           m_max_particle_vel(3.f * TILE_DIM),
           m_max_particle_acc(10000.f),

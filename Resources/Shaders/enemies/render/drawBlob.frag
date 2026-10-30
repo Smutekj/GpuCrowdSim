@@ -80,9 +80,10 @@ void main()
     vec2 uv_world = uv * v_resolution/2.f;
     vec2 uv_rad = vec2(distance(uv, vec2(0.0)), sin(atan(uv.y, uv.x)));
     
-    float r1 = radius_pertrurbation * snoise(perturbation_dist_factor * uv + u_time * u_freq+ vec2(u_time * u_freq, 0.f));
-    float r2 =  radius_pertrurbation * snoise(perturbation_dist_factor * uv + vec2(1.124, 5.82) + vec2(-u_time * u_freq, 0.f));
-    float radius = base_radius + r1 + r2;
+    // float r1 = radius_pertrurbation * snoise(perturbation_dist_factor * uv + u_time * u_freq+ vec2(u_time * u_freq, 0.f));
+    // float r2 =  radius_pertrurbation * snoise(perturbation_dist_factor * uv + vec2(1.124, 5.82) + vec2(-u_time * u_freq, 0.f));
+    // float radius = base_radius + r1 + r2;
+    float radius = base_radius;
     float sdf = distance(uv, vec2(0.0)) - 0.9*radius;
     // float gun_sdf = sdRoundedBox(uv - vec2(0.4, +0.0), vec2(0.58, 0.15), 0.1);
     // sdf = min(sdf, gun_sdf);

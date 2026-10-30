@@ -19,7 +19,7 @@ struct UnitGPU
     Vec2 vel;
     Vec2 orient;
     float radius;
-    
+
     float damage;
     float attack_speed;
     float movement_speed;
@@ -44,7 +44,7 @@ struct UnitCPU
     Vec2 next_path_pos;
     uint32_t nav_goal_id;
     float radius = 0.0625;
-    float speed = 0.0625* 4.f;
+    float speed = 0.0625 * 4.f;
     UnitMotionState motion_state = UnitMotionState::Standing;
     uint32_t status;
     uint32_t type;
@@ -59,7 +59,7 @@ enum class BuildingType
     LaserTower = TOWER_TYPE_LASER,
     Healer = TOWER_TYPE_HEALER,
     MainBuilding = TOWER_TYPE_MAIN_BUILDING,
-    FreezeTower  = TOWER_TYPE_FREEZE,
+    FreezeTower = TOWER_TYPE_FREEZE,
     Count = TOWER_TYPES_COUNT
 };
 struct UnitCommonData
@@ -69,7 +69,7 @@ struct UnitCommonData
     float attack_speed;
     float movement_speed;
     float damage;
-    
+
     float health;
 
     Vec2i grid_size;
@@ -100,7 +100,7 @@ namespace agents
         int solver_iterations;
         int push_iterations;
     };
-    
+
     struct UnitArray
     {
         uint32_t freelist_head;
@@ -120,3 +120,4 @@ namespace agents
     extern EnemySimulationProperties s_simulation_properties;
 
 } // namespace agents
+

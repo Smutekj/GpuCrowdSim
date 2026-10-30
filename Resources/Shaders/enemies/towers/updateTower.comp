@@ -98,7 +98,8 @@ void main() {
     float agent_angle = radius_angle.y;
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
 
-    uint target_agent_index = findTarget(agent, agent_index, 1 - getTeamId(agent), tower.cpu_id);
+    bool see_through_walls = (tower.type == TOWER_TYPE_GUN);
+    uint target_agent_index = findTarget(agent, agent_index, 1 - getTeamId(agent), tower.cpu_id, see_through_walls);
     turnTower(tower, target_agent_index, agent_pos, agent_orient, agent_status);
 
     switch(tower.type)

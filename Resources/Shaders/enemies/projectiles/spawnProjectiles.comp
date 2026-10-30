@@ -24,10 +24,8 @@ void main() {
         return;
     }
     
-    EntityId id = insertEntity();
-    
     Projectile projectile = new_projectiles[agent_id];
-    projectile.entity_id = encodeId(id);
+    projectile.last_hit_agent_index = NULL_AGENT_ID;
     uint entity_id = insertProjectile(projectile);
     
     projectiles_alive_out[new_agent_id] = entity_id;

@@ -32,6 +32,7 @@ DESCRIBED_ENUM(ShaderId,
                MiningLaser,
                LaserAim,
                BlurredRect,
+               Border,
                Count);
 
 BOOST_DESCRIBE_ENUM(ShaderType, Vertex, Fragment, Compute);

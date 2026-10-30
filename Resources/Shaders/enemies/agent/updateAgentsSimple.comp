@@ -30,6 +30,7 @@ uniform float u_turn_speed = 4.f;
 uniform float u_dt = 0.016;
 uniform mat4 u_view_projection;
 
+#define MOD(x, base) x - (x / base)*base
 
 bool isInScreen(vec4 screen_pos)
 {
@@ -200,12 +201,19 @@ void main() {
     {
         if(agent_type == ENEMY_TYPE_EXPLODER)
         {
+            const vec3 colors[5] = {
+                {0.5, 0., 0.1},
+                {0.5, 0., 0.5},
+                {0.8, 0.1, 0.3},
+                {1.0, 0., 0.0},
+                {1.0, 0., 0.3},
+            };
             BlobVertexAttributes blob;
             blob.pos = agent_pos;
             blob.radius = agent_radius;
             blob.angle = agent_angle;
-            blob.outline_color = vec4(3., 1., 0.1, 0.8f);
-            blob.color = vec4(0., 0., 0.1, 1.0f);
+            blob.outline_color = vec4(3.*colors[MOD(agent_index,5)], 0.8f);
+            blob.color = vec4(colors[MOD(agent_index,5 )], 0.8f);
             blob.status = agent_motion_state == AGENT_STATE_FIGHTING ? 1u : 0u;
             blob.outline_width = agent_radius * 0.20f;
             blob.time = agent_action_time;

@@ -101,6 +101,7 @@ public:
 
     void usePlayerAbilities(float dt);
 
+    void spawnEnemies(Vec2 pos);
     EntityId createPlayer();
     EntityId createMagnetTower(GameObjectSpec spec);
 
@@ -239,9 +240,11 @@ public:
     bool m_continous_flowfield_update = true;
     int m_new_enemies_count = 5000;
     float m_new_enemies_insertion_density = 150;
-    float m_new_enemy_speed = TILE_DIM * 2.f;
-    float m_new_enemy_radius = TILE_DIM * 0.3f;
-    float m_new_enemy_health = 100;
+    float m_new_enemy_speed = TILE_DIM * 3.f;
+    float m_new_enemy_radius = TILE_DIM * 0.15f;
+    float m_new_enemy_damage = 10.;
+    float m_new_enemy_attack_speed = 0.5;
+    float m_new_enemy_health = 50;
 
     bool m_selecting = false;
     utils::Vector2f m_selection_pivot;
@@ -332,6 +335,14 @@ public:
         }
     };
     utils::ArrayList<NavJob, uint32_t, 300> m_nav_jobs;
+    
+    std::vector<std::vector<Vec2>> m_borders;
+    std::vector<std::vector<Vertex>> m_border_verts;
+    float m_border_smooth_width = TILE_DIM * 0.05f;
+    float m_border_width = TILE_DIM * 0.1f;
+    float m_border_radius = TILE_DIM * 0.05f;
+    Color m_border_color1 = {0,1,1,1};
+    Color m_border_color2 = {0,1,1,1};
 };
 
 struct Spawner

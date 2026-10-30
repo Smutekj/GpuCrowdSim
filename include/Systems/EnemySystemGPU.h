@@ -460,18 +460,23 @@ struct ProjectileGPU
     alignas(8) Vec2 vel;
 
     uint32_t target_id;
+    uint32_t shooter_agent_id;
 
-    uint32_t status;
-    uint32_t team_id;
+    uint32_t status = 0u;
+    uint32_t team_id = 0u;
 
-    float damage;
+    float damage = 10.f;
     float radius;
-    int hit_points;
+    int hit_points = 1;
     float lifetime = 3.f;
 
     uint32_t type;
+    uint32_t last_hit_agent_index;
 
-    uint32_t next_list_item;
+    uint32_t value1;
+    uint32_t value2;
+    uint32_t value3;
+    uint32_t value4;
 };
 
 struct TowerGPU

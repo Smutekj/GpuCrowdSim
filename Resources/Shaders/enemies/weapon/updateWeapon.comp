@@ -140,11 +140,11 @@ void main() {
     
     if(needs_new_target)
     {
-        uint new_target_entity_id = findFirstAgentInFocus(agent_index, 1u - getTeamId(agent), unit.focus_center, unit.focus_radius, weapon.range);
+        uint new_target_entity_id = findFirstAgentInFocus(agent_index, 1u - getTeamId(agent), unit.focus_center, unit.focus_radius, weapon.range, true);
         if(new_target_entity_id == NULL_AGENT_ID)
         {
             //! if none was in focus try looking for any agent
-            new_target_entity_id = findFirstAgentInFocus(agent_index, 1u - getTeamId(agent), agent.pos, weapon.range, weapon.range);
+            new_target_entity_id = findFirstAgentInFocus(agent_index, 1u - getTeamId(agent), agent.pos, weapon.range, weapon.range, true);
         }
         
         if(new_target_entity_id != NULL_AGENT_ID)

@@ -129,7 +129,7 @@ uint findLowestHealthAgentInFocus(uint entity_id, uint team_id, vec2 focus_cente
     return best_agent;
 }
 
-uint findFirstAgentInFocus(uint entity_id, uint team_id, vec2 focus_center, float focus_radius, float max_distance)
+uint findFirstAgentInFocus(uint entity_id, uint team_id, vec2 focus_center, float focus_radius, float max_distance, bool see_through_walls)
 {
     vec2 pos = agents[entity_id].pos;
     if(!isInCombatGrid(focus_center))
@@ -162,7 +162,7 @@ uint findFirstAgentInFocus(uint entity_id, uint team_id, vec2 focus_center, floa
                     curr = agents[curr].next_list_item;
                     continue;
                 }
-                bool visible = lineOfSight(pos, agents[curr].pos).hit_tile_id == TILE_TYPE_NONE;
+                bool visible = see_through_walls || lineOfSight(pos, agents[curr].pos).hit_tile_id == TILE_TYPE_NONE;
 
                 float focus_dist2 = dot(focus_center - agents[curr].pos, focus_center - agents[curr].pos);
                 float agent_dist2 = dot(pos- agents[curr].pos, pos - agents[curr].pos);

@@ -32,7 +32,10 @@ enum class TileDir : int
     DownRight,
     DownLeft,
     UpLeft,
-    Count
+    Up,
+    Right,
+    Down,
+    Left,
 };
 
 DESCRIBED_ENUM(TileType, int,

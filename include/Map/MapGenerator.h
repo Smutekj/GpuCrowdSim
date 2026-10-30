@@ -1,12 +1,19 @@
 #pragma once
 
 #include <functional>
+#include <vector>
+
+#include <Vertex.h>
 
 #include "Chunk.h"
 
 void generateMap(utils::Vector2u map_size);
 void generateWorld();
 void smoothWorld();
+std::vector<TileCoord> extractEdgeTiles(TileCoord coord, uint32_t thickness = 0);
+std::vector<Vec2> extractBorder(TileCoord coord);
+std::vector<std::vector<Vec2>> extractBorder2(TileCoord coord);
+std::vector<Vertex> getPathMeshCircular(const std::vector<Vec2> &path, float width, float radius, Color c_in1, Color c_in2, Color c_out1, Color c_out2);
 
 namespace world_gen
 {
@@ -18,7 +25,7 @@ namespace world_gen
     };
 
     extern WorldGenerationProperties g_world_gen_properties;
-    
+
     void removeInside(TileCoord coord, uint32_t thickness);
 
 } // world_gen

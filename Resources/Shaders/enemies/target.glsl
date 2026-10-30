@@ -5,7 +5,7 @@
 #include "unit/unit.glsl"
 #include "combatGridHelpers.glsl"
 
-uint findTarget(inout Agent agent, uint agent_index, uint team_id, uint cpu_id)
+uint findTarget(inout Agent agent, uint agent_index, uint team_id, uint cpu_id, bool see_through_walls)
 {
     bool needs_new_target = false;
     Target target = getTarget(agent.target_id);
@@ -49,25 +49,22 @@ uint findTarget(inout Agent agent, uint agent_index, uint team_id, uint cpu_id)
         case CLOSEST_TARGET_SEARCH_MODE: 
         {
             target_agent_index =
-                findFirstAgentInFocus(agent_index, team_id, search_center, search_radius, max_search_radius);
+                findFirstAgentInFocus(agent_index, team_id, search_center, search_radius, max_search_radius, see_through_walls);
             break;
         }
         case FURTHEST_TARGET_SEARCH_MODE:
         {
-            target_agent_index = findFirstAgentInFocus(agent_index, team_id,
-                                                          search_center,  search_radius, max_search_radius);
+            target_agent_index = findFirstAgentInFocus(agent_index, team_id, search_center,  search_radius, max_search_radius, see_through_walls);
             break;
         }
         case MOST_HP_TARGET_SEARCH_MODE:
         {
-            target_agent_index = findFirstAgentInFocus(agent_index, team_id,
-                                                          search_center,  search_radius, max_search_radius);
+            target_agent_index = findFirstAgentInFocus(agent_index, team_id, search_center,  search_radius, max_search_radius, see_through_walls);
             break;
         }
         case LEAST_HP_TARGET_SEARCH_MODE:
         {
-            target_agent_index = findFirstAgentInFocus(agent_index, team_id,
-                                                          search_center,  search_radius, max_search_radius);
+            target_agent_index = findFirstAgentInFocus(agent_index, team_id, search_center,  search_radius, max_search_radius, see_through_walls);
             break;
         }
     }

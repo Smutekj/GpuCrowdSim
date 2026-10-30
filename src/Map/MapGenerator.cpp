@@ -604,7 +604,7 @@ std::vector<TileCoord> getAllInSameComponent(TileCoord seed)
     return coords;
 }
 
-std::vector<TileCoord> getSurfaceOfSameComponent(TileCoord seed, uint32_t thickness)
+std::vector<TileCoord> extractEdgeTiles(TileCoord seed, uint32_t thickness)
 {
     using LevelId = uint32_t;
 
@@ -681,6 +681,530 @@ std::vector<TileCoord> getSurfaceOfSameComponent(TileCoord seed, uint32_t thickn
     return coords;
 }
 
+std::vector<Vertex> getPathMeshCircular(const std::vector<Vec2> &path, float width, float radius, Color c_in1, Color c_in2, Color c_out1, Color c_out2)
+{
+    Color c = {1, 1, 1, 1};
+    std::size_t point_count = path.size();
+    if (point_count <= 1)
+    {
+        return {};
+    }
+    std::vector<Vertex> triangle_verts;
+
+    auto perp = [](const Vec2 &v)
+    {
+        return Vec2{v.y, -v.x};
+    };
+    auto pathCoords = [](const Vec2 &path_start, const Vec2 &path_dir, const Vec2 &v)
+    {
+        Vec2 dr = v - path_start;
+        float x_path = utils::dot(path_dir, dr);
+        return Vec2{x_path, utils::norm(dr - x_path * path_dir)};
+    };
+    Vec2 path_dir = path.at(1) - path.at(0);
+    float segment_length = utils::norm(path_dir);
+    path_dir /= segment_length;
+    triangle_verts.emplace_back(path.at(0) - perp(path_dir) * width, c, Vec2{0.f, -width});
+    triangle_verts.emplace_back(path.at(1) - perp(path_dir) * width, c, Vec2{segment_length, -width});
+    triangle_verts.emplace_back(path.at(0) + perp(path_dir) * width, c, Vec2{0.f, width});
+    triangle_verts.emplace_back(path.at(0) + perp(path_dir) * width, c, Vec2{0.f, width});
+    triangle_verts.emplace_back(path.at(1) - perp(path_dir) * width, c, Vec2{segment_length, -width});
+    triangle_verts.emplace_back(path.at(1) + perp(path_dir) * width, c, Vec2{segment_length, width});
+
+    std::size_t rounding_tris_count = 8;
+
+    float traverse_dist = segment_length;
+    for (std::size_t i = 2; i < path.size() + 1; ++i)
+    {
+        Vec2 v1 = path.at((i - 1) % path.size()) - path.at(i - 2);
+        Vec2 v2 = path.at(i % path.size()) - path.at((i - 1) % path.size());
+        Vec2 p = path.at(i % path.size());
+        if (i == path.size())
+        {
+            v2 = path.at(1) - path.at(0);
+        }
+
+        segment_length = utils::norm(v2);
+        v1 /= utils::norm(v1);
+        v2 /= utils::norm(v2);
+        Vec2 vp1 = perp(v1);
+        Vec2 vp2 = perp(v2);
+
+        Vec2 corner_up = -vp2 * width;
+        Vec2 corner_down = vp2 * width;
+        //! check winding direction
+        float alpha = utils::angleBetween(v1, v2);
+        float winding_dir = utils::cross(v1, v2);
+        float sign = winding_dir > 0.f ? 1.f : -1.f;
+
+        if (std::abs(winding_dir) < 0.000001f) //! deal with straight segments
+        {
+            std::size_t vert_count = triangle_verts.size();
+            triangle_verts.emplace_back(triangle_verts.at(vert_count - 2));
+            triangle_verts.emplace_back(p - vp2 * width, c, Vec2{traverse_dist + segment_length, -width});
+            triangle_verts.emplace_back(triangle_verts.at(vert_count - 1));
+            triangle_verts.emplace_back(triangle_verts.at(vert_count - 1));
+            triangle_verts.emplace_back(p - vp2 * width, c, Vec2{traverse_dist + segment_length, -width});
+            triangle_verts.emplace_back(p + vp2 * width, c, Vec2{traverse_dist + segment_length, width});
+
+            traverse_dist += segment_length;
+            continue;
+        }
+        Vec2 v12 = v2 - v1;
+        v12 /= utils::norm(v12);
+        Vec2 turn_center = path.at((i - 1) % path.size()) + v12 * (radius / std::cos(-utils::radians(alpha) / 2.f));
+        float delta_angle = alpha / rounding_tris_count;
+        Vec2 v_radius = utils::rotate(-v12, -alpha / 2.f);
+
+        //! move previous end back to make it into smooth corner
+        float traverse_dist_correction = std::abs(utils::radians(alpha)) / 2.f * radius;
+        traverse_dist -= traverse_dist_correction;
+        Vertex &prevprev_turn_up = triangle_verts.at(triangle_verts.size() - 5);
+        Vertex &prev_turn_up = triangle_verts.at(triangle_verts.size() - 2);
+        Vertex &prev_turn_down = triangle_verts.at(triangle_verts.size() - 1);
+        prevprev_turn_up.pos = turn_center + (radius - sign * width) * v_radius;
+        prevprev_turn_up.tex_coord = Vec2{traverse_dist, -width};
+        prev_turn_up.pos = turn_center + (radius - sign * width) * v_radius;
+        prev_turn_up.tex_coord = Vec2{traverse_dist, -width};
+        prev_turn_down.pos = turn_center + (radius + sign * width) * v_radius;
+        prev_turn_down.tex_coord = Vec2{traverse_dist, width};
+
+        for (std::size_t tri_ind = 0; tri_ind < rounding_tris_count; ++tri_ind)
+        {
+
+            float traverse_dist_change = radius * std::abs(utils::radians(delta_angle));
+            Vec2 v_radius_next = utils::rotate(v_radius, delta_angle);
+            triangle_verts.emplace_back(turn_center + (radius - sign * width) * v_radius, c, Vec2{traverse_dist, -width});
+            triangle_verts.emplace_back(turn_center + (radius - sign * width) * v_radius_next, c, Vec2{traverse_dist + traverse_dist_change, -width});
+            triangle_verts.emplace_back(turn_center + (radius + sign * width) * v_radius, c, Vec2{traverse_dist, width});
+            triangle_verts.emplace_back(turn_center + (radius + sign * width) * v_radius, c, Vec2{traverse_dist, width});
+            triangle_verts.emplace_back(turn_center + (radius - sign * width) * v_radius_next, c, Vec2{traverse_dist + traverse_dist_change, -width});
+            triangle_verts.emplace_back(turn_center + (radius + sign * width) * v_radius_next, c, Vec2{traverse_dist + traverse_dist_change, +width});
+            v_radius = v_radius_next;
+            traverse_dist += traverse_dist_change;
+        }
+
+        const Vertex last_turn_up = triangle_verts.at(triangle_verts.size() - 2);
+        const Vertex last_turn_down = triangle_verts.at(triangle_verts.size() - 1);
+
+        triangle_verts.emplace_back(last_turn_up);
+        triangle_verts.emplace_back(p - vp2 * width, c, Vec2{traverse_dist + segment_length - traverse_dist_correction, -width});
+        triangle_verts.emplace_back(last_turn_down);
+        triangle_verts.emplace_back(last_turn_down);
+        triangle_verts.emplace_back(p - vp2 * width, c, Vec2{traverse_dist + segment_length - traverse_dist_correction, -width});
+        triangle_verts.emplace_back(p + vp2 * width, c, Vec2{traverse_dist + segment_length - traverse_dist_correction, width});
+
+        traverse_dist += segment_length - traverse_dist_correction;
+    }
+    //! connect end to start
+    triangle_verts.resize(triangle_verts.size() - 6);
+    triangle_verts.at(0).pos = triangle_verts.at(triangle_verts.size() - 2).pos;
+    triangle_verts.at(2).pos = triangle_verts.at(triangle_verts.size() - 1).pos;
+    triangle_verts.at(3).pos = triangle_verts.at(triangle_verts.size() - 1).pos;
+
+    auto setColorInner = [=](Vertex &v)
+    {
+        v.color = (c_in2 - c_in1) * v.tex_coord.x / traverse_dist + c_in1;
+    };
+    auto setColorOuter = [=](Vertex &v)
+    {
+        v.color = (c_out2 - c_out1) * v.tex_coord.x / traverse_dist + c_out1;
+    };
+
+    for (std::size_t i = 0; i < triangle_verts.size(); i += 6)
+    {
+        setColorOuter(triangle_verts.at(i + 0));
+        setColorOuter(triangle_verts.at(i + 1));
+        setColorInner(triangle_verts.at(i + 2));
+        setColorInner(triangle_verts.at(i + 3));
+        setColorOuter(triangle_verts.at(i + 4));
+        setColorInner(triangle_verts.at(i + 5));
+    }
+    return triangle_verts;
+}
+struct PathMesh
+{
+    std::vector<Vertex> verts;
+    std::vector<uint32_t> indices;
+};
+
+std::vector<Vertex> getPathMeshCircular2(const std::vector<Vec2>& path, float width, float radius,
+                             Color c_in1, Color c_in2, Color c_out1, Color c_out2)
+{
+    // normalise input: drop duplicate points and a repeated closing point
+    std::vector<Vec2> pts;
+    for (Vec2 p : path)
+        if (pts.empty() || utils::norm(p - pts.back()) > 1e-6f)
+            pts.push_back(p);
+    if (pts.size() > 1 && utils::norm(pts.front() - pts.back()) <= 1e-6f)
+        pts.pop_back();
+    const size_t n = pts.size();
+    if (n < 3)
+        return {};
+
+    auto perp = [](Vec2 v) { return Vec2{v.y, -v.x}; };   // same convention as yours
+    auto left = [](Vec2 v) { return Vec2{-v.y, v.x}; };
+
+    struct Station { Vec2 pos, dir; };
+    std::vector<Station> st;
+    constexpr float max_arc_step = 0.2f; // radians per arc segment
+
+    for (size_t i = 0; i < n; ++i)
+    {
+        Vec2 prev = pts[(i + n - 1) % n], p = pts[i], next = pts[(i + 1) % n];
+        float len1 = utils::norm(p - prev), len2 = utils::norm(next - p);
+        Vec2 d1 = (p - prev) / len1, d2 = (next - p) / len2;
+
+        float theta = std::atan2(utils::cross(d1, d2), utils::dot(d1, d2)); // signed turn, radians
+        if (std::abs(theta) < 1e-4f)
+            continue; // straight: no station needed, the quad spans it
+
+        float half = std::abs(theta) * 0.5f;
+        float r = std::min(radius, 0.5f * std::min(len1, len2) / std::tan(half)); // clamp
+        if (r < 1e-4f) // degenerate / hairpin: plain bevel
+        {
+            st.push_back({p, d1});
+            st.push_back({p, d2});
+            continue;
+        }
+
+        float s = theta > 0.f ? 1.f : -1.f;
+        Vec2 a = p - d1 * (r * std::tan(half));  // tangent point on incoming segment
+        Vec2 center = a + s * left(d1) * r;
+
+        int steps = std::max(1, (int)std::ceil(std::abs(theta) / max_arc_step));
+        for (int k = 0; k <= steps; ++k)
+        {
+            float ang = theta * k / steps, cs = std::cos(ang), sn = std::sin(ang);
+            Vec2 d{d1.x * cs - d1.y * sn, d1.x * sn + d1.y * cs};
+            st.push_back({center - s * left(d) * r, d});
+        }
+    }
+
+    const size_t m = st.size();
+    if (m < 2)
+        return {};
+
+    // cumulative distance, last entry closes the loop back to station 0
+    std::vector<float> dist(m + 1, 0.f);
+    for (size_t k = 1; k <= m; ++k)
+        dist[k] = dist[k - 1] + utils::norm(st[k % m].pos - st[k - 1].pos);
+    const float total = dist[m];
+
+    PathMesh mesh;
+    mesh.verts.reserve(2 * (m + 1));
+    mesh.indices.reserve(6 * m);
+    for (size_t k = 0; k <= m; ++k) // k == m duplicates station 0 so the UV seam is clean
+    {
+        const Station &s = st[k % m];
+        float u = dist[k], f = u / total;
+        Vec2 off = perp(s.dir) * width;
+        mesh.verts.emplace_back(s.pos - off, (c_out2 - c_out1) * f + c_out1, Vec2{u, -width});
+        mesh.verts.emplace_back(s.pos + off, (c_in2 - c_in1) * f + c_in1, Vec2{u, width});
+    }
+    for (uint32_t k = 0; k < m; ++k)
+    {
+        uint32_t a = 2 * k, b = a + 1, c = a + 2, d = a + 3;
+        mesh.indices.insert(mesh.indices.end(), {a, c, b, b, c, d}); // same winding as yours
+    }
+
+    struct Pair { Vertex out, in; };
+    std::vector<Pair> rib;
+    rib.reserve(m + 1);
+    for (size_t k = 0; k <= m; ++k) // k == m repeats station 0 for a clean UV seam
+    {
+        const Station &s = st[k % m];
+        float u = dist[k], f = u / total;
+        Vec2 off = perp(s.dir) * width;
+        rib.push_back({
+            Vertex(s.pos - off, (c_out2 - c_out1) * f + c_out1, Vec2{u, -width}),
+            Vertex(s.pos + off, (c_in2 - c_in1) * f + c_in1,   Vec2{u,  width}),
+        });
+    }
+
+    // expand each quad into two triangles
+    std::vector<Vertex> tris;
+    tris.reserve(6 * m);
+    for (size_t k = 0; k < m; ++k)
+    {
+        const Pair &a = rib[k], &b = rib[k + 1];
+        tris.push_back(a.out);
+        tris.push_back(b.out);
+        tris.push_back(a.in);
+
+        tris.push_back(a.in);
+        tris.push_back(b.out);
+        tris.push_back(b.in);
+    }
+    return tris;
+}
+
+
+std::vector<TileCoord> extractOuterEdge(TileCoord seed)
+{
+    using LevelId = uint32_t;
+    TileType component_type = g_map.tileAt(seed).type;
+    if (component_type == TileType::None)
+    {
+        return {};
+    }
+    std::vector<TileCoord> coords;
+
+    std::unordered_map<uint32_t, LevelId> visited_lvl;
+
+    //! extract outer edge
+    std::deque<std::pair<TileCoord, LevelId>> to_visit_surface;
+    std::deque<std::pair<TileCoord, LevelId>> to_visit;
+    to_visit.emplace_back(seed, 0);
+    visited_lvl[g_map.tileId(seed)] = 0;
+    while (!to_visit.empty())
+    {
+        auto [coord, level] = to_visit.front();
+        to_visit.pop_front();
+
+        std::array<TileCoord, 4> neighbour_coords = {
+            TileCoord{coord.x + 1, coord.y + 0},
+            {coord.x - 1, coord.y + 0},
+            {coord.x + 0, coord.y + 1},
+            {coord.x + 0, coord.y - 1}};
+        bool is_surface = false;
+        for (TileCoord neighbour : neighbour_coords)
+        {
+            bool neighbour_shares_component = g_map.tileAt(neighbour).type == component_type;
+            if (g_map.contains(neighbour) && !visited_lvl.contains(g_map.tileId(neighbour)))
+            {
+                if (neighbour_shares_component)
+                {
+                    to_visit.emplace_back(neighbour, level + 1);
+                    visited_lvl[g_map.tileId(neighbour)] = level + 1;
+                }
+                else
+                {
+                    is_surface = true;
+                    if (std::count(begin(coords), end(coords), coord) == 0)
+                    {
+                        coords.push_back(coord);
+                    }
+                }
+            }
+        }
+        if (is_surface)
+        {
+            to_visit_surface.emplace_back(coord, 0);
+        }
+    }
+    return coords;
+}
+
+static uint64_t to_id(TileCoord coord)
+{
+    return (uint64_t)coord.x | ((uint64_t)coord.y << 32);
+}
+
+std::vector<Vec2> extractBorder(TileCoord coord)
+{
+    TileType inside_type = g_map.tileAt(coord).type;
+    std::vector<TileCoord> edge_tile_coords = extractOuterEdge(coord);
+    if (edge_tile_coords.empty())
+    {
+        return {};
+    }
+
+    std::unordered_set<uint64_t> edge_tile_set;
+    std::for_each(begin(edge_tile_coords), end(edge_tile_coords), [&](TileCoord coord)
+                  { edge_tile_set.insert(to_id(coord)); });
+
+    struct EdgeTile
+    {
+        TileCoord coord;
+        TileDir dir;
+    };
+    std::vector<EdgeTile> ordered_edge_tiles;
+
+    auto get_dir = [=](TileCoord coord) -> TileDir
+    {
+        Vec2i center = {coord.x, coord.y};
+        TileDir dir = g_map.tileAt(coord).dir;
+        TileType c = g_map.tileAt(TileCoord{center.x + 0, center.y + 0}).type;
+        TileType u = g_map.tileAt(TileCoord{center.x + 0, center.y + 1}).type;
+        TileType r = g_map.tileAt(TileCoord{center.x + 1, center.y + 0}).type;
+        TileType d = g_map.tileAt(TileCoord{center.x + 0, center.y - 1}).type;
+        TileType l = g_map.tileAt(TileCoord{center.x - 1, center.y + 0}).type;
+
+        assert(c == inside_type);
+        if (dir != TileDir::Center)
+        {
+            return dir;
+        }
+
+        if (u != inside_type)
+        {
+            return TileDir::Up;
+        }
+        if (r != inside_type)
+        {
+            return TileDir::Right;
+        }
+        if (d != inside_type)
+        {
+            return TileDir::Down;
+        }
+        if (l != inside_type)
+        {
+            return TileDir::Left;
+        }
+        assert(false);
+        return TileDir::Center;
+    };
+
+    TileCoord curr = edge_tile_coords.back();
+    ordered_edge_tiles.push_back(EdgeTile{.coord = curr, .dir = get_dir(curr)});
+    edge_tile_set.erase(to_id(curr));
+    while (!edge_tile_set.empty())
+    {
+        //! look around curr for next connected tile
+        Vec2i center = {curr.x, curr.y};
+        TileDir dir = g_map.tileAt(coord).dir;
+        std::array neighbours = {
+            TileCoord{center.x + 0, center.y + 1},
+            TileCoord{center.x + 1, center.y + 1},
+            TileCoord{center.x + 1, center.y + 0},
+            TileCoord{center.x + 1, center.y - 1},
+            TileCoord{center.x + 0, center.y - 1},
+            TileCoord{center.x - 1, center.y - 1},
+            TileCoord{center.x - 1, center.y + 0},
+            TileCoord{center.x - 1, center.y + 1},
+        };
+
+        for (TileCoord neighbour : neighbours)
+        {
+            if (edge_tile_set.contains(to_id(neighbour)))
+            {
+                edge_tile_set.erase(to_id(neighbour));
+                ordered_edge_tiles.emplace_back(neighbour, get_dir(neighbour));
+                curr = neighbour;
+                break;
+            }
+        }
+    }
+
+    std::vector<Vec2> border_vertices;
+
+    std::array<Vec2, 8> dir_offsets;
+    dir_offsets[(int)TileDir::Up] = {TILE_DIM, TILE_DIM};
+    dir_offsets[(int)TileDir::Right] = {TILE_DIM, 0.f};
+    dir_offsets[(int)TileDir::Down] = {0.f, 0.f};
+    dir_offsets[(int)TileDir::Left] = {0, TILE_DIM};
+    dir_offsets[(int)TileDir::UpRight] = {TILE_DIM, 0.f};
+    dir_offsets[(int)TileDir::UpLeft] = {TILE_DIM, TILE_DIM};
+    dir_offsets[(int)TileDir::DownRight] = {0.f, 0.f};
+    dir_offsets[(int)TileDir::DownLeft] = {0.f, TILE_DIM};
+    for (auto [curr_coord, dir] : ordered_edge_tiles)
+    {
+        border_vertices.push_back(Vec2{curr_coord} * TILE_DIM + dir_offsets[(int)dir]);
+    }
+
+    return border_vertices;
+}
+
+//! this is the version AI made and it works better than mine and makes me sad :(
+std::vector<std::vector<Vec2>> extractBorder2(TileCoord start)
+{
+    TileType type = g_map.tileAt(start).type;
+    using Vert = TileCoord;
+    auto vertFromId = [](uint64_t id) -> TileCoord
+    {
+        return TileCoord{id & (~(1lu << 32lu)), id >> 32lu};
+    };
+
+    // 1. flood fill the region (4-connected)
+    std::unordered_set<uint64_t> region;
+    std::vector<TileCoord> stack{start};
+    while (!stack.empty())
+    {
+        TileCoord c = stack.back();
+        stack.pop_back();
+        if (g_map.tileAt(c).type != type || !region.insert(to_id(c)).second)
+            continue;
+        if (g_map.isInside({c.x + 1, c.y}))
+            stack.push_back({c.x + 1, c.y});
+        if (g_map.isInside({c.x, c.y + 1}))
+            stack.push_back({c.x, c.y + 1});
+        if (g_map.isInside({c.x - 1, c.y}))
+            stack.push_back({c.x - 1, c.y});
+        if (g_map.isInside({c.x, c.y - 1}))
+            stack.push_back({c.x, c.y - 1});
+    }
+
+    // 2. directed boundary edges, CCW around the region (interior on the left)
+    //    vertices are integer corners: tile (x,y) spans (x,y)..(x+1,y+1)
+    std::unordered_map<uint64_t, std::vector<Vert>> next; // start vertex -> end vertices
+    auto inside = [&](int x, int y)
+    { return region.contains(to_id({x, y})); };
+    auto add = [&](Vert a, Vert b)
+    { next[to_id(a)].push_back(b); };
+
+    for (uint64_t id : region)
+    {
+        int x = (int32_t)(uint32_t)id;
+        int y = (int32_t)(id >> 32);
+        TileDir d = g_map.tileAt(TileCoord{x, y}).dir;
+
+        bool cutB = false, cutR = false, cutT = false, cutL = false;
+        switch (d)
+        {
+        case TileDir::UpRight: // corner (x+1,y+1) is cut off
+            cutT = cutR = true;
+            add({x + 1, y}, {x, y + 1});
+            break;
+        case TileDir::UpLeft: // corner (x,y+1) is cut off
+            cutT = cutL = true;
+            add({x + 1, y + 1}, {x, y});
+            break;
+        case TileDir::DownRight: // corner (x+1,y) is cut off
+            cutB = cutR = true;
+            add({x, y}, {x + 1, y + 1});
+            break;
+        case TileDir::DownLeft: // corner (x,y) is cut off
+            cutB = cutL = true;
+            add({x, y + 1}, {x + 1, y});
+            break;
+        default:
+            break;
+        }
+
+        if (!cutB && !inside(x, y - 1))
+            add({x, y}, {x + 1, y});
+        if (!cutR && !inside(x + 1, y))
+            add({x + 1, y}, {x + 1, y + 1});
+        if (!cutT && !inside(x, y + 1))
+            add({x + 1, y + 1}, {x, y + 1});
+        if (!cutL && !inside(x - 1, y))
+            add({x, y + 1}, {x, y});
+    }
+
+    // 3. chain edges into closed loops
+    std::vector<std::vector<Vec2>> loops;
+    while (!next.empty())
+    {
+        auto it = next.begin();
+        Vert first = vertFromId(it->first), cur = first;
+        std::vector<Vec2> loop;
+        do
+        {
+            loop.push_back(Vec2{cur.x, cur.y} * TILE_DIM);
+            auto &outs = next[to_id(cur)];
+            Vert n = outs.back();
+            outs.pop_back();
+            if (outs.empty())
+                next.erase(to_id(cur));
+            cur = n;
+        } while (!(cur == first));
+        loops.push_back(std::move(loop));
+    }
+    return loops;
+}
+
 namespace world_gen
 {
     void removeInside(TileCoord seed, uint32_t thickness)
@@ -739,7 +1263,7 @@ namespace world_gen
         {
             auto [coord, level] = to_visit_surface.front();
             to_visit_surface.pop_front();
-            if(visited_lvl.contains(g_map.tileId(coord)))
+            if (visited_lvl.contains(g_map.tileId(coord)))
             {
                 continue;
             }
@@ -762,7 +1286,7 @@ namespace world_gen
             bool is_surface = false;
             for (TileCoord neighbour : neighbour_coords)
             {
-                if (g_map.contains(neighbour) &&  g_map.tileAt(neighbour).type == component_type)
+                if (g_map.contains(neighbour) && g_map.tileAt(neighbour).type == component_type)
                 {
                     to_visit_surface.emplace_back(neighbour, level + 1);
                 }

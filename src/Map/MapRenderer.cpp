@@ -195,7 +195,7 @@ namespace render
         glBindBufferBase(GL_UNIFORM_BUFFER, 3, s_tileset_ubo);
         glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(g_tile_atlas), g_tile_atlas.data());
 
-        //! draw ground frist then everything else 
+        //! draw ground frist then everything else
         for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
         {
             if (!isVisible(chunk_id, view_proj))
@@ -212,15 +212,34 @@ namespace render
             glCheckError();
             glDrawArraysInstanced(GL_TRIANGLES, 0, 6, CHUNK_SIZE * CHUNK_SIZE);
             glCheckError();
-
+        }
+        //! dropdown shadows (for 3d look)
+        for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
+        {
+            if (!isVisible(chunk_id, view_proj))
+            {
+                continue;
+            }
             //! dropdown shadow of the map
+            glActiveTexture(GL_TEXTURE0 + 0);
+            glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
             s_shaders.getShader(MapShaderId::Tiles).setUniform("u_color_factor", 0.5f);
-            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, -TILE_DIM*0.4f});
+            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, -TILE_DIM * 0.4f});
             s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
             s_shaders.getShader(MapShaderId::Tiles).use();
             glDrawArraysInstanced(GL_TRIANGLES, 0, 6, CHUNK_SIZE * CHUNK_SIZE);
             glCheckError();
+        }
+        //! tiles themselves
+        for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
+        {
+            if (!isVisible(chunk_id, view_proj))
+            {
+                continue;
+            }
 
+            glActiveTexture(GL_TEXTURE0 + 0);
+            glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
             s_shaders.getShader(MapShaderId::Tiles).setUniform("u_color_factor", 1.0f);
             s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, 0.f});
             s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));

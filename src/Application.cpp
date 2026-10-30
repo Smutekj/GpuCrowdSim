@@ -389,6 +389,10 @@ void Application::loadAssets()
         {ShaderType::Vertex, std::filesystem::path{"general/basictex.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"general/smoothLine.frag"}},
     };
+    pipelines[(int)ShaderId::Border] = {
+        {ShaderType::Vertex, std::filesystem::path{"general/basictex.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"map/border.frag"}},
+    };
     pipelines[(int)ShaderId::RoundedRect] = {
         {ShaderType::Vertex, std::filesystem::path{"general/blurredRect.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"general/roundedRect.frag"}},

@@ -531,7 +531,18 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         }
         if (key_sym == SDLK_i)
         {
-            inserted.insert(m_world.insertEntity());
+            m_borders = extractBorder2(tileCoordAt(mouse_pos));
+            m_border_verts.clear();
+            for (std::vector<Vec2> &border : m_borders)
+            {
+                if(border.empty())
+                {
+                    continue;
+                }
+                border.push_back(border.front());
+                m_border_verts.push_back(
+                    getPathMeshCircular(border, m_border_width, m_border_radius, m_border_color1, m_border_color2, m_border_color1, m_border_color2));
+            }
         }
         if (key_sym == SDLK_b)
         {
@@ -593,19 +604,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         }
         if (key_sym == SDLK_k)
         {
-            AgentGPU a;
-            setTeamId(a, 1u);
-            setMaxSpeed(a, m_new_enemy_speed);
-            // a.max_attack_speed = 0.8f;
-            // a.max_damage = 10.f;
-            setRadius(a, m_new_enemy_radius);
-            a.health = m_new_enemy_health;
-            a.max_health = m_new_enemy_health;
-            a.status |= (1u << 24u);
-            agents::addEnemies(mouse_pos,
-                               std::sqrt(m_new_enemies_count / m_new_enemies_insertion_density),
-                               a,
-                               m_new_enemies_count);
+            spawnEnemies(mouse_pos);
         }
     }
 }
@@ -1118,8 +1117,15 @@ void Game::draw(Renderer &window)
             m_window.drawLineBatched(m_path.at(i), m_path.at(i - 1), TILE_DIM / 15.f, Color{0, 1, 1, 0.6});
             m_window.drawCricleBatched(m_path.at(i), TILE_DIM / 8.f, Color{0, 1, 1, 0.6});
         }
-        m_window.drawAll(view_proj);
     }
+
+    m_assets.shaders.getShader(ShaderId::Border).setUniform("u_thickness", m_border_width);
+    m_assets.shaders.getShader(ShaderId::Border).setUniform("u_antialias", m_border_smooth_width);
+    for (auto &verts : m_border_verts)
+    {
+        m_window.drawVertices(verts, m_assets.shaders.getShader(ShaderId::Border));
+    }
+    m_window.drawAll(view_proj);
 
     if (m_render_lights)
     {
@@ -2998,5 +3004,44 @@ void Game::drawPlayerUI()
         range_circle.pos = pos;
         range_circle.scale = {range};
         canvas.drawBatched(range_circle, texs, &m_assets.shaders.getShader(ShaderId::RangeCircle));
+    }
+}
+
+void Game::spawnEnemies(Vec2 pos)
+{
+    AgentGPU a;
+    setTeamId(a, 1u);
+    setMaxSpeed(a, m_new_enemy_speed);
+    a.max_attack_speed = m_new_enemy_attack_speed;
+    a.max_damage = m_new_enemy_damage;
+    a.health = m_new_enemy_health;
+    a.max_health = m_new_enemy_health;
+    setRadius(a, m_new_enemy_radius);
+    a.health = m_new_enemy_health;
+    a.max_health = m_new_enemy_health;
+    a.status |= (1u << 24u);
+    float region_size = std::sqrt(m_new_enemies_count  / m_new_enemies_insertion_density);
+    for (int i = 0; i < m_new_enemies_count; ++i)
+    {
+        a.pos = pos + utils::randomPosInBox({-region_size / 2.f}, {region_size});
+        if (utils::randi(0, 6) == 0)
+        {
+            //! gunner
+            setType(a, 1);
+            setInvMass(a, 1.f);
+            setRadius(a, m_new_enemy_radius*2.0f);
+        }
+        else
+        {
+            //! exploder
+            setType(a, 0);
+            setInvMass(a, 2.f);
+            setRadius(a, m_new_enemy_radius);
+            setStatusBit(a, LIVING_STATUS_BIT_OFFSET);
+        }
+        if (tileAt(a.pos).type == TileType::None)
+        {
+            agents::insertEnemy(a);
+        }
     }
 }

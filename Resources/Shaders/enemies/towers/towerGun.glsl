@@ -50,16 +50,19 @@ void updateGunTower(inout Tower tower, inout Agent agent, uint target_agent_inde
             Projectile new_projectile;
             new_projectile.pos            = agent.pos;
             new_projectile.vel            = target_dr * projectile_speed;
-            new_projectile.target_id      = target_agent_index;
+            new_projectile.target_id      = encodeId(target_agent_index, getGeneration(agents[target_agent_index]));
             new_projectile.status         = 0;
             new_projectile.team_id        = getTeamId(agent);
             new_projectile.damage         = agent.max_damage;
             new_projectile.radius         = getRadius(agent)*0.08f;
-            new_projectile.hit_points     = 1;
-            new_projectile.type           = 0;
+            new_projectile.hit_points     = 10;
+            new_projectile.type           = BASIC_PROJECTILE_TYPE;
             new_projectile.lifetime       = agent.max_range / projectile_speed;
             
-            uint new_proj_id = atomicAdd(new_projectiles_count, 1);
+            // new_projectile.status = setBit(new_projectile.status, TARGETED_PROJECTILE_STATUS_BIT);
+            new_projectile.status = setBit(new_projectile.status, PASSES_WALLS_PROJECTILE_STATUS_BIT);
+            
+            uint new_proj_id = atomicAdd(new_projectiles_count, 1u);
             new_projectiles[new_proj_id] = new_projectile;
             
             spawnParticlesOnShootingGun(agent);
