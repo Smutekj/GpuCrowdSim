@@ -35,10 +35,11 @@ void spawnParticlesOnShootingGun(Agent agent)
 
 void updateGunTower(inout Tower tower, inout Agent agent, uint target_agent_index, float dt)
 {
+    agent.action_time += dt;
     if(target_agent_index != NULL_AGENT_ID)
     {
         //! shoot projectile
-        agent.action_time += dt;
+        // agent.action_time += dt;
         float attack_cooldown = 1. / agent.max_attack_speed;
         if(agent.action_time > attack_cooldown)
         {
@@ -72,6 +73,44 @@ void updateGunTower(inout Tower tower, inout Agent agent, uint target_agent_inde
 #endif //UPDATE
 
 #ifdef DRAW
+#include "lygia/animation/easing.glsl"
+
+#line 79 __FILE__
+
+float recoil(float t, float period, float amplitude)
+{
+    float t0 = period * 0.0;
+    float t1 = period * 0.2;
+    float t2 = period * 1.0;
+    float time0 = clamp(t - t0, 0., t1 - t0) / (t1 - t0);
+    float time1 = clamp(t - t1, 0., t2 - t1) / (t2 - t1);
+    float y1 = mix(0., amplitude, linearIn(time0));
+    float y2 = mix(y1, 0., linearIn(time1));
+    float y = rect(t, t0, t1) * y1 +
+              rect(t, t1, t2) * y2;
+    return y;
+}
+
+float cannonRecoil(float t,  float timeScale, float amplitude)
+{
+    const float KICK_TIME = 0.25;
+    const float DAMPING   = 2.0;
+    const float SPRING    = 8.0;
+
+    // Convert real time to animation time
+    t /= max(timeScale, 0.0001);
+
+    // Phase 1: fast ease-out kick (0 -> 1)
+    float k = clamp(t / KICK_TIME, 0.0, 1.0);
+    float kick = 1.0 - pow(1.0 - k, 3.0);
+
+    // Phase 2: damped spring return (1 -> 0, small overshoot)
+    float r = max(t - KICK_TIME, 0.0);
+    float ret = exp(-DAMPING * r) * cos(SPRING * r);
+
+    return amplitude * (t < KICK_TIME ? kick : ret);
+}
+
 void drawGunTower(in Tower tower, in Agent agent)
 {
     vec2 radius_angle = getRadiusAngle(agent);
@@ -79,16 +118,6 @@ void drawGunTower(in Tower tower, in Agent agent)
     float agent_angle = radius_angle.y;
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
 
-    // float anim_period = 0.5;
-    // float expansion_time = anim_period * 0.7;
-    // float contraction_time = anim_period * 0.3;
-    // float agent_action_time = mod(agent.action_time, anim_period);
-    // float expand   = clamp(agent_action_time / expansion_time, 0., 1.);
-    // float contract = clamp((agent_action_time - expansion_time) / contraction_time, 0., 1.);
-    // float max_x_scale = agent_radius * 0.5;
-    // float min_x_scale = agent_radius * 0.3;
-    // float x_scale = mix(max_x_scale, min_x_scale, expand * (1. - contract));
-    
     float anim_period = 1.0/agent.max_attack_speed;
     float t0 = anim_period * 0.0;
     float t1 = anim_period * 0.2;
@@ -117,15 +146,18 @@ void drawGunTower(in Tower tower, in Agent agent)
     float animated_offset = rect(agent.action_time, t0, t1)  * animated_offset1 +
                             step(t1, agent.action_time)  * animated_offset2 ;
     
+
+    float rec = cannonRecoil(agent.action_time, anim_period, -agent_radius*0.3f);
     vec4 gun_colors = vec4(1.1, 1.1, 1.3, 1.0);
     //! shadow
     ShapeVertexAttributes tower_va;
     tower_va.pos = agent.pos + vec2(0., -agent_radius*0.23f);
+    tower_va.pos += rec * agent_orient;
     tower_va.scale = vec2(animated_radius*0.8f, animated_radius);
     tower_va.corner_radius = tower_va.scale.x/2.f;;
     tower_va.angle = agent_angle;
     tower_va.outline_color = vec4(gun_colors.rgb*0.3, 1.);
-    tower_va.color = vec4(gun_colors.rgb*0.3, 0.);
+    tower_va.color = vec4(gun_colors.rgb*0.3, 1.);
     tower_va.outline_width = animated_radius * 0.35f;
     tower_va.smooth_factor = animated_radius * 0.15f;
     tower_va.depth = 1u;
@@ -135,6 +167,7 @@ void drawGunTower(in Tower tower, in Agent agent)
 
     //! tower itself
     tower_va.pos = agent.pos;
+    tower_va.pos += rec * agent_orient;
     tower_va.outline_color = gun_colors;
     tower_va.color = vec4(gun_colors.rgb*0.3, 1.0);
     tower_va.depth = uint(round((agent.pos.y + agent.pos.x)/(CONFIG_TILE_DIM*256.) * 100000.f));

@@ -94,8 +94,7 @@ void drawFreezeTower(in Tower tower, in Agent agent)
     float animated_radius3 = mix(min_radius, agent_radius, linearIn(time2));
     float animated_radius = rect(agent.action_time, t0, t1)  * animated_radius1 +
                             rect(agent.action_time, t1, t2)  * animated_radius2 +
-                            step(t2, agent.action_time)  * animated_radius3
-                            ;
+                            step(t2, agent.action_time)  * animated_radius3 ;
 
 
     vec4 gun_colors = vec4(0.1, 1.5, 3.1, 1.3);
