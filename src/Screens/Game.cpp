@@ -107,25 +107,57 @@ void Game::initializeLayers()
         .angle_spread = 1.1,
         .attack_speed = 120,
         .damage = 2,
+        .health = 500,
     };
     agents::g_buildings_common[(uint32_t)BuildingType::GunTower] = {
         .range = 8.f * TILE_DIM,
         .angle_spread = 0.1,
         .attack_speed = 2,
         .damage = 60,
+        .health = 800,
     };
     agents::g_buildings_common[(uint32_t)BuildingType::LaserTower] = {
         .range = 12. * TILE_DIM,
         .angle_spread = 0.0,
         .attack_speed = 0.5,
         .damage = 120,
+        .health = 500,
     };
     agents::g_buildings_common[(uint32_t)BuildingType::Healer] = {
         .range = 5 * TILE_DIM,
         .angle_spread = 2.f * std::numbers::pi_v<float>,
         .attack_speed = 100,
         .damage = 100,
+        .health = 200,
     };
+    agents::g_buildings_common[(uint32_t)BuildingType::FreezeTower] = {
+        .range = 5 * TILE_DIM,
+        .angle_spread = 2.f * std::numbers::pi_v<float>,
+        .attack_speed = 100,
+        .damage = 100,
+        .health = 2000,
+    };
+    agents::g_buildings_common[(uint32_t)BuildingType::Wall] = {
+        .range = 5 * TILE_DIM,
+        .angle_spread = 2.f * std::numbers::pi_v<float>,
+        .attack_speed = 100,
+        .damage = 100,
+        .health = 4000,
+    };
+    agents::g_buildings_common[(uint32_t)BuildingType::MainBuilding] = {
+        .range = 0,
+        .angle_spread = 2.f * std::numbers::pi_v<float>,
+        .attack_speed = 0,
+        .damage = 0,
+        .health = 10000,
+        .grid_size = {3, 3}};
+    agents::g_buildings_common[(uint32_t)BuildingType::Light] = {
+        .range = 0,
+        .angle_spread = 2.f * std::numbers::pi_v<float>,
+        .attack_speed = 0,
+        .damage = 0,
+        .health = 50,
+        .grid_size = {2, 2}};
 
     render::loadModels();
     render::init(m_assets, width, height);
@@ -534,7 +566,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             m_border_verts.clear();
             for (std::vector<Vec2> &border : m_borders)
             {
-                if(border.empty())
+                if (border.empty())
                 {
                     continue;
                 }
@@ -852,7 +884,7 @@ void Game::update(float dt)
         }
 
         UnitCPU unit = agents::g_units.units.at(id);
-        if(unit.nav_goal_id != NULL_NAV_GOAL)
+        if (unit.nav_goal_id != NULL_NAV_GOAL)
         {
             m_nav_jobs.at(unit.nav_goal_id).eraseUnitId(id);
         }
@@ -1273,8 +1305,8 @@ void Game::initializeUI()
     buildings_bar.layout.direction = ui::LayoutDirection::Row;
     buildings_bar.layout.arrangement = ui::Arrangement::Back;
     buildings_bar.layout.alignment = ui::Alignment::Center;
-    buildings_bar.size_strategy_x = ui::ParentWidthRatio{0.4f};
-    buildings_bar.size_strategy_y = 150.f;
+    buildings_bar.size_strategy_x = ui::ParentWidthRatio{0.8f};
+    buildings_bar.size_strategy_y = 110.f;
     buildings_bar.position = ui::ParentAnchor{ui::AnchorPosition::BottomRight};
     buildings_bar.padding = {20, 20};
 
@@ -1331,6 +1363,8 @@ void Game::initializeUI()
         BuildingsUIData{800, BuildingType::LaserTower, Text{ui_font, "Laser"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
         BuildingsUIData{1000, BuildingType::FreezeTower, Text{ui_font, "Freeze"}, m_assets.atlases.getSpriteDrawable("PlayerShip1")},
         BuildingsUIData{800, BuildingType::Healer, Text{ui_font, "Repair"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
+        BuildingsUIData{800, BuildingType::MainBuilding, Text{ui_font, "Main"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
+        BuildingsUIData{800, BuildingType::Light, Text{ui_font, "Light"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
     };
 
     for (BuildingsUIData &data : s_buildings_ui_data)
@@ -2258,83 +2292,67 @@ EntityId Game::createTower(Vec2 pos)
         return NULL_ENTITY;
     }
 
-    TileCoord coords = tileCoordAt(pos);
-    if (g_map.tileAt(tileCoordAt(pos)).type != TileType::None)
+    TileCoord grid_pos = tileCoordAt(pos);
+    TileCoord grid_size = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].grid_size;
+    //! check if spot is occupied
+    for (uint32_t diy = 0; diy < grid_size.y; ++diy)
     {
-        return NULL_ENTITY;
+        for (uint32_t dix = 0; dix < grid_size.x; ++dix)
+        {
+            TileCoord coord = grid_pos + TileCoord{dix, diy};
+            if (g_map.tileAt(coord).type != TileType::None)
+            {
+                return NULL_AGENT_ID;
+            }
+        }
     }
-    g_map.setTileAt(tileCoordAt(pos), TileType::Building);
+    //! set map tiles to Building
+    for (uint32_t diy = 0; diy < grid_size.y; ++diy)
+    {
+        for (uint32_t dix = 0; dix < grid_size.x; ++dix)
+        {
+            TileCoord coord = grid_pos + TileCoord{dix, diy};
+            g_map.setTileAt(coord, TileType::Building);
+        }
+    }
 
     SoundSystem::play("Build");
 
     TowerGPU tower;
     AgentGPU agent;
-    WeaponGPU weapon;
-    weapon.attack_rate = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].attack_speed;
-    weapon.range = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].range;
-    weapon.damage = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].damage;
-    tower.type = (uint32_t)m_selected_bulding_type;
-    tower.grid_pos = tileCoordAt(pos);
-    tower.grid_size = {1u, 1u};
-    switch ((BuildingType)m_selected_bulding_type)
-    {
-    case BuildingType::GunTower:
-    {
-        agent.health = 2000;
-        agent.max_attack_speed = 1;
-        agent.max_damage = 50.f;
-        agent.max_range = 8.f * TILE_DIM;
-        break;
-    }
-    case BuildingType::FlameTower:
-    {
-        agent.health = 2000;
-        agent.max_range = 4.f * TILE_DIM;
-        agent.max_attack_speed = 120.f;
-        agent.max_damage = 10.f;
-        break;
-    }
-    case BuildingType::FreezeTower:
-    {
-        agent.health = 4000;
-        agent.max_range = 4.f * TILE_DIM;
-        agent.max_attack_speed = 0.4f;
-        agent.max_damage = 0.f;
-        break;
-    }
-    case BuildingType::LaserTower:
-    {
-        agent.health = 500;
-        agent.max_range = 10.f * TILE_DIM;
-        agent.max_attack_speed = 0.5;
-        agent.max_damage = 200.f;
-        break;
-    }
-    case BuildingType::Healer:
-    {
-        agent.health = 200;
-        weapon.type = 1;
-        break;
-    }
-    case BuildingType::Wall:
-    {
-        agent.health = 5000;
-        agent.max_range = 0.f;
-        agent.max_attack_speed = 0.;
-        agent.max_damage = 0.f;
-    }
-    default:
-    {
-        return NULL_ENTITY;
-    }
-    };
+    agent.max_attack_speed = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].attack_speed;
+    agent.max_range = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].range;
+    agent.max_damage = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].damage;
+    agent.health = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].health;
     agent.max_health = agent.health;
-    setRadius(agent, TILE_DIM / 2.f);
-    agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f};
-    setTeamId(agent, 0);
-    agents::insertTower(tower, weapon, agent);
 
-    return tower.cpu_id;
+    tower.type = (uint32_t)m_selected_bulding_type;
+    tower.grid_pos = grid_pos;
+    tower.grid_size = grid_size;
+    float radius = grid_size.x * TILE_DIM / 2.f;
+    setRadius(agent, radius);
+    setTeamId(agent, 0);
+    agent.pos = Vec2{grid_pos} * TILE_DIM + Vec2{grid_size} * TILE_DIM / 2.f;
+
+    uint32_t new_cpu_id = agents::insertTower(tower, agent);
+
+    if (m_selected_bulding_type == BuildingType::Light || m_selected_bulding_type == BuildingType::MainBuilding)
+    {
+        pathfinding::insertFlowfieldTarget(tower.grid_pos);
+    }
+
+    auto &units = agents::g_units.units;
+    auto &buildings = agents::g_units.buildings;
+    units[new_cpu_id].pos = agent.pos;
+    units[new_cpu_id].vel = {0.f};
+    units[new_cpu_id].radius = radius;
+    units[new_cpu_id].type = tower.type;
+
+    buildings[new_cpu_id].type = tower.type;
+    buildings[new_cpu_id].grid_pos = grid_pos;
+    buildings[new_cpu_id].grid_size = grid_size;
+
+    return new_cpu_id;
 }
 
 EntityId Game::createWall(Vec2 pos)
@@ -2372,9 +2390,10 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
     SoundSystem::play("Build");
 
     SpawnerGPU spawner;
-    spawner.spawn_rate = 2;
+    spawner.spawn_rate = 30;
     spawner.lifetime = 100.f;
     spawner.timer = 0.f;
+    spawner.max_alive_count = 1000;
     AgentGPU agent;
     agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f};
     setRadius(agent, TILE_DIM / 2.f);
@@ -3025,7 +3044,7 @@ void Game::spawnEnemies(Vec2 pos)
     a.health = m_new_enemy_health;
     a.max_health = m_new_enemy_health;
     a.status |= (1u << 24u);
-    float region_size = std::sqrt(m_new_enemies_count  / m_new_enemies_insertion_density);
+    float region_size = std::sqrt(m_new_enemies_count / m_new_enemies_insertion_density);
     for (int i = 0; i < m_new_enemies_count; ++i)
     {
         a.pos = pos + utils::randomPosInBox({-region_size / 2.f}, {region_size});
@@ -3034,7 +3053,7 @@ void Game::spawnEnemies(Vec2 pos)
             //! gunner
             setType(a, 1);
             setInvMass(a, 1.f);
-            setRadius(a, m_new_enemy_radius*2.0f);
+            setRadius(a, m_new_enemy_radius * 2.0f);
         }
         else
         {

@@ -19,14 +19,12 @@ struct NewTower
 {
     Agent agent;
     Tower tower;
-    Weapon weapon;
     uint cpu_id;
 };
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(sprite_comp, SpriteComp, SPRITE_COMPS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_OUT_BUFFER(tower, Tower, ALIVE_OUT_BUFFER_BINDING, writeonly);
-MAKE_ALIVE_OUT_BUFFER(weapon, Weapon, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, NEW_PROJECTILES_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_IDS_OUT_BUFFER(sprite_comp, SpriteComp, SPRITES_ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_OUT_BUFFER(healer, HealingWeapon, ALIVE_IN_BUFFER_BINDING, writeonly);
@@ -58,18 +56,16 @@ void main() {
         return; 
     }
     
-    // uint new_tower_slot = atomicAdd(towers_alive_out_counts[new_tower.type], 1u);
-    uint new_tower_slot = atomicAdd(towers_alive_out_count, 1u);
-    if(new_tower_slot >= MAX_TOWERS_COUNT)
-    {
-        //! do not spawn if we exceeded the limit
-        atomicAdd(towers_alive_out_count, -1u);
-        return;
-    }
-
-    setTileTypeAt(new_data.agent.pos, TILE_TYPE_BUILDING);
     //! tell the pathfinding to recalculate
     dispatch_command[RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
+    //! set tiles to Building
+    for(uint iy = new_data.tower.grid_pos.y;  iy < new_data.tower.grid_pos.y + new_data.tower.grid_size.y; ++iy)
+    {
+        for(uint ix = new_data.tower.grid_pos.x;  ix < new_data.tower.grid_pos.x + new_data.tower.grid_size.x; ++ix)
+        {
+            setTileTypeAt(uvec2(ix, iy), TILE_TYPE_BUILDING);
+        }
+    }
 
     vec2 pos = new_data.agent.pos;
 
@@ -109,13 +105,6 @@ void main() {
         uint new_slot = atomicAdd(healers_alive_out_count, 1u);
         healers_alive_out[new_slot] = healer;
     }
-    else 
-    {
-        // new_data.weapon.agent_id = encodeId(agent_id);
-        // new_data.weapon.cpu_id = cpu_id;
-        // uint new_slot = atomicAdd(weapons_alive_out_count, 1u);
-        // weapons_alive_out[new_slot] = new_data.weapon;
-    }
 
     //!########### WRITE THE CPU-GPU MAPPING ###########
     atomicAdd(unit_to_agents_count, 1u);
@@ -127,5 +116,6 @@ void main() {
 
     // uint tower_type_offset = MAX_TOWERS_COUNT * new_tower.type;
     // towers_alive_out[new_tower_slot + tower_type_offset] = new_tower;
+    uint new_tower_slot = atomicAdd(towers_alive_out_count, 1u);
     towers_alive_out[new_tower_slot] = new_tower;
 }

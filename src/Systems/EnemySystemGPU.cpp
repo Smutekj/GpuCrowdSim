@@ -183,7 +183,6 @@ struct NewTowersGPU
     {
         AgentGPU entity;
         TowerGPU component;
-        WeaponGPU weapon;
         uint32_t cpu_id;
     };
     std::array<NewTowerData, MAX_TOWERS_COUNT> new_towers;
@@ -2673,16 +2672,14 @@ namespace agents
         s_alive_out_ssbo.unbind();
     }
 
-    AgentId insertTower(TowerGPU tower, WeaponGPU weapon, AgentGPU agent)
+    AgentId insertTower(TowerGPU tower, AgentGPU agent)
     {
         uint32_t cpu_id = insertTowerCPU(agent.pos, tower.type, getRadius(agent));
         tower.cpu_id = cpu_id;
-        weapon.cpu_id = cpu_id;
 
         s_new_towers_gpu_data.new_towers[s_new_towers_gpu_data.count] = {
             .entity = agent,
             .component = tower,
-            .weapon = weapon,
             .cpu_id = cpu_id,
         };
         s_new_towers_gpu_data.count++;

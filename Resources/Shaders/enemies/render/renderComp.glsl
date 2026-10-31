@@ -88,6 +88,7 @@ struct RoundedRectVertexAttributes
 #define HEXAGON_SHAPE_TYPE  3
 #define OCTAGON_SHAPE_TYPE  4
 #define STAR_SHAPE_TYPE     5
+#define HEART_SHAPE_TYPE    6
 
 struct ShapeVertexAttributes 
 {

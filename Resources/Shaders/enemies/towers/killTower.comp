@@ -40,6 +40,15 @@ void main() {
         towers_alive_out[new_tower_slot] = tower;
         return;
     }
+    
+    //! change tiles where building stood 
+    for(uint iy = tower.grid_pos.y;  iy < tower.grid_pos.y + tower.grid_size.y; ++iy)
+    {
+        for(uint ix = tower.grid_pos.x;  ix < tower.grid_pos.x + tower.grid_size.x; ++ix)
+        {
+            setTileTypeAt(uvec2(ix, iy), TILE_TYPE_NONE);
+        }
+    }
 
     //! entity containing this component is dead or has been reused
     setTileTypeAt(ivec2(tower.grid_pos), TILE_TYPE_NONE);
@@ -48,6 +57,7 @@ void main() {
     Event e;
     e.type = 2;
     e.data = tower.cpu_id;
+    
     pushEvent(e);
     
     ParticleSpawner spawner;

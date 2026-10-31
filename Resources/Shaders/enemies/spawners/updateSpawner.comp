@@ -32,17 +32,17 @@ Agent spawnAgent(Agent spawner_entity, Spawner spawner, uint index)
 {
     Agent new_agent; 
     new_agent.pos = spawner_entity.pos + vec2(0.05, 0.);
-    new_agent.vel = vec2(1., 0.);
-    setRadiusAngle(new_agent, 0.0225, 0.025);
+    new_agent.vel = vec2(0., 0.);
+    setRadiusAngle(new_agent, 0.01, 0.0);
     setTeamId(new_agent, getTeamId(spawner_entity));
-    new_agent.health = 20.;
-    new_agent.max_health = 20.;
+    new_agent.health = 40.;
+    new_agent.max_health = 40.;
     new_agent.target_id = NULL_AGENT_ID;
-    setMaxSpeed(new_agent, 0.18);
+    setMaxSpeed(new_agent, CONFIG_TILE_DIM * 7.f);
     setSpeed(new_agent, 0.0);
     setInvMass(new_agent, 1.);
     new_agent.max_attack_speed = 2.;
-    new_agent.max_damage = 20.;
+    new_agent.max_damage = 40.;
     setType(new_agent, AGENT_TYPE_MELEE_BLOB);
     new_agent.status = setMotionState(0u, AGENT_STATE_CHASING);
     new_agent.action_time = 0.;

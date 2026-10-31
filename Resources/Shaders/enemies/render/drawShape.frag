@@ -23,7 +23,7 @@ uniform sampler2D u_texture;
 
 vec4 makeShape(float sdf,  float outline_width, float smooth_width)
 {
-    float shape = 1. - smoothstep(-smooth_width/2. - outline_width, smooth_width/2.f - outline_width, sdf);
+    float shape = 1. - smoothstep(-smooth_width/2. - outline_width/2., smooth_width/2.f - outline_width/2., sdf);
     float outline_shape = smoothstep(-smooth_width/2. - outline_width, smooth_width/2.f - outline_width, sdf) - 
                           smoothstep(-smooth_width/2. - 0., smooth_width/2.f - 0., sdf);
     float combined_shape = min(1., shape + outline_shape); 
@@ -43,6 +43,30 @@ float sdRoundedBox(vec2 p, vec2 size, float radius) {
     vec2 d = abs(p) - size + radius;
     return length(max(d, 0.0f)) + min(max(d.x, d.y), 0.0f) - radius;
 }
+float dot2(vec2 a)
+{
+    return dot(a, a);
+}
+float sdHeart( in vec2 p , float scale)
+{
+    p = p/ scale;
+    p.x = abs(p.x);
+
+    if( p.y+p.x>1.0 )
+        return sqrt(dot2(p-vec2(0.25,0.75))) - sqrt(2.0)/4.0;
+    return sqrt(min(dot2(p-vec2(0.00,1.00)),
+                    dot2(p-0.5*max(p.x+p.y,0.0)))) * sign(p.x-p.y);
+}
+float sdOctogon( in vec2 p, in float r )
+{
+    const vec3 k = vec3(-0.9238795325, 0.3826834323, 0.4142135623 );
+    p = abs(p);
+    p -= 2.0*min(dot(vec2( k.x,k.y),p),0.0)*vec2( k.x,k.y);
+    p -= 2.0*min(dot(vec2(-k.x,k.y),p),0.0)*vec2(-k.x,k.y);
+    p -= vec2(clamp(p.x, -k.z*r, k.z*r), r);
+    return length(p)*sign(p.y);
+}
+
 vec4 drawTri(vec2 uv, vec2 pos, vec2 scale, float angle, float outline_width, float smooth_width, float corner_radius)
 {
     mat2 rot = {vec2(+cos(angle), sin(angle)), vec2(-sin(angle), cos(angle))};
@@ -55,6 +79,22 @@ vec4 drawRect(vec2 uv, vec2 pos, vec2 scale, float angle, float outline_width, f
     mat2 rot = { vec2(+cos(angle), sin(angle)), vec2(-sin(angle), cos(angle)) };
     uv = rot * uv;
     float sdf = sdRoundedBox(uv - pos, scale, corner_radius);
+    return makeShape(sdf, outline_width, smooth_width);
+}
+
+vec4 drawHeart(vec2 uv, vec2 pos, vec2 scale, float angle, float outline_width, float smooth_width, float corner_radius)
+{
+    mat2 rot = { vec2(+cos(angle), sin(angle)), vec2(-sin(angle), cos(angle)) };
+    uv = rot * uv;
+    float sdf = sdHeart(uv - pos, scale.x);
+    return makeShape(sdf, outline_width, smooth_width);
+}
+
+vec4 drawOctagon(vec2 uv, vec2 pos, vec2 scale, float angle, float outline_width, float smooth_width, float corner_radius)
+{
+    mat2 rot = { vec2(+cos(angle), sin(angle)), vec2(-sin(angle), cos(angle)) };
+    uv = rot * uv;
+    float sdf = sdOctogon(uv - pos, scale.x);
     return makeShape(sdf, outline_width, smooth_width);
 }
 
@@ -74,6 +114,13 @@ void main()
         case TRI_SHAPE_TYPE:
             shape_outline_combined_sdf = drawTri(uv_world, vec2(v_scale.x/2.f, 0.f), vec2(-v_scale.x, v_scale.y/2.f), 0., v_outline_width, v_smooth_width, v_corner_radius);
             break;
+        case OCTAGON_SHAPE_TYPE:
+            shape_outline_combined_sdf = drawOctagon(uv_world, vec2(0.), v_scale, 0., v_outline_width, v_smooth_width, v_corner_radius);
+            break;
+        case HEART_SHAPE_TYPE:
+            shape_outline_combined_sdf = drawHeart(uv_world, vec2(-0.*v_scale.x/2.,-v_scale.y/2.), v_scale, 0., v_outline_width, v_smooth_width, v_corner_radius);
+            break;
+
     }
     float shape_in = shape_outline_combined_sdf.x;
     float shape_border =  shape_outline_combined_sdf.y;

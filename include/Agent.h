@@ -51,6 +51,12 @@ struct UnitCPU
     uint32_t type;
     bool needs_next_path = false;
 };
+struct BuildingCPU
+{
+    uint32_t type;
+    utils::Vector2u grid_pos;
+    utils::Vector2u grid_size;
+};
 //! data that is shared by all instances of a  given unit type
 enum class BuildingType
 {
@@ -60,6 +66,7 @@ enum class BuildingType
     LaserTower = TOWER_TYPE_LASER,
     Healer = TOWER_TYPE_HEALER,
     MainBuilding = TOWER_TYPE_MAIN_BUILDING,
+    Light = TOWER_TYPE_LIGHT,
     FreezeTower = TOWER_TYPE_FREEZE,
     Count = TOWER_TYPES_COUNT
 };
@@ -73,7 +80,7 @@ struct UnitCommonData
 
     float health;
 
-    Vec2i grid_size;
+    utils::Vector2u grid_size = {1,1};
 
     uint32_t status;
 };
@@ -111,6 +118,7 @@ namespace agents
         static inline constexpr uint32_t MAX_UNITS_COUNT_GPU = MAX_UNITS_COUNT;
         std::array<UnitCPU, MAX_UNITS_COUNT_GPU + 1> units;
         std::array<UnitGPU, MAX_UNITS_COUNT_GPU + 1> gpu;
+        std::array<BuildingCPU, MAX_UNITS_COUNT_GPU + 1> buildings;
 
         std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_cpu_ids;
         std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_tower_cpu_ids;

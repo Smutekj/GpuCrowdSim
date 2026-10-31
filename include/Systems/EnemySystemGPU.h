@@ -616,7 +616,7 @@ namespace agents
     void parseEvents(GameWorld &world, Vec2 view_center, std::function<void(AgentId)> on_unit_erased);
 
     void insertEnemy(AgentGPU agent);
-    AgentId insertTower(TowerGPU tower, WeaponGPU weapon, AgentGPU agent);
+    AgentId insertTower(TowerGPU tower,  AgentGPU agent);
     AgentId insertWall(TowerGPU tower, AgentGPU agent);
     AgentId insertUnit(AgentGPU agent, WeaponGPU weapon);
     void insertSpawner(SpawnerGPU spawner, AgentGPU agent);

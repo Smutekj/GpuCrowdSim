@@ -10,7 +10,7 @@
 
 SoundSystem *SoundSystem::p_instance = nullptr;
 
-#define INIT_SOUND 0
+#define INIT_SOUND 1
 
 SoundSystem::SoundSystem()
 {

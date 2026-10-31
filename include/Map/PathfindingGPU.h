@@ -6,6 +6,7 @@
 
 #include "Settings.h"
 #include "Camera3D.h"
+#include "Chunk.h"
 
 class Renderer;
 class GlBuffer;
@@ -27,6 +28,12 @@ DESCRIBED_ENUM(
     DrawFlowfield,
     Count);
 
+struct FlowfieldTargetGPU
+{
+    TileCoord tile_coord;
+    uint32_t value1;
+    uint32_t value2;
+};
 namespace pathfinding
 {
     void init(uint32_t map_width, uint32_t map_height);
@@ -34,10 +41,13 @@ namespace pathfinding
 
     void update(Vec2 target_pos);
 
-    void draw(Renderer &window, const glm::mat4 &view_mat);
+    void draw(Renderer & window, const glm::mat4 &view_mat);
 
     void recompileShaders();
 
     GlBuffer &getPathfindingGridBuffer();
     GlBuffer &getPathfindingGridDimensionUniform();
+
+    void insertFlowfieldTarget(TileCoord target_coord);
+    void eraseFlowfieldTarget(TileCoord target_coord);
 } // namespace pathfinding

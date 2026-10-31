@@ -1,0 +1,63 @@
+#version 460
+
+precision highp float;
+
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "pathfinding.glsl"
+#include "../map/mapTiles.glsl"
+#include "../enemies/agent.glsl"
+#include "../enemies/towers/tower.glsl"
+#include "../enemies/commonBindings.h"
+#include "bufferMacros.glsl"
+
+MAKE_ALIVE_IN_BUFFER(frontier, FrontierEntry, 2, writeonly);
+
+struct FlowfieldTarget
+{
+    ivec2 tile_coord;
+    uint value1;
+    uint value2;
+};
+layout (std140, binding = FLOWFIELD_TARGETS_UNIFORM_BINDING) uniform Input 
+{
+    uint flowfield_targets_count;
+    uint  flowfield_targets_padding1;
+    uint  flowfield_targets_padding2;
+    uint  flowfield_targets_padding3;
+    FlowfieldTarget flowfield_targets[MAX_FLOWFIELD_TARGETS_COUNT];
+};
+
+#line 35 0
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    
+
+    for(uint i = 0; i < flowfield_targets_count; ++i)
+    {
+        uint grid_id = pathfindingGridCoordToId(flowfield_targets[i].tile_coord);
+
+        bfs_grid[grid_id].g_value = 0u;
+        bfs_grid[grid_id].prev = grid_id;
+
+        FrontierEntry new_frontier;
+        new_frontier.grid_id = grid_id;
+        new_frontier.parents_g_value = 0u;
+        new_frontier.parent_ids[0] = grid_id;
+        new_frontier.parent_ids[1] = grid_id;
+        new_frontier.parent_ids[2] = grid_id;
+        new_frontier.parent_ids[3] = grid_id;
+        new_frontier.parent_g_values[0] = 0u;
+        new_frontier.parent_g_values[1] = 0u;
+        new_frontier.parent_g_values[2] = 0u;
+        new_frontier.parent_g_values[3] = 0u;
+        new_frontier.g_value = 0u;
+        new_frontier.g_values[0] = 0u;
+        new_frontier.g_values[1] = 0u;
+        new_frontier.g_values[2] = 0u;
+        new_frontier.g_values[3] = 0u;
+        uint new_frontier_id = atomicAdd(frontiers_alive_in_count, 1);
+        frontiers_alive_in[new_frontier_id] = new_frontier;
+    }
+}

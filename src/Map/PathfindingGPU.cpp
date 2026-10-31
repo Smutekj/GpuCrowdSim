@@ -2,6 +2,8 @@
 
 #include <nvtx3/nvtx3.hpp>
 
+#include <Utils/Logging.h>
+
 #include "Buffer.h"
 #include "Renderer.h"
 #include "Shader.h"
@@ -25,6 +27,10 @@ namespace pathfinding
     };
 
     inline static constexpr uint32_t ZERO = 0u;
+    inline static constexpr uint32_t ONE = 1u;
+
+    static uint32_t s_flowfield_targets_count = 0;
+    static std::array<FlowfieldTargetGPU, 64> s_flowfield_targets;
 
     GlBuffer s_frontier_in_ssbo;
     GlBuffer s_frontier_out_ssbo;
@@ -32,6 +38,7 @@ namespace pathfinding
     GlBuffer s_pathfinding_grid_ssbo;
     GlBuffer s_command_buffer_ssbo;
     GlBuffer s_grid_ubo;
+    GlBuffer s_flowfield_targets_ubo;
 
     static GLuint s_particles_vao;
     static GLuint s_particles_vbo;
@@ -79,7 +86,7 @@ namespace pathfinding
             {ShaderType::Compute, absolute_path / std::filesystem::path{"setTarget.comp"}},
         };
         pipelines[(int)PathfindingShaderId::SetTargetTheta] = {
-            {ShaderType::Compute, absolute_path / std::filesystem::path{"setTargetTheta.comp"}},
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"setTargetTheta2.comp"}},
         };
         pipelines[(int)PathfindingShaderId::SetTargetThetaUnits] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"setTargetThetaUnits.comp"}},
@@ -146,6 +153,7 @@ namespace pathfinding
         s_command_buffer_ssbo.initialize(GlBufferType::SSBO, sizeof(ComputeDispatchIndirectCommand));
 
         s_grid_ubo.initialize(GlBufferType::UBO, sizeof(GridDimensions));
+        s_flowfield_targets_ubo.initialize(GlBufferType::UBO, 16 + 64 * sizeof(FlowfieldTargetGPU));
 
         //! set grid dimensions data
         Vec2 grid_lower_left = {0.f};
@@ -206,11 +214,12 @@ namespace pathfinding
         agents::s_towers_alive_in_ssbo.bind(1);
         s_frontier_in_ssbo.bind(2);
         s_shaders.getShader(PathfindingShaderId::SetTargetTheta).use();
-        glDispatchComputeIndirect(12 * TOWERS_COMMAND_DISPATCH_BUFFER_ID);
+        // glDispatchComputeIndirect(12 * TOWERS_COMMAND_DISPATCH_BUFFER_ID);
+        s_flowfield_targets_ubo.bind(FLOWFIELD_TARGETS_UNIFORM_BINDING);
+        s_flowfield_targets_ubo.setData(4, &s_flowfield_targets_count, 0);
+        s_flowfield_targets_ubo.setData(sizeof(s_flowfield_targets), s_flowfield_targets.data(), 16);
+        glDispatchCompute(1, 1, 1);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
-        // s_shaders.getShader(PathfindingShaderId::SetTargetThetaUnits).use();
-        // glDispatchCompute(1,1,1);
-        // glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
 
         //! reset the z-value of the command buffer to 0
         agents::s_indirect_dispatch_update_command_buffer.bind(GlBufferType::SSBO, AGENT_COMMAND_DISPATCH_BUFFER_BINDING);
@@ -309,7 +318,7 @@ namespace pathfinding
         glPopDebugGroup();
     }
 
-    void draw(Renderer &window, const glm::mat4& view_mat)
+    void draw(Renderer &window, const glm::mat4 &view_mat)
     {
         window.getTarget().bind();
 
@@ -391,6 +400,43 @@ namespace pathfinding
     void recompileShaders()
     {
         s_shaders.refresh();
+    }
+
+    void insertFlowfieldTarget(TileCoord target_coord)
+    {
+        if (s_flowfield_targets_count >= s_flowfield_targets.size())
+        {
+            LOGW("Too many flowfield targets!");
+            return;
+        }
+        s_flowfield_targets[s_flowfield_targets_count].tile_coord = target_coord;
+        s_flowfield_targets_count++;
+        
+        agents::s_indirect_dispatch_update_command_buffer.setData(
+            4,
+            &ONE,
+            12 * RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID + 8);
+    }
+
+    void eraseFlowfieldTarget(TileCoord erased_coord)
+    {
+        std::span targets = {begin(s_flowfield_targets), begin(s_flowfield_targets) + s_flowfield_targets_count};
+        auto it = std::find_if(begin(targets), end(targets), [=](auto& target){return target.tile_coord == erased_coord;});
+        if(it == end(targets))
+        {
+            //! coord does not exist in targets
+            return;
+        }
+
+        //! swap and pop deletion
+        std::size_t pos = it - begin(targets);
+        targets[pos] = targets[s_flowfield_targets_count-1];
+        s_flowfield_targets_count--;
+
+        agents::s_indirect_dispatch_update_command_buffer.setData(
+            4,
+            &ONE,
+            12 * RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID + 8);
     }
 
 }

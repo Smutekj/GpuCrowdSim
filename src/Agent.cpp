@@ -3,6 +3,7 @@
 #include <cassert>
 
 #include "Chunk.h"
+#include "PathfindingGPU.h"
 
 namespace agents
 {
@@ -10,7 +11,7 @@ namespace agents
     std::array<UnitCommonData, (uint32_t)BuildingType::Count> g_buildings_common;
     UnitArray g_units;
     EnemySimulationProperties s_simulation_properties;
-    
+
     EnemySimulationProperties::EnemySimulationProperties()
         : m_slow(0.10f),
           m_cpu_unit_slow(12.5f),
@@ -33,15 +34,11 @@ namespace agents
         g_units.alive_tower_cpu_ids[g_units.towers_count] = new_cpu_id;
         g_units.towers_count++;
 
-        g_units.units[new_cpu_id].pos = pos;
-        g_units.units[new_cpu_id].vel = {0.f};
-        g_units.units[new_cpu_id].radius = radius;
-        g_units.units[new_cpu_id].type = type;
-
         g_units.gpu[new_cpu_id].pos = pos;
         g_units.gpu[new_cpu_id].vel = {0.f};
         g_units.gpu[new_cpu_id].focus_center = pos;
         g_units.gpu[new_cpu_id].radius = radius;
+        g_units.gpu[new_cpu_id].status  = 0;
 
         return new_cpu_id;
     }
@@ -121,7 +118,20 @@ namespace agents
     {
         assert(g_units.towers_count > 0);
 
-        g_map.setTileAt(tileCoordAt(g_units.gpu.at(cpu_id).pos), TileType::None);
+        TileCoord grid_pos = g_units.buildings.at(cpu_id).grid_pos;
+        TileCoord grid_size = g_units.buildings.at(cpu_id).grid_size;
+        for (uint32_t diy = 0; diy < grid_size.y; ++diy)
+        {
+            for (uint32_t dix = 0; dix < grid_size.x; ++dix)
+            {
+                TileCoord coord = grid_pos + TileCoord{dix, diy};
+                g_map.setTileAt(coord, TileType::None);
+            }
+        }
+        if(g_units.buildings.at(cpu_id).type == TOWER_TYPE_LIGHT || g_units.buildings.at(cpu_id).type == TOWER_TYPE_MAIN_BUILDING)
+        {
+            pathfinding::eraseFlowfieldTarget(grid_pos);
+        }
 
         pushUnitCpuId(cpu_id);
 
@@ -131,6 +141,7 @@ namespace agents
 
         g_units.towers_count--;
         g_units.alive_tower_cpu_ids[removed_pos] = g_units.alive_tower_cpu_ids[g_units.towers_count];
+        
     }
-    
+
 } // namespace agents

@@ -30,9 +30,11 @@ uniform float u_turn_speed = 3.f;
 #include "animUtils.glsl"
 #include "upgrades.glsl"
 #include "towerWall.glsl"
+#include "towerMain.glsl"
 #include "towerGun.glsl"
 #include "towerFlame.glsl"
 #include "towerLaser.glsl"
+#include "towerLight.glsl"
 #include "towerFreeze.glsl"
 
 #include "combatGridHelpers.glsl"
@@ -67,6 +69,12 @@ void main() {
             break;
         case TOWER_TYPE_FREEZE:
             drawFreezeTower(tower, agent);
+            break;
+        case TOWER_TYPE_LIGHT:
+            drawLightTower(tower, agent);
+            break;
+        case TOWER_TYPE_MAIN_BUILDING:
+            drawMainTower(tower, agent);
             break;
     }
     towers_alive_in[invocation_id] = tower;
