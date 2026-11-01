@@ -108,6 +108,7 @@ void Game::initializeLayers()
         .attack_speed = 120,
         .damage = 2,
         .health = 500,
+        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>()
     };
     agents::g_buildings_common[(uint32_t)BuildingType::GunTower] = {
         .range = 8.f * TILE_DIM,
@@ -115,6 +116,7 @@ void Game::initializeLayers()
         .attack_speed = 2,
         .damage = 60,
         .health = 800,
+        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>()
     };
     agents::g_buildings_common[(uint32_t)BuildingType::LaserTower] = {
         .range = 12. * TILE_DIM,
@@ -122,6 +124,7 @@ void Game::initializeLayers()
         .attack_speed = 0.5,
         .damage = 120,
         .health = 500,
+        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>()
     };
     agents::g_buildings_common[(uint32_t)BuildingType::Healer] = {
         .range = 5 * TILE_DIM,
@@ -129,6 +132,7 @@ void Game::initializeLayers()
         .attack_speed = 100,
         .damage = 100,
         .health = 200,
+        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>()
     };
     agents::g_buildings_common[(uint32_t)BuildingType::FreezeTower] = {
         .range = 5 * TILE_DIM,
@@ -150,14 +154,16 @@ void Game::initializeLayers()
         .attack_speed = 0,
         .damage = 0,
         .health = 10000,
-        .grid_size = {3, 3}};
+        .grid_size = {3, 3}
+    };
     agents::g_buildings_common[(uint32_t)BuildingType::Light] = {
         .range = 0,
         .angle_spread = 2.f * std::numbers::pi_v<float>,
         .attack_speed = 0,
         .damage = 0,
         .health = 50,
-        .grid_size = {2, 2}};
+        .grid_size = {2, 2}
+    };
 
     render::loadModels();
     render::init(m_assets, width, height);
@@ -714,14 +720,7 @@ void Game::update(float dt)
 
     if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_B])
     {
-        if (m_selected_bulding_type == BuildingType::Wall)
-        {
-            createWall(getMousePos());
-        }
-        else
-        {
-            createTower(getMousePos());
-        }
+        createTower(getMousePos());
     }
     if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_N])
     {
@@ -2319,6 +2318,7 @@ EntityId Game::createTower(Vec2 pos)
     SoundSystem::play("Build");
 
     TowerGPU tower;
+    tower.status = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].tower_status;
     AgentGPU agent;
     agent.max_attack_speed = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].attack_speed;
     agent.max_range = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].range;

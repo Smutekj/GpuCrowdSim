@@ -82,7 +82,8 @@ struct UnitCommonData
 
     utils::Vector2u grid_size = {1,1};
 
-    uint32_t status;
+    uint32_t status = 0u;
+    uint32_t tower_status = 0u;
 };
 
 namespace agents

@@ -1,8 +1,7 @@
 #ifndef TOWER_H
 #define TOWER_H
 
-#define TOWER_STATUS_TURNS_IDLE 0
-#define TOWER_STATUS_TURNS_TO_ENEMY 1
+#include "commonCombat.h"
 
 struct Tower{
     uvec2 grid_size;

@@ -18,7 +18,7 @@ struct NewTower
 {
     Agent agent;
     Tower tower;
-    Weapon weapon;
+    uint cpu_id;
 };
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );

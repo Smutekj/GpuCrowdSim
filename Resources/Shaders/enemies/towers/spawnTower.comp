@@ -79,8 +79,6 @@ void main() {
     agent_id.generation = getGeneration(agents[agent_index]);
 
     Tower new_tower = new_data.tower;
-    setStatus(new_tower, TOWER_STATUS_TURNS_IDLE);
-    setStatus(new_tower, TOWER_STATUS_TURNS_TO_ENEMY);
     new_tower.agent_id = encodeId(agent_id);
     new_tower.cpu_id = cpu_id;
     

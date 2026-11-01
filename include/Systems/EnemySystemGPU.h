@@ -367,6 +367,27 @@ inline void setStatusBit(AgentGPU &agent, uint32_t bit_offset)
 {
     agent.status = bitfieldInsert(agent.status, 1u, bit_offset, 1u);
 }
+inline void setStatusBit(uint32_t &status, uint32_t bit_offset)
+{
+    status = bitfieldInsert(status, 1u, bit_offset, 1u);
+}
+
+template<uint32_t... Bits>
+constexpr uint32_t setStatusBits() noexcept
+{
+    static_assert(((Bits < 32) && ...), "bit offset out of range");
+    uint32_t status = 0u;
+    status |= ((uint32_t{1} << Bits) | ...);
+    return status;
+}
+template<uint32_t... Bits>
+constexpr uint32_t setStatusBits(uint32_t &status) noexcept
+{
+    static_assert(((Bits < 32) && ...), "bit offset out of range");
+    status |= ((uint32_t{1} << Bits) | ...);
+    return status;
+}
+
 inline float getRadius(const AgentGPU &agent)
 {
     float r, a;
