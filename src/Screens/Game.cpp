@@ -129,7 +129,7 @@ void Game::initializeLayers()
     agents::g_buildings_common[(uint32_t)BuildingType::Healer] = {
         .range = 5 * TILE_DIM,
         .angle_spread = 2.f * std::numbers::pi_v<float>,
-        .attack_speed = 100,
+        .attack_speed = 1,
         .damage = 100,
         .health = 200,
         .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>()
@@ -732,51 +732,12 @@ void Game::update(float dt)
 
     updateAgents(dt);
 
-    // m_bone_nodes.at(g_tail_bone_head).pos = m_world.get(g_bone_head_id).pos;
-    // m_bone_nodes.at(g_tail_bone_head).vel = m_world.get(g_bone_head_id).vel;
-    // updateBones(dt);
-
     m_window.m_view = m_camera.getView();
     Vec2 mouse_pos = getMousePos();
     glm::mat3 world = glm::mat3(1);
     world = glm::translate(world, glm::vec2{mouse_pos.x, mouse_pos.y});
     world = glm::rotate(world, 0.f);
     world = glm::scale(world, glm::vec2(TILE_DIM, TILE_DIM));
-
-    bones::g_skeletons.at(0).world = world;
-    bones::animateBones(dt);
-
-    // if (m_simulate_water)
-    // {
-    //     fluids::update(m_dt, m_player.pos);
-    // }
-    if (m_shooting_hook && !m_pulling_hook)
-    {
-        m_hook_pos += m_hook_vel * dt;
-        m_hook_travel_time += dt;
-        bool at_target = utils::dist(m_hook_target, m_hook_pos) < TILE_DIM / 2.f;
-        if (at_target || m_hook_travel_time > m_hook_max_travel_time)
-        {
-            if (m_hook_hit)
-            {
-                m_pulling_hook = true;
-            }
-            else
-            {
-                m_pulling_hook = false;
-            }
-            m_shooting_hook = false;
-        }
-    }
-    if (m_pulling_hook)
-    {
-        m_player.pos += m_hook_vel * dt;
-        if (utils::dist(m_player.pos, m_hook_pos) < TILE_DIM / 2.f)
-        {
-            m_pulling_hook = false;
-            m_shooting_hook = false;
-        }
-    }
 
     TimeType tic = utils::timeNow();
     s_frame_time = getDt(tic, s_last_tic);
@@ -790,38 +751,7 @@ void Game::update(float dt)
     };
     m_particles.forEach(update_particles);
 
-    // if (m_player_turns_with_mouse)
-    {
-        Vec2 mouse_pos = getMousePos();
-        Vec2 mouse2player = mouse_pos - m_player.pos;
-        mouse2player /= utils::norm(mouse2player);
-        float direction = 2.f * (utils::cross(mouse2player, m_player.orient) > 0.f) - 1.f;
-        float angle = utils::angleBetween(mouse2player, m_player.orient);
-        m_player.orient -= (m_player.orient - turn_responsivity_factor * mouse2player) * turn_speed_factor * dt;
-        m_player.orient /= utils::norm(m_player.orient);
-    }
-
     m_camera.update(dt);
-
-    m_player.acc = m_player.m_slow_factor * m_player.m_max_thrust_speed * Vec2{m_right_move - m_left_move, m_up_move - m_down_move};
-    if (m_pulling_hook)
-    {
-        m_player.vel = {0.f};
-    }
-    m_player.vel += (m_player.acc - m_player.vel * m_player.m_slow_factor) * dt;
-    Vec2 vel = m_player.vel; //(1.f - 0.5f * m_player_shooting) * m_player.vel;
-    collideWithMap(g_map, m_player.pos, vel, m_player.scale * 2.f,
-                   [this](TileCoord coord, Tile &tile)
-                   { m_pulling_hook = false; });
-    m_player.pos += vel * dt;
-    collideWithMap(g_map, m_player.pos, vel, m_player.scale * 2.f);
-    m_world.get(m_player_id).pos = m_player.pos;
-    m_world.get(m_player_id).vel = vel;
-    m_world.get(m_player_id).acc = m_player.orient;
-    m_world.get(m_player_id).orient = m_player.orient;
-    m_world.get(m_player_id).scale = m_player.scale;
-    m_world.checkEntities();
-
     m_world.update(dt);
     m_world.checkEntities();
     //! preupdate
@@ -840,7 +770,6 @@ void Game::update(float dt)
     };
     std::apply(preupdate_system, m_systems);
 
-    usePlayerAbilities(dt);
     m_particles_manager.preUpdate(dt, m_world.getEntities());
 
     //! update
@@ -909,103 +838,10 @@ void Game::update(float dt)
     m_world.eraseQueuedEntities();
     m_world.checkEntities();
 
-    //! mining (or some other action)
-    if (m_player_mining && m_player_holds_left)
-    {
-        RayCastResultTile cast = rayCastMap(g_map, m_player.pos, getMousePos() - m_player.pos, 1);
-        m_mining_particles.setSpawnPos(cast.pos);
-        if (cast.coord != m_mined_tile_coord)
-        {
-            m_mined_tile_coord = cast.coord;
-            m_mined_tile = cast.tile;
-            m_mine_start_time = m_time;
-            m_mining_particles.m_active = true;
-            // m_mining_particles.setSpawnPos(Vec2{cast.coord}*TILE_DIM);
-        }
-        if (m_time - m_mine_start_time > m_mining_time &&
-            m_mined_tile != TileType::None)
-        {
-            g_map.setTileAt(m_mined_tile_coord, TileType::None);
-            m_mining_particles.m_active = false;
-            if (m_mined_tile != TileType::Rock)
-            {
-                Vec2 center_pos = centerPos(m_mined_tile_coord);
-                Vec2 throw_dir = utils::randomPosInBox(Vec2{-1, -1}, Vec2{1, 1});
-                throw_dir /= utils::norm(throw_dir);
-                GameObjectSpec spec{
-                    .pos = center_pos,
-                    .size = {TILE_DIM / 4.f},
-                    .vel = throw_dir * TILE_DIM,
-                };
-                createPickableItem2(spec, m_mined_tile);
-            }
-            SoundSystem::play("MineRock");
-        }
-
-        // Spawn enemy wave when mining long enough
-        m_cumulative_mining_time += dt;
-        if (m_cumulative_mining_time > m_enemy_spawn_mining_timer)
-        {
-            m_cumulative_mining_time = 0.f;
-
-            float radius = TILE_DIM * 30.f;
-            float agent_size = TILE_DIM / 4.f;
-            int agent_count = 20;
-            Vec2 pos = m_player.pos + utils::randf(radius, 2.f * radius) * utils::angle2dir(utils::randf(0.f, 6.28f));
-            AgentGPU a;
-            setTeamId(a, 1u);
-            setMaxSpeed(a, m_new_enemy_speed);
-            setRadius(a, m_new_enemy_radius);
-            a.health = 40;
-            a.target_id = 1;
-            agents::addEnemies(pos, TILE_DIM * 10.25f, a, 200);
-            setMaxSpeed(a, m_new_enemy_speed / 2.f);
-            setRadius(a, 2. * m_new_enemy_radius);
-            a.health = 100.f;
-            agents::addEnemies(pos, TILE_DIM * 40.25f, a, 500);
-        }
-    }
-    else
-    {
-        m_mined_tile_coord = {0, 0};
-        m_mining_particles.m_active = false;
-    }
-
     m_time += dt;
     m_ui.applyLayout(dt);
 
     s_update_time = utils::getDt(utils::timeNow(), tic);
-}
-
-void Game::usePlayerAbilities(float dt)
-{
-    if (m_player_shooting && m_player_holds_left)
-    {
-        m_shoot_timer -= dt;
-        if (m_shoot_timer < 0.f)
-        {
-            std::vector<ProjectileGPU> projectiles;
-            for (int i = 0; i <= 0; ++i)
-            {
-                float angle_spread = utils::randf(-0.1f, 0.1f);
-                Vec2 dir = utils::rotate(m_world.get(m_player_id).orient, angle_spread);
-                ProjectileGPU new_proj;
-                new_proj.pos = m_world.get(m_player_id).pos;
-                new_proj.vel = dir * m_player_projectile_speed;
-                new_proj.damage = m_player_damage;
-                new_proj.radius = TILE_DIM / 16.f;
-                new_proj.hit_points = 1;
-                new_proj.team_id = 0;
-                projectiles.push_back(new_proj);
-            }
-            agents::insertProjectiles(projectiles);
-            m_shoot_timer = 1.f / m_player_attack_speed;
-        }
-    }
-    else
-    {
-        m_shoot_timer = 0.f;
-    }
 }
 
 void Game::draw(Renderer &window)
@@ -1035,9 +871,6 @@ void Game::draw(Renderer &window)
         // window.drawAll();
     }
     m_window.m_view = m_camera.getView();
-
-    render::getShader(render::MapShaderId::Tiles).setUniform("u_mined_tile_coord", utils::Vector2i{m_mined_tile_coord});
-    render::getShader(render::MapShaderId::Tiles).setUniform("u_mining_time", (float)(m_time - m_mine_start_time));
 
     float max_caster_height = 10.f * TILE_DIM;
     float map_size_x = WORLD_DIM;
@@ -1092,16 +925,6 @@ void Game::draw(Renderer &window)
     m_player.draw(m_layers, m_assets);
 
     Vec2 mouse_pos = getMousePos();
-    if (m_player_mining)
-    {
-        RayCastResultTile cast = rayCastMap(g_map, m_player.pos, mouse_pos - m_player.pos, 1.f);
-    }
-
-    if (m_shooting_hook || m_pulling_hook)
-    {
-        m_layers.getCanvas("UnitTop").drawLineBatched(m_player.pos, m_hook_pos, TILE_DIM / 10.f, Color{0.3, 0.3, 0.3, 1});
-        m_layers.getCanvas("UnitTop").drawCricleBatched(m_hook_pos, TILE_DIM / 4.f, Color{1., 1.0, 1.0, 1});
-    }
 
     if (tileAt(mouse_pos).type != TileType::None)
     {
@@ -1129,9 +952,6 @@ void Game::draw(Renderer &window)
         rect.corner_radius = 0.05;
         m_layers.getCanvas("UnitTop").drawBatched(rect);
     }
-
-    // std::get<NavigationSystem>(m_systems).draw(m_layers.getCanvas("UnitTop"), m_world.getEntities());
-    // drawPathfinder(m_player.pos, m_layers.getCanvas("UnitTop"), m_assets);
 
     m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
     agents::setView(view_proj);
@@ -1203,18 +1023,6 @@ void Game::draw(Renderer &window)
 
 void Game::registerSystems()
 {
-    auto die_first = [this](EntityId id1, EntityId id2, CollisionData c_data)
-    {
-        m_world.eraseEnqueue(id1);
-    };
-    auto die_second = [this](EntityId id1, EntityId id2, CollisionData c_data)
-    {
-        m_world.eraseEnqueue(id2);
-    };
-    m_collision_system.registerResolver(ResolverType::Player, ResolverType::Pickup, die_second);
-    m_collision_system.registerResolver(ResolverType::Player, ResolverType::EnemyProjectile, die_second);
-    m_collision_system.registerResolver(ResolverType::Player, ResolverType::Projectile, die_second);
-    m_collision_system.registerResolver(ResolverType::Projectile, ResolverType::StaticObstacle, die_first);
 
     auto &animation_system = std::get<AnimationSystem>(m_systems);
     auto &atlases = m_assets.atlases;

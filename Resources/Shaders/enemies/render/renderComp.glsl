@@ -97,6 +97,7 @@ struct ShapeVertexAttributes
     vec4 outline_color;
     vec2 pos;
     vec2 scale;
+    vec2 scale2;
     float angle;
     float corner_radius;
     float outline_width;

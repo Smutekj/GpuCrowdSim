@@ -190,10 +190,11 @@ struct BeamVertexAttribute
 
 struct ShapeVertexAttributes 
 {
-    Color color;
+    alignas(16) Color color;
     Color outline_color;
     Vec2 pos;
     Vec2 scale;
+    Vec2 scale2;
     float angle;
     float corner_radius;
     float outline_width;

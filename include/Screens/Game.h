@@ -99,8 +99,6 @@ public:
     void initializeAbilityBar();
     void initializePlayerUI();
 
-    void usePlayerAbilities(float dt);
-
     void spawnEnemies(Vec2 pos);
     EntityId createPlayer();
     EntityId createMagnetTower(GameObjectSpec spec);

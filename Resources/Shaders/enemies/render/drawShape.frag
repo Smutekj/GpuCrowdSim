@@ -10,6 +10,7 @@ in vec2 v_uv;
 in vec4 v_fill_color;
 in vec4 v_outline_color;
 in vec2 v_scale;
+in vec2 v_scale2;
 in float v_corner_radius;
 in float v_outline_width;
 in float v_smooth_width;
@@ -67,6 +68,15 @@ float sdOctogon( in vec2 p, in float r )
     return length(p)*sign(p.y);
 }
 
+float sdCross( in vec2 p, in vec2 b, float r ) 
+{
+    p = abs(p); p = (p.y>p.x) ? p.yx : p.xy;
+    vec2  q = p - b;
+    float k = max(q.y,q.x);
+    vec2  w = (k>0.0) ? q : vec2(b.y-p.x,-k);
+    return sign(k)*length(max(w,0.0)) + r;
+}
+
 vec4 drawTri(vec2 uv, vec2 pos, vec2 scale, float angle, float outline_width, float smooth_width, float corner_radius)
 {
     mat2 rot = {vec2(+cos(angle), sin(angle)), vec2(-sin(angle), cos(angle))};
@@ -87,6 +97,14 @@ vec4 drawHeart(vec2 uv, vec2 pos, vec2 scale, float angle, float outline_width, 
     mat2 rot = { vec2(+cos(angle), sin(angle)), vec2(-sin(angle), cos(angle)) };
     uv = rot * uv;
     float sdf = sdHeart(uv - pos, scale.x);
+    return makeShape(sdf, outline_width, smooth_width);
+}
+
+vec4 drawCross(vec2 uv, vec2 pos, vec2 scale, float angle, float outline_width, float smooth_width, float corner_radius)
+{
+    mat2 rot = { vec2(+cos(angle), sin(angle)), vec2(-sin(angle), cos(angle)) };
+    uv = rot * uv;
+    float sdf = sdCross(uv - pos, scale, corner_radius);
     return makeShape(sdf, outline_width, smooth_width);
 }
 
@@ -119,6 +137,9 @@ void main()
             break;
         case HEART_SHAPE_TYPE:
             shape_outline_combined_sdf = drawHeart(uv_world, vec2(-0.*v_scale.x/2.,-v_scale.y/2.), v_scale, 0., v_outline_width, v_smooth_width, v_corner_radius);
+            break;
+        case CROSS_SHAPE_TYPE:
+            shape_outline_combined_sdf = drawCross(uv_world, vec2(0.f), v_scale2, 0., v_outline_width, v_smooth_width, v_corner_radius);
             break;
 
     }

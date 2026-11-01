@@ -1993,6 +1993,7 @@ namespace agents
         s_tri_instances_buffer.bind(SPRITES_ALIVE_IN_BUFFER_BINDING);
         s_gun_tower_instances_buffer.bind(SPRITES_ALIVE_OUT_BUFFER_BINDING);
         s_rounded_rect_instances_buffer.bind(NEW_PROJECTILES_BUFFER_BINDING);
+        s_beam_instances_buffer.bind(NEW_AGENTS_BUFFER_BINDING);
         s_draw_shape_instances_buffer.bind(NEW_AREA_EFFECTS_BUFFER_BINDING);
         particles::s_new_particle_spawners.bind(PARTICLE_SPAWNERS_IN_BUFFER_BINDING);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);

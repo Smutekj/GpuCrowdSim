@@ -23,6 +23,7 @@ out vec2 v_uv;
 out vec4 v_fill_color;
 out vec4 v_outline_color;
 out vec2 v_scale;
+out vec2 v_scale2;
 out float v_corner_radius;
 out float v_outline_width;
 out float v_smooth_width;
@@ -39,6 +40,7 @@ void main()
     vec4 a_outline_color = shapes[sorted_indices[gl_InstanceID]].outline_color;
     vec2 a_world_pos = shapes[sorted_indices[gl_InstanceID]].pos;
     vec2 a_scale = shapes[sorted_indices[gl_InstanceID]].scale;
+    vec2 a_scale2 = shapes[sorted_indices[gl_InstanceID]].scale2;
     float a_angle = shapes[sorted_indices[gl_InstanceID]].angle;
     float a_corner_radius = shapes[sorted_indices[gl_InstanceID]].corner_radius;
     float a_outline_width = shapes[sorted_indices[gl_InstanceID]].outline_width;
@@ -63,6 +65,7 @@ void main()
     v_corner_radius     = a_corner_radius;
     v_outline_width     = a_outline_width;
     v_scale             = a_scale;
+    v_scale2            = a_scale2;
     v_smooth_width      = a_smooth_width;
     v_value1            = a_value1;
     v_value2            = a_value2;

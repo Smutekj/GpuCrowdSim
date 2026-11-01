@@ -19,6 +19,7 @@ MAKE_ALIVE_IN_BUFFER(tower, Tower, ALIVE_IN_BUFFER_BINDING, );
 MAKE_ALIVE_IN_BUFFER(tri, TriVertexAttributes, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_IN_BUFFER(gun_tower, GunTowerVertexAttributes, SPRITES_ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_IN_BUFFER(rounded_rect, RoundedRectVertexAttributes, NEW_PROJECTILES_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_IN_BUFFER(beam, BeamVertexAttribute, NEW_AGENTS_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_IN_BUFFER(shape, ShapeVertexAttributes, NEW_AREA_EFFECTS_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, writeonly);
 
@@ -36,6 +37,7 @@ uniform float u_turn_speed = 3.f;
 #include "towerLaser.glsl"
 #include "towerLight.glsl"
 #include "towerFreeze.glsl"
+#include "towerRepair.glsl"
 
 #include "combatGridHelpers.glsl"
 #include "agentArray.glsl"
@@ -75,6 +77,9 @@ void main() {
             break;
         case TOWER_TYPE_MAIN_BUILDING:
             drawMainTower(tower, agent);
+            break;
+        case TOWER_TYPE_HEALER:
+            drawRepairTower(tower, agent);
             break;
     }
     towers_alive_in[invocation_id] = tower;

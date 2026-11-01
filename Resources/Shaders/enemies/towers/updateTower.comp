@@ -42,6 +42,7 @@ uniform float u_turn_speed = 3.f;
 #include "towerLight.glsl"
 #include "towerLaser.glsl"
 #include "towerMain.glsl"
+#include "towerRepair.glsl"
 
 #line 45 0
 
@@ -123,6 +124,9 @@ void main() {
             break;
         case TOWER_TYPE_MAIN_BUILDING:
             updateMainTower(tower, agent, tower.agent_id, target_agent_index, u_dt);
+            break;
+        case TOWER_TYPE_HEALER:
+            updateRepairTower(tower, agent, tower.agent_id, target_agent_index, u_dt);
             break;
     }
     towers_alive_in[invocation_id] = tower;

@@ -93,15 +93,15 @@ void main() {
     //! give tower a weapon based on it's type
     if(new_tower.type == TOWER_TYPE_HEALER)
     {
-        HealingWeapon healer;
-        healer.agent_id = encodeId(agent_id);
-        healer.heal_amount = 100.f;
-        healer.range = 5.f*CONFIG_TILE_DIM;
-        healer.cpu_id = cpu_id;
-        healer.type = 0u;
-        healer.target_id = NULL_AGENT_ID;
-        uint new_slot = atomicAdd(healers_alive_out_count, 1u);
-        healers_alive_out[new_slot] = healer;
+        // HealingWeapon healer;
+        // healer.agent_id = encodeId(agent_id);
+        // healer.heal_amount = 100.f;
+        // healer.range = 5.f*CONFIG_TILE_DIM;
+        // healer.cpu_id = cpu_id;
+        // healer.type = 0u;
+        // healer.target_id = NULL_AGENT_ID;
+        // uint new_slot = atomicAdd(healers_alive_out_count, 1u);
+        // healers_alive_out[new_slot] = healer;
     }
 
     //!########### WRITE THE CPU-GPU MAPPING ###########
