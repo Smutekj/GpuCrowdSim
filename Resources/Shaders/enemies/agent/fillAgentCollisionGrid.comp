@@ -36,35 +36,29 @@ layout (std430, binding = 1) buffer AgentsCollisionGrid{
 };
 
 void main() {
-    uint invocation_id = gl_GlobalInvocationID.x;
-    if(invocation_id >= sorted_grid_ids_count)
+   uint invocation_id = gl_GlobalInvocationID.x;
+    if (invocation_id >= sorted_grid_ids_count)
     {
         return;
     }
 
     SimulationAgent agent = keys_in[invocation_id];
     uint agent_grid_id = collisionGridCoordToId(collisionGridCoord(agent.pos_vel.xy));
-    if(invocation_id == 0)
-    {
-        agent_collision_grid[agent_grid_id].end_agent_id = 0u;
-    }
-    else if(invocation_id == sorted_grid_ids_count -1u)
-    {
-        agent_collision_grid[agent_grid_id].end_agent_id = sorted_grid_ids_count; 
-    }
-    
-    uint prev_agent_grid_id = collisionGridCoordToId(collisionGridCoord(keys_in[invocation_id-1u].pos_vel.xy));
-    uint next_agent_grid_id = collisionGridCoordToId(collisionGridCoord(keys_in[invocation_id+1u].pos_vel.xy));
 
-    if(prev_agent_grid_id != agent_grid_id) 
+    bool is_first = (invocation_id == 0u);
+    bool is_last  = (invocation_id == sorted_grid_ids_count - 1u);
+
+    if (is_first ||
+        collisionGridCoordToId(collisionGridCoord(keys_in[invocation_id - 1u].pos_vel.xy)) != agent_grid_id)
     {
         agent_collision_grid[agent_grid_id].start_agent_id = invocation_id;
     }
-    if(next_agent_grid_id  != agent_grid_id) 
+
+    if (is_last ||
+        collisionGridCoordToId(collisionGridCoord(keys_in[invocation_id + 1u].pos_vel.xy)) != agent_grid_id)
     {
         agent_collision_grid[agent_grid_id].end_agent_id = invocation_id + 1u;
-    }
-    
+    } 
     // uint agent_grid_id = sorted_grid_ids[invocation_id]; 
     // if(invocation_id == 0u || sorted_grid_ids[invocation_id - 1u] != agent_grid_id) 
     // {

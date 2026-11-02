@@ -360,8 +360,8 @@ public:
     float m_border_smooth_width = TILE_DIM * 0.05f;
     float m_border_width = TILE_DIM * 0.1f;
     float m_border_radius = TILE_DIM * 0.05f;
-    Color m_border_color1 = {0, 0.6, 0.6, 1};
-    Color m_border_color2 = {0, 0.6, 0.6, 1};
+    Color m_border_color1 = {0, 5.6, 5.6, 1};
+    Color m_border_color2 = {0, 5.6, 5.6, 1};
 
     float m_unit_turn_speed = 6.f;
 

@@ -6,8 +6,8 @@ precision highp float;
 layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
 
 #include "agent.glsl"
-#include "collisionGrid.glsl"
 #include "bufferMacros.glsl"
+#include "collisionGrid.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 layout(std430, binding = ALIVE_IN_BUFFER_BINDING) readonly buffer AliveIn{
@@ -16,23 +16,6 @@ layout(std430, binding = ALIVE_IN_BUFFER_BINDING) readonly buffer AliveIn{
 };
 
 #include "combatGridHelpers.glsl"
-
-void insertToCollisionGrid(uint entity_id, vec2 pos)
-{
-    int cell_id = collisionGridId(pos);
-    while(true)
-    {
-        uint old_head = atomicAdd(collision_grid[cell_id].head, 0);
-        agents[entity_id].next_list_item = old_head;
-        uint prev = atomicCompSwap(collision_grid[cell_id].head, old_head, entity_id);
-        if(prev == old_head)
-        {
-            atomicAdd(collision_grid[cell_id].count, 1u);
-            return;
-        }
-        old_head = prev;
-    }
-}
 
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
@@ -44,15 +27,16 @@ void main() {
     uint entity_id = decodeId(alive_in_entity_ids[invocation_id]).id;
     Agent agent = agents[entity_id];
     vec2 agent_pos = agent.pos;
-    ivec2 grid_coord = collisionGridCoord(agent_pos);
-    if(!isInCollisionGrid(grid_coord))
+    if(collisionGridId(agent.pos) == 0u)
     {
-        //! kill the agent if he is somewhere outside of the map
         agents[entity_id].health = -1.f;
         return;
     }
-
-    // insertToCollisionGrid(entity_id, agent_pos);
+    if(!isInCollisionGrid(agent.pos))
+    {
+        agents[entity_id].health = -1.f;
+        return;
+    }
 
     //! combat grid
     if(!isInCombatGrid(agent.pos))

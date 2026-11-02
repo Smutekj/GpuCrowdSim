@@ -59,7 +59,7 @@ void main() {
     
     ivec2 grid_coord = collisionGridCoord(agent_pos);
     uint grid_index = collisionGridCoordToId(grid_coord);
-
+    
     uint rank = atomicAdd(counts_out[grid_index], 1u);
     ranks_out[invocation_id] = rank;
     

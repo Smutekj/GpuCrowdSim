@@ -85,7 +85,7 @@ void main() {
     Light light;
     light.pos = new_data.agent.pos;
     light.radius = 0.1f;
-    light.color = vec4(400.,100., 100., 1.);
+    light.color = vec4(20000.,10000., 10000., 1.);
     light.entity_id = encodeId(entity_id);
     uint new_light_index = atomicAdd(new_lights_count, 1u);
     new_lights[new_light_index] = light;

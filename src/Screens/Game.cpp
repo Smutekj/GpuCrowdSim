@@ -89,15 +89,26 @@ Game::Game(Renderer &window,
 
     createPlayer();
 
-    for (int ix = -5; ix <= 5; ++ix)
+    for (int ix = -4; ix <= 4; ++ix)
     {
-        for (int iy = -5; iy <= 5; ++iy)
+        for (int iy = -4; iy <= 4; ++iy)
         {
             g_map.setTileAt(TileCoord{WORLD_SIZE / 2 + ix, WORLD_SIZE / 2 + iy}, TileType::None);
         }
     }
-    createTower(WORLD_CENTER, BuildingType::MainBuilding);
+    //! add solid edge around the border of the map
+    for (int ix = 0; ix < g_map.map_size.x; ++ix)
+    {
+        g_map.setTileAt(TileCoord{ix, 0}, TileType::Rock);
+        g_map.setTileAt(TileCoord{ix, g_map.map_size.y - 1}, TileType::Rock);
+    }
+    for (int iy = 0; iy < g_map.map_size.y; ++iy)
+    {
+        g_map.setTileAt(TileCoord{0, iy}, TileType::Rock);
+        g_map.setTileAt(TileCoord{g_map.map_size.x - 1, iy}, TileType::Rock);
+    }
     smoothWorld();
+    createTower(WORLD_CENTER, BuildingType::MainBuilding);
     for (ChunkId chunk_id = 0; chunk_id < CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT; ++chunk_id)
     {
         g_map.changed_chunk_ids.push_back(chunk_id);
@@ -618,6 +629,10 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             spec.vel = 0.f;
             createMagnetTower(spec);
         }
+        if(key_sym == SDLK_s && m_editing_map)
+        {
+            smoothWorld();
+        }
         if (key_sym == SDLK_g)
         {
             // m_time_slow_factor = 1.f - m_time_slow_factor;
@@ -971,6 +986,13 @@ void Game::draw(Renderer &window)
     agents::drawSelection(m_selection, m_window, view_proj);
     drawPlayerUI();
     agents::drawLights(view_proj);
+    
+    m_assets.shaders.getShader(ShaderId::Border).setUniform("u_thickness", m_border_width);
+    m_assets.shaders.getShader(ShaderId::Border).setUniform("u_antialias", m_border_smooth_width);
+    for (auto &verts : m_border_verts)
+    {
+        m_layers.getCanvas("Bloom").drawVertices(verts, m_assets.shaders.getShader(ShaderId::Border));
+    }
     m_layers.drawInto(m_window, view_proj);
     m_particles_manager.draw(m_window, m_assets, view_proj);
 
@@ -987,12 +1009,6 @@ void Game::draw(Renderer &window)
         }
     }
 
-    m_assets.shaders.getShader(ShaderId::Border).setUniform("u_thickness", m_border_width);
-    m_assets.shaders.getShader(ShaderId::Border).setUniform("u_antialias", m_border_smooth_width);
-    for (auto &verts : m_border_verts)
-    {
-        m_window.drawVertices(verts, m_assets.shaders.getShader(ShaderId::Border));
-    }
     m_window.drawAll(view_proj);
 
     if (m_render_lights)
@@ -1016,7 +1032,7 @@ void Game::draw(Renderer &window)
     }
 
     devui::draw(m_window.getTargetSize(), *this);
-    if(m_editing_map)
+    if (m_editing_map)
     {
         drawEditor(m_window);
     }
@@ -2838,6 +2854,7 @@ void Game::spawnEnemies(Vec2 pos)
     a.max_damage = m_new_enemy_damage;
     a.health = m_new_enemy_health;
     a.max_health = m_new_enemy_health;
+    a.max_range = 4.f * TILE_DIM;
     setRadius(a, m_new_enemy_radius);
     a.health = m_new_enemy_health;
     a.max_health = m_new_enemy_health;
@@ -2874,7 +2891,7 @@ void Game::updateEditor(float dt)
     TileCoord mouse_coord = tileCoordAt(mouse_pos);
 
     m_map_edit.brush_on = s_key_pushed[SDL_Scancode::SDL_SCANCODE_W];
-    
+
     //! erase
     if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_D])
     {

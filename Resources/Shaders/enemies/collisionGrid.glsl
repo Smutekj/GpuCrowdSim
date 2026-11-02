@@ -1,25 +1,9 @@
 #include "commonBindings.h"
 
-//! neighbour_grid data
-struct CollisionGridEntry {
-    vec2 pos;
-    vec2 vel;
-    float radius;
-    uint entity_id;
-};
-
 struct CollisionGridCellList {
     uint count;
     uint head;
 };
-struct CollisionGridNeighbours {
-    uint count;
-    CollisionGridEntry entries[MAX_ENTRIES_PER_COLLISION_GRID_CELL];
-};
-
-// layout(std430, binding = COLLISION_GRID_BUFFER_BINDING)buffer CollisionGrid {
-//     CollisionGridNeighbours collision_grid[];
-// };
 layout(std430, binding = COLLISION_GRID_BUFFER_BINDING)buffer CollisionGrid {
     CollisionGridCellList collision_grid[];
 };
@@ -60,6 +44,11 @@ bool isInCollisionGrid(ivec2 grid_coord)
             grid_coord.y >= 0 && 
             grid_coord.x < collision_grid_size.x &&
             grid_coord.y < collision_grid_size.y;
+}
+
+bool isInCollisionGrid(vec2 pos)
+{
+    return isInCollisionGrid(collisionGridCoord(pos));
 }
 
 vec2 collisionGridPosAt(ivec2 grid_coord)

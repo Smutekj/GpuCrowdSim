@@ -293,10 +293,10 @@ struct Neighbors
 
 Neighbors neighborsOf(const Map &map, TileCoord p)
 {
-    TileCoord left_pos = {p.x - 1, p.y};
-    TileCoord right_pos = {p.x + 1, p.y};
-    TileCoord down_pos = {p.x, p.y - 1};
-    TileCoord up_pos = {p.x, p.y + 1};
+    TileCoord left_pos = {p.x - 1u, p.y};
+    TileCoord right_pos = {p.x + 1u, p.y};
+    TileCoord down_pos = {p.x, p.y - 1u};
+    TileCoord up_pos = {p.x, p.y + 1u};
 
     const Tile &l = map.tileAt(left_pos);
     const Tile &r = map.tileAt(right_pos);
@@ -336,25 +336,25 @@ static void removePointyCorners()
         Tile &c = g_map.tileAt(pos);
         const Neighbors n = neighborsOf(old_map, pos);
  
-        bool open_ok;
-        bool support_ok;
+        bool open_ok = true;
+        bool support_ok = true;
         switch (c.dir)
         {
         case TileDir::UpRight:
             open_ok = n.u_none && n.r_none;
-            support_ok = n.l.dir == TileDir::Center && n.d.dir == TileDir::Center;
+            // support_ok = n.l.dir == TileDir::Center && n.d.dir == TileDir::Center;
             break;
         case TileDir::UpLeft:
             open_ok = n.u_none && n.l_none;
-            support_ok = n.r.dir == TileDir::Center && n.d.dir == TileDir::Center;
+            // support_ok = n.r.dir == TileDir::Center && n.d.dir == TileDir::Center;
             break;
         case TileDir::DownLeft:
             open_ok = n.d_none && n.l_none;
-            support_ok = n.r.dir == TileDir::Center && n.u.dir == TileDir::Center;
+            // support_ok = n.r.dir == TileDir::Center && n.u.dir == TileDir::Center;
             break;
         case TileDir::DownRight:
             open_ok = n.d_none && n.r_none;
-            support_ok = n.l.dir == TileDir::Center && n.u.dir == TileDir::Center;
+            // support_ok = n.l.dir == TileDir::Center && n.u.dir == TileDir::Center;
             break;
         default:
             return;
@@ -365,6 +365,48 @@ static void removePointyCorners()
             setTile(c, TileType::Rock, TileDir::Center);
         }
         else if (!support_ok)
+        {
+            setTile(c, TileType::None, TileDir::Center);
+        } });
+
+    forEachTile([&](TileCoord pos)
+                {
+        if (!inInterior(pos))
+        {
+            return;
+        }
+ 
+        auto is_full = [](Tile t)
+        {
+            return t.dir == TileDir::Center && t.type != TileType::None;
+        };
+        Tile &c = g_map.tileAt(pos);
+        const Neighbors n = neighborsOf(old_map, pos);
+ 
+        bool is_supported = true;
+        switch (c.dir)
+        {
+        case TileDir::UpRight:
+            is_supported = is_full(n.l) && is_full(n.d);
+            break;
+        case TileDir::UpLeft:
+            is_supported = is_full(n.r) && is_full(n.d);
+            break;
+        case TileDir::DownRight:
+            is_supported = is_full(n.l) && is_full(n.u);
+            break;
+        case TileDir::DownLeft:
+            is_supported = is_full(n.r) && is_full(n.u);
+            break;
+        default:
+            return;
+        }
+        if(c.dir == TileDir::UpLeft && n.d.type != TileType::Rock)
+        {
+            setTile(c, TileType::None, TileDir::Center);
+        }
+ 
+        if (!is_supported)
         {
             setTile(c, TileType::None, TileDir::Center);
         } });
@@ -471,6 +513,8 @@ void smoothWorld()
 
     removeTightHalls();
     removePointyCorners();
+
+    g_map.updateOnGpu();
 }
 
 static void generatePlanet(Vec2 planet_center, float planet_radius)
@@ -541,7 +585,7 @@ void generateMap(utils::Vector2u map_size)
         }
     }
 
-    addNodes(g_map);
+    // addNodes(g_map);
 
     // uint32_t dx = std::floor(planet_radius / TILE_DIM);
     // TileCoord planet_center_tile_coord = tileCoordAt(planet_center);
@@ -828,8 +872,8 @@ struct PathMesh
     std::vector<uint32_t> indices;
 };
 
-std::vector<Vertex> getPathMeshCircular2(const std::vector<Vec2>& path, float width, float radius,
-                             Color c_in1, Color c_in2, Color c_out1, Color c_out2)
+std::vector<Vertex> getPathMeshCircular2(const std::vector<Vec2> &path, float width, float radius,
+                                         Color c_in1, Color c_in2, Color c_out1, Color c_out2)
 {
     // normalise input: drop duplicate points and a repeated closing point
     std::vector<Vec2> pts;
@@ -842,10 +886,15 @@ std::vector<Vertex> getPathMeshCircular2(const std::vector<Vec2>& path, float wi
     if (n < 3)
         return {};
 
-    auto perp = [](Vec2 v) { return Vec2{v.y, -v.x}; };   // same convention as yours
-    auto left = [](Vec2 v) { return Vec2{-v.y, v.x}; };
+    auto perp = [](Vec2 v)
+    { return Vec2{v.y, -v.x}; }; // same convention as yours
+    auto left = [](Vec2 v)
+    { return Vec2{-v.y, v.x}; };
 
-    struct Station { Vec2 pos, dir; };
+    struct Station
+    {
+        Vec2 pos, dir;
+    };
     std::vector<Station> st;
     constexpr float max_arc_step = 0.2f; // radians per arc segment
 
@@ -861,7 +910,7 @@ std::vector<Vertex> getPathMeshCircular2(const std::vector<Vec2>& path, float wi
 
         float half = std::abs(theta) * 0.5f;
         float r = std::min(radius, 0.5f * std::min(len1, len2) / std::tan(half)); // clamp
-        if (r < 1e-4f) // degenerate / hairpin: plain bevel
+        if (r < 1e-4f)                                                            // degenerate / hairpin: plain bevel
         {
             st.push_back({p, d1});
             st.push_back({p, d2});
@@ -869,7 +918,7 @@ std::vector<Vertex> getPathMeshCircular2(const std::vector<Vec2>& path, float wi
         }
 
         float s = theta > 0.f ? 1.f : -1.f;
-        Vec2 a = p - d1 * (r * std::tan(half));  // tangent point on incoming segment
+        Vec2 a = p - d1 * (r * std::tan(half)); // tangent point on incoming segment
         Vec2 center = a + s * left(d1) * r;
 
         int steps = std::max(1, (int)std::ceil(std::abs(theta) / max_arc_step));
@@ -908,7 +957,10 @@ std::vector<Vertex> getPathMeshCircular2(const std::vector<Vec2>& path, float wi
         mesh.indices.insert(mesh.indices.end(), {a, c, b, b, c, d}); // same winding as yours
     }
 
-    struct Pair { Vertex out, in; };
+    struct Pair
+    {
+        Vertex out, in;
+    };
     std::vector<Pair> rib;
     rib.reserve(m + 1);
     for (size_t k = 0; k <= m; ++k) // k == m repeats station 0 for a clean UV seam
@@ -918,7 +970,7 @@ std::vector<Vertex> getPathMeshCircular2(const std::vector<Vec2>& path, float wi
         Vec2 off = perp(s.dir) * width;
         rib.push_back({
             Vertex(s.pos - off, (c_out2 - c_out1) * f + c_out1, Vec2{u, -width}),
-            Vertex(s.pos + off, (c_in2 - c_in1) * f + c_in1,   Vec2{u,  width}),
+            Vertex(s.pos + off, (c_in2 - c_in1) * f + c_in1, Vec2{u, width}),
         });
     }
 
@@ -938,7 +990,6 @@ std::vector<Vertex> getPathMeshCircular2(const std::vector<Vec2>& path, float wi
     }
     return tris;
 }
-
 
 std::vector<TileCoord> extractOuterEdge(TileCoord seed)
 {

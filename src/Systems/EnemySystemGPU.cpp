@@ -226,15 +226,6 @@ struct NewProjectilesGPU
 };
 static NewProjectilesGPU s_new_projectiles_gpu_data;
 
-static inline constexpr int MAX_AGENT_IN_CELL_COUNT = MAX_ENTRIES_PER_COLLISION_GRID_CELL;
-struct AgentNeighbourCellData
-{
-    alignas(8) Vec2 pos;
-    alignas(8) Vec2 vel;
-    float radius;
-    uint32_t entity_id;
-};
-
 struct GridDimensionsGPU
 {
     alignas(8) Vec2i grid_size;
@@ -251,11 +242,6 @@ struct MapGridDimensionsGPU
     int chunk_size;
     float tile_dim;
     int padding;
-};
-
-struct CollisionGridCell
-{
-    std::array<AgentNeighbourCellData, MAX_AGENT_IN_CELL_COUNT> collision_grid;
 };
 
 AgentGPU::AgentGPU()
@@ -389,7 +375,6 @@ namespace agents
     GlBuffer s_agents_array_ssbo;
     GlBuffer s_agents_array_out_ssbo;
     static GlBuffer s_projectiles_array_ssbo;
-    static GlBuffer s_collision_grid_ssbo;
     static GlBuffer s_combat_grid_ssbo;
     GlBuffer s_alive_in_ssbo;
     static GlBuffer s_alive_out_ssbo;
@@ -468,8 +453,8 @@ namespace agents
     static GlBuffer s_draw_shape_instances_buffer;
     static VertexArrayObject s_draw_shapes_vertex_array;
 
-    static GlBuffer s_combat_grid_dimensions_ubo;
     static GlBuffer s_collision_grid_dimensions_ubo;
+    static GlBuffer s_combat_grid_dimensions_ubo;
     static GlBuffer s_map_grid_dimensions_ubo;
     static GlBuffer s_sprite_atlas_ubo;
     static GlBuffer s_upgrades_ubo;
@@ -483,19 +468,18 @@ namespace agents
 
     static Vec2 s_grid_center;
 
-    constexpr int COMBAT_GRID_SIZE = 256;
-    constexpr float COMBAT_GRID_DIM = TILE_DIM * 2.f;
+    constexpr uint32_t COLLISION_CELLS_PER_MAP_CELL = 2;
+    constexpr float COLLISION_GRID_DIM = TILE_DIM / COLLISION_CELLS_PER_MAP_CELL;
+    static utils::Vector2u s_collision_grid_size = {512};
 
-    constexpr int COLLISION_GRID_SIZE = 1024;
-    constexpr float COLLISION_GRID_DIM = TILE_DIM / 2.f;
-    using CollisionGridGPU = std::array<CollisionGridCell, COLLISION_GRID_SIZE * COLLISION_GRID_SIZE>;
-
+    constexpr uint32_t MAP_CELLS_PER_COMBAT_CELL = 2;
+    static utils::Vector2u s_combat_grid_size = {128};
+    constexpr float COMBAT_GRID_DIM = TILE_DIM * MAP_CELLS_PER_COMBAT_CELL;
     struct CombatGridCellGPU
     {
         uint32_t counts[MAX_TEAMS_COUNT];
         uint32_t heads[MAX_TEAMS_COUNT];
     };
-    using CombatGridGPU = std::array<CombatGridCellGPU, COMBAT_GRID_SIZE * COMBAT_GRID_SIZE>;
 
     static ShaderProgramHolder s_shaders = ShaderProgramHolder(
         {
@@ -521,6 +505,9 @@ namespace agents
 
     void init(Assets &assets, utils::Vector2u map_size)
     {
+        s_combat_grid_size = map_size / MAP_CELLS_PER_COMBAT_CELL;
+        s_collision_grid_size = map_size * COLLISION_CELLS_PER_MAP_CELL;
+
         loadShaders();
 
         initRadixSort();
@@ -594,8 +581,7 @@ namespace agents
             res.mapped_data = static_cast<EventQueueGPU *>(mapped_ptr);
         }
         s_entity_array_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_GPU_ENTITY_COUNT * sizeof(EntityGPU));
-        s_collision_grid_ssbo.initialize(GlBufferType::SSBO, sizeof(CollisionGridGPU));
-        s_combat_grid_ssbo.initialize(GlBufferType::SSBO, sizeof(CombatGridGPU));
+        s_combat_grid_ssbo.initialize(GlBufferType::SSBO, sizeof(CombatGridCellGPU) * s_combat_grid_size.x * s_combat_grid_size.y);
         // s_heights_grid_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) * (WORLD_SIZE * WORLD_SIZE));
 
         s_agents_array_ssbo.initialize(GlBufferType::SSBO, sizeof(AgentsDataGPU));
@@ -828,7 +814,6 @@ namespace agents
         LABEL_BUFFER(s_entity_array_ssbo);
         LABEL_BUFFER(s_agents_array_ssbo);
         LABEL_BUFFER(s_projectiles_array_ssbo);
-        LABEL_BUFFER(s_collision_grid_ssbo);
         LABEL_BUFFER(s_combat_grid_ssbo);
         LABEL_BUFFER(s_alive_in_ssbo);
         LABEL_BUFFER(s_alive_out_ssbo);
@@ -1297,19 +1282,18 @@ namespace agents
         NVTX3_FUNC_RANGE();
 
         s_grid_center = grid_center;
-        utils::Vector2i grid_size = {COLLISION_GRID_SIZE, COLLISION_GRID_SIZE};
 
         //! bind grid and map dimensions UBOs
         GridDimensionsGPU combat_grid_dimensions = {
-            .grid_size = {COMBAT_GRID_SIZE},
-            .grid_lower_left = grid_center - Vec2{COMBAT_GRID_SIZE} / 2.f * COMBAT_GRID_DIM,
+            .grid_size = s_combat_grid_size,
+            .grid_lower_left = grid_center - Vec2{s_combat_grid_size} / 2.f * COMBAT_GRID_DIM,
             .grid_dim = COMBAT_GRID_DIM};
         s_combat_grid_dimensions_ubo.bind(COMBAT_GRID_DIMENSIONS_UNIFORM_BINDING);
         s_combat_grid_dimensions_ubo.setData(sizeof(combat_grid_dimensions), &combat_grid_dimensions, 0);
 
         GridDimensionsGPU collision_grid_dimensions = {
-            .grid_size = {COLLISION_GRID_SIZE},
-            .grid_lower_left = grid_center - Vec2{COLLISION_GRID_SIZE} / 2.f * COLLISION_GRID_DIM,
+            .grid_size = s_collision_grid_size,
+            .grid_lower_left = grid_center - Vec2{s_collision_grid_size} / 2.f * COLLISION_GRID_DIM,
             .grid_dim = COLLISION_GRID_DIM};
         s_collision_grid_dimensions_ubo.bind(COLLISION_GRID_DIMENSIONS_UNIFORM_BINDING);
         s_collision_grid_dimensions_ubo.setData(sizeof(collision_grid_dimensions), &collision_grid_dimensions, 0);
@@ -1656,15 +1640,13 @@ namespace agents
         s_simulated_agents_alive_out_ssbo.setData(4, &ZERO, 0);
 
         //! zero the collision grid
-        s_agents_collision_grid_ssbo.bind(COMBAT_GRID_BUFFER_BINDING);
-        s_collision_grid_ssbo.bind(COLLISION_GRID_BUFFER_BINDING);
+        s_agents_collision_grid_ssbo.bind(0);
         s_shaders.getShader(index_of<"ZeroGrid">()).use();
-        glDispatchCompute(COLLISION_GRID_SIZE * COLLISION_GRID_SIZE / 64, 1, 1);
-
+        glDispatchCompute(s_collision_grid_size.x * s_collision_grid_size.y / 64, 1, 1);
         //! zero the combat grid
         s_combat_grid_ssbo.bind(COMBAT_GRID_BUFFER_BINDING);
         s_shaders.getShader(index_of<"ZeroCombatGrid">()).use();
-        glDispatchCompute(COMBAT_GRID_SIZE * COMBAT_GRID_SIZE / 64, 1, 1);
+        glDispatchCompute(s_combat_grid_size.x * s_collision_grid_size.y / 64, 1, 1);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
 
         //! bind the command dispatch buffer containing alive agents count
@@ -1675,7 +1657,6 @@ namespace agents
         nvtx3::push_range("Distribute On Grid");
         s_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
         s_combat_grid_ssbo.bind(COMBAT_GRID_BUFFER_BINDING);
-        s_collision_grid_ssbo.bind(COLLISION_GRID_BUFFER_BINDING);
         s_shaders.getShader(index_of<"DistributeOnGrid">()).use();
         glDispatchComputeIndirect(AGENTS_COMMAND_DISPATCH_BUFFER_OFFSET);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
@@ -2497,14 +2478,6 @@ namespace agents
         glBindVertexArray(s_particles_vao);
         glDrawArraysIndirect(GL_TRIANGLES, (void *)TOWERS_DRAW_DISPATCH_BUFFER_OFFSET);
 
-        if (g_draw_collision_grid)
-        {
-            // s_collision_grid_ssbo.bind(COLLISION_GRID_BUFFER_BINDING);
-            // s_collision_grid_dimensions_ubo.bind(COLLISION_GRID_DIMENSIONS_UNIFORM_BINDING);
-            // s_shaders.getShader(index_of<"DrawCollisionGrid">()).setUniform("u_view_projection", view_mat);
-            // s_shaders.getShader(index_of<"DrawCollisionGrid">()).use();
-            // glDrawArraysInstanced(GL_TRIANGLES, 0, 6, COLLISION_GRID_SIZE * COLLISION_GRID_SIZE);
-        }
 
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, ALIVE_IN_BUFFER_BINDING, 0);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, AGENTS_ARRAY_BUFFER_BINDING, 0);
@@ -2613,7 +2586,7 @@ namespace agents
         s_new_projectiles_gpu_data.count += projectiles.size();
     }
     void insertEnemy(AgentGPU agent)
-    { 
+    {
         s_new_agents_gpu_data.new_agents.at(s_new_agents_gpu_data.count) = agent;
         s_new_agents_gpu_data.count++;
     }
@@ -2653,7 +2626,6 @@ namespace agents
         s_new_agents_gpu_data.count += added_count;
     }
 
-
     AgentId insertTower(TowerGPU tower, AgentGPU agent)
     {
         uint32_t cpu_id = insertTowerCPU(agent.pos, tower.type, getRadius(agent));
@@ -2679,7 +2651,7 @@ namespace agents
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_unit_to_agents_ssbo.bind(SPRITE_COMPS_ARRAY_BUFFER_BINDING);
         s_shaders.getShader(index_of<"EraseUnits">()).use();
-        glDispatchCompute(1,1,1);
+        glDispatchCompute(1, 1, 1);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
         glCheckError();
     }
@@ -2769,7 +2741,7 @@ namespace agents
     }
     void initRadixSort()
     {
-        uint32_t collision_grid_cell_count = COLLISION_GRID_SIZE * COLLISION_GRID_SIZE;
+        uint32_t collision_grid_cell_count = s_collision_grid_size.x * s_collision_grid_size.y;
         s_prescan_in_ssbo.initialize(GlBufferType::SSBO, 4 + (((collision_grid_cell_count + 1023) / 1024) * 1024) * sizeof(uint32_t));
         s_prescan_out_ssbo.initialize(GlBufferType::SSBO, 4 + (((collision_grid_cell_count + 1023) / 1024) * 1024) * sizeof(uint32_t));
         s_counting_sort_ranks_ssbo.initialize(GlBufferType::SSBO, 4 + MAX_AGENTS_COUNT * sizeof(uint32_t));
@@ -2790,7 +2762,7 @@ namespace agents
         s_agents_simulation_out_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_AGENTS_COUNT * sizeof(SimulationAgentGPU));
         s_simulated_agents_alive_in_ssbo.initialize(GlBufferType::SSBO, 4 + MAX_AGENTS_COUNT * sizeof(uint32_t));
         s_simulated_agents_alive_out_ssbo.initialize(GlBufferType::SSBO, 4 + MAX_AGENTS_COUNT * sizeof(uint32_t));
-        s_agents_collision_grid_ssbo.initialize(GlBufferType::SSBO, 8 * COLLISION_GRID_SIZE * COLLISION_GRID_SIZE);
+        s_agents_collision_grid_ssbo.initialize(GlBufferType::SSBO, 2 * sizeof(uint32_t) * s_collision_grid_size.x * s_collision_grid_size.y);
 
         LABEL_BUFFER(s_keys_in_ssbo);
         LABEL_BUFFER(s_keys_out_ssbo);
@@ -2877,7 +2849,7 @@ namespace agents
         glCheckError();
         POP_DEBUG_GL();
 
-        assert(COLLISION_GRID_SIZE * COLLISION_GRID_SIZE <= 1024 * 1024);
+        assert(s_collision_grid_size.x * s_collision_grid_size.y <= 1024 * 1024);
 
         PUSH_DEBUG_LITERAL_GL(0, "Counting Sort")
         s_simulated_agents_alive_in_ssbo.bind(0);

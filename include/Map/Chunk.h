@@ -9,8 +9,8 @@
 
 #define CONFIG_TILE_DIM 0.0625f
 #define CONFIG_CHUNK_SIZE 64
-#define CONFIG_CHUNKS_IN_MAP_COUNT 3
-#define CONFIG_WORLD_CHUNK_COUNT 3
+#define CONFIG_CHUNKS_IN_MAP_COUNT 2
+#define CONFIG_WORLD_CHUNK_COUNT 2
 
 inline constexpr float TILE_DIM = CONFIG_TILE_DIM;
 inline constexpr uint32_t CHUNK_SIZE = CONFIG_CHUNK_SIZE;
@@ -113,6 +113,15 @@ struct Map
     std::vector<ChunkId> changed_chunk_ids; //! holds ids of chunks that have changes
                                             //
     utils::Vector2u map_size;
+
+    void updateOnGpu()
+    {
+        changed_chunk_ids.clear() ;
+        for(ChunkId i = 0; i < chunks.size(); ++i)
+        {
+            changed_chunk_ids.push_back(i);
+        }
+    }
 
     bool contains(Vec2 pos) const
     {
