@@ -1,0 +1,35 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "../commonBindings.h"
+#include "entity.glsl"
+#include "agent.glsl"
+#include "unit.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+layout (std430, binding =  SPRITE_COMPS_ARRAY_BUFFER_BINDING) readonly buffer Cpu2GpuIds
+{
+    uint unit_to_agents_count;
+    uint unit_to_agents[];
+};
+
+layout(std430, binding = UNITS_ARRAY_BUFFER_BINDING) readonly buffer TargetUnits
+{
+    uint target_units_count;
+    uint target_units[];
+};
+
+void main() {
+    for(uint i = 0; i < target_units_count; ++i)
+    {
+        uint unit_cpu_id =  target_units[i];
+        uint agent_id = unit_to_agents[unit_cpu_id];
+        uint agent_index = decodeId(agent_id).id;
+        uint agent_generation = decodeId(agent_id).generation;
+        agents[agent_index].health = -1.f;
+    }
+}

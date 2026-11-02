@@ -77,11 +77,6 @@ Game::Game(Renderer &window,
     utils::seed(seed);
 
     loadMap(g_map, "map0.dat");
-    smoothWorld();
-    for (ChunkId chunk_id = 0; chunk_id < CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT; ++chunk_id)
-    {
-        g_map.changed_chunk_ids.push_back(chunk_id);
-    }
 
     initializeLayers();
     registerSystems();
@@ -93,6 +88,20 @@ Game::Game(Renderer &window,
     initializeAbilityBar();
 
     createPlayer();
+
+    for (int ix = -5; ix <= 5; ++ix)
+    {
+        for (int iy = -5; iy <= 5; ++iy)
+        {
+            g_map.setTileAt(TileCoord{WORLD_SIZE / 2 + ix, WORLD_SIZE / 2 + iy}, TileType::None);
+        }
+    }
+    createTower(WORLD_CENTER, BuildingType::MainBuilding);
+    smoothWorld();
+    for (ChunkId chunk_id = 0; chunk_id < CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT; ++chunk_id)
+    {
+        g_map.changed_chunk_ids.push_back(chunk_id);
+    }
 }
 
 void Game::initializeLayers()
@@ -108,32 +117,28 @@ void Game::initializeLayers()
         .attack_speed = 120,
         .damage = 2,
         .health = 500,
-        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>()
-    };
+        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>()};
     agents::g_buildings_common[(uint32_t)BuildingType::GunTower] = {
         .range = 8.f * TILE_DIM,
         .angle_spread = 0.1,
         .attack_speed = 2,
         .damage = 60,
         .health = 800,
-        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>()
-    };
+        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>()};
     agents::g_buildings_common[(uint32_t)BuildingType::LaserTower] = {
         .range = 12. * TILE_DIM,
         .angle_spread = 0.0,
         .attack_speed = 0.5,
         .damage = 120,
         .health = 500,
-        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>()
-    };
+        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>()};
     agents::g_buildings_common[(uint32_t)BuildingType::Healer] = {
         .range = 5 * TILE_DIM,
         .angle_spread = 2.f * std::numbers::pi_v<float>,
         .attack_speed = 1,
         .damage = 100,
         .health = 200,
-        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>()
-    };
+        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>()};
     agents::g_buildings_common[(uint32_t)BuildingType::FreezeTower] = {
         .range = 5 * TILE_DIM,
         .angle_spread = 2.f * std::numbers::pi_v<float>,
@@ -154,16 +159,14 @@ void Game::initializeLayers()
         .attack_speed = 0,
         .damage = 0,
         .health = 10000,
-        .grid_size = {3, 3}
-    };
+        .grid_size = {3, 3}};
     agents::g_buildings_common[(uint32_t)BuildingType::Light] = {
         .range = 0,
         .angle_spread = 2.f * std::numbers::pi_v<float>,
         .attack_speed = 0,
         .damage = 0,
         .health = 50,
-        .grid_size = {2, 2}
-    };
+        .grid_size = {2, 2}};
 
     render::loadModels();
     render::init(m_assets, width, height);
@@ -471,6 +474,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
     Vec2 mouse_pos = getMousePos();
     auto key_sym = key.keysym.sym;
     bool key_down = key.type == SDL_KEYDOWN;
+    bool key_up = key.type == SDL_KEYUP;
 
     if (key_sym == SDLK_LSHIFT)
     {
@@ -515,7 +519,10 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
     }
     if (key_sym == SDLK_e)
     {
-        m_player.m_strafing_right = key_down;
+        if (key_up)
+        {
+            m_editing_map = !m_editing_map;
+        }
     }
 
     if (key.type == SDL_KEYDOWN)
@@ -720,7 +727,7 @@ void Game::update(float dt)
 
     if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_B])
     {
-        createTower(getMousePos());
+        createTower(getMousePos(), m_selected_bulding_type);
     }
     if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_N])
     {
@@ -842,6 +849,11 @@ void Game::update(float dt)
     m_ui.applyLayout(dt);
 
     s_update_time = utils::getDt(utils::timeNow(), tic);
+
+    if (m_editing_map)
+    {
+        updateEditor(dt);
+    }
 }
 
 void Game::draw(Renderer &window)
@@ -1004,6 +1016,10 @@ void Game::draw(Renderer &window)
     }
 
     devui::draw(m_window.getTargetSize(), *this);
+    if(m_editing_map)
+    {
+        drawEditor(m_window);
+    }
 
     auto tic_ui = utils::timeNow();
     drawUI();
@@ -2071,7 +2087,7 @@ uint32_t Game::createUnit(Vec2 pos, uint32_t type)
 {
     AgentGPU agent;
     agent.pos = pos;
-    setRadius(agent, TILE_DIM / 2.f);
+    setRadius(agent, TILE_DIM / 4.f);
     setTeamId(agent, 0u);
     agent.health = 2000;
     agent.max_range = 6. * TILE_DIM;
@@ -2087,20 +2103,20 @@ uint32_t Game::createUnit(Vec2 pos, uint32_t type)
     return cpu_id;
 }
 
-EntityId Game::createTower(Vec2 pos)
+EntityId Game::createTower(Vec2 pos, BuildingType type)
 {
     if (!g_map.contains(pos))
     {
         return NULL_ENTITY;
     }
 
-    if (m_selected_bulding_type == BuildingType::Count)
+    if (type == BuildingType::Count)
     {
         return NULL_ENTITY;
     }
 
     TileCoord grid_pos = tileCoordAt(pos);
-    TileCoord grid_size = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].grid_size;
+    TileCoord grid_size = agents::g_buildings_common[(uint32_t)type].grid_size;
     //! check if spot is occupied
     for (uint32_t diy = 0; diy < grid_size.y; ++diy)
     {
@@ -2126,15 +2142,15 @@ EntityId Game::createTower(Vec2 pos)
     SoundSystem::play("Build");
 
     TowerGPU tower;
-    tower.status = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].tower_status;
+    tower.status = agents::g_buildings_common[(uint32_t)type].tower_status;
     AgentGPU agent;
-    agent.max_attack_speed = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].attack_speed;
-    agent.max_range = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].range;
-    agent.max_damage = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].damage;
-    agent.health = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].health;
+    agent.max_attack_speed = agents::g_buildings_common[(uint32_t)type].attack_speed;
+    agent.max_range = agents::g_buildings_common[(uint32_t)type].range;
+    agent.max_damage = agents::g_buildings_common[(uint32_t)type].damage;
+    agent.health = agents::g_buildings_common[(uint32_t)type].health;
     agent.max_health = agent.health;
 
-    tower.type = (uint32_t)m_selected_bulding_type;
+    tower.type = (uint32_t)type;
     tower.grid_pos = grid_pos;
     tower.grid_size = grid_size;
     float radius = grid_size.x * TILE_DIM / 2.f;
@@ -2144,7 +2160,7 @@ EntityId Game::createTower(Vec2 pos)
 
     uint32_t new_cpu_id = agents::insertTower(tower, agent);
 
-    if (m_selected_bulding_type == BuildingType::Light || m_selected_bulding_type == BuildingType::MainBuilding)
+    if (type == BuildingType::Light || type == BuildingType::MainBuilding)
     {
         pathfinding::insertFlowfieldTarget(tower.grid_pos);
     }
@@ -2161,32 +2177,6 @@ EntityId Game::createTower(Vec2 pos)
     buildings[new_cpu_id].grid_size = grid_size;
 
     return new_cpu_id;
-}
-
-EntityId Game::createWall(Vec2 pos)
-{
-    TileCoord coords = tileCoordAt(pos);
-
-    if (g_map.tileAt(tileCoordAt(pos)).type != TileType::None)
-    {
-        return NULL_ENTITY;
-    }
-    g_map.setTileAt(tileCoordAt(pos), TileType::Building);
-    SoundSystem::play("Build");
-
-    TowerGPU tower;
-    tower.type = (uint32_t)BuildingType::Wall;
-    tower.cpu_id = m_world.insertEntity();
-    AgentGPU agent;
-    agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f};
-    setRadius(agent, TILE_DIM / 2.f);
-    setTeamId(agent, 0u);
-    agent.health = 20000;
-    agent.max_health = 20000;
-    m_world.get(tower.cpu_id).pos = agent.pos;
-    agents::insertWall(tower, agent);
-
-    return tower.cpu_id;
 }
 
 EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
@@ -2876,4 +2866,103 @@ void Game::spawnEnemies(Vec2 pos)
             agents::insertEnemy(a);
         }
     }
+}
+
+void Game::updateEditor(float dt)
+{
+    Vec2 mouse_pos = m_window.getMouseInWorld();
+    TileCoord mouse_coord = tileCoordAt(mouse_pos);
+
+    m_map_edit.brush_on = s_key_pushed[SDL_Scancode::SDL_SCANCODE_W];
+    
+    //! erase
+    if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_D])
+    {
+        //! building
+        std::vector<AgentId> to_erase;
+        for (int iy = 0; iy < m_map_edit.rect_size.y; ++iy)
+        {
+            for (int ix = 0; ix < m_map_edit.rect_size.x; ++ix)
+            {
+                TileCoord rect_tile_pos = {mouse_coord.x + ix - m_map_edit.rect_size.x / 2,
+                                           mouse_coord.y + iy - m_map_edit.rect_size.y / 2};
+                uint32_t building_id = agents::g_units.findBuildingAt(rect_tile_pos);
+                if (building_id != NULL_AGENT_ID)
+                {
+                    to_erase.push_back(building_id);
+                }
+            }
+        }
+        agents::eraseUnits(to_erase);
+
+        //! map
+        for (int iy = 0; iy < m_map_edit.rect_size.y; ++iy)
+        {
+            for (int ix = 0; ix < m_map_edit.rect_size.x; ++ix)
+            {
+                TileCoord rect_tile_pos = {mouse_coord.x + ix - m_map_edit.rect_size.x / 2,
+                                           mouse_coord.y + iy - m_map_edit.rect_size.y / 2};
+                g_map.setTileAt(rect_tile_pos, TileType::None);
+            }
+        }
+    }
+    if (m_map_edit.brush_on)
+    {
+        for (int iy = 0; iy < m_map_edit.rect_size.y; ++iy)
+        {
+            for (int ix = 0; ix < m_map_edit.rect_size.x; ++ix)
+            {
+                TileCoord rect_tile_pos = {mouse_coord.x + ix - m_map_edit.rect_size.x / 2,
+                                           mouse_coord.y + iy - m_map_edit.rect_size.y / 2};
+                g_map.setTileAt(rect_tile_pos, m_map_edit.tile_type);
+            }
+        }
+    }
+}
+
+void Game::drawEditor(Renderer &window)
+{
+    Vec2 mouse_pos = window.getMouseInWorld();
+    TileCoord mouse_coord = tileCoordAt(mouse_pos);
+
+    //! draw grid
+    if (m_map_edit.draw_grid)
+    {
+        RectangleSimple line;
+        line.m_color = Color{0.7, 0.7, 0.7, 0.8};
+        //! horizontal lines
+        for (int ix = 0; ix <= g_map.map_size.x; ++ix)
+        {
+            line.setPosition(ix * TILE_DIM, g_map.map_size.y * TILE_DIM / 2.f);
+            line.setScale(TILE_DIM / 20.f, g_map.map_size.y * TILE_DIM / 2.f);
+            window.drawBatched(line, TextureArray{}, &m_assets.shaders.getShader(ShaderId::SmoothLine));
+        }
+        //! vertical lines
+        for (int iy = 0; iy <= g_map.map_size.y; ++iy)
+        {
+            line.setPosition(g_map.map_size.x * TILE_DIM / 2.f, iy * TILE_DIM);
+            line.setScale(g_map.map_size.x * TILE_DIM / 2.f, TILE_DIM / 20.f);
+            window.drawBatched(line, TextureArray{}, &m_assets.shaders.getShader(ShaderId::SmoothLine));
+        }
+    }
+
+    //! draw brush
+    if (m_map_edit.draw_brush)
+    {
+        for (int iy = 0; iy < m_map_edit.rect_size.y; ++iy)
+        {
+            for (int ix = 0; ix < m_map_edit.rect_size.x; ++ix)
+            {
+                Vec2 rect_tile_pos = Vec2{mouse_coord.x + ix - m_map_edit.rect_size.x / 2,
+                                          mouse_coord.y + iy - m_map_edit.rect_size.y / 2};
+                BlurredRect rect;
+                rect.pos = TILE_DIM * rect_tile_pos + Vec2{TILE_DIM / 2.f};
+                rect.scale = TILE_DIM / 2.f;
+                rect.corner_radius = 0.f;
+                rect.fill_color = {0, 0.5, 0., 0.3};
+                window.drawBatched(rect);
+            }
+        }
+    }
+    m_window.drawAll();
 }

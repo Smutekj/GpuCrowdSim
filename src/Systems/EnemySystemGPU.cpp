@@ -1022,6 +1022,9 @@ namespace agents
         pipelines[index_of<"KillUnits">()] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"unit/killUnit.comp"}},
         };
+        pipelines[index_of<"EraseUnits">()] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"unit/eraseUnitsFromCPU.comp"}},
+        };
         pipelines[index_of<"DrawSelectedUnit">()] = {
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"unit/drawSelectedUnit.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"unit/drawSelectedUnit.frag"}},
@@ -2650,28 +2653,6 @@ namespace agents
         s_new_agents_gpu_data.count += added_count;
     }
 
-    void eraseEnemy(uint32_t id)
-    {
-        int array_offset = offsetof(AgentsDataGPU, agents);
-        int entity_hp_offset = array_offset + id * sizeof(AgentGPU) + offsetof(AgentGPU, health);
-        float zero_hp = -1.f;
-
-        s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
-        s_agents_array_ssbo.setData(sizeof(float), &zero_hp, entity_hp_offset);
-        glCheckError();
-        s_agents_array_ssbo.unbind();
-    }
-
-    void clearEnemies()
-    {
-        s_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
-        s_alive_in_ssbo.setData(sizeof(uint32_t), &ZERO, 0);
-        s_alive_in_ssbo.unbind();
-
-        s_alive_out_ssbo.bind(ALIVE_OUT_BUFFER_BINDING);
-        s_alive_out_ssbo.setData(sizeof(uint32_t), &ZERO, 0);
-        s_alive_out_ssbo.unbind();
-    }
 
     AgentId insertTower(TowerGPU tower, AgentGPU agent)
     {
@@ -2687,17 +2668,20 @@ namespace agents
 
         return cpu_id;
     }
-    AgentId insertWall(TowerGPU tower, AgentGPU agent)
+    void eraseUnits(std::vector<AgentId> cpu_ids)
     {
-        uint32_t cpu_id = insertWallCPU(agent.pos, tower.type, getRadius(agent));
-        tower.cpu_id = cpu_id;
-        s_new_towers_gpu_data.new_towers[s_new_towers_gpu_data.count] = {
-            .entity = agent,
-            .component = tower,
-            .cpu_id = cpu_id,
-        };
-        s_new_towers_gpu_data.count++;
-        return cpu_id;
+        uint32_t count = cpu_ids.size();
+        s_units_alive_out_ssbo.bind(UNITS_ARRAY_BUFFER_BINDING);
+        s_units_alive_out_ssbo.setData(4, &count, 0);
+        s_units_alive_out_ssbo.setData(sizeof(uint32_t) * count, cpu_ids.data(), 4);
+
+        glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_indirect_dispatch_update_command_buffer.getHandle());
+        s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
+        s_unit_to_agents_ssbo.bind(SPRITE_COMPS_ARRAY_BUFFER_BINDING);
+        s_shaders.getShader(index_of<"EraseUnits">()).use();
+        glDispatchCompute(1,1,1);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        glCheckError();
     }
 
     AgentId insertUnit(AgentGPU agent, WeaponGPU weapon)

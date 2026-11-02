@@ -38,23 +38,7 @@ namespace agents
         g_units.gpu[new_cpu_id].vel = {0.f};
         g_units.gpu[new_cpu_id].focus_center = pos;
         g_units.gpu[new_cpu_id].radius = radius;
-        g_units.gpu[new_cpu_id].status  = 0;
-
-        return new_cpu_id;
-    }
-    uint32_t insertWallCPU(Vec2 pos, uint32_t type, float radius)
-    {
-        uint32_t new_cpu_id = popUnitCpuId();
-        g_units.alive_tower_cpu_ids[g_units.towers_count] = new_cpu_id;
-        g_units.towers_count++;
-
-        g_units.units[new_cpu_id].pos = pos;
-        g_units.units[new_cpu_id].vel = {0.f};
-        g_units.units[new_cpu_id].radius = radius;
-
-        g_units.gpu[new_cpu_id].pos = pos;
-        g_units.gpu[new_cpu_id].vel = {0.f};
-        g_units.gpu[new_cpu_id].radius = radius;
+        g_units.gpu[new_cpu_id].status = 0;
 
         return new_cpu_id;
     }
@@ -128,7 +112,7 @@ namespace agents
                 g_map.setTileAt(coord, TileType::None);
             }
         }
-        if(g_units.buildings.at(cpu_id).type == TOWER_TYPE_LIGHT || g_units.buildings.at(cpu_id).type == TOWER_TYPE_MAIN_BUILDING)
+        if (g_units.buildings.at(cpu_id).type == TOWER_TYPE_LIGHT || g_units.buildings.at(cpu_id).type == TOWER_TYPE_MAIN_BUILDING)
         {
             pathfinding::eraseFlowfieldTarget(grid_pos);
         }
@@ -141,7 +125,20 @@ namespace agents
 
         g_units.towers_count--;
         g_units.alive_tower_cpu_ids[removed_pos] = g_units.alive_tower_cpu_ids[g_units.towers_count];
-        
     }
 
+    uint32_t UnitArray::findBuildingAt(TileCoord coord)
+    {
+        std::span building_ids = {begin(alive_tower_cpu_ids),
+                                  begin(alive_tower_cpu_ids) + towers_count};
+
+        auto it =
+            std::find_if(begin(building_ids), end(building_ids), [=, this](uint32_t cpu_id)
+                         { return buildings.at(cpu_id).grid_pos == coord; });
+        if (it == end(building_ids))
+        {
+            return NULL_AGENT_ID;
+        }
+        return *it;
+    }
 } // namespace agents

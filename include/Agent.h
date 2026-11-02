@@ -2,9 +2,11 @@
 
 #include <cstdint>
 #include <array>
+#include <span>
 
 #include <Utils/Vector2.h>
 
+#include "Chunk.h"
 #include "../Resources/Shaders/enemies/commonBindings.h"
 #include "../Resources/Shaders/enemies/commonCombat.h"
 
@@ -80,7 +82,7 @@ struct UnitCommonData
 
     float health;
 
-    utils::Vector2u grid_size = {1,1};
+    utils::Vector2u grid_size = {1, 1};
 
     uint32_t status = 0u;
     uint32_t tower_status = 0u;
@@ -91,7 +93,6 @@ namespace agents
     void onUnitErasedOnGpu(uint32_t cpu_id);
     void onTowerErasedOnGpu(uint32_t cpu_id);
 
-    uint32_t insertWallCPU(Vec2 pos, uint32_t type, float radius);
     uint32_t insertTowerCPU(Vec2 pos, uint32_t type, float radius);
     uint32_t insertUnitCPU(Vec2 pos, uint32_t type, float radius);
 
@@ -124,10 +125,12 @@ namespace agents
         std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_cpu_ids;
         std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_tower_cpu_ids;
         std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_spawner_cpu_ids;
+
+        uint32_t findBuildingAt(TileCoord coord);
+        
     };
     extern std::array<UnitCommonData, (uint32_t)BuildingType::Count> g_buildings_common;
     extern UnitArray g_units;
     extern EnemySimulationProperties s_simulation_properties;
 
 } // namespace agents
-

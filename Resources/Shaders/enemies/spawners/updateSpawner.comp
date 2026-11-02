@@ -33,7 +33,7 @@ Agent spawnAgent(Agent spawner_entity, Spawner spawner, uint index)
     Agent new_agent; 
     new_agent.pos = spawner_entity.pos + vec2(0.05, 0.);
     new_agent.vel = vec2(0., 0.);
-    setRadiusAngle(new_agent, 0.01, 0.0);
+    setRadiusAngle(new_agent, 0.016, 0.0);
     setTeamId(new_agent, getTeamId(spawner_entity));
     new_agent.health = 40.;
     new_agent.max_health = 40.;

@@ -117,6 +117,7 @@ namespace agents
         "KillUnits",
         "SpawnUnits",
         "DrawSelectedUnit",
+        "EraseUnits",
 
         "DrawModel",
         "DrawTowerModel",
@@ -619,15 +620,12 @@ namespace agents
 
     void killAllEnemies();
 
-    void clearEnemies();
-
     void insertProjectiles(const std::vector<ProjectileGPU> &projectiles);
 
     void setAgentPos(uint32_t entity_id, Vec2 pos, Vec2 vel, Vec2 orient);
     void setAgentTarget(uint32_t entity_id, uint32_t target_id);
     void addEnemies(Vec2 pos, float region_size, AgentGPU prototype, int count);
     void insertAreaEffect(AreaEffectGPU effect);
-    void eraseEnemy(uint32_t id);
 
     void countingSort(GlBuffer &vals_in, GlBuffer &vals_out);
     void countingSortGeneral(GlBuffer &vals_in, GlBuffer& vals_out, uint32_t sorted_struct_size = 4, uint32_t sorted_key_offset = 0, uint32_t max_key = 1024u * 1024u - 1u);
@@ -639,8 +637,9 @@ namespace agents
 
     void insertEnemy(AgentGPU agent);
     AgentId insertTower(TowerGPU tower,  AgentGPU agent);
-    AgentId insertWall(TowerGPU tower, AgentGPU agent);
+    AgentId insertTower(TowerGPU tower,  AgentGPU agent);
     AgentId insertUnit(AgentGPU agent, WeaponGPU weapon);
+    void eraseUnits(std::vector<AgentId> cpu_ids);
     void insertSpawner(SpawnerGPU spawner, AgentGPU agent);
 
     GLuint getMinimapTextureId();

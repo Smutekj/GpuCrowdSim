@@ -56,6 +56,28 @@ private:
     std::array<T, MAX_COUNT> m_data;
 };
 
+struct BuildingState
+{
+    TileCoord pos;
+    BuildingType type;
+    uint32_t team_id = 0;
+};
+struct MapState
+{
+    Map map_tiles;
+    std::vector<BuildingState> buildings;
+};
+
+struct MapEdit
+{
+    utils::Vector2u rect_size = {2};
+    TileType tile_type = TileType::Rock;
+    uint32_t team_id = 0;
+    bool brush_on = false;
+    bool draw_brush = true;
+    bool draw_grid = true;
+};
+
 class Game : public Screen
 {
 
@@ -106,8 +128,7 @@ public:
     EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
     EntityId createPickableItem2(GameObjectSpec spec, TileType type);
     EntityId createExplosionEffect(Vec2 pos, float radius, float part_size, float duration, std::size_t max_count);
-    EntityId createTower(Vec2 pos);
-    EntityId createWall(Vec2 pos);
+    EntityId createTower(Vec2 pos, BuildingType type);
     uint32_t createUnit(Vec2 pos, uint32_t type);
     EntityId createBuilding(Vec2 pos, uint8_t team_id);
 
@@ -333,16 +354,23 @@ public:
         }
     };
     utils::ArrayList<NavJob, uint32_t, 300> m_nav_jobs;
-    
+
     std::vector<std::vector<Vec2>> m_borders;
     std::vector<std::vector<Vertex>> m_border_verts;
     float m_border_smooth_width = TILE_DIM * 0.05f;
     float m_border_width = TILE_DIM * 0.1f;
     float m_border_radius = TILE_DIM * 0.05f;
-    Color m_border_color1 = {0,0.6,0.6,1};
-    Color m_border_color2 = {0,0.6,0.6,1};
-    
+    Color m_border_color1 = {0, 0.6, 0.6, 1};
+    Color m_border_color2 = {0, 0.6, 0.6, 1};
+
     float m_unit_turn_speed = 6.f;
+
+    //! editor stuff
+    bool m_editing_map = false;
+    MapEdit m_map_edit;
+    void updateEditor(float dt);
+    void drawEditor(Renderer &window);
+    void saveGame();
 };
 
 struct Spawner
@@ -366,17 +394,17 @@ struct Spawner
     void update(float dt)
     {
         uint32_t spawn_count = std::floor((time + dt) * spawn_rate) -
-                               std::floor((time) * spawn_rate);
+                               std::floor((time)*spawn_rate);
         time += dt;
-        
+
         AgentGPU agent;
-        for(uint32_t i = 0; i < spawn_count; ++i)
+        for (uint32_t i = 0; i < spawn_count; ++i)
         {
-            agent.pos = pos;// + radius*utils::angle2dir(utils::randf(0.f, 6.28f));
+            agent.pos = pos; // + radius*utils::angle2dir(utils::randf(0.f, 6.28f));
             agent.max_attack_speed = enemy_type;
             agent.max_damage = enemy_damage;
             agent.max_health = enemy_health;
-            agent.health     = enemy_health;
+            agent.health = enemy_health;
             setMaxSpeed(agent, enemy_speed);
             setType(agent, enemy_type);
             setRadius(agent, enemy_radius);
