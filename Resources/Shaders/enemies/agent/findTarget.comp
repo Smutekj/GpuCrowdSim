@@ -76,7 +76,7 @@ void main() {
         vec2 cast_target = agents[target.entity_id].pos;
         float vision_range = 10.f * u_tile_dim;
         float target_distance2 = dot(cast_target - agent.pos, cast_target - agent.pos);
-        if(target_distance2 < agent.max_range * agent.max_range)
+        if(target_distance2 < 16.*agent.max_range * agent.max_range)
         {
             agent_motion_state = AGENT_STATE_FIGHTING;
         }else{
@@ -87,7 +87,7 @@ void main() {
     {
         // ! try finding new target
         bool see_through_wall = false;
-        uint new_target_id = findFirstEnemy(agent_id, 1 - getTeamId(agent), agent.max_range, see_through_wall);
+        uint new_target_id = findFirstEnemy(agent_id, 1 - getTeamId(agent), u_tile_dim * 5.f, see_through_wall);
         if(new_target_id != NULL_AGENT_ID)
         {
             target.entity_id = new_target_id;

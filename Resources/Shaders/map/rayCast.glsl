@@ -122,9 +122,9 @@ RayCast lineOfSight(vec2 start, vec2 end)
         {
             if(abs(step_x) < abs(step_y))
             {
-                result.hit_point = vec2(tile_center.x + 0.5 * float(dx), start.y + step_y / dir.x);
+                result.hit_point = vec2(tile_center.x + 0.5 * float(dx) * u_tile_dim, start.y + step_y / dir.x);
             }else{
-                result.hit_point = vec2(start.x + step_y / dir.y, tile_center.y + 0.5 * float(dy));
+                result.hit_point = vec2(start.x + step_x / dir.y, tile_center.y + 0.5 * float(dy) * u_tile_dim);
             }
             result.hit_coord = tile_coords;
             result.hit_tile_id = tile.id;

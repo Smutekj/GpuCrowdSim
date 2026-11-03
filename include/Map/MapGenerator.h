@@ -12,7 +12,9 @@ void generateWorld();
 void smoothWorld();
 std::vector<TileCoord> extractEdgeTiles(TileCoord coord, uint32_t thickness = 0);
 std::vector<Vec2> extractBorder(TileCoord coord);
+std::vector<std::vector<Vec2>> extractBorders(TileType type);
 std::vector<std::vector<Vec2>> extractBorder2(TileCoord coord);
+std::vector<Vec2> connectStraightSegments(const std::vector<Vec2> &path);
 std::vector<Vertex> getPathMeshCircular(const std::vector<Vec2> &path, float width, float radius, Color c_in1, Color c_in2, Color c_out1, Color c_out2);
 
 namespace world_gen

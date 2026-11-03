@@ -80,12 +80,6 @@ void main() {
     bool stunned = false;
     bool rooted = false; 
     
-    // if(getGeneration(agent) != decodeId(agents_alive_in[invocation_id]).generation)
-    // {
-    //     // ! owning entity has died
-    //     return;
-    // }
-
     float is_fighting = agent_motion_state == AGENT_STATE_FIGHTING ? 1. : 0.;
 
     uint curr_status_index = agent.status_effects_list_head;
@@ -128,7 +122,7 @@ void main() {
         curr_status_index = current_effect.next_list_item;
     } 
     agent_speed = agent_max_speed * slow_factor *(1. - float(rooted)) * (1. - float(stunned));
-    agent_speed = mix(agent_speed, 0.4 * agent_speed, is_fighting);
+    agent_speed = mix(agent_speed, agent_speed, is_fighting);
     agent_health  -= burn_damage;
     
     Target target = getTarget(agent.target_id);
@@ -146,7 +140,14 @@ void main() {
         uint pf_grid_id = pathfindingGridAt(agent_pos);
         nav_dir = pathfinding_grid[pf_grid_id].dir_to_target;
     }
-    nav_dir = normalize(nav_dir);
+    float nav_dir_length = length(nav_dir);
+    if(nav_dir_length < 0.00001f)
+    {
+        //! in case nav dir is zero vector
+        nav_dir = vec2(1,0);
+        nav_dir_length = 1.;
+    }
+    nav_dir /= nav_dir_length;
     
     if(agent_type == ENEMY_TYPE_EXPLODER)
     {

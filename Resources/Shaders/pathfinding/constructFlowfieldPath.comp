@@ -1,0 +1,102 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonBindings.h"
+#include "pathfinding.glsl"
+#include "../map/mapTiles.glsl"
+
+#line 12 0 
+layout(std430, binding = 5) buffer Path{
+    uint path_size;
+    uint path_padding1;
+    uint path_padding2;
+    uint path_padding3;
+    vec2 path[];
+};
+
+uniform vec2 u_start_pos;
+#define MAX_ITERS_COUNT 1000 
+
+/* void main()  {
+    ivec2 grid_coord = pathfindingGridCoordAt(u_start_pos);
+
+    path_size = 0u;
+    if (!isInPathfindingGrid(grid_coord))
+    {
+        return;       
+    } 
+
+    int curr_id = int(pathfindingGridCoordToId(grid_coord));
+    int prev_id = int(bfs_grid[curr_id].prev);
+    vec2 pos = u_start_pos;
+
+    for (int iters = 0; iters < MAX_ITERS_COUNT && curr_id != prev_id; ++iters)
+    {
+        vec2 dir = pathfinding_grid[curr_id].dir_to_target;
+        if (dir == vec2(0.))
+        {
+            dir = vec2(1.,0.);
+        } 
+
+        path[path_size++] = pos;
+
+        int dx = dir.x >= 0. ? 1 : -1;
+        int dy = dir.y >= 0. ? 1 : -1;
+
+        vec2 tile_center = (vec2(grid_coord) + 0.5) * u_tile_dim;
+        float edge_x = tile_center.x + 0.5 * float(dx) * u_tile_dim;
+        float edge_y = tile_center.y + 0.5 * float(dy) * u_tile_dim;
+
+        float step_x = dir.y * (edge_x - pos.x);
+        float step_y = dir.x * (edge_y - pos.y);
+
+        if (abs(step_x) < abs(step_y)) {
+            pos = vec2(edge_x, pos.y + step_x / dir.x);
+            grid_coord.x += dx;
+        } else {
+            pos = vec2(pos.x + step_y / dir.y, edge_y);
+            grid_coord.y += dy;
+        }
+
+        if (!isInPathfindingGrid(grid_coord))
+        {
+            break;           
+        } 
+
+        curr_id = int(pathfindingGridCoordToId(grid_coord));
+        prev_id = int(bfs_grid[curr_id].prev);
+    }
+        
+    path[path_size++] = pos;
+} */
+
+vec2 cellCenter(int id) {
+    ivec2 coord = pathfindingGridIdToCoord(uint(id)); // inverse of pathfindingGridCoordToId
+    return (vec2(coord) + 0.5) * u_tile_dim;
+}
+
+void main() {
+    ivec2 grid_coord = pathfindingGridCoordAt(u_start_pos);
+
+    path_size = 0u;
+    if (!isInPathfindingGrid(grid_coord))
+    {
+        return;       
+    } 
+
+    int curr_id = int(pathfindingGridCoordToId(grid_coord));
+    int prev_id = int(bfs_grid[curr_id].prev);
+
+    // start at the exact query position
+    path[path_size++] = u_start_pos;
+
+    for (int iters = 0; iters < MAX_ITERS_COUNT && curr_id != prev_id; ++iters)
+    {
+        curr_id = prev_id;
+        path[path_size++] = cellCenter(curr_id);
+        prev_id = int(bfs_grid[curr_id].prev);
+    }
+}

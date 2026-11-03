@@ -21,6 +21,9 @@ namespace devui
     {
         static Color s_light_clear_color;
 
+        auto p_bloom_effect = static_cast<BloomPhysical*>(m_game.m_layers.getLayer("Bloom")->getEffect(0));
+        ImGui::InputFloat("Bloom Threshold", &p_bloom_effect->brightness_threshold);
+        ImGui::InputFloat("Bloom Radius", &p_bloom_effect->filter_radius);
         ImGui::Text("Light Properties");
         ImGui::Checkbox("Lights", &m_game.m_render_lights);
         ImGui::InputFloat4("Player Light Color", (float *)&m_game.m_world.get<LightSourceComponent>(0).color);
@@ -33,6 +36,7 @@ namespace devui
         ImGui::InputFloat("Cutoff", &render::s_light_properties.cutoff);
         ImGui::InputFloat("Shininess", &render::s_light_properties.shininess);
         ImGui::InputFloat4("Ambient Light", (float *)&m_game.m_light_mask_color);
+        
 
         if (ImGui::Button("Clear Light"))
         {
@@ -128,6 +132,8 @@ namespace devui
         value_changed |= ImGui::InputFloat("Border Corner Radius", &m_game.m_border_radius);
         value_changed |= ImGui::InputFloat4("Border Color 1", &m_game.m_border_color1.r);
         value_changed |= ImGui::InputFloat4("Border Color 2", &m_game.m_border_color2.r);
+        value_changed |= ImGui::InputFloat("Shadow Offset", &render::g_drop_shadow_offset);
+        value_changed |= ImGui::InputFloat("Shadow Color Factor", &render::g_shadow_color_factor);
     }
 
     static bool drawParticleOwner(GPUParticleUpdateData &data)

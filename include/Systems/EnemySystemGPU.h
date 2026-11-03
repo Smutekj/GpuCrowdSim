@@ -23,6 +23,8 @@ class Assets;
 class LayersHolder;
 
 using AgentId = uint32_t;
+using TeamId = uint32_t;
+static inline constexpr TeamId PLAYER_TEAM_ID = 0u;
 
 namespace agents
 {
@@ -136,7 +138,7 @@ namespace agents
         "DrawLight",
         "DrawSprite",
         "DrawBeam",
-        
+
         "DrawAgentsOnMinimap",
         "DrawMapOnMinimap",
     };
@@ -160,7 +162,6 @@ struct EntityGPU
     uint32_t generation;
     uint32_t next_list_id;
 };
-
 
 struct SpriteGPU
 {
@@ -189,7 +190,7 @@ struct BeamVertexAttribute
     float data;
 };
 
-struct ShapeVertexAttributes 
+struct ShapeVertexAttributes
 {
     alignas(16) Color color;
     Color outline_color;
@@ -234,9 +235,9 @@ struct TriVertexAttributes
     float time;
 };
 
-struct RoundedRectVertexAttributes 
+struct RoundedRectVertexAttributes
 {
-    alignas (16) Color color;
+    alignas(16) Color color;
     Color outline_color;
     Vec2 pos;
     Vec2 scale;
@@ -330,6 +331,15 @@ inline float glslMod(float x, float y)
     return x - y * std::floor(x / y);
 }
 
+enum class EnemyType : uint32_t
+{
+    ExploBlob = 0u,
+    Shooter,
+    Commander,
+    Fatty,
+    Speeder,
+};
+
 struct AgentGPU
 {
     AgentGPU();
@@ -374,7 +384,7 @@ inline void setStatusBit(uint32_t &status, uint32_t bit_offset)
     status = bitfieldInsert(status, 1u, bit_offset, 1u);
 }
 
-template<uint32_t... Bits>
+template <uint32_t... Bits>
 constexpr uint32_t setStatusBits() noexcept
 {
     static_assert(((Bits < 32) && ...), "bit offset out of range");
@@ -382,7 +392,7 @@ constexpr uint32_t setStatusBits() noexcept
     status |= ((uint32_t{1} << Bits) | ...);
     return status;
 }
-template<uint32_t... Bits>
+template <uint32_t... Bits>
 constexpr uint32_t setStatusBits(uint32_t &status) noexcept
 {
     static_assert(((Bits < 32) && ...), "bit offset out of range");
@@ -438,7 +448,7 @@ struct StatusEffectGPU
     float duration;
     float total_duration;
 
-    uint32_t entity_id;         //! who the effect is applied to
+    uint32_t entity_id;        //! who the effect is applied to
     uint32_t applier_agent_id; //! who applied the effect
 
     uint32_t type; //! what the effect is
@@ -469,9 +479,9 @@ struct AreaEffectGPU
 
     uint32_t team_id;
     uint32_t entity_id;
-    
+
     uint32_t applier_agent_id; //! who applied the effect
-    
+
     float status_effect_duration;
     float status_effect_value1;
     float status_effect_value2;
@@ -628,16 +638,19 @@ namespace agents
     void insertAreaEffect(AreaEffectGPU effect);
 
     void countingSort(GlBuffer &vals_in, GlBuffer &vals_out);
-    void countingSortGeneral(GlBuffer &vals_in, GlBuffer& vals_out, uint32_t sorted_struct_size = 4, uint32_t sorted_key_offset = 0, uint32_t max_key = 1024u * 1024u - 1u);
-    
+    void countingSortGeneral(GlBuffer &vals_in, GlBuffer &vals_out, uint32_t sorted_struct_size = 4, uint32_t sorted_key_offset = 0, uint32_t max_key = 1024u * 1024u - 1u);
+
     void recompileShaders();
     void simulateAgents(float dt);
 
-    void parseEvents(GameWorld &world, Vec2 view_center, std::function<void(AgentId)> on_unit_erased);
+    void parseEvents(GameWorld &world,
+                     Vec2 view_center,
+                     std::function<void(AgentId)> on_unit_erased,
+                     std::function<void(EnemyType, Vec2)> on_swarm_agent_death);
 
     void insertEnemy(AgentGPU agent);
-    AgentId insertTower(TowerGPU tower,  AgentGPU agent);
-    AgentId insertTower(TowerGPU tower,  AgentGPU agent);
+    AgentId insertTower(TowerGPU tower, AgentGPU agent);
+    AgentId insertTower(TowerGPU tower, AgentGPU agent);
     AgentId insertUnit(AgentGPU agent, WeaponGPU weapon);
     void eraseUnits(std::vector<AgentId> cpu_ids);
     void insertSpawner(SpawnerGPU spawner, AgentGPU agent);
@@ -651,6 +664,7 @@ namespace agents
     extern GlBuffer s_agents_array_ssbo;
     extern GlBuffer s_towers_alive_in_ssbo;
     extern GlBuffer s_indirect_dispatch_update_command_buffer;
+    extern GlBuffer s_draw_shape_instances_buffer;
     extern std::size_t g_entity_count;
     extern float g_sun_intensity;
     extern float g_emissive;

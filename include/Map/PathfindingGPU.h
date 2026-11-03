@@ -24,6 +24,8 @@ DESCRIBED_ENUM(
     StepBfsThetaRelax,
     StepBfsThetaResolve,
     ConstructField,
+    ConstructPath,
+    DrawPath,
     WriteCommand,
     DrawFlowfield,
     Count);
@@ -50,4 +52,6 @@ namespace pathfinding
 
     void insertFlowfieldTarget(TileCoord target_coord);
     void eraseFlowfieldTarget(TileCoord target_coord);
+    
+    void constructPath(Vec2 start);
 } // namespace pathfinding

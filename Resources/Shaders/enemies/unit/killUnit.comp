@@ -87,6 +87,6 @@ void main() {
     Event e;
     e.data = unit_cpu_id;
     e.pos  = agent.pos;
-    e.type = 1;
+    e.type = UNIT_DIED_EVENT_TYPE;
     pushEvent(e);
 }

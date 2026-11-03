@@ -436,11 +436,11 @@ RayCastResultDirect lineOfSight(Vec2 start, Vec2 end)
         {
             if (std::abs(step_x) < std::abs(step_y))
             {
-                result.hit_point = Vec2{tile_center.x + 0.5f * dx, start.y + step_y / dir.x};
+                result.hit_point = Vec2{tile_center.x + 0.5f * dx * TILE_DIM, start.y + step_y / dir.x};
             }
             else
             {
-                result.hit_point = Vec2{start.x + step_y / dir.y, tile_center.y + 0.5f * dy};
+                result.hit_point = Vec2{start.x + step_x / dir.y, tile_center.y + 0.5f * dy * TILE_DIM};
             }
             result.reached_target = false;
             result.tile = tile.type;

@@ -80,13 +80,13 @@ void updateGunUnit(in Unit unit, inout Agent agent, uint agent_id, uint target_a
             new_projectile.pos            = agent.pos;
             new_projectile.vel            = target_dr * projectile_speed;
             new_projectile.target_id      = target_agent_index;
-            new_projectile.status         = 0;
+            new_projectile.status         = 1u  << TARGETED_PROJECTILE_STATUS_BIT;
             new_projectile.team_id        = getTeamId(agent);
             new_projectile.damage         = agent.max_damage;
             new_projectile.radius         = getRadius(agent)*0.08f;
             new_projectile.hit_points     = 1;
             new_projectile.type           = 0;
-            new_projectile.lifetime       = agent.max_range / projectile_speed;
+            new_projectile.lifetime       = 2.*agent.max_range / projectile_speed;
             
             uint new_proj_id = atomicAdd(new_projectiles_count, 1);
             new_projectiles[new_proj_id] = new_projectile;
@@ -170,7 +170,7 @@ void main() {
     unit_va.outline_width = agent_radius * 0.3f;
     unit_va.smooth_factor = agent_radius * 0.15f;
     unit_va.angle = agent_angle;
-    unit_va.shape_type = RECT_SHAPE_TYPE;
+    unit_va.shape_type = TRI_SHAPE_TYPE;
     unit_va.corner_radius = agent_radius * 0.2f;
     unit_va.depth = uint(round((agent.pos.y + agent.pos.x)/(CONFIG_TILE_DIM*256.) * 100000.f));
     

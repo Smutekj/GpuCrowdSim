@@ -7,7 +7,6 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 
 #include "entity.glsl"
 #include "agent.glsl"
-#include "eventQueue.glsl"
 #include "../particles/particleSpawner.glsl"
 #include "bufferMacros.glsl"
 
@@ -92,16 +91,9 @@ void main() {
         uint new_count = atomicAdd(new_particle_spawners_count, 1u);
         new_particle_spawners[new_count] = spawner;
         
-        Event agent_died_event;
-        agent_died_event.type = 0;
-        agent_died_event.pos = agent.pos;
-        pushEvent(agent_died_event);
-        
         return;
     }
         
-    event_queue_padding1 = agents_count;
-    
     
     //! zero the status_effects list
     agents[entity_id].status_effects_list_head = NULL_EFFECT_ID;

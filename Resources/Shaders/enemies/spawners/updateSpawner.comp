@@ -33,12 +33,12 @@ Agent spawnAgent(Agent spawner_entity, Spawner spawner, uint index)
     Agent new_agent; 
     new_agent.pos = spawner_entity.pos + vec2(0.05, 0.);
     new_agent.vel = vec2(0., 0.);
-    setRadiusAngle(new_agent, 0.016, 0.0);
+    setRadiusAngle(new_agent, 0.018, 0.0);
     setTeamId(new_agent, getTeamId(spawner_entity));
-    new_agent.health = 40.;
-    new_agent.max_health = 40.;
+    new_agent.health = 120.;
+    new_agent.max_health = 120.;
     new_agent.target_id = NULL_AGENT_ID;
-    setMaxSpeed(new_agent, CONFIG_TILE_DIM * 7.f);
+    setMaxSpeed(new_agent, CONFIG_TILE_DIM * 4.f);
     setSpeed(new_agent, 0.0);
     setInvMass(new_agent, 1.);
     new_agent.max_attack_speed = 2.;

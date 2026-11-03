@@ -3,6 +3,10 @@
 
 #define MAX_TEAMS_COUNT 2
 
+#define SWARM_AGENT_DIED_EVENT_TYPE             0
+#define BUILDING_DESTROYED_EVENT_TYPE           1
+#define UNIT_DIED_EVENT_TYPE                    2
+
 //! combat state enum values
 #define AGENT_STATE_IDLE                        0
 #define AGENT_STATE_FIGHTING                    1

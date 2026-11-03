@@ -228,10 +228,12 @@ static NewProjectilesGPU s_new_projectiles_gpu_data;
 
 struct GridDimensionsGPU
 {
-    alignas(8) Vec2i grid_size;
-    alignas(8) Vec2 grid_lower_left;
+    alignas(16) Vec2i grid_size;
+    Vec2 grid_lower_left;
     float grid_dim;
-    int padding; // Renderdoc tells me it needs 32bytes for some reason????
+    uint32_t padding1; 
+    uint32_t padding2;
+    uint32_t padding3; // it is aligned to 16 bytes due to uniform buffers being std140 
 };
 
 struct MapGridDimensionsGPU
@@ -318,12 +320,15 @@ namespace agents
         alignas(8) Vec2 pos;
         uint32_t type;
         uint32_t data1;
+        
+        uint32_t data2;
+        uint32_t data3;
     };
     struct EventQueueGPU
     {
         uint32_t first;
         uint32_t last;
-        uint32_t padding1;
+        uint32_t swarm_agents_alive_count;
         uint32_t padding2;
         std::array<EventGPU, MAX_EVENT_QUEUE_SIZE_GPU> events;
     };
@@ -450,7 +455,7 @@ namespace agents
     static VertexArrayObject s_gun_tanks_vertex_array;
 
     static GlBuffer s_draw_shape_sorted_indices_buffer;
-    static GlBuffer s_draw_shape_instances_buffer;
+    GlBuffer s_draw_shape_instances_buffer;
     static VertexArrayObject s_draw_shapes_vertex_array;
 
     static GlBuffer s_collision_grid_dimensions_ubo;
@@ -853,6 +858,12 @@ namespace agents
         LABEL_BUFFER(s_lights_alive_in_ssbo);
         LABEL_BUFFER(s_lights_alive_out_ssbo);
         LABEL_BUFFER(s_new_lights_ssbo);
+        LABEL_BUFFER(s_beams_alive_in_ssbo);
+        LABEL_BUFFER(s_beams_alive_out_ssbo);
+        LABEL_BUFFER(s_draw_shape_instances_buffer);
+        LABEL_BUFFER(s_tri_instances_buffer);
+        LABEL_BUFFER(s_beam_instances_buffer);
+        LABEL_BUFFER(s_blob_instances_buffer);
         LABEL_BUFFER(s_sprite_comps_alive_in_ssbo);
         LABEL_BUFFER(s_sprite_comps_alive_out_ssbo);
         LABEL_BUFFER(s_combat_grid_dimensions_ubo);
@@ -1646,7 +1657,7 @@ namespace agents
         //! zero the combat grid
         s_combat_grid_ssbo.bind(COMBAT_GRID_BUFFER_BINDING);
         s_shaders.getShader(index_of<"ZeroCombatGrid">()).use();
-        glDispatchCompute(s_combat_grid_size.x * s_collision_grid_size.y / 64, 1, 1);
+        glDispatchCompute(s_combat_grid_size.x * s_combat_grid_size.y / 64, 1, 1);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
 
         //! bind the command dispatch buffer containing alive agents count
@@ -2478,7 +2489,6 @@ namespace agents
         glBindVertexArray(s_particles_vao);
         glDrawArraysIndirect(GL_TRIANGLES, (void *)TOWERS_DRAW_DISPATCH_BUFFER_OFFSET);
 
-
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, ALIVE_IN_BUFFER_BINDING, 0);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, AGENTS_ARRAY_BUFFER_BINDING, 0);
         glBindBuffer(GL_DRAW_INDIRECT_BUFFER, 0);
@@ -2680,7 +2690,11 @@ namespace agents
         s_new_spawners_gpu_data.count++;
     }
 
-    void parseEvents(GameWorld &world, Vec2 view_center, std::function<void(AgentId)> on_unit_erased)
+    void parseEvents(
+        GameWorld &world,
+        Vec2 view_center,
+        std::function<void(AgentId)> on_unit_erased,
+        std::function<void(EnemyType, Vec2)> on_swarm_agent_death)
     {
         uint32_t prev_index = (s_current_queue_index + s_event_queue_resources.size() - 3) % s_event_queue_resources.size();
         EventQueueResources &queue_resources = s_event_queue_resources[prev_index];
@@ -2710,22 +2724,22 @@ namespace agents
         {
             uint32_t i = (event_queue.first + event_id) % ((uint32_t)event_queue.events.size());
             EventGPU event = event_queue.events[i];
-            if (event.type == 0)
+            if (event.type == SWARM_AGENT_DIED_EVENT_TYPE)
             {
-                SoundSystem::play(utils::randomValue(std::vector<std::string>{"Pop0", "Pop1", "Pop2"}), utils::dist(event.pos, view_center));
+                on_swarm_agent_death((EnemyType)event.data1, event.pos);
             }
-            if (event.type == 1)
+            if (event.type == UNIT_DIED_EVENT_TYPE)
             {
                 onUnitErasedOnGpu(event.data1);
                 on_unit_erased(event.data1);
             }
-            else if (event.type == 2)
+            else if (event.type == BUILDING_DESTROYED_EVENT_TYPE)
             {
                 onTowerErasedOnGpu(event.data1);
                 on_unit_erased(event.data1);
             }
         }
-        g_entity_count = event_queue.padding1;
+        g_entity_count = event_queue.swarm_agents_alive_count;
         event_queue.first = event_queue.last;
     }
 
@@ -2741,7 +2755,7 @@ namespace agents
     }
     void initRadixSort()
     {
-        uint32_t collision_grid_cell_count = s_collision_grid_size.x * s_collision_grid_size.y;
+        uint32_t collision_grid_cell_count = 1024 * 1024;
         s_prescan_in_ssbo.initialize(GlBufferType::SSBO, 4 + (((collision_grid_cell_count + 1023) / 1024) * 1024) * sizeof(uint32_t));
         s_prescan_out_ssbo.initialize(GlBufferType::SSBO, 4 + (((collision_grid_cell_count + 1023) / 1024) * 1024) * sizeof(uint32_t));
         s_counting_sort_ranks_ssbo.initialize(GlBufferType::SSBO, 4 + MAX_AGENTS_COUNT * sizeof(uint32_t));

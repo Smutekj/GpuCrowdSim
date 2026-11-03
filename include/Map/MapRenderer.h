@@ -73,5 +73,7 @@ namespace render
    extern LightProperties s_light_properties;
    extern GLuint s_map_ssbo;
    extern std::array<Rectf, (int)TileType::Count> g_tile_atlas;
+   extern float g_drop_shadow_offset;
+   extern float g_shadow_color_factor;
 
 }; // namespace render

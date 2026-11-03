@@ -725,6 +725,25 @@ std::vector<TileCoord> extractEdgeTiles(TileCoord seed, uint32_t thickness)
     return coords;
 }
 
+std::vector<Vec2> connectStraightSegments(const std::vector<Vec2> &path)
+{
+    std::vector<Vec2> new_path;
+
+    new_path.push_back(path.at(0));
+    for (std::size_t i = 2; i < path.size() + 1; ++i)
+    {
+        Vec2 v1 = path.at((i - 1) % path.size()) - path.at(i - 2);
+        Vec2 v2 = path.at(i % path.size()) - path.at((i - 1) % path.size());
+
+        float cross_v1_v2 = utils::cross(v1, v2);
+        if (std::abs(cross_v1_v2) > 0.0001f)
+        {
+            new_path.push_back(path.at(i - 1));
+        }
+    }
+
+    return new_path;
+}
 std::vector<Vertex> getPathMeshCircular(const std::vector<Vec2> &path, float width, float radius, Color c_in1, Color c_in2, Color c_out1, Color c_out2)
 {
     Color c = {1, 1, 1, 1};
@@ -777,10 +796,7 @@ std::vector<Vertex> getPathMeshCircular(const std::vector<Vec2> &path, float wid
         Vec2 corner_up = -vp2 * width;
         Vec2 corner_down = vp2 * width;
         //! check winding direction
-        float alpha = utils::angleBetween(v1, v2);
         float winding_dir = utils::cross(v1, v2);
-        float sign = winding_dir > 0.f ? 1.f : -1.f;
-
         if (std::abs(winding_dir) < 0.000001f) //! deal with straight segments
         {
             std::size_t vert_count = triangle_verts.size();
@@ -794,23 +810,30 @@ std::vector<Vertex> getPathMeshCircular(const std::vector<Vec2> &path, float wid
             traverse_dist += segment_length;
             continue;
         }
-        Vec2 v12 = v2 - v1;
-        v12 /= utils::norm(v12);
-        Vec2 turn_center = path.at((i - 1) % path.size()) + v12 * (radius / std::cos(-utils::radians(alpha) / 2.f));
-        float delta_angle = alpha / rounding_tris_count;
-        Vec2 v_radius = utils::rotate(-v12, -alpha / 2.f);
 
-        //! move previous end back to make it into smooth corner
-        float traverse_dist_correction = std::abs(utils::radians(alpha)) / 2.f * radius;
+        float sign = winding_dir > 0.f ? 1.f : -1.f;
+        float alpha = std::atan2(std::abs(winding_dir), utils::dot(v1, v2)); // turn angle, radians, 0..pi
+        float half = alpha * 0.5f;
+
+        Vec2 corner = path.at((i - 1) % path.size());
+        Vec2 bisector = (v2 - v1) / utils::norm(v2 - v1);
+        Vec2 turn_center = corner + bisector * (radius / std::cos(half));
+
+        Vec2 v_radius = sign * vp1;                             // center -> tangent point on incoming line
+        float delta_angle = sign * alpha / rounding_tris_count; // signed, radians
+        float r_up = radius - sign * width;                     // "up" = -perp side
+        float r_down = radius + sign * width;
+
+        // exact shortening of the straight parts (tangent length)
+        float traverse_dist_correction = radius * std::tan(half);
         traverse_dist -= traverse_dist_correction;
+
         Vertex &prevprev_turn_up = triangle_verts.at(triangle_verts.size() - 5);
         Vertex &prev_turn_up = triangle_verts.at(triangle_verts.size() - 2);
         Vertex &prev_turn_down = triangle_verts.at(triangle_verts.size() - 1);
-        prevprev_turn_up.pos = turn_center + (radius - sign * width) * v_radius;
-        prevprev_turn_up.tex_coord = Vec2{traverse_dist, -width};
-        prev_turn_up.pos = turn_center + (radius - sign * width) * v_radius;
-        prev_turn_up.tex_coord = Vec2{traverse_dist, -width};
-        prev_turn_down.pos = turn_center + (radius + sign * width) * v_radius;
+        prevprev_turn_up.pos = prev_turn_up.pos = turn_center + r_up * v_radius;
+        prevprev_turn_up.tex_coord = prev_turn_up.tex_coord = Vec2{traverse_dist, -width};
+        prev_turn_down.pos = turn_center + r_down * v_radius;
         prev_turn_down.tex_coord = Vec2{traverse_dist, width};
 
         for (std::size_t tri_ind = 0; tri_ind < rounding_tris_count; ++tri_ind)
@@ -1251,6 +1274,99 @@ std::vector<std::vector<Vec2>> extractBorder2(TileCoord start)
                 next.erase(to_id(cur));
             cur = n;
         } while (!(cur == first));
+        loops.push_back(std::move(loop));
+    }
+    return loops;
+}
+
+std::vector<std::vector<Vec2>> extractBorders(TileType type)
+{
+    using Vert = TileCoord;
+    auto vertFromId = [](uint64_t id) -> TileCoord
+    {
+        return TileCoord{id & (~(1lu << 32lu)), id >> 32lu};
+    };
+
+    // 1. flood fill the region (4-connected)
+    std::unordered_set<uint64_t> region;
+
+    for (uint32_t iy = 1; iy < g_map.map_size.y - 1; ++iy)
+    {
+        for (uint32_t ix = 1; ix < g_map.map_size.x - 1; ++ix)
+        {
+            TileCoord tile_coord = TileCoord{ix, iy};
+            if (g_map.tileAt(tile_coord).type == type)
+            {
+                region.insert(to_id(tile_coord));
+            }
+        }
+    }
+
+    // 2. directed boundary edges, CCW around the region (interior on the left)
+    //    vertices are integer corners: tile (x,y) spans (x,y)..(x+1,y+1)
+    std::unordered_map<uint64_t, std::vector<Vert>> next; // start vertex -> end vertices
+    auto inside = [&](int x, int y)
+    { return region.contains(to_id({x, y})); };
+    auto add = [&](Vert a, Vert b)
+    { next[to_id(a)].push_back(b); };
+
+    for (uint64_t id : region)
+    {
+        int x = (int32_t)(uint32_t)id;
+        int y = (int32_t)(id >> 32);
+        TileDir d = g_map.tileAt(TileCoord{x, y}).dir;
+
+        bool cutB = false, cutR = false, cutT = false, cutL = false;
+        switch (d)
+        {
+        case TileDir::UpRight: // corner (x+1,y+1) is cut off
+            cutT = cutR = true;
+            add({x + 1, y}, {x, y + 1});
+            break;
+        case TileDir::UpLeft: // corner (x,y+1) is cut off
+            cutT = cutL = true;
+            add({x + 1, y + 1}, {x, y});
+            break;
+        case TileDir::DownRight: // corner (x+1,y) is cut off
+            cutB = cutR = true;
+            add({x, y}, {x + 1, y + 1});
+            break;
+        case TileDir::DownLeft: // corner (x,y) is cut off
+            cutB = cutL = true;
+            add({x, y + 1}, {x + 1, y});
+            break;
+        default:
+            break;
+        }
+
+        if (!cutB && !inside(x, y - 1))
+            add({x, y}, {x + 1, y});
+        if (!cutR && !inside(x + 1, y))
+            add({x + 1, y}, {x + 1, y + 1});
+        if (!cutT && !inside(x, y + 1))
+            add({x + 1, y + 1}, {x, y + 1});
+        if (!cutL && !inside(x - 1, y))
+            add({x, y + 1}, {x, y});
+    }
+
+    // 3. chain edges into closed loops
+    std::vector<std::vector<Vec2>> loops;
+    while (!next.empty())
+    {
+        auto it = next.begin();
+        Vert first = vertFromId(it->first);
+        Vert curr = first;
+        std::vector<Vec2> loop;
+        do
+        {
+            loop.push_back(Vec2{curr.x, curr.y} * TILE_DIM);
+            auto &outs = next[to_id(curr)];
+            Vert n = outs.back();
+            outs.pop_back();
+            if (outs.empty())
+                next.erase(to_id(curr));
+            curr = n;
+        } while (!(curr == first));
         loops.push_back(std::move(loop));
     }
     return loops;

@@ -7,6 +7,7 @@ precision highp float;
 
 in vec2 v_resolution;
 in vec2 v_uv; 
+in vec2 v_tex_coord;
 in vec4 v_fill_color;
 in vec4 v_outline_color;
 in vec2 v_scale;
@@ -141,15 +142,23 @@ void main()
         case CROSS_SHAPE_TYPE:
             shape_outline_combined_sdf = drawCross(uv_world, vec2(0.f), v_scale2, 0., v_outline_width, v_smooth_width, v_corner_radius);
             break;
-
     }
     float shape_in = shape_outline_combined_sdf.x;
     float shape_border =  shape_outline_combined_sdf.y;
+    
                         
     float alpha = v_outline_color.a * shape_border;
     alpha = mix(alpha, v_fill_color.a, shape_in);
     vec3 color = vec3(0.); 
     color = mix(color, v_outline_color.rgb, shape_border);
     color = mix(color, v_fill_color.rgb, shape_in);
+
+    if(v_shape_type == SPRITE_SHAPE_TYPE)
+    {
+        vec4 sprite_color = texture(u_texture, v_tex_coord);
+        color = sprite_color.rgb;
+        alpha = sprite_color.a;
+    }
+    
     FragColor = vec4(color * alpha , alpha);
 }

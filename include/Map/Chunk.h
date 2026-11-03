@@ -9,8 +9,8 @@
 
 #define CONFIG_TILE_DIM 0.0625f
 #define CONFIG_CHUNK_SIZE 64
-#define CONFIG_CHUNKS_IN_MAP_COUNT 2
-#define CONFIG_WORLD_CHUNK_COUNT 2
+#define CONFIG_CHUNKS_IN_MAP_COUNT 3
+#define CONFIG_WORLD_CHUNK_COUNT 3
 
 inline constexpr float TILE_DIM = CONFIG_TILE_DIM;
 inline constexpr uint32_t CHUNK_SIZE = CONFIG_CHUNK_SIZE;
@@ -116,8 +116,8 @@ struct Map
 
     void updateOnGpu()
     {
-        changed_chunk_ids.clear() ;
-        for(ChunkId i = 0; i < chunks.size(); ++i)
+        changed_chunk_ids.clear();
+        for (ChunkId i = 0; i < chunks.size(); ++i)
         {
             changed_chunk_ids.push_back(i);
         }
@@ -129,7 +129,7 @@ struct Map
     }
     bool contains(TileCoord coord) const
     {
-        return coord.x >= 0 && coord.x < map_size.x && coord.y >= 0  && coord.y < map_size.y;
+        return coord.x >= 0 && coord.x < map_size.x && coord.y >= 0 && coord.y < map_size.y;
     }
 
     const uint32_t tileId(TileCoord coord) const
@@ -203,8 +203,8 @@ struct Map
         MapChunk &chunk = chunks.at(chunk_id);
         return chunk.tiles.at(local_x + local_y * CHUNK_SIZE);
     }
-    
-    const Tile &tileAt(TileCoord coord)const
+
+    const Tile &tileAt(TileCoord coord) const
     {
         assert(coord.x >= 0 && coord.x < WORLD_SIZE);
         assert(coord.y >= 0 && coord.y < WORLD_SIZE);
@@ -219,6 +219,13 @@ struct Map
         return chunk.tiles.at(local_x + local_y * CHUNK_SIZE);
     }
 
+    void setTileAt(TileCoord coord, TileType type, TileDir dir)
+    {
+        ChunkId chunk_id = chunkIdAt(coord);
+        tileAt(coord).type = type;
+        tileAt(coord).dir = dir;
+        changed_chunk_ids.push_back(chunk_id);
+    }
     void setTileAt(TileCoord coord, TileType type)
     {
         ChunkId chunk_id = chunkIdAt(coord);

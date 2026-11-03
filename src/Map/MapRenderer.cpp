@@ -23,6 +23,9 @@ namespace render
 
     std::unique_ptr<BloomPhysical> s_bloom_effect;
 
+    //! shadows
+   float g_drop_shadow_offset = TILE_DIM * 0.7f;
+   float g_shadow_color_factor = 0.7f;
     //! light stuff
     LightProperties s_light_properties;
     inline static Vec2 s_light_buffer_world_center = WORLD_CENTER;
@@ -223,8 +226,8 @@ namespace render
             //! dropdown shadow of the map
             glActiveTexture(GL_TEXTURE0 + 0);
             glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
-            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_color_factor", 0.5f);
-            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, -TILE_DIM * 0.4f});
+            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_color_factor", g_shadow_color_factor);
+            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, -g_drop_shadow_offset});
             s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
             s_shaders.getShader(MapShaderId::Tiles).use();
             glDrawArraysInstanced(GL_TRIANGLES, 0, 6, CHUNK_SIZE * CHUNK_SIZE);

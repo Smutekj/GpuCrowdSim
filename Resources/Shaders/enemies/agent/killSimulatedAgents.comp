@@ -7,6 +7,7 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 
 #include "agent.glsl"
 #include "bufferMacros.glsl"
+#include "eventQueue.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
@@ -19,15 +20,26 @@ void main() {
     {
         return;
     }
+   
+    //! tell cpu how many agents are alive
+    //! this probably could be done better but it's not that important now
+    swarm_agents_alive_count = agents_alive_in_count; 
     
     EntityId agent_id = decodeId(agents_alive_in[invocation_id]);
-    if(agent_id.generation != getGeneration(agents[agent_id.id]))
+    uint agent_index = agent_id.id;
+    if(agent_id.generation == getGeneration(agents[agent_id.id]))
     {
-        //! agent has died -> do not continue simulating
+        uint new_slot = atomicAdd(agents_alive_out_count, 1u);
+        agents_alive_out[new_slot] = agents_alive_in[invocation_id];
         return;
     }
-        
-    uint new_slot = atomicAdd(agents_alive_out_count, 1u);
-    agents_alive_out[new_slot] = agents_alive_in[invocation_id];
+
+    //! agent has died -> do not continue simulating
+    Event agent_died_event;
+    agent_died_event.type = SWARM_AGENT_DIED_EVENT_TYPE;
+    agent_died_event.pos = agents[agent_index].pos;
+    agent_died_event.data = getType(agents[agent_index]);
+    pushEvent(agent_died_event);
+
 }
 

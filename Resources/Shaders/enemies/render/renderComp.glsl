@@ -90,6 +90,7 @@ struct RoundedRectVertexAttributes
 #define STAR_SHAPE_TYPE     5
 #define HEART_SHAPE_TYPE    6
 #define CROSS_SHAPE_TYPE    7
+#define SPRITE_SHAPE_TYPE   8
 
 struct ShapeVertexAttributes 
 {

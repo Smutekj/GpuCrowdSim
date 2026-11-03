@@ -56,11 +56,24 @@ private:
     std::array<T, MAX_COUNT> m_data;
 };
 
+enum class BuildStatus
+{
+    Success,
+    InsufficientFunds,
+    Blocked,
+    InvalidSelection,
+};
+
+struct BuildCommandResult
+{
+    AgentId building_cpu_id = NULL_AGENT_ID;
+    BuildStatus status;
+};
 struct BuildingState
 {
     TileCoord pos;
     BuildingType type;
-    uint32_t team_id = 0;
+    TeamId team_id = PLAYER_TEAM_ID;
 };
 struct MapState
 {
@@ -72,7 +85,7 @@ struct MapEdit
 {
     utils::Vector2u rect_size = {2};
     TileType tile_type = TileType::Rock;
-    uint32_t team_id = 0;
+    TeamId team_id = PLAYER_TEAM_ID;
     bool brush_on = false;
     bool draw_brush = true;
     bool draw_grid = true;
@@ -128,9 +141,10 @@ public:
     EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
     EntityId createPickableItem2(GameObjectSpec spec, TileType type);
     EntityId createExplosionEffect(Vec2 pos, float radius, float part_size, float duration, std::size_t max_count);
-    EntityId createTower(Vec2 pos, BuildingType type);
+    EntityId createTower(TileCoord grid_pos, BuildingType type, TeamId team_id);
     uint32_t createUnit(Vec2 pos, uint32_t type);
     EntityId createBuilding(Vec2 pos, uint8_t team_id);
+    BuildCommandResult buildBuilding(Vec2 pos, BuildingType type);
 
     void eraseFromInventory(Inventory &inventory, InventoryItemId id);
     InventoryItemId insertToInventory(Inventory &inventory, InventoryItem item);
@@ -357,11 +371,11 @@ public:
 
     std::vector<std::vector<Vec2>> m_borders;
     std::vector<std::vector<Vertex>> m_border_verts;
-    float m_border_smooth_width = TILE_DIM * 0.05f;
-    float m_border_width = TILE_DIM * 0.1f;
-    float m_border_radius = TILE_DIM * 0.05f;
-    Color m_border_color1 = {0, 5.6, 5.6, 1};
-    Color m_border_color2 = {0, 5.6, 5.6, 1};
+    float m_border_width = 0.02;
+    float m_border_radius = m_border_width;
+    float m_border_smooth_width = m_border_width * 3.93f;
+    Color m_border_color1 = {0, 19.6, 60.6, 1};
+    Color m_border_color2 = {0, 19.6, 60.6, 1};
 
     float m_unit_turn_speed = 6.f;
 
@@ -371,7 +385,12 @@ public:
     void updateEditor(float dt);
     void drawEditor(Renderer &window);
     void saveGame();
+    
+    std::function<void(EnemyType, Vec2)> m_on_swarm_enemy_death;
+    uint32_t m_selected_team_id = 0u;
+    std::size_t m_money = 2000;
 };
+
 
 struct Spawner
 {
@@ -412,4 +431,5 @@ struct Spawner
             agents::insertEnemy(agent);
         }
     }
+    
 };

@@ -18,8 +18,15 @@ layout(std430, binding = 1) readonly buffer SortedIndices{
     uint sorted_indices[];
 };
 
+#define SPRITE_ATLAS_COUNT 10
+layout(std140, binding = 0) uniform SpriteAtlas
+{
+    vec4 tex_rects[SPRITE_ATLAS_COUNT];
+};
+
 out vec2 v_resolution;
 out vec2 v_uv; 
+out vec2 v_tex_coord;
 out vec4 v_fill_color;
 out vec4 v_outline_color;
 out vec2 v_scale;
@@ -58,8 +65,12 @@ void main()
     
     gl_Position = u_view_projection * vec4(transformed_pos + a_world_pos, 0.0, 1.0);
     
+    vec2 tex_rect_pos = tex_rects[a_value1].xy;
+    vec2 tex_rect_size = tex_rects[a_value1].zw;
+    
     v_resolution        = vec2(2.f*a_scale);
     v_uv                = a_tex_pos;
+    v_tex_coord         = vec2(tex_rect_pos.x + tex_rect_size.x * a_tex_pos.x, 1. - tex_rect_pos.y - tex_rect_size.y * (1.0 - a_tex_pos.y));
     v_fill_color        = a_color;
     v_outline_color     = a_outline_color;   
     v_corner_radius     = a_corner_radius;

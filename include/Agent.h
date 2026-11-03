@@ -86,6 +86,8 @@ struct UnitCommonData
 
     uint32_t status = 0u;
     uint32_t tower_status = 0u;
+    
+    uint32_t price = 20;
 };
 
 namespace agents

@@ -98,7 +98,8 @@ void drawMainTower(in Tower tower, in Agent agent)
 
     //! tower itself
     tower_va.pos = agent.pos;
-    tower_va.outline_color = gun_colors;
+    tower_va.outline_color = 1.3*gun_colors;
+    tower_va.smooth_factor = animated_radius * 0.3f;
     tower_va.color = vec4(gun_colors.rgb*0.3, 1.0);
     tower_va.depth = uint(round((agent.pos.y + agent.pos.x)/(CONFIG_TILE_DIM*256.) * 100000.f));
     new_slot = atomicAdd(shapes_alive_in_count, 1u);

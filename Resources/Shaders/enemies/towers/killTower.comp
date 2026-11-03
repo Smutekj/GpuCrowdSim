@@ -55,9 +55,8 @@ void main() {
     dispatch_command[RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
     
     Event e;
-    e.type = 2;
+    e.type = BUILDING_DESTROYED_EVENT_TYPE;
     e.data = tower.cpu_id;
-    
     pushEvent(e);
     
     ParticleSpawner spawner;
