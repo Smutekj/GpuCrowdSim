@@ -17,6 +17,7 @@ out float v_corner_radius;
 out float v_outline_width;
 
 uniform mat4 u_view_projection;
+uniform uint u_flowfield_id = 0;
 
 void main()                                   
 {                                     
@@ -25,7 +26,7 @@ void main()
     ivec2 grid_coord = pathfindingGridIdToCoord(grid_id);
     vec2 cell_offset = pathfindingGridPosAt(grid_coord)+ vec2(u_tile_dim/2.f);
 
-    vec2 dir = pathfinding_grid[grid_id].dir_to_target;
+    vec2 dir = pathfinding_grid[grid_id].dir_to_target[u_flowfield_id];
     
     vec2 scaled_pos = a_position * u_tile_dim/2.f;
     gl_Position = u_view_projection * vec4(scaled_pos + cell_offset, 0.0, 1.0);

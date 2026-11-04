@@ -246,6 +246,8 @@ namespace devui
         ImGui::Text("Combat");
         bool value_changed = false;
         ImGui::Checkbox("Show Flowfield", &m_game.m_show_flowfield);
+        ImGui::SameLine();
+        ImGui::InputInt("Flowfield Id", (int*)&m_game.m_drawn_flowfield_id);
         ImGui::Checkbox("Show Targets GPU", &agents::s_show_targets);
         ImGui::Checkbox("Show Collision Grid", &agents::g_draw_collision_grid);
         ImGui::Checkbox("Update Flowfield", &m_game.m_continous_flowfield_update);

@@ -28,8 +28,9 @@ uniform float u_time;
 uniform float u_turn_speed = 3.f;
 
 #define DRAW
+#define GLSL
+#include "upgrades.h"
 #include "animUtils.glsl"
-#include "upgrades.glsl"
 #include "towerWall.glsl"
 #include "towerMain.glsl"
 #include "towerGun.glsl"

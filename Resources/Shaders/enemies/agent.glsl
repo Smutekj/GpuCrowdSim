@@ -4,6 +4,13 @@
 #include "commonCombat.h"
 #include "entityId.glsl"
 
+struct AgentGoal
+{
+    vec2 flowfield_target_pos;
+    uint flowfield_index;
+    uint on_finish_status;
+};
+
 struct Agent{
     vec2 pos;
     vec2 vel;
@@ -21,23 +28,19 @@ struct Agent{
 
     float max_attack_speed;
     float max_damage;
-    
     float max_health;
     float max_range;
 
-    uint entity_id; 
+    uint goal_id; 
     uint next_list_item;
     uint status_effects_list_head;
 };
 
-// vec2 getOrient(in Agent agent)
-// {
-//     return normalize(unpackSnorm2x16(agent.orient));
-// }
-// void setOrient(inout Agent agent, vec2 orient)
-// {
-//    agent.orient = packSnorm2x16(normalize(orient)) ;
-// }
+#define MAKE_AGENT_ENTITY_IDS(binding_point, specifiers)                          \
+layout(std430, binding = binding_point) specifiers buffer AgentEntityIds                 \
+{                                                                                       \
+    uint agent_entity_ids[];                                                            \
+};
 
 vec2 getRadiusAngle(in Agent agent)
 {

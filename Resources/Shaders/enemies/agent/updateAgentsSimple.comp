@@ -66,6 +66,7 @@ void main() {
     float agent_max_speed = speed_max_speed.y;
     float agent_action_time = agent.action_time;
     uint agent_status = agent.status;
+    uint agent_goal_id = agent.goal_id;
     uint agent_motion_state = getMotionState(agent_status);
     vec2 radius_angle = getRadiusAngle(agent);
     float agent_radius = radius_angle.x;
@@ -126,19 +127,20 @@ void main() {
     agent_health  -= burn_damage;
     
     Target target = getTarget(agent.target_id);
+    uint target_agent_index = target.entity_id;
 
     //! navigation towards target
     vec2 nav_dir = vec2(1.,0.);
     bool target_visible = getBit(agent_status, COMBAT_STATE_TARGET_VISIBLE);
-    if(target_visible && target.entity_id != NULL_AGENT_ID) 
+    if(target_visible && target_agent_index != NULL_AGENT_ID) 
     {
-        nav_dir = agents[target.entity_id].pos - agent.pos;
+        nav_dir = agents[target_agent_index].pos - agent.pos;
     }
     else
     {
         //! follow the flow field
         uint pf_grid_id = pathfindingGridAt(agent_pos);
-        nav_dir = pathfinding_grid[pf_grid_id].dir_to_target;
+        nav_dir = pathfinding_grid[pf_grid_id].dir_to_target[agent_goal_id];
     }
     float nav_dir_length = length(nav_dir);
     if(nav_dir_length < 0.00001f)
@@ -163,17 +165,17 @@ void main() {
     //! shoot projectile
     agent_action_time += u_dt * is_fighting;
     float action_cooldown = 2.f / 2.f; //agent.max_attack_speed;
-    if(agent_action_time >= action_cooldown && target.entity_id != NULL_AGENT_ID)
+    if(agent_action_time >= action_cooldown && target_agent_index != NULL_AGENT_ID)
     {
         agent_action_time = 0.f;
 
-        Agent target_agent = agents[target.entity_id];
+        Agent target_agent = agents[target_agent_index];
         vec2 target_dr = target_agent.pos - agent_pos;
         if(agent_type == ENEMY_TYPE_EXPLODER &&
          length(target_dr) < 1.2*(agent_radius + getRadius(target_agent)))
         {
             agent_health = 0.f; 
-            agents[target.entity_id].health -= 50.f;
+            agents[target_agent_index].health -= 50.f;
         }
         if(agent_type == ENEMY_TYPE_GUNNER)
         {

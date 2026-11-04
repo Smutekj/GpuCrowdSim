@@ -8,6 +8,8 @@ layout(local_size_x = 16, local_size_y = 16, local_size_z = 1)in;
 #include "pathfinding.glsl"
 #include "../map/mapTiles.glsl"
 
+uniform uint u_flowfield_id;
+
 void main() {
     ivec2 grid_coord = ivec2(int(gl_GlobalInvocationID.x), int(gl_GlobalInvocationID.y));
     uint grid_id = pathfindingGridCoordToId(grid_coord);
@@ -38,22 +40,19 @@ void main() {
         uint neighbour_grid_id = pathfindingGridCoordToId(neighbour_grid_coord);
         bool not_blocked = bfs_grid[neighbour_grid_id].blocked == 0;
         uint g_value = bfs_grid[neighbour_grid_id].g_value;
-        if( g_value < min_g_value &&
-            not_blocked)
+        if( g_value < min_g_value && not_blocked)
         {
             min_g_value = bfs_grid[neighbour_grid_id].g_value;
             best_cell_id = neighbour_grid_id;
-            pathfinding_grid[grid_id].prev = best_cell_id;
         }
     }
 
-    pathfinding_grid[grid_id].prev = bfs_grid[grid_id].prev;
-    int prev_grid_id = int(pathfinding_grid[grid_id].prev);
+    int prev_grid_id = int(bfs_grid[grid_id].prev);
     ivec2 prev_grid_coord = pathfindingGridIdToCoord(prev_grid_id);
-    if(pathfinding_grid[grid_id].prev != grid_id)
+    if(prev_grid_id != int(grid_id))
     {
         vec2 dir = vec2(float(prev_grid_coord.x - grid_coord.x), float(prev_grid_coord.y - grid_coord.y));
-        pathfinding_grid[grid_id].dir_to_target = normalize(dir);
+        pathfinding_grid[grid_id].dir_to_target[u_flowfield_id] = normalize(dir);
     }
 
 }

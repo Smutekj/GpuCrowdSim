@@ -39,7 +39,6 @@ void main() {
         value = 0;
     }
     bfs_grid[grid_id].blocked = value;
-    pathfinding_grid[grid_id].bias = 0.;
     
     frontier_in_count = 0;
 }

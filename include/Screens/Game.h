@@ -212,6 +212,7 @@ public:
     int m_down_move = 0;
 
     bool m_show_flowfield = false;
+    uint32_t m_drawn_flowfield_id = 0u;
 
     std::tuple<
         SpriteSystem,

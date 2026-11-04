@@ -34,7 +34,6 @@ namespace agents
         "RadixSortCount",
         "RadixSortScan",
         "RadixSortScatter",
-        "InvertSortedAgents",
         "CountingSortSortGrid",
         "CountingSortWriteCommandGrid",
         "ExtractSimulationData",
@@ -65,12 +64,7 @@ namespace agents
         "WriteCommand",
         "DistributeOnGrid",
         "FindTarget",
-        "NavigateAgents",
         "CollideAgents",
-        "UpdateAgents",
-        "SynchronizeAgents",
-        "ConstraintAgentsMap",
-        "VerletPosIntegration",
         "KillAgents",
         "KillSimulatedAgents",
         "KillAllEnemies",
@@ -97,6 +91,7 @@ namespace agents
         "WriteCommandAreaEffects",
         "SpawnAreaEffect",
         "UpdateAreaEffect",
+
         "WriteCommandBeams",
         "UpdateBeam",
 
@@ -121,7 +116,6 @@ namespace agents
         "DrawSelectedUnit",
         "EraseUnits",
 
-        "DrawModel",
         "DrawTowerModel",
         "DrawUnitHealthBar",
         "DrawTowerHealthBar",
@@ -134,7 +128,6 @@ namespace agents
         "DrawTargetLine",
         "DrawProjectile",
         "DrawAreaEffect",
-        "DrawHealingRay",
         "DrawLight",
         "DrawSprite",
         "DrawBeam",
@@ -364,7 +357,7 @@ struct AgentGPU
     float max_health;
     float max_range;
 
-    uint32_t entity_id;
+    uint32_t goal_id;
     uint32_t next_list_item;
     uint32_t status_effects_list_head;
 };
@@ -661,6 +654,7 @@ namespace agents
     extern bool g_draw_collision_grid;
     extern GlBuffer s_alive_in_ssbo;
     extern GlBuffer s_entity_array_ssbo;
+    extern GlBuffer s_agent_entity_ids_ssbo;
     extern GlBuffer s_agents_array_ssbo;
     extern GlBuffer s_towers_alive_in_ssbo;
     extern GlBuffer s_indirect_dispatch_update_command_buffer;

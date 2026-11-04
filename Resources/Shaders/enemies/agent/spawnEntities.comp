@@ -16,6 +16,7 @@ MAKE_ALIVE_IDS_OUT_BUFFER(swarm_agent, SwarmAgent, SPRITES_ALIVE_IN_BUFFER_BINDI
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_OUT_BUFFER(sprite_comp, SpriteComp, SPRITES_ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_ARRAY_BUFFER(sprite_comp, SpriteComp, SPRITE_COMPS_ARRAY_BUFFER_BINDING, );
+MAKE_AGENT_ENTITY_IDS(NEW_PROJECTILES_BUFFER_BINDING, writeonly);
 
 #include "agentArray.glsl"
 #include "render/renderCompArray.glsl"
@@ -31,11 +32,12 @@ void main() {
     EntityId id = insertEntity();
 
     Agent agent = new_agents[agent_id];
-    agent.entity_id = encodeId(id);
     agent.status_effects_list_head = NULL_EFFECT_ID;
     agent.target_id = NULL_AGENT_ID;
     uint agent_index = insertAgent(agent);
     uint old_count = atomicAdd(agents_count, 1u);
+
+    agent_entity_ids[agent_index] = encodeId(id);
      
     uint new_agent_slot = atomicAdd(agents_alive_out_count, 1u);
     agents_alive_out[new_agent_slot] = encodeId(agent_index, getGeneration(agents[agent_index]));

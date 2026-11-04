@@ -14,11 +14,8 @@ class GlBuffer;
 DESCRIBED_ENUM(
     PathfindingShaderId,
     uint8_t,
-    BiasWithAgents,
     FinalizeFlowfield,
-    SetTarget,
     SetTargetTheta,
-    SetTargetThetaUnits,
     InitBfsGrid,
     StepBfs,
     StepBfsThetaRelax,
@@ -39,19 +36,19 @@ struct FlowfieldTargetGPU
 namespace pathfinding
 {
     void init(uint32_t map_width, uint32_t map_height);
+
     void reset();
+    void update();
 
-    void update(Vec2 target_pos);
-
-    void draw(Renderer & window, const glm::mat4 &view_mat);
+    void draw(Renderer & window, const glm::mat4 &view_mat, uint32_t flowfield_id);
 
     void recompileShaders();
 
     GlBuffer &getPathfindingGridBuffer();
     GlBuffer &getPathfindingGridDimensionUniform();
 
-    void insertFlowfieldTarget(TileCoord target_coord);
-    void eraseFlowfieldTarget(TileCoord target_coord);
+    void insertFlowfieldTarget(TileCoord target_coord, uint32_t flowfield_id);
+    void eraseFlowfieldTarget(TileCoord target_coord, uint32_t flowfield_id);
     
-    void constructPath(Vec2 start);
+    void constructPath(Vec2 start, uint32_t flowfield_id);
 } // namespace pathfinding

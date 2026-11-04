@@ -326,6 +326,7 @@ void GPUParticlesManager::update(float dt, EntityArray &entities)
     glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, sizeof("Update Particle Spawners"), "Update Particle Spawners");
     glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, m_indirect_dispatch_update_command_buffer);
     agents::s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
+    agents::s_agent_entity_ids_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
     particles::s_particle_spawners_array.bind(PARTICLE_SPAWNERS_ARRAY_BUFFER_BINDING);
     particles::s_particle_spawners_in.bind(PARTICLE_SPAWNERS_IN_BUFFER_BINDING);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PARTICLES_OUT_BUFFER_BINDING, m_particles_out_ssbo);

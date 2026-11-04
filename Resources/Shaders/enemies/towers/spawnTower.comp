@@ -30,6 +30,7 @@ MAKE_ALIVE_IDS_OUT_BUFFER(sprite_comp, SpriteComp, SPRITES_ALIVE_OUT_BUFFER_BIND
 MAKE_ALIVE_OUT_BUFFER(healer, HealingWeapon, ALIVE_IN_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(tower, NewTower, NEW_AGENTS_BUFFER_BINDING, readonly);
 MAKE_NEW_OBJECTS_BUFFER(light, Light, NEW_LIGHTS_BUFFER_BINDING, writeonly);
+MAKE_AGENT_ENTITY_IDS(NEW_AREA_EFFECTS_BUFFER_BINDING, writeonly);
 layout (std430, binding =  UNITS_ARRAY_BUFFER_BINDING) writeonly buffer Cpu2GpuIds
 {
     uint unit_to_agents_count;
@@ -72,11 +73,12 @@ void main() {
     EntityId entity_id = insertEntity();
     
     new_data.agent.target_id = NULL_AGENT_ID;
-    new_data.agent.entity_id = encodeId(entity_id);
     uint agent_index = insertAgent(new_data.agent);
     EntityId agent_id;
     agent_id.id = agent_index;
     agent_id.generation = getGeneration(agents[agent_index]);
+
+    agent_entity_ids[agent_index] = encodeId(entity_id) ;
 
     Tower new_tower = new_data.tower;
     new_tower.agent_id = encodeId(agent_id);

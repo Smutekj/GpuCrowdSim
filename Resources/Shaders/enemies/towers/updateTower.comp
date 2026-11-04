@@ -25,6 +25,8 @@ MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, 
 MAKE_NEW_OBJECTS_BUFFER(area_effect, AreaEffect, NEW_AREA_EFFECTS_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_OUT_BUFFER(beam, Beam, NEW_AGENTS_BUFFER_BINDING, writeonly);
+MAKE_AGENT_ENTITY_IDS(NEW_LIGHTS_BUFFER_BINDING, readonly);
+
 
 #include "combatGridHelpers.glsl"
 #include "agentArray.glsl"
@@ -34,8 +36,9 @@ uniform float u_time;
 uniform float u_turn_speed = 3.f;
 
 #define UPDATE
+#define GLSL
+#include "upgrades.h"
 #include "target.glsl"
-#include "upgrades.glsl"
 #include "towerGun.glsl"
 #include "towerFlame.glsl"
 #include "towerFreeze.glsl"
@@ -136,7 +139,7 @@ void main() {
     setRadiusAngle(agents[agent_index], agent_radius, atan(agent_orient.y, agent_orient.x));
     agents[agent_index].status = agent_status;
     
-    uint entity_index = decodeId(agent.entity_id).id;
+    uint entity_index = decodeId(agent_entity_ids[agent_index]).id;
     entities[entity_index].pos = agent_pos;
     entities[entity_index].scale = vec2(agent_radius);
     entities[entity_index].orient = agent_orient;

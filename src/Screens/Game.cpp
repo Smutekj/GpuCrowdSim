@@ -151,8 +151,8 @@ void Game::initializeLayers()
     agents::g_buildings_common[(uint32_t)BuildingType::LaserTower] = {
         .range = 12. * TILE_DIM,
         .angle_spread = 0.0,
-        .attack_speed = 0.5,
-        .damage = 120,
+        .attack_speed = 1.0,
+        .damage = 240,
         .health = 500,
         .grid_size = {1,1},
         .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>(),
@@ -171,7 +171,7 @@ void Game::initializeLayers()
     agents::g_buildings_common[(uint32_t)BuildingType::FreezeTower] = {
         .range = 5 * TILE_DIM,
         .angle_spread = 2.f * std::numbers::pi_v<float>,
-        .attack_speed = 100,
+        .attack_speed = 1,
         .damage = 100,
         .health = 2000,
         .grid_size = {2,2},
@@ -180,8 +180,8 @@ void Game::initializeLayers()
     agents::g_buildings_common[(uint32_t)BuildingType::Wall] = {
         .range = 5 * TILE_DIM,
         .angle_spread = 2.f * std::numbers::pi_v<float>,
-        .attack_speed = 100,
-        .damage = 100,
+        .attack_speed = 1,
+        .damage = 0,
         .health = 4000,
         .grid_size = {1,1},
         .price = 25,
@@ -545,7 +545,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
     }
     if (key_sym == SDLK_m)
     {
-        pathfinding::constructPath(mouse_pos);
+        pathfinding::constructPath(mouse_pos, 0);
     }
     if (key_sym == SDLK_q)
     {
@@ -874,7 +874,7 @@ void Game::update(float dt)
     static bool first = true;
     if (first || m_continous_flowfield_update)
     {
-        pathfinding::update(m_player.pos);
+        pathfinding::update();
         first = false;
     }
     SoundSystem::setMaxDistance(m_camera.getView().getScale().y * 2.f);
@@ -1081,7 +1081,7 @@ void Game::draw(Renderer &window)
 
     if (m_show_flowfield)
     {
-        pathfinding::draw(m_window, view_proj);
+        pathfinding::draw(m_window, view_proj, m_drawn_flowfield_id);
     }
     if (m_show_paths)
     {
@@ -2238,7 +2238,7 @@ EntityId Game::createTower(TileCoord grid_pos, BuildingType type, TeamId team_id
 
     if (type == BuildingType::Light || type == BuildingType::MainBuilding)
     {
-        pathfinding::insertFlowfieldTarget(tower.grid_pos);
+        pathfinding::insertFlowfieldTarget(tower.grid_pos, m_drawn_flowfield_id);
     }
 
     auto &units = agents::g_units.units;
@@ -2923,7 +2923,7 @@ void Game::spawnEnemies(Vec2 pos)
     for (int i = 0; i < m_new_enemies_count; ++i)
     {
         a.pos = pos + utils::randomPosInBox({-region_size / 2.f}, {region_size});
-        if (utils::randi(0, 6) == 0)
+        if (utils::randi(0, 20) == 0)
         {
             //! gunner
             setType(a, 1);

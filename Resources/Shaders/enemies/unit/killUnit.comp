@@ -44,13 +44,6 @@ void main() {
     {
         atomicAdd(unit_to_agents_count, -1u);
         // unit_to_agents[unit_cpu_id] = NULL_AGENT_ID;
-        float agent_angle = getAngle(agent);
-        float agent_radius = getRadius(agent);
-        
-        uint entity_index = decodeId(agent.entity_id).id;
-        entities[entity_index].pos = agent.pos;
-        entities[entity_index].scale = vec2(agent_radius);
-        entities[entity_index].orient = vec2(cos(agent_angle), sin(agent_angle));
 
         // add to alive units
         uint new_unit_id = atomicAdd(units_alive_out_count, 1);

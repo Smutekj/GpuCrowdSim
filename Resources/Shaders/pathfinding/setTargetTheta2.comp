@@ -32,7 +32,6 @@ layout (std140, binding = FLOWFIELD_TARGETS_UNIFORM_BINDING) uniform Input
 #line 35 0
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
-    
 
     for(uint i = 0; i < flowfield_targets_count; ++i)
     {

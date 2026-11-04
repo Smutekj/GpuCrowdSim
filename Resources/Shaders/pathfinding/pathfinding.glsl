@@ -4,19 +4,17 @@
 #include "commonBindings.h"
 
 #define PATHFINDING_BFS_STEP_LOCAL_SIZE_X 1
+#define UINT_MAX  4294967295
 
 struct PathfindingGridCell
 {
-    vec2 dir_to_target;
-    uint prev;
-    float bias;
+    vec2 dir_to_target[MAX_FLOWFIELDS_COUNT];
 };
 
 layout(std430, binding = PATHFINDING_GRID_BUFFER_BINDING ) buffer PathfindingGridData{
     PathfindingGridCell pathfinding_grid[];
 };
 
-#define UINT_MAX  4294967295
     
 
 struct BfsGridCell

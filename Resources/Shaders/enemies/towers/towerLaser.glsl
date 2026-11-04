@@ -29,10 +29,10 @@ void updateLaserTower(inout Tower tower, inout Agent agent, uint target_agent_in
         new_beam.width              = CONFIG_TILE_DIM/2.f;
         new_beam.status             = 0;
         new_beam.team_id            = getTeamId(agent);
-        new_beam.damage             = agent.max_damage;
+        new_beam.damage             = 10.*agent.max_damage;
         new_beam.lifetime           = 1.;
         new_beam.age                = 0.0;
-        new_beam.length_grow_speed  = distance(end_pos, start_pos) / 0.10;
+        new_beam.length_grow_speed  = distance(end_pos, start_pos) / 0.05;
         new_beam.max_beam_length    = 10.f * CONFIG_TILE_DIM;
         
         uint new_spot = atomicAdd(beams_alive_out_count, 1u);

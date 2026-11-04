@@ -13,7 +13,7 @@ namespace agents
     EnemySimulationProperties s_simulation_properties;
 
     EnemySimulationProperties::EnemySimulationProperties()
-        : m_slow(0.10f),
+        : m_slow(0.50f),
           m_cpu_unit_slow(12.5f),
           m_max_particle_vel(3.f * TILE_DIM),
           m_max_particle_acc(10000.f),
@@ -114,7 +114,7 @@ namespace agents
         }
         if (g_units.buildings.at(cpu_id).type == TOWER_TYPE_LIGHT || g_units.buildings.at(cpu_id).type == TOWER_TYPE_MAIN_BUILDING)
         {
-            pathfinding::eraseFlowfieldTarget(grid_pos);
+            pathfinding::eraseFlowfieldTarget(grid_pos, 0);
         }
 
         pushUnitCpuId(cpu_id);

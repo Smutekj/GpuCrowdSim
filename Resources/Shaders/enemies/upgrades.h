@@ -1,7 +1,11 @@
 #ifndef UPGRADES_H
 #define UPGRADES_H
 
-#line 5 10
+#ifdef CPP
+using uint = uint32_t;
+using vec2 = Vec2;
+#endif
+
 struct BuildingUpgrade
 {
     float max_health;
@@ -108,7 +112,12 @@ struct HealingTowerUpgrade
 {
     float range;
     float damage;
+    uint target_count;
+    float attack_speed_increase;
+    float damage_increase;
 };
+
+#ifdef GLSL
 
 layout(std140, binding = DAMAGE_TABLE_UNIFORM_BINDING) uniform DamageTable 
 {
@@ -126,5 +135,6 @@ layout(std140, binding = UPGRADES_UNIFORM_BINDING) uniform Upgrades
     HealingTowerUpgrade u_heal_upgrades;
     ElectroTowerUpgrade u_electro_upgrades;
 };
+#endif //1 GLSL
 
 #endif //UPGRADES_H

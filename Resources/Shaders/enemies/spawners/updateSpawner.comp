@@ -23,6 +23,7 @@ MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, SPRITE_COMPS_ARRAY_BUFFER_BINDING, write
 MAKE_ALIVE_IDS_OUT_BUFFER(swarm_agent, SwarmAgent, NEW_PROJECTILES_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_IDS_OUT_BUFFER(simulated_agent, SimulatedAgent, NEW_AGENTS_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, writeonly);
+MAKE_AGENT_ENTITY_IDS(NEW_AREA_EFFECTS_BUFFER_BINDING, readonly);
 
 #include "agentArray.glsl"
 #include "spawnerArray.glsl"
@@ -87,7 +88,7 @@ void main() {
     uint agent_index = id.id; 
     uint agent_generation = id.generation; 
     Agent agent = agents[agent_index];
-    uint entity_index = decodeId(agent.entity_id).id;
+    uint entity_index = decodeId(agent_entity_ids[agent_index]).id;
 
     if(agent_generation != getGeneration(agent))
     {

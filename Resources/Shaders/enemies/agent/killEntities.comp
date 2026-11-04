@@ -15,6 +15,7 @@ MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, writeonly);
+MAKE_AGENT_ENTITY_IDS(NEW_PROJECTILES_BUFFER_BINDING, readonly);
 
 #include "agentArray.glsl"
 
@@ -73,13 +74,13 @@ void main() {
         return;
     }
     
-    uint entity_id = decodeId(agents_alive_in[invocation_id]).id;
-    Agent agent = agents[entity_id];
+    uint agent_index = decodeId(agents_alive_in[invocation_id]).id;
+    Agent agent = agents[agent_index];
     
     if(agent.health <= 0.)
     {
-        eraseEntity(agent.entity_id);
-        eraseAgent(entity_id);
+        eraseEntity(agent_entity_ids[agent_index]);
+        eraseAgent(agent_index);
         
         ParticleSpawner spawner;
         if(getStatusBit(agent, LIVING_STATUS_BIT_OFFSET))
@@ -93,20 +94,22 @@ void main() {
         
         return;
     }
-        
     
     //! zero the status_effects list
-    agents[entity_id].status_effects_list_head = NULL_EFFECT_ID;
+    agents[agent_index].status_effects_list_head = NULL_EFFECT_ID;
+        
+    float agent_angle = getAngle(agent);
+    float agent_radius = getRadius(agent);
+    uint entity_index = agent_entity_ids[agent_index];
+    entities[entity_index].pos = agent.pos;
+    entities[entity_index].scale = vec2(agent_radius);
+    entities[entity_index].orient = vec2(cos(agent_angle), sin(agent_angle));
+    
     
     vec2 radius_angle = getRadiusAngle(agent);
     float radius = radius_angle.x;
     float angle = radius_angle.y;
     vec2 orient = vec2(cos(angle), sin(angle));
-    
-    entities[decodeId(agents[entity_id].entity_id).id].pos = agent.pos;
-    entities[decodeId(agents[entity_id].entity_id).id].vel = agent.vel;
-    entities[decodeId(agents[entity_id].entity_id).id].orient = orient;
-    entities[decodeId(agents[entity_id].entity_id).id].scale = vec2(radius);
 
     uint new_agent_id = atomicAdd(agents_alive_out_count, 1);
     agents_alive_out[new_agent_id] = agents_alive_in[invocation_id];
