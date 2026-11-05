@@ -9,6 +9,7 @@
 struct PathfindingGridCell
 {
     vec2 dir_to_target[MAX_FLOWFIELDS_COUNT];
+    uint is_goal[MAX_FLOWFIELDS_COUNT];
 };
 
 layout(std430, binding = PATHFINDING_GRID_BUFFER_BINDING ) buffer PathfindingGridData{

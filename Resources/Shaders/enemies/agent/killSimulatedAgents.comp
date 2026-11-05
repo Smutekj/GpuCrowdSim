@@ -12,7 +12,7 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, writeonly);
-
+MAKE_AGENT_DEATH_BUFFER(NEW_AREA_EFFECTS_BUFFER_BINDING, readonly);
 
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
@@ -34,11 +34,15 @@ void main() {
         return;
     }
 
+    AgentDeath death = agent_deaths[agent_index];
+
     //! agent has died -> do not continue simulating
     Event agent_died_event;
-    agent_died_event.type = SWARM_AGENT_DIED_EVENT_TYPE;
-    agent_died_event.pos = agents[agent_index].pos;
-    agent_died_event.data = getType(agents[agent_index]);
+    agent_died_event.type           = SWARM_AGENT_DIED_EVENT_TYPE;
+    agent_died_event.pos            = agents[agent_index].pos;
+    agent_died_event.data           = getType(agents[agent_index]);
+    agent_died_event.reason         = death.reason;
+    agent_died_event.killer_cpu_id  = death.killer_cpu_id;
     pushEvent(agent_died_event);
 
 }

@@ -29,4 +29,10 @@ bool isStatusSet(Tower tower, uint bit_position)
     return (tower.status & (1u << bit_position)) != 0u;
 }
 
+struct BuildingGridCell
+{
+    uint agent_id;
+    
+};
+
 #endif //TOWER_H

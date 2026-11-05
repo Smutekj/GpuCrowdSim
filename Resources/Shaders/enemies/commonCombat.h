@@ -96,4 +96,9 @@
 #define DAMAGE_AREA_EFFECT_TYPE 6
 #define HEALTH_AREA_EFFECT_TYPE 7
 
+#define ALIVE_DEATH_REASON          0
+#define KILLED_DEATH_REASON         1
+#define LEFT_MAP_DEATH_REASON       2 
+#define OVERLAPPED_DEATH_REASON     3
+
 #endif //!COMMON_COMBAT_H

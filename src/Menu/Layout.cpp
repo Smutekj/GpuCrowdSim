@@ -98,30 +98,32 @@ namespace ui
         forEach(m_root, animate);
     }
 
-    void UI::handleEvent(const SDL_Event &event)
+    bool UI::handleEvent(const SDL_Event &event)
     {
+        bool handled = false;
         if (event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP)
         {
-            handleMouseButtonEvent(event.button);
+            handled |= handleMouseButtonEvent(event.button);
         }
         else if (event.type == SDL_MOUSEMOTION)
         {
-            handleMouseMotionEvent(event.motion);
+            handled |= handleMouseMotionEvent(event.motion);
         }
         else if (event.type == SDL_MOUSEWHEEL)
         {
-            handleWheelEvent(event.wheel);
+            handled |= handleWheelEvent(event.wheel);
         }
         else if (event.type == SDL_TEXTINPUT)
         {
-            handleTextInputEvent(event.text);
+           handled |= handleTextInputEvent(event.text);
         }
         else if (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP)
         {
-            handleKeyboardEvent(event.key);
+            handled |= handleKeyboardEvent(event.key);
         }
+        return handled;
     }
-    void UI::handleMouseButtonEvent(const SDL_MouseButtonEvent &event)
+    bool UI::handleMouseButtonEvent(const SDL_MouseButtonEvent &event)
     {
         utils::Vector2f mouse_position = {event.x, m_window->getSize().y - event.y};
 
@@ -212,12 +214,14 @@ namespace ui
 
             if (result == EventListenerResult::ConsumeEvent)
             {
-                return;
+                return true;
             }
         }
+        
+        return false;
     }
 
-    void UI::handleWheelEvent(const SDL_MouseWheelEvent &event)
+    bool UI::handleWheelEvent(const SDL_MouseWheelEvent &event)
     {
         utils::Vector2f mouse_position = {event.mouseX, m_window->getSize().y - event.mouseY};
 
@@ -259,15 +263,17 @@ namespace ui
                 {
                     //! only one element get's wheel event, so we stop propagating
                     std::get<MouseWheelCallback>(listener.callback).fn(event, current, mouse_position, listener.data);
-                    return;
+                    return true;
                 }
                 listener_id = listener.next;
             }
         }
+        return false;
     }
 
-    void UI::handleKeyboardEvent(const SDL_KeyboardEvent &event)
+    bool UI::handleKeyboardEvent(const SDL_KeyboardEvent &event)
     {
+        bool handled = false;
         //! focused always gets event
         if (m_focused_element_id != NULL_ELEMENT)
         {
@@ -279,18 +285,21 @@ namespace ui
                     event.type == SDL_KEYDOWN)
                 {
                     std::get<KeyDownCallback>(listener.callback).fn(event, elements.at(m_focused_element_id), listener.data);
+                    handled  |= true;
                 }
                 if (std::holds_alternative<KeyUpCallback>(listener.callback) &&
                     event.type == SDL_KEYUP)
                 {
                     std::get<KeyUpCallback>(listener.callback).fn(event, elements.at(m_focused_element_id), listener.data);
+                    handled  |= true;
                 }
                 listener_id = listener.next;
             }
         }
+        return handled;
     }
 
-    void UI::handleTextInputEvent(const SDL_TextInputEvent &event)
+    bool UI::handleTextInputEvent(const SDL_TextInputEvent &event)
     {
         //! focused always gets event
         if (m_focused_element_id != NULL_ELEMENT)
@@ -302,13 +311,15 @@ namespace ui
                 if (std::holds_alternative<TextInputCallback>(listener.callback))
                 {
                     std::get<TextInputCallback>(listener.callback).fn(event, elements.at(m_focused_element_id), listener.data);
+                    return true;
                 }
                 listener_id = listener.next;
             }
         }
+        return false;
     }
 
-    void UI::handleMouseMotionEvent(const SDL_MouseMotionEvent &event)
+    bool UI::handleMouseMotionEvent(const SDL_MouseMotionEvent &event)
     {
         utils::Vector2f mouse_position = {event.x, m_window->getSize().y - event.y};
 
@@ -380,6 +391,7 @@ namespace ui
             }
             current.mouse_hovered = true;
         }
+        return false;
     }
 
     void UI::draw(DrawParams &params)

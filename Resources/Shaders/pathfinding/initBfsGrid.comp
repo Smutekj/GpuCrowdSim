@@ -18,6 +18,8 @@ layout(std430, binding = FRONTIER_IN_BUFFER_BINDING) buffer FrontierIn{
 //     uint frontier_in_grid_ids[];
 // };
 
+uniform uint u_flowfield_id;
+
 void main() {
     ivec2 grid_coord = ivec2(gl_GlobalInvocationID.x, gl_GlobalInvocationID.y);
     uint grid_id = pathfindingGridCoordToId(grid_coord);
@@ -40,5 +42,7 @@ void main() {
     }
     bfs_grid[grid_id].blocked = value;
     
+    pathfinding_grid[grid_id].is_goal[u_flowfield_id] = 0u;
+
     frontier_in_count = 0;
 }

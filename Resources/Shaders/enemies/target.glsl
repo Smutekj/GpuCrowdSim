@@ -7,6 +7,12 @@
 
 uint findTarget(inout Agent agent, uint agent_index, uint team_id, uint cpu_id, bool see_through_walls)
 {
+    Unit unit = units[cpu_id];
+    bool is_focused = getBit(unit.status, FOCUSED_UNIT_STATUS_BIT_OFFSET);
+    float max_search_radius = agent.max_range;
+    float search_radius = is_focused ? unit.focus_radius : max_search_radius;
+    vec2 search_center = is_focused ? unit.focus_center : agent.pos;
+
     bool needs_new_target = false;
     Target target = getTarget(agent.target_id);
     uint target_agent_index = target.entity_id;
@@ -27,7 +33,13 @@ uint findTarget(inout Agent agent, uint agent_index, uint team_id, uint cpu_id, 
         {
             RayCast cast_result = lineOfSight(agent.pos, cast_target);
             bool target_visible = cast_result.hit_tile_id == TILE_TYPE_NONE;
-            needs_new_target = !target_visible;
+            needs_new_target = (!target_visible);
+        }
+    
+        //! check if we are focused and target left focus
+        if(is_focused)
+        {
+            needs_new_target = (distance(agents[target_agent_index].pos, search_center) > search_radius);
         }
     }
 
@@ -38,12 +50,6 @@ uint findTarget(inout Agent agent, uint agent_index, uint team_id, uint cpu_id, 
     target_agent_index = NULL_AGENT_ID;
 
     //! look for new target
-    Unit unit = units[cpu_id];
-    bool is_focused = getBit(unit.status, FOCUSED_UNIT_STATUS_BIT_OFFSET);
-    uint new_target_entity_id = NULL_AGENT_ID;
-    float max_search_radius = agent.max_range;
-    float search_radius = is_focused ? unit.focus_radius : max_search_radius;
-    vec2 search_center = is_focused ? unit.focus_center : agent.pos;
     switch(unit.target_mode)
     {
         case CLOSEST_TARGET_SEARCH_MODE: 
@@ -64,18 +70,11 @@ uint findTarget(inout Agent agent, uint agent_index, uint team_id, uint cpu_id, 
         }
         case LEAST_HP_TARGET_SEARCH_MODE:
         {
-            target_agent_index = findFirstAgentInFocus(agent_index, team_id, search_center,  search_radius, max_search_radius, see_through_walls);
+            target_agent_index = findLowestHealthAgentInFocus(agent_index, team_id, search_center, search_radius, max_search_radius);
             break;
         }
     }
 
-    if(target_agent_index != NULL_AGENT_ID)
-    {
-        agent.target_id = encodeId(target_agent_index , getGeneration(agents[target_agent_index]));
-    }else
-    {
-        agent.target_id = NULL_AGENT_ID;
-    }
     return target_agent_index;
 }
 

@@ -20,6 +20,7 @@ MAKE_ALIVE_IN_BUFFER(beam, Beam, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_ALIVE_OUT_BUFFER(beam, Beam, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_OUT_BUFFER(draw_beam, BeamVertexAttribute, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, writeonly);
+MAKE_AGENT_DEATH_BUFFER(NEW_PROJECTILES_BUFFER_BINDING, writeonly);
 
 uniform float u_dt;
 
@@ -77,6 +78,11 @@ void collideWithBeam(inout Beam beam)
                 if(intersectsBeam(agents[curr], beam.start_pos, end_pos, beam.width))
                 {
                     agents[curr].health -= beam.damage * u_dt;
+                }
+                if(agents[curr].health <= 0.f)
+                {
+                    agent_deaths[curr].reason           = KILLED_DEATH_REASON;
+                    // agent_deaths[curr].killer_agent_id  = beam.
                 }
                 curr = agents[curr].next_list_item;
             }

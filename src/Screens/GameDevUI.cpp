@@ -125,6 +125,7 @@ namespace devui
         ImGui::Text("Map");
         bool value_changed = false;
 
+        value_changed |= ImGui::Checkbox("Add Target", &m_game.m_add_flowfield_target);
         value_changed |= ImGui::InputFloat("Cave Size", &world_gen::g_world_gen_properties.cave_size);
         value_changed |= ImGui::InputFloat("Threshold", &world_gen::g_world_gen_properties.threshold);
         value_changed |= ImGui::InputFloat("Border Width", &m_game.m_border_width);

@@ -1,0 +1,36 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "../commonBindings.h"
+#include "entity.glsl"
+#include "agent.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_AGENT_DEATH_BUFFER(NEW_AREA_EFFECTS_BUFFER_BINDING, writeonly);
+MAKE_DAMAGE_EVENTS_BUFFER(ALIVE_IN_BUFFER_BINDING, readonly);
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= damage_events_count)
+    {
+        return;
+    }
+    
+    DamageEvent event = damage_events[invocation_id];
+    
+    uint receiver_agent_index = decodeId(event.receiver_agent_id).id;
+    agents[receiver_agent_index].health -= event.damage;
+
+    if(agents[receiver_agent_index].health > 0.f) 
+    {
+        //! receiver agent is still alive
+        return;
+    }
+
+    agent_deaths[receiver_agent_index].reason = KILLED_DEATH_REASON;
+    agent_deaths[receiver_agent_index].killer_agent_id = event.receiver_agent_id;
+}

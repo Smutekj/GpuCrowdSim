@@ -104,8 +104,17 @@ void main() {
     float agent_angle = radius_angle.y;
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
 
+    //! find target
     bool see_through_walls = (tower.type == TOWER_TYPE_GUN);
-    uint target_agent_index = findTarget(agent, agent_index, 1 - getTeamId(agent), tower.cpu_id, see_through_walls);
+    uint team_id = getTeamId(agent);
+    uint target_team_id = (tower.type == TOWER_TYPE_HEALER) ? team_id : 1u - team_id;
+    uint target_agent_index = findTarget(agent, agent_index, target_team_id, tower.cpu_id, see_through_walls);
+    agent.target_id = NULL_AGENT_ID;
+    if(target_agent_index != NULL_AGENT_ID)
+    {
+        agent.target_id = encodeId(target_agent_index , getGeneration(agents[target_agent_index]));
+    }
+
     turnTower(tower, target_agent_index, agent_pos, agent_orient, agent_status);
 
     switch(tower.type)
@@ -137,7 +146,6 @@ void main() {
     agents[agent_index] = agent;
     agents[agent_index].status_effects_list_head = NULL_EFFECT_ID;
     setRadiusAngle(agents[agent_index], agent_radius, atan(agent_orient.y, agent_orient.x));
-    agents[agent_index].status = agent_status;
     
     uint entity_index = decodeId(agent_entity_ids[agent_index]).id;
     entities[entity_index].pos = agent_pos;

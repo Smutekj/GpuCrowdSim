@@ -211,6 +211,7 @@ public:
     int m_up_move = 0;
     int m_down_move = 0;
 
+    bool m_add_flowfield_target = false;
     bool m_show_flowfield = false;
     uint32_t m_drawn_flowfield_id = 0u;
 

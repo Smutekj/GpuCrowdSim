@@ -31,16 +31,24 @@ vec4 makeShape(float sdf,  float outline_width, float smooth_width)
     float combined_shape = min(1., shape + outline_shape); 
     return vec4(shape, outline_shape, combined_shape, sdf);
 }
-
-float sdTriangleIsosceles( in vec2 p, in vec2 q, float radius)
+float sdTriangle( in vec2 p, in vec2 p0, in vec2 p1, in vec2 p2 )
 {
-    p.y = abs(p.y);
-	vec2 a = p - q*clamp( dot(p,q)/dot(q,q), 0.0, 1.0 );
-    vec2 b = p - q*vec2( 1.0, clamp( p.y/q.y, 0.0, 1.0 ) );
-    float l1 = dot(a,a);
-    float l2 = dot(b,b);
-    return  sqrt((l1<l2) ? l1 : l2) - radius;
+    vec2 e0 = p1-p0, e1 = p2-p1, e2 = p0-p2;
+    vec2 v0 = p -p0, v1 = p -p1, v2 = p -p2;
+    vec2 pq0 = v0 - e0*clamp( dot(v0,e0)/dot(e0,e0), 0.0, 1.0 );
+    vec2 pq1 = v1 - e1*clamp( dot(v1,e1)/dot(e1,e1), 0.0, 1.0 );
+    vec2 pq2 = v2 - e2*clamp( dot(v2,e2)/dot(e2,e2), 0.0, 1.0 );
+    float s = sign( e0.x*e2.y - e0.y*e2.x );
+    vec2 d = min(min(vec2(dot(pq0,pq0), s*(v0.x*e0.y-v0.y*e0.x)),
+                     vec2(dot(pq1,pq1), s*(v1.x*e1.y-v1.y*e1.x))),
+                     vec2(dot(pq2,pq2), s*(v2.x*e2.y-v2.y*e2.x)));
+    return -sqrt(d.x)*sign(d.y);
 }
+float sdTriangleIsosceles( in vec2 p, in vec2 q, float corner_radius)
+{
+	return sdTriangle(p, vec2(-q.x/2., -q.y/2.), vec2(-q.x/2., q.y/2.), vec2(q.x/2., 0.)) - corner_radius;
+}
+
 float sdRoundedBox(vec2 p, vec2 size, float radius) {
     vec2 d = abs(p) - size + radius;
     return length(max(d, 0.0f)) + min(max(d.x, d.y), 0.0f) - radius;
@@ -131,7 +139,7 @@ void main()
             shape_outline_combined_sdf = drawRect(uv_world, vec2(0.), v_scale, 0., v_outline_width, v_smooth_width, v_corner_radius);
             break;
         case TRI_SHAPE_TYPE:
-            shape_outline_combined_sdf = drawTri(uv_world, vec2(v_scale.x/2.f, 0.f), vec2(-v_scale.x, v_scale.y/2.f), 0., v_outline_width, v_smooth_width, v_corner_radius);
+            shape_outline_combined_sdf = drawTri(uv_world, vec2(0.*v_scale2.x/2.f, 0.f), vec2(v_scale2.x, v_scale2.y), 0., v_outline_width, v_smooth_width, v_corner_radius);
             break;
         case OCTAGON_SHAPE_TYPE:
             shape_outline_combined_sdf = drawOctagon(uv_world, vec2(0.), v_scale, 0., v_outline_width, v_smooth_width, v_corner_radius);

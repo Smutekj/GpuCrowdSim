@@ -35,6 +35,7 @@ void spawnParticlesOnHealing(Agent agent)
 
 void updateRepairTower(inout Tower tower, inout Agent agent, uint agent_id, uint target_agent_index, float dt)
 {
+    agent.status = setMotionState(agent.status, AGENT_STATE_CHASING);
     if(target_agent_index != NULL_AGENT_ID)
     {
         float max_health = agents[target_agent_index].max_health;
@@ -42,10 +43,11 @@ void updateRepairTower(inout Tower tower, inout Agent agent, uint agent_id, uint
         {
             //! there is no need to heal -> reset target 
             agents[target_agent_index].health = max_health;
-            agents[target_agent_index].target_id = NULL_AGENT_ID;
+            agent.target_id = NULL_AGENT_ID; //! reset the target if we fully healed the unit
         }else{
             //! heal found target 
             agents[target_agent_index].health += agent.max_damage * u_dt; 
+            agent.status = setMotionState(agent.status, AGENT_STATE_FIGHTING);
         }
     }
 }
@@ -77,8 +79,8 @@ void drawRepairTower(in Tower tower, in Agent agent)
     tower_va.smooth_factor = animated_radius * 0.15f;
     tower_va.depth = 1u;//uint(round((agent.pos.y/(CONFIG_TILE_DIM*256.) * 100000.f)));
     tower_va.shape_type = RECT_SHAPE_TYPE;
-    uint new_slot = atomicAdd(shapes_alive_in_count, 1u);
-    shapes_alive_in[new_slot] = tower_va;
+    // uint new_slot = atomicAdd(shapes_alive_in_count, 1u);
+    // shapes_alive_in[new_slot] = tower_va;
 
     tower_va.pos = agent.pos;
     tower_va.scale = vec2(animated_radius);
@@ -91,15 +93,23 @@ void drawRepairTower(in Tower tower, in Agent agent)
     tower_va.smooth_factor = animated_radius * 0.05f; 
     tower_va.shape_type = CROSS_SHAPE_TYPE;
     tower_va.depth = uint(round((agent.pos.y + agent.pos.x)/(CONFIG_TILE_DIM*256.) * 100000.f)) + 1u;
+    uint new_slot = atomicAdd(shapes_alive_in_count, 1u);
+    shapes_alive_in[new_slot] = tower_va;
+    
+    tower_va.pos = agent.pos + vec2(0., -0.23 * agent_radius);
+    tower_va.color = vec4(gun_colors.rgb*0.1f, 1.f);
+    tower_va.outline_color = tower_va.color;
+    tower_va.depth = 1u;
     new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
     
-    if(agent.target_id != NULL_AGENT_ID)
+    bool is_fighting = getMotionState(agent.status) == AGENT_STATE_FIGHTING;
+    if(agent.target_id != NULL_AGENT_ID && is_fighting)
     {
         //! tower is healing so draw healing beam
         BeamVertexAttribute beam;
-        beam.color = vec4(0.,3.,0.5,0.5);;
-        beam.outline_color = vec4(0.,2.,3.,0.8);
+        beam.color = vec4(0.,10.,1.,0.8);;
+        beam.outline_color = vec4(0.,20.,3.,0.8);
         beam.start_pos = agent.pos;
         beam.end_pos = agents[decodeId(agent.target_id).id].pos;
         beam.width = CONFIG_TILE_DIM;

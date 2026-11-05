@@ -76,9 +76,8 @@ namespace pathfinding
 
     struct PathfindingCellGpu
     {
-        alignas(8) Vec2 dir;
-        uint32_t prev;
-        float bias;
+        alignas(8) Vec2 dir[MAX_FLOWFIELDS_COUNT];
+        uint32_t is_goal[MAX_FLOWFIELD_TARGETS_COUNT];
     };
 
     static void initVertexArray();
@@ -209,6 +208,7 @@ namespace pathfinding
         s_pathfinding_grid_ssbo.bind(PATHFINDING_GRID_BUFFER_BINDING);
         bfs_grid_ssbo.bind(BFS_GRID_BUFFER_BINDING);
         frontier_in_ssbo.bind(FRONTIER_IN_BUFFER_BINDING);
+        s_shaders.getShader(PathfindingShaderId::InitBfsGrid).setUniform("u_flowfield_id", flowfield_id);
         s_shaders.getShader(PathfindingShaderId::InitBfsGrid).use();
         glDispatchComputeIndirect(12 * RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
@@ -230,10 +230,12 @@ namespace pathfinding
         uint32_t targets_count = s_flowfield_targets_count.at(flowfield_id);
         const auto &targets = s_flowfield_targets.at(flowfield_id);
         GlBuffer &flowfield_targets_ubo = s_buffers.at(flowfield_id).flowfield_targets_ubo;
+        s_pathfinding_grid_ssbo.bind(PATHFINDING_GRID_BUFFER_BINDING);
         frontier_in_ssbo.bind(2);
         flowfield_targets_ubo.bind(FLOWFIELD_TARGETS_UNIFORM_BINDING);
         flowfield_targets_ubo.setData(4, &targets_count, 0);
         flowfield_targets_ubo.setData(sizeof(targets), targets.data(), 16);
+        s_shaders.getShader(PathfindingShaderId::SetTargetTheta).setUniform("u_flowfield_id", flowfield_id);
         s_shaders.getShader(PathfindingShaderId::SetTargetTheta).use();
         // glDispatchComputeIndirect(SET_TARGETS_COMMAND_DISPATCH_ID * sizeof(ComputeDispatchIndirectCommand));
         glDispatchCompute(1, 1, 1);
@@ -421,6 +423,14 @@ namespace pathfinding
         if (targets_count >= targets.size())
         {
             LOGW("Too many flowfield targets! In flowfield id: %d", flowfield_id);
+            return;
+        }
+
+        auto it = std::find_if(begin(targets), end(targets), [=](auto &target)
+                               { return target.tile_coord == target_coord; });
+        if (it != end(targets))
+        {
+            LOGW("Target exists in floawield: %d", flowfield_id);
             return;
         }
         targets[targets_count].tile_coord = target_coord;

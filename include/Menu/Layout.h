@@ -422,7 +422,7 @@ namespace ui
     public:
         UI(RenderTarget &window);
 
-        void handleEvent(const SDL_Event &event);
+        bool handleEvent(const SDL_Event &event);
         void draw(DrawParams &params);
         void drawRecursion(Renderer &window, DrawParams params);
         void drawRecursion(Renderer &window, DrawParams &params, UIElementId id, int depth);
@@ -471,11 +471,11 @@ namespace ui
         void updateAnimations(UIElementId element_id, float dt);
         void updateEvents(UIElementId element_id, float dt);
 
-        void handleMouseButtonEvent(const SDL_MouseButtonEvent &event);
-        void handleTextInputEvent(const SDL_TextInputEvent &event);
-        void handleKeyboardEvent(const SDL_KeyboardEvent &event);
-        void handleWheelEvent(const SDL_MouseWheelEvent &event);
-        void handleMouseMotionEvent(const SDL_MouseMotionEvent &event);
+        bool handleMouseButtonEvent(const SDL_MouseButtonEvent &event);
+        bool handleTextInputEvent(const SDL_TextInputEvent &event);
+        bool handleKeyboardEvent(const SDL_KeyboardEvent &event);
+        bool handleWheelEvent(const SDL_MouseWheelEvent &event);
+        bool handleMouseMotionEvent(const SDL_MouseMotionEvent &event);
 
         float resizeWrapContentX(UIElementId element_id);
         float resizeWrapContentY(UIElementId element_id);

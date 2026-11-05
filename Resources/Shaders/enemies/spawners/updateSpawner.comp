@@ -39,6 +39,7 @@ Agent spawnAgent(Agent spawner_entity, Spawner spawner, uint index)
     new_agent.health = 120.;
     new_agent.max_health = 120.;
     new_agent.target_id = NULL_AGENT_ID;
+    new_agent.goal_id = 1u;
     setMaxSpeed(new_agent, CONFIG_TILE_DIM * 4.f);
     setSpeed(new_agent, 0.0);
     setInvMass(new_agent, 1.);

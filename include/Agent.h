@@ -22,6 +22,7 @@ struct UnitCPU
     Vec2 pos = {0.f, 0.f};
     Vec2 vel = {0.f, 0.f};
     Vec2 orient = {1.f, 0.f};
+    
     Vec2 nav_goal;
     Vec2 path_pos;
     Vec2 next_path_pos;
@@ -31,6 +32,7 @@ struct UnitCPU
     UnitMotionState motion_state = UnitMotionState::Standing;
     uint32_t status;
     uint32_t type;
+
     bool needs_next_path = false;
 };
 struct BuildingCPU

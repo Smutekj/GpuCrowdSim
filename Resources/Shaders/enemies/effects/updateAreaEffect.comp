@@ -18,6 +18,7 @@ MAKE_ARRAY_BUFFER(area_effect, AreaEffect, AREA_EFFECTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_IN_BUFFER(area_effect, AreaEffect, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IDS_OUT_BUFFER(area_effect, AreaEffect, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, writeonly);
+MAKE_AGENT_DEATH_BUFFER(NEW_PROJECTILES_BUFFER_BINDING, writeonly);
 
 #include "areaEffectArray.glsl"
 
@@ -118,6 +119,12 @@ void main() {
                 
                     uint new_slot= atomicAdd(new_status_effects_count, 1u);
                     new_status_effects[new_slot] = status_effect;
+                }
+
+                if(agents[curr].health <= 0.f)
+                {
+                    agent_deaths[curr].reason           = KILLED_DEATH_REASON;
+                    // agent_deaths[curr].killer_agent_id  = beam.
                 }
                 curr = agents[curr].next_list_item;
             }

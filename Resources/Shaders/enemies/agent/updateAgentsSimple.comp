@@ -21,6 +21,7 @@ MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IN_BUFFER(blob, BlobVertexAttributes, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_IN_BUFFER(tri, TriVertexAttributes, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, );
+MAKE_AGENT_DEATH_BUFFER(NEW_AREA_EFFECTS_BUFFER_BINDING, writeonly);
 
 #line 26 0
 //! simulation parameters
@@ -132,25 +133,31 @@ void main() {
     //! navigation towards target
     vec2 nav_dir = vec2(1.,0.);
     bool target_visible = getBit(agent_status, COMBAT_STATE_TARGET_VISIBLE);
+    uint pf_grid_id = pathfindingGridAt(agent_pos);
     if(target_visible && target_agent_index != NULL_AGENT_ID) 
     {
+        //! follow the target
         nav_dir = agents[target_agent_index].pos - agent.pos;
     }
     else
     {
         //! follow the flow field
-        uint pf_grid_id = pathfindingGridAt(agent_pos);
         nav_dir = pathfinding_grid[pf_grid_id].dir_to_target[agent_goal_id];
     }
     float nav_dir_length = length(nav_dir);
     if(nav_dir_length < 0.00001f)
     {
-        //! in case nav dir is zero vector
+        //! in case nav dir is zero vector  -> assume we reached target_cell
         nav_dir = vec2(1,0);
         nav_dir_length = 1.;
     }
     nav_dir /= nav_dir_length;
-    
+    if(pathfinding_grid[pf_grid_id].is_goal[agent_goal_id] != 0u) 
+    {
+        //!we have reached the goal 
+        agent_deaths[agent_index].reason = LEFT_MAP_DEATH_REASON;
+    }
+
     if(agent_type == ENEMY_TYPE_EXPLODER)
     {
         agent_vel += nav_dir*(agent_speed * u_slow)*u_dt;

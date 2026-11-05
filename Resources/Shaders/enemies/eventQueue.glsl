@@ -7,11 +7,12 @@
 struct Event
 {
     vec2 pos;
+    
     uint type;
     uint data;
 
-    uint data2;
-    uint data3;
+    uint reason;
+    uint killer_cpu_id;
 };
 
 layout(std430, binding = EVENT_QUEUE_BUFFER_BINDING) buffer EventQueue

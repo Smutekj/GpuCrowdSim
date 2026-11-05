@@ -21,6 +21,8 @@ MAKE_ALIVE_IDS_IN_BUFFER(projectile, Projectile, ALIVE_IN_BUFFER_BINDING, readon
 MAKE_ALIVE_IDS_OUT_BUFFER(projectile, Projectile, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(area_effect, AreaEffect, NEW_AREA_EFFECTS_BUFFER_BINDING, writeonly);
+// MAKE_DAMAGE_EVENTS_BUFFER(NEW_PROJECTILES_BUFFER_BINDING, writeonly);
+MAKE_AGENT_DEATH_BUFFER(NEW_PROJECTILES_BUFFER_BINDING, writeonly);
 
 #include "projectileArray.glsl"
 
@@ -206,6 +208,26 @@ void onHit(in Projectile projectile, in Agent hit_agent)
     }
 }
 
+
+// //! data that are shared by each agent of a given type
+// struct AgentCommonData
+// {
+//     uint damage_type;
+//     uint armor_type;
+// };
+// #define AGENT_TYPES_MAX_COUNT 16
+// layout (std140, binding = AGENTS_COMMON_UNIFORM_BINDING) uniform AgentsCommon
+// {
+//     AgentCommonData u_agents_common[AGENT_TYPES_MAX_COUNT];
+// }
+// float calculateDamage(uint damage_value, uint damage_type, in Agent agent)
+// {
+//     uint agent_armor_type = u_agents_common[getType(agent)];
+//     // float armor_value = getArmor(agent);
+//     float factor = damage_factors[damage_type][agent_armor_type];
+//     return float(damage_value) * factor;
+// }
+
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
 
@@ -241,11 +263,18 @@ void main() {
                 {
                     projectile.hit_points -= 1;
 
-                    agents[curr].health -= projectile.damage; 
+                    // DamageEvent event;
+                    // event.damage            = projectile.damage;
+                    // event.dealer_agent_id   = shooter_agent_id;
+                    // event.receiver_agent_id = curr;
+                    
                     onHit(projectile, agents[curr]);
+                    agents[curr].health  -= projectile.damage; 
                     if(agents[curr].health <= 0.f)
                     {
                         onKillingBlow(projectile, agents[curr]);
+                        agent_deaths[curr].reason          = KILLED_DEATH_REASON;
+                        agent_deaths[curr].killer_agent_id = curr;
                     }
 
                     projectile.last_hit_agent_index = curr;

@@ -6,6 +6,11 @@
 #ifdef UPDATE
 void updateLaserTower(inout Tower tower, inout Agent agent, uint target_agent_index, float dt)
 {
+    vec2 radius_angle = getRadiusAngle(agent);
+    float agent_radius = radius_angle.x;
+    float agent_angle = radius_angle.y;
+    vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
+
     Unit unit = units[tower.cpu_id];
     bool is_focused = getBit(unit.status, FOCUSED_UNIT_STATUS_BIT_OFFSET);
     bool is_fighting = getMotionState(agent.status) == AGENT_STATE_FIGHTING;
@@ -23,14 +28,14 @@ void updateLaserTower(inout Tower tower, inout Agent agent, uint target_agent_in
         tower.action_time = 0.f;
         
         Beam new_beam;
-        new_beam.start_pos          = start_pos;
+        new_beam.start_pos          = start_pos + agent_orient * agent_radius * 0.7;
         new_beam.dir                = normalize(end_pos - start_pos);
         new_beam.beam_length        = 0.;
         new_beam.width              = CONFIG_TILE_DIM/2.f;
         new_beam.status             = 0;
         new_beam.team_id            = getTeamId(agent);
         new_beam.damage             = 10.*agent.max_damage;
-        new_beam.lifetime           = 1.;
+        new_beam.lifetime           = 0.6;
         new_beam.age                = 0.0;
         new_beam.length_grow_speed  = distance(end_pos, start_pos) / 0.05;
         new_beam.max_beam_length    = 10.f * CONFIG_TILE_DIM;
@@ -49,42 +54,26 @@ void drawLaserTower(in Tower tower, in Agent agent)
     float agent_angle = radius_angle.y;
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
 
-    float anim_period = 0.5;
-    float expansion_time = anim_period * 0.7;
-    float contraction_time = anim_period * 0.3;
-    float agent_action_time = mod(agent.action_time, anim_period);
-    float expand   = clamp(agent_action_time / expansion_time, 0., 1.);
-    float contract = clamp((agent_action_time - expansion_time) / contraction_time, 0., 1.);
-    float max_x_scale = agent_radius * 0.5;
-    float min_x_scale = agent_radius * 0.3;
-    float x_scale = mix(max_x_scale, min_x_scale, expand * (1. - contract));
+    float anim_period = 1. / agent.max_attack_speed;
+    float x_offset = peak(tower.action_time, 0., anim_period*0.1f, anim_period*0.6f, 1.);
+    float animated_scale = mix(agent_radius*0.9, agent_radius*1., x_offset);
     
-    vec4 gun_color = vec4(0., 4., 5.1, 1.5);
-    TriVertexAttributes tri;
-    tri.world_pos = agent.pos;
-    tri.radius = agent_radius;
-    tri.angle = agent_angle;
-    tri.scale = vec2(x_scale, agent_radius/1.f);
-    tri.outline_color = gun_color;
-    tri.color = gun_color * 0.2f;
-    tri.outline_width = agent_radius * 9.90f;
-    tri.status = 0u; //agent_motion_state == AGENT_STATE_FIGHTING ? 1u : 0u;
-    tri.time = agent.action_time;
-    uint new_slot = atomicAdd(tris_alive_in_count, 1u);
-    tris_alive_in[new_slot] = tri; 
-
-    tri.world_pos = agent.pos + vec2(0., -agent_radius*0.25f);
-    tri.radius = agent_radius;
-    tri.angle = agent_angle;
-    tri.scale = vec2(x_scale, agent_radius/1.f);
-    tri.outline_color = gun_color*0.5;
-    tri.color = gun_color * 0.2f;
-    tri.outline_width = agent_radius * 3.90f;
-    tri.status = 0u; //agent_motion_state == AGENT_STATE_FIGHTING ? 1u : 0u;
-    tri.time = agent.action_time;
-
-    new_slot = atomicAdd(tris_alive_in_count, 1u);
-    tris_alive_in[new_slot] = tri; 
+    vec2 pos = agent.pos - x_offset * agent_orient * agent_radius * 0.3f;
+    vec4 gun_color = vec4(0., 4., 5.1 + x_offset * 10.f, 1.5);
+    ShapeVertexAttributes tower_va;
+    tower_va.pos = pos;
+    tower_va.scale = vec2(agent_radius);
+    tower_va.scale2 = vec2(agent_radius, animated_scale);
+    tower_va.corner_radius = tower_va.scale.x/8.f;
+    tower_va.angle = agent_angle;
+    tower_va.outline_color = vec4(gun_color.rgb, 1.);
+    tower_va.color = vec4(gun_color.rgb*0.1, 1.);
+    tower_va.outline_width = agent_radius * (0.15f + x_offset * 0.5f);
+    tower_va.smooth_factor = agent_radius * (0.25f + x_offset * 0.5f);
+    tower_va.depth = 1u;//uint(round((agent.pos.y/(CONFIG_TILE_DIM*256.) * 100000.f)));
+    tower_va.shape_type = TRI_SHAPE_TYPE;
+    uint new_slot = atomicAdd(shapes_alive_in_count, 1u);
+    shapes_alive_in[new_slot] = tower_va;
 }
 #endif
 

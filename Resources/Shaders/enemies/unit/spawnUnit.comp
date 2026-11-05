@@ -25,10 +25,10 @@ MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_OUT_BUFFER(unit, Unit, ALIVE_OUT_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_IDS_OUT_BUFFER(simulated_agent, SimulatedAgent, ALIVE_IN_BUFFER_BINDING, writeonly);
 MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, NEW_PROJECTILES_BUFFER_BINDING, writeonly);
-MAKE_ALIVE_OUT_BUFFER(weapon, Weapon, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
 MAKE_NEW_OBJECTS_BUFFER(unit, NewUnit, NEW_AGENTS_BUFFER_BINDING, readonly);
 MAKE_NEW_OBJECTS_BUFFER(light, Light, NEW_LIGHTS_BUFFER_BINDING, writeonly);
 MAKE_AGENT_ENTITY_IDS(NEW_AREA_EFFECTS_BUFFER_BINDING, writeonly);
+MAKE_AGENT_DEATH_BUFFER(SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
 layout (std430, binding =  LIGHTS_ARRAY_BUFFER_BINDING) writeonly buffer Cpu2GpuIds
 {
     uint unit_to_agents_count;
@@ -65,10 +65,6 @@ void main() {
     light.entity_id = encodeId(id);
     uint new_light_index = atomicAdd(new_lights_count, 1u);
     new_lights[new_light_index] = light;
-    
-    // new_data.weapon.agent_id = encodeId(agent_id);
-    // uint new_weapon_slot = atomicAdd(weapons_alive_out_count, 1u);
-    // weapons_alive_out[new_weapon_slot] = new_data.weapon;
     
     
     //!########### WRITE THE CPU-GPU MAPPING ###########

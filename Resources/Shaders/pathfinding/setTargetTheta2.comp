@@ -29,6 +29,8 @@ layout (std140, binding = FLOWFIELD_TARGETS_UNIFORM_BINDING) uniform Input
     FlowfieldTarget flowfield_targets[MAX_FLOWFIELD_TARGETS_COUNT];
 };
 
+uniform uint u_flowfield_id;
+
 #line 35 0
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
@@ -58,5 +60,7 @@ void main() {
         new_frontier.g_values[3] = 0u;
         uint new_frontier_id = atomicAdd(frontiers_alive_in_count, 1);
         frontiers_alive_in[new_frontier_id] = new_frontier;
+
+        pathfinding_grid[grid_id].is_goal[u_flowfield_id] = uint((bfs_grid[grid_id].blocked == 0u));
     }
 }

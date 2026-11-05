@@ -4,12 +4,68 @@
 #include "commonCombat.h"
 #include "entityId.glsl"
 
+#define REACH_REGION_GOAL_TYPE  0
+#define KILL_AGENT_GOAL_TYPE    1
+
+#define DIE_ON_FINISH_GOAL_STATUS_BIT 0 
+
 struct AgentGoal
 {
-    vec2 flowfield_target_pos;
     uint flowfield_index;
+
     uint on_finish_status;
+    uint goal_type;
+
+    uint padding;
 };
+void setStatusBit(inout AgentGoal goal, uint bit_offset)
+{
+    goal.on_finish_status |= (1u << bit_offset);
+}
+void unsetStatusBit(inout AgentGoal goal, uint bit_offset)
+{
+    goal.on_finish_status &= (~(1u << bit_offset));
+}
+bool getStatusBit(inout AgentGoal goal, uint bit_offset)
+{
+    return (goal.on_finish_status & (1u << bit_offset)) != 0u;
+}
+
+#define MAKE_AGENT_GOAL_BUFFER(binding_point, specifiers)                          \
+layout(std430, binding = binding_point) specifiers buffer AgentInfoBuffer                 \
+{                                                                                       \
+    AgentGoal agent_goals[];                                                            \
+};
+
+struct AgentDeath
+{
+    uint reason;
+    uint killer_agent_id;
+    uint killer_cpu_id;
+    uint padding;
+};
+
+#define MAKE_AGENT_DEATH_BUFFER(binding_point, specifiers)                          \
+layout(std430, binding = binding_point) specifiers buffer AgentDeathBuffer                 \
+{                                                                                       \
+    AgentDeath agent_deaths[];                                                            \
+};
+
+struct DamageEvent
+{
+    float base_damage;
+    uint damage_type;
+    uint dealer_agent_id;
+    uint receiver_agent_id;
+};
+#define MAKE_DAMAGE_EVENTS_BUFFER(binding_point, specifiers)                          \
+layout(std430, binding = binding_point) specifiers buffer DamageEvents                 \
+{                                                                                       \
+    uint damage_events_count;                                                           \
+    DamageEvent damage_events[];                                                         \
+};
+
+
 
 struct Agent{
     vec2 pos;
@@ -36,6 +92,11 @@ struct Agent{
     uint status_effects_list_head;
 };
 
+struct AgentMappings
+{
+    uint entity_id;
+    uint cpu_id;
+};
 #define MAKE_AGENT_ENTITY_IDS(binding_point, specifiers)                          \
 layout(std430, binding = binding_point) specifiers buffer AgentEntityIds                 \
 {                                                                                       \

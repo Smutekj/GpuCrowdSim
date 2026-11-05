@@ -28,7 +28,7 @@ struct UnitGPU
     float movement_speed;
     float max_health;
 
-    uint32_t target_mode = 0;
+    uint32_t target_mode = CLOSEST_TARGET_SEARCH_MODE;
     uint32_t status = 0;
 };
 

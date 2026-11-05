@@ -48,7 +48,7 @@ uint insertAgent(Agent new_agent)
     new_agent.next_list_item = NULL_AGENT_ID;
     setGeneration(new_agent, getGeneration(agents[new_id]));
     agents[new_id] = new_agent;
-    
+     
     return new_id;
 }
 

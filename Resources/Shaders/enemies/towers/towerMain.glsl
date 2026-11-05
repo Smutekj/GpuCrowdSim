@@ -14,17 +14,6 @@ void updateMainTower(inout Tower tower, inout Agent agent, uint agent_id, uint t
 
 #ifdef DRAW
 
-float bump(float t, float t_start, float width, float maximum)
-{
-    float y = -4. * maximum / (width  * width) * (t - t_start) * (t - t_start - width);
-    return rect(t, t_start, t_start + width) * y;
-}
-float peak(float t, float t_start, float width, float maximum)
-{
-    float y = maximum * (1. - abs(t - t_start - width * 0.5f) * 2. / width);
-    return rect(t, t_start, t_start + width) * y;
-}
-
 float heartBeat(float t, float period)
 {
     float bump_start =  0.05 * period;

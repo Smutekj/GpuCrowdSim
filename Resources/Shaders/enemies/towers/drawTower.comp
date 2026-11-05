@@ -41,7 +41,6 @@ uniform float u_turn_speed = 3.f;
 #include "towerRepair.glsl"
 
 #include "combatGridHelpers.glsl"
-#include "agentArray.glsl"
 
 #line 36 0
 
