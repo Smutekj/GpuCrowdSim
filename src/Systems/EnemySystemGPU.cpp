@@ -95,7 +95,7 @@
 #define MAKE_ATTRIBUTE(Type) makeAttribute<Type>(),
 
 #define MAKE_INSTANCED_VERTEX_ARRAY(instance_name, TypeName, ...)                                                                   \
-    s_##instance_name##_instances_buffer.initialize(GlBufferType::SSBO, 16 + MAX_SPRITE_COMPS_COUNT * sizeof(TriVertexAttributes)); \
+    s_##instance_name##_instances_buffer.initialize(GlBufferType::SSBO, 16 + MAX_SPRITE_COMPS_COUNT * sizeof(TypeName)); \
     VAOId instance_name##s_layout;                                                                                                  \
     instance_name##s_layout.vertex_attirbutes = {makeAttribute<Vec2>(), makeAttribute<Vec2>()};                                     \
     instance_name##s_layout.vertex_size = 2 * sizeof(Vec2);                                                                         \
@@ -1130,10 +1130,10 @@ namespace agents
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"drawAgentsOnMinimap.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"drawAgentsOnMinimap.frag"}},
         };
-        // pipelines[index_of<"DrawTargetLine">()] = {
-        //     {ShaderType::Vertex, absolute_path / std::filesystem::path{"agent/drawTargetLine.vert"}},
-        //     {ShaderType::Fragment, absolute_path / std::filesystem::path{"agent/drawTargetLine.frag"}},
-        // };
+        pipelines[index_of<"DrawTargetLine">()] = {
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"agent/drawTargetLine.vert"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"agent/drawTargetLine.frag"}},
+        };
 
         pipelines[index_of<"DrawTowers">()] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"towers/drawTower.comp"}},
@@ -2325,6 +2325,7 @@ namespace agents
     }
     void draw(Renderer &window, LayersHolder &layers, Assets &assets, const glm::mat4 &view_mat)
     {
+        glCheckError();
         PUSH_DEBUG_LITERAL_GL(0, "Draw Enemy System");
 
         using bf = BlendFactor;
@@ -2457,7 +2458,7 @@ namespace agents
                                  HEALERS_DRAW_DISPATCH_BUFFER_OFFSET + offsetof(DrawDispatchCommand, instance_count),
                                  4);
         glMemoryBarrier(GL_COMMAND_BARRIER_BIT);
-        s_sprite_atlas_ubo.bind(TOWERS_TILE_ATLAS_UNIFORM_BINDING);
+        s_sprite_atlas_ubo.bind(0);
         assets.atlases.getTexture(TextureId::GameThings).bind();
         s_shaders.getShader(index_of<"DrawShape">()).setUniform("u_view_projection", view_mat);
         s_shaders.getShader(index_of<"DrawShape">()).use();

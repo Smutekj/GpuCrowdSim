@@ -14,7 +14,7 @@ MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, 1, readonly);
 
 
 
-layout(std430, binding = 2) writeonly buffer CountsOut {
+layout(std430, binding = 2) buffer CountsOut {
     uint counts_out_count;
     uint counts_out[];
 };

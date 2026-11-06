@@ -33,7 +33,6 @@ out flat uint v_value2;
 out flat uint v_shape_type;
 
 uniform mat4 u_view_projection;
-uniform float u_outline_width = 0.f;
 
 void main()                                   
 {                                     

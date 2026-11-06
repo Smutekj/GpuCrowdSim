@@ -213,6 +213,7 @@ namespace pathfinding
         glDispatchComputeIndirect(12 * RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
         glCheckError();
+        nvtx3::pop_range();
 
         //! we run Set Target only when InitBfsGrid was run
         glCopyNamedBufferSubData(

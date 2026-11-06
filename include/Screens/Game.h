@@ -63,7 +63,6 @@ enum class BuildStatus
     Blocked,
     InvalidSelection,
 };
-
 struct BuildCommandResult
 {
     AgentId building_cpu_id = NULL_AGENT_ID;
@@ -89,6 +88,101 @@ struct MapEdit
     bool brush_on = false;
     bool draw_brush = true;
     bool draw_grid = true;
+};
+
+static Color lerp(const Color &a, const Color &b, float t)
+{
+    return a * (1.f - t) + b * t;
+}
+enum class DayPeriod
+{
+    Dawn,
+    Day,
+    Dusk,
+    Night,
+};
+struct DayNightCycle
+{
+    float day_duration = 60;   // seconds
+    float night_duration = 60; // seconds
+    float dusk_duration = 15;
+    float dawn_duration = 15;
+    float day_light_hardness = 5.;
+    float night_light_hardness = 0.5;
+    Color day_ambient_color = {0.4, 0.4, 0.2, 1.};
+    Color night_ambient_color = {0.0, 0., 0., 1.};
+
+    float cycleDuration() const
+    {
+        return day_duration + night_duration + dusk_duration + dawn_duration;
+    }
+
+    uint32_t getDayNumber(double time) const
+    {
+        return std::floor(time / cycleDuration());
+    }
+    DayPeriod getPeriod(double time) const
+    {
+        float time_today = (float)time - (float)getDayNumber(time) * (float)cycleDuration();
+        if (time_today < dawn_duration)
+        {
+            return DayPeriod::Dawn;
+        }
+        if (time_today < dawn_duration + day_duration)
+        {
+            return DayPeriod::Day;
+        }
+        if (time_today < dawn_duration + day_duration + dusk_duration)
+        {
+            return DayPeriod::Dusk;
+        }
+        return DayPeriod::Night;
+    }
+
+    Color getColor(double time)
+    {
+        float time_today = (float)time - (float)getDayNumber(time) * (float)cycleDuration();
+        DayPeriod period = getPeriod(time);
+        switch (period)
+        {
+        case DayPeriod::Dawn:
+            return lerp(night_ambient_color, day_ambient_color, time_today / dawn_duration);
+            break;
+        case DayPeriod::Day:
+            return day_ambient_color;
+            break;
+        case DayPeriod::Dusk:
+            return lerp(day_ambient_color, night_ambient_color, (time_today - dawn_duration - day_duration) / dusk_duration);
+            break;
+        case DayPeriod::Night:
+            return night_ambient_color;
+            break;
+        };
+        assert(false);
+        return Color{1.};
+    }
+    float getHardness(double time)
+    {
+        float time_today = (float)time - (float)getDayNumber(time) * (float)cycleDuration();
+        DayPeriod period = getPeriod(time);
+        switch (period)
+        {
+        case DayPeriod::Dawn:
+            return std::lerp(night_light_hardness, day_light_hardness, time_today / dawn_duration);
+            break;
+        case DayPeriod::Day:
+            return day_light_hardness;
+            break;
+        case DayPeriod::Dusk:
+            return std::lerp(day_light_hardness, night_light_hardness, (time_today - dawn_duration - day_duration) / dusk_duration);
+            break;
+        case DayPeriod::Night:
+            return night_light_hardness;
+            break;
+        };
+        assert(false);
+        return night_light_hardness;
+    }
 };
 
 class Game : public Screen
@@ -134,6 +228,8 @@ public:
     void initializeAbilityBar();
     void initializePlayerUI();
 
+    void createBorders();
+
     void spawnEnemies(Vec2 pos);
     EntityId createPlayer();
     EntityId createMagnetTower(GameObjectSpec spec);
@@ -145,6 +241,10 @@ public:
     uint32_t createUnit(Vec2 pos, uint32_t type);
     EntityId createBuilding(Vec2 pos, uint8_t team_id);
     BuildCommandResult buildBuilding(Vec2 pos, BuildingType type);
+
+    void finishSelection(Vec2 selection_end_pos);
+    void selectBuildingOnClick(Vec2 click_pos);
+    void setFocusToSelectedBuildings(Vec2 focus_pos);
 
     void eraseFromInventory(Inventory &inventory, InventoryItemId id);
     InventoryItemId insertToInventory(Inventory &inventory, InventoryItem item);
@@ -184,7 +284,15 @@ public:
     EntityId m_player_id;
     std::vector<Tile> m_tiles;
 
-    bool m_building = false;
+    enum class ControlState
+    {
+        Building,
+        Playing,
+        Briefing,
+        Editing,
+    };
+    ControlState m_control_state = ControlState::Playing;
+
     bool m_player_mining = true;
     bool m_shooting_hook = false;
     bool m_pulling_hook = false;
@@ -387,12 +495,13 @@ public:
     void updateEditor(float dt);
     void drawEditor(Renderer &window);
     void saveGame();
-    
+
     std::function<void(EnemyType, Vec2)> m_on_swarm_enemy_death;
     uint32_t m_selected_team_id = 0u;
     std::size_t m_money = 2000;
-};
 
+    DayNightCycle m_day_cycle;
+};
 
 struct Spawner
 {
@@ -433,5 +542,4 @@ struct Spawner
             agents::insertEnemy(agent);
         }
     }
-    
 };

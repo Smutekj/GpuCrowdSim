@@ -13,7 +13,7 @@ MAKE_ALIVE_IDS_IN_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN
 MAKE_ARRAY_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_ARRAY_BUFFER_BINDING, );
 
 
-layout(std430, binding = PARTICLES_OUT_BUFFER_BINDING)writeonly buffer ParticlesOut {
+layout(std430, binding = PARTICLES_OUT_BUFFER_BINDING) buffer ParticlesOut {
     uint particles_out_count;
     uint particles_out_padding1;
     uint particles_out_padding2;

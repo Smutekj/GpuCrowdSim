@@ -29,7 +29,6 @@
 #include "PathFinder.h"
 #include "Menu/Layout.h"
 #include "Bones.h"
-#include "FluidSystem.h"
 #include "EnemySystemGPU.h"
 #include "PathfindingGPU.h"
 #include "../Resources/Shaders/enemies/commonCombat.h"
@@ -119,6 +118,7 @@ Game::Game(Renderer &window,
     {
         g_map.changed_chunk_ids.push_back(chunk_id);
     }
+    createBorders();
 }
 
 void Game::initializeLayers()
@@ -207,7 +207,6 @@ void Game::initializeLayers()
 
     render::loadModels();
     render::init(m_assets, width, height);
-    fluids::init(width, height);
     agents::init(m_assets, map_size);
     particles::init(m_assets);
     pathfinding::init(map_size.x, map_size.y);
@@ -379,114 +378,52 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
 {
     Vec2 mouse_pos = getMousePos();
 
-    if (button.type == SDL_MOUSEBUTTONDOWN)
+    if (button.type == SDL_MOUSEBUTTONDOWN && button.button == SDL_BUTTON_RIGHT)
     {
-        if (button.button == SDL_BUTTON_RIGHT)
+        if (m_control_state == ControlState::Building)
         {
-            m_player_turns_with_mouse = true;
-
-            if (m_building)
-            {
-                m_building = false;
-            }
-            else
-            {
-                for (AgentId cpu_id : m_selected_buildings)
-                {
-                    uint32_t type_index = agents::g_units.units[cpu_id].type;
-                    float range = agents::g_buildings_common[type_index].range;
-
-                    Vec2 pos = agents::g_units.gpu[cpu_id].pos;
-                    Vec2 new_center = mouse_pos;
-                    Vec2 dir = new_center - pos;
-                    float dist2 = utils::norm2(dir);
-                    if (dist2 > range * range)
-                    {
-                        new_center = pos + dir / std::sqrt(dist2) * range;
-                    }
-                    agents::g_units.gpu[cpu_id].focus_center = new_center;
-                    agents::g_units.gpu[cpu_id].focus_radius = TILE_DIM;
-                    agents::g_units.gpu[cpu_id].status |= (1u << FOCUSED_UNIT_STATUS_BIT_OFFSET);
-                }
-            }
-        }
-        else if (button.button == SDL_BUTTON_LEFT)
-        {
-            m_player_holds_left = true;
-
-            if (m_building)
-            {
-                return;
-            }
-            
-            m_selecting = true;
-            m_selection_pivot = mouse_pos;
-
-            m_selected_buildings.clear();
-            for (uint32_t i = 0; i < agents::g_units.towers_count; i++)
-            {
-                AgentId cpu_id = agents::g_units.alive_tower_cpu_ids[i];
-                Vec2 pos = agents::g_units.units[cpu_id].pos;
-                float radius = agents::g_units.units[cpu_id].radius;
-                if (utils::dist(pos, mouse_pos) < radius)
-                {
-                    m_selected_buildings.push_back(cpu_id);
-                }
-            }
-
-            if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_F])
-            {
-                world_gen::removeInside(tileCoordAt(mouse_pos), 3);
-                smoothWorld();
-            }
+            m_control_state = ControlState::Playing;
         }
     }
-    if (button.type == SDL_MOUSEBUTTONUP)
+    if (button.type == SDL_MOUSEBUTTONDOWN && button.button == SDL_BUTTON_LEFT)
     {
-        if (button.button == SDL_BUTTON_RIGHT)
+        m_player_holds_left = true;
+
+        if (m_control_state == ControlState::Building)
         {
-            m_player_turns_with_mouse = false;
+        }
+
+        if (m_control_state == ControlState::Playing)
+        {
+            m_selecting = true;
+            m_selection_pivot = mouse_pos;
+            m_selected_buildings.clear();
+            m_selection.clear();
+            selectBuildingOnClick(mouse_pos);
+        }
+
+        if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_F])
+        {
+            world_gen::removeInside(tileCoordAt(mouse_pos), 3);
+            smoothWorld();
+        }
+    }
+    if (button.type == SDL_MOUSEBUTTONUP && button.button == SDL_BUTTON_RIGHT)
+    {
+        if (m_control_state == ControlState::Playing)
+        {
+            setFocusToSelectedBuildings(mouse_pos);
             findSelectionPath(mouse_pos);
         }
-        else if (button.button == SDL_BUTTON_LEFT)
+    }
+    if (button.type == SDL_MOUSEBUTTONUP && button.button == SDL_BUTTON_LEFT)
+    {
+        m_player_holds_left = false;
+
+        if (m_control_state == ControlState::Playing && m_selecting)
         {
-            m_player_holds_left = false;
-
-            if (m_selecting)
-            {
-                m_selecting = false;
-
-                Rectf selection_rect = {
-                    std::min(m_selection_pivot.x, mouse_pos.x),
-                    std::min(m_selection_pivot.y, mouse_pos.y),
-                    std::abs(m_selection_pivot.x - mouse_pos.x),
-                    std::abs(m_selection_pivot.y - mouse_pos.y)};
-                m_selection.clear();
-                for (uint32_t i = 0; i < agents::g_units.agents_count; i++)
-                {
-                    AgentId cpu_id = agents::g_units.alive_cpu_ids[i];
-                    UnitCPU unit = agents::g_units.units[cpu_id];
-                    Rectf unit_rect = {unit.pos.x - unit.radius, unit.pos.y - unit.radius,
-                                       unit.radius, unit.radius};
-                    if (selection_rect.intersects(unit_rect))
-                    {
-                        m_selection.push_back(cpu_id);
-                    }
-                }
-
-                m_selected_buildings.clear();
-                for (uint32_t i = 0; i < agents::g_units.towers_count; i++)
-                {
-                    AgentId cpu_id = agents::g_units.alive_tower_cpu_ids[i];
-                    UnitCPU unit = agents::g_units.units[cpu_id];
-                    Rectf unit_rect = {unit.pos.x - unit.radius, unit.pos.y - unit.radius,
-                                       2.f * unit.radius, 2.f * unit.radius};
-                    if (selection_rect.intersects(unit_rect))
-                    {
-                        m_selected_buildings.push_back(cpu_id);
-                    }
-                }
-            }
+            finishSelection(mouse_pos);
+            m_selecting = false;
         }
     }
 }
@@ -599,7 +536,10 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         if (key_sym == SDLK_ESCAPE)
         {
             m_messenger.send(StateChangeEvent{.type = StateChangeEventType::Pause});
-            m_building = false;
+            if (m_control_state == ControlState::Building)
+            {
+                m_control_state = ControlState::Playing;
+            }
         }
         if (key_sym == SDLK_s)
         {
@@ -644,42 +584,11 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         }
         if (key_sym == SDLK_i)
         {
-            m_borders = extractBorders(TileType::Rock);
-            // m_borders = extractBorder2(tileCoordAt(mouse_pos));
-            m_border_verts.clear();
-            std::size_t vertex_count = 0;
-            for (std::vector<Vec2> &border : m_borders)
-            {
-                border = connectStraightSegments(border);
-                if (border.empty())
-                {
-                    continue;
-                }
-                border.push_back(border.front());
-                m_border_verts.push_back(
-                    getPathMeshCircular(border, m_border_width, m_border_radius, m_border_color1, m_border_color2, m_border_color1, m_border_color2));
-                vertex_count += m_border_verts.back().size();
-            }
-            s_border_vertices_vbo.initialize(GlBufferType::VBO, vertex_count * sizeof(Vertex));
-            std::size_t offset = 0;
-            for (std::vector<Vertex> &verts : m_border_verts)
-            {
-                std::size_t bytes_size = verts.size() * sizeof(Vertex);
-                s_border_vertices_vbo.setData(bytes_size, verts.data(), offset);
-                offset += bytes_size;
-            }
-            VAOId layout;
-            layout.vertex_attirbutes = {
-                makeAttribute<Vec2>(),
-                makeAttribute<Color>(),
-                makeAttribute<Vec2>(),
-                makeAttribute<float>()};
-            layout.vertex_size = sizeof(Vertex);
-            s_border_vertices_vao.init(layout, 0, s_border_vertices_vbo.getHandle());
+            createBorders();
         }
         if (key_sym == SDLK_b)
         {
-            m_building = !m_building;
+            m_control_state = ControlState::Building;
         }
         if (key_sym == SDLK_c)
         {
@@ -814,7 +723,7 @@ void Game::update(float dt)
     dt *= m_time_slow_factor * g_game_settings.speed;
     m_dt = dt;
 
-    if (m_building && m_player_holds_left)
+    if (m_control_state == ControlState::Building && m_player_holds_left)
     {
         BuildCommandResult build_result = buildBuilding(getMousePos(), m_selected_bulding_type);
         if (build_result.status == BuildStatus::Success)
@@ -829,7 +738,7 @@ void Game::update(float dt)
         createBuilding(getMousePos(), 1);
     }
 
-    updateAgents(dt);
+    // updateAgents(dt);
 
     m_window.m_view = m_camera.getView();
     Vec2 mouse_pos = getMousePos();
@@ -841,14 +750,6 @@ void Game::update(float dt)
     TimeType tic = utils::timeNow();
     s_frame_time = getDt(tic, s_last_tic);
     s_last_tic = tic;
-
-    m_mining_particles.update(dt);
-    auto update_particles = [this, dt](ParticleEffectData &data)
-    {
-        data.particles.setSpawnPos(m_world.get(data.id).pos);
-        data.particles.update(dt);
-    };
-    m_particles.forEach(update_particles);
 
     m_camera.update(dt);
     m_world.update(dt);
@@ -887,7 +788,6 @@ void Game::update(float dt)
     std::apply(update_system, m_systems);
 
     m_particles_manager.update(dt, m_world.getEntities());
-    // agents::setAgentPos(1, m_player.pos, m_player.vel, m_player.orient);
     agents::update(dt, m_player.pos, mouse_pos);
     static bool first = true;
     if (first || m_continous_flowfield_update)
@@ -1048,7 +948,7 @@ void Game::draw(Renderer &window)
 
     Vec2 mouse_pos = getMousePos();
 
-    if (m_building && m_selected_bulding_type != BuildingType::Count)
+    if (m_control_state == ControlState::Building && m_selected_bulding_type != BuildingType::Count)
     {
         TileCoord grid_size = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].grid_size;
         TileCoord grid_pos = tileCoordAt(mouse_pos);
@@ -1107,7 +1007,6 @@ void Game::draw(Renderer &window)
 
     m_assets.shaders.getShader(ShaderId::Border).setUniform("u_thickness", m_border_width);
     m_assets.shaders.getShader(ShaderId::Border).setUniform("u_antialias", m_border_smooth_width);
-
     m_layers.drawInto(m_window, view_proj);
     // m_layers.getCanvas("Bloom").getTarget().bind();
     m_window.getTarget().bind();
@@ -1135,6 +1034,8 @@ void Game::draw(Renderer &window)
 
     m_window.drawAll(view_proj);
 
+    render::s_light_properties.hardness = m_day_cycle.getHardness(m_time);
+    render::s_light_properties.ambient_light = m_day_cycle.getColor(m_time);
     if (m_render_lights)
     {
         RectangleSimple r;
@@ -1344,7 +1245,7 @@ void Game::initializeUI()
         auto on_tower_ui_clicked = [this, &data](Vec2 click_pos)
         {
             m_selected_bulding_type = data.index;
-            m_building = true;
+            m_control_state = ControlState::Building;
         };
         m_ui.addClickCallback(holder_id, on_tower_ui_clicked);
 
@@ -3148,3 +3049,115 @@ BuildCommandResult Game::buildBuilding(Vec2 pos, BuildingType type)
 
     return result;
 };
+
+void Game::createBorders()
+{
+    m_borders = extractBorders(TileType::Rock);
+    // m_borders = extractBorder2(tileCoordAt(mouse_pos));
+    m_border_verts.clear();
+    std::size_t vertex_count = 0;
+    for (std::vector<Vec2> &border : m_borders)
+    {
+        border = connectStraightSegments(border);
+        if (border.empty())
+        {
+            continue;
+        }
+        border.push_back(border.front());
+        m_border_verts.push_back(
+            getPathMeshCircular(border, m_border_width, m_border_radius, m_border_color1, m_border_color2, m_border_color1, m_border_color2));
+        vertex_count += m_border_verts.back().size();
+    }
+    s_border_vertices_vbo.initialize(GlBufferType::VBO, vertex_count * sizeof(Vertex));
+    std::size_t offset = 0;
+    for (std::vector<Vertex> &verts : m_border_verts)
+    {
+        std::size_t bytes_size = verts.size() * sizeof(Vertex);
+        s_border_vertices_vbo.setData(bytes_size, verts.data(), offset);
+        offset += bytes_size;
+    }
+    VAOId layout;
+    layout.vertex_attirbutes = {
+        makeAttribute<Vec2>(),
+        makeAttribute<Color>(),
+        makeAttribute<Vec2>(),
+        makeAttribute<float>()};
+    layout.vertex_size = sizeof(Vertex);
+    s_border_vertices_vao.init(layout, 0, s_border_vertices_vbo.getHandle());
+}
+
+void Game::setFocusToSelectedBuildings(Vec2 focus_pos)
+{
+    for (AgentId cpu_id : m_selected_buildings)
+    {
+        uint32_t type_index = agents::g_units.units[cpu_id].type;
+        float range = agents::g_buildings_common[type_index].range;
+
+        Vec2 pos = agents::g_units.gpu[cpu_id].pos;
+        Vec2 new_center = focus_pos;
+        Vec2 dir = new_center - pos;
+        float dist2 = utils::norm2(dir);
+        if (dist2 > range * range)
+        {
+            new_center = pos + dir / std::sqrt(dist2) * range;
+        }
+        agents::g_units.gpu[cpu_id].focus_center = new_center;
+        agents::g_units.gpu[cpu_id].focus_radius = TILE_DIM;
+        agents::g_units.gpu[cpu_id].status |= (1u << FOCUSED_UNIT_STATUS_BIT_OFFSET);
+    }
+}
+
+void Game::selectBuildingOnClick(Vec2 click_pos)
+{
+    m_selected_buildings.clear();
+    for (uint32_t i = 0; i < agents::g_units.towers_count; i++)
+    {
+        AgentId cpu_id = agents::g_units.alive_tower_cpu_ids[i];
+        Vec2 pos = agents::g_units.units[cpu_id].pos;
+        float radius = agents::g_units.units[cpu_id].radius;
+        if (utils::dist(pos, click_pos) < radius)
+        {
+            m_selected_buildings.push_back(cpu_id);
+        }
+    }
+}
+
+void Game::finishSelection(Vec2 selection_end_pos)
+{
+    Rectf selection_rect = {
+        std::min(m_selection_pivot.x, selection_end_pos.x),
+        std::min(m_selection_pivot.y, selection_end_pos.y),
+        std::abs(m_selection_pivot.x - selection_end_pos.x),
+        std::abs(m_selection_pivot.y - selection_end_pos.y)};
+    m_selection.clear();
+    for (uint32_t i = 0; i < agents::g_units.agents_count; i++)
+    {
+        AgentId cpu_id = agents::g_units.alive_cpu_ids[i];
+        UnitCPU unit = agents::g_units.units[cpu_id];
+        Rectf unit_rect = {unit.pos.x - unit.radius, unit.pos.y - unit.radius,
+                           unit.radius, unit.radius};
+        if (selection_rect.intersects(unit_rect))
+        {
+            m_selection.push_back(cpu_id);
+        }
+    }
+
+    //! select buildings only when no units are in the selection
+    if (!m_selection.empty())
+    {
+        return;
+    }
+
+    m_selected_buildings.clear();
+    for (uint32_t i = 0; i < agents::g_units.towers_count; i++)
+    {
+        AgentId cpu_id = agents::g_units.alive_tower_cpu_ids[i];
+        UnitCPU unit = agents::g_units.units[cpu_id];
+        Rectf unit_rect = {unit.pos.x - unit.radius, unit.pos.y - unit.radius,
+                           2.f * unit.radius, 2.f * unit.radius};
+        if (selection_rect.intersects(unit_rect))
+        {
+            m_selected_buildings.push_back(cpu_id);
+        }
+    }
+}

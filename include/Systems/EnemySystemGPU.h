@@ -64,7 +64,6 @@ namespace agents
         "WriteCommand",
         "DistributeOnGrid",
         "FindTarget",
-        "CollideAgents",
         "KillAgents",
         "KillSimulatedAgents",
         "KillAllEnemies",

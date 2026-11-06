@@ -3,8 +3,6 @@
 #define BLOCK_SIZE 1024
 layout(local_size_x = BLOCK_SIZE) in;
 
-#include "entityId.glsl"
-
 layout (std430, binding = 1) readonly buffer PrescanIn 
 {
     uint prescan_in_count;

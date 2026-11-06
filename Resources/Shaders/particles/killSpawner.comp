@@ -10,7 +10,7 @@ precision highp float;
 #include "bufferMacros.glsl"
 
 MAKE_ALIVE_IDS_IN_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, readonly);
-MAKE_ALIVE_IDS_OUT_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_OUT_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_IDS_OUT_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_OUT_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_ARRAY_BUFFER_BINDING, );
 
 #include "particleSpawnerArray.glsl"

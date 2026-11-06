@@ -16,7 +16,7 @@ layout(std430, binding = PARTICLES_IN_BUFFER_BINDING)readonly buffer ParticlesIn
 };
 
 //! particles that survive into next frames
-layout(std430, binding = PARTICLES_OUT_BUFFER_BINDING) writeonly buffer ParticlesOut {
+layout(std430, binding = PARTICLES_OUT_BUFFER_BINDING) buffer ParticlesOut {
     uint particles_max_count_out;
     uint particles_out_padding1;
     uint particles_out_padding2;

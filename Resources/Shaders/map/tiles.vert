@@ -8,6 +8,7 @@ layout(location = 1)in vec2 a_tex_pos;
 #include "mapTiles.glsl"
 
 #define MOD(num, base) num - (num / base) * base
+#line 12 0 
 
 ivec2 tileCoord(uint global_id)
 {
@@ -61,21 +62,12 @@ out float v_include_border;
 uniform mat4 u_view_projection;
 
 uniform vec2 u_offset = vec2(0., 0.);
-uniform uint u_id_offset = 0u;
-uniform ivec2 u_mined_tile_coord;
-uniform float u_mining_time;
-uniform float u_mining_displacement_speed = 10.0;
-uniform float u_mining_displacement_amplitude = 0.05;
+uniform uint u_id_offset = 0;
 
 void main() {
     
     ivec2 tile_coord = tileCoord(u_id_offset + gl_InstanceID);
     vec2 tile_pos = vec2(float(tile_coord.x) * u_tile_dim, float(tile_coord.y) * u_tile_dim);
-    
-    //! mining vibration
-    float t = u_mining_time * u_mining_displacement_speed;
-    vec2 mining_disp = u_mining_displacement_amplitude * u_tile_dim * vec2(sin(3.12312 * t) + cos(1.212412 * t + 0.12312), cos(4.1232 * t));
-    float is_mined = float(tile_coord == u_mined_tile_coord);
     
     //! determine neighbourhood
     ivec2 up_coord = ivec2(tile_coord.x, tile_coord.y + 1);
@@ -122,7 +114,7 @@ void main() {
     v_include_border = float(u_view_projection[0][0] > 0.25);
     
     float height = float(tile_set_id != TILE_TYPE_NONE) * (3.f*u_tile_dim);
-    vec2 pos = a_position * u_tile_dim + tile_pos + is_mined * (mining_disp);
+    vec2 pos = a_position * u_tile_dim + tile_pos; 
     gl_Position = u_view_projection * vec4(pos + u_offset, height, 1.0);
 
     v_world_pos = pos;

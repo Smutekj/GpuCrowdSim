@@ -16,7 +16,7 @@ MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(area_effect, AreaEffect, AREA_EFFECTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_OUT_BUFFER(area_effect, AreaEffect, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(area_effect, AreaEffect,  NEW_AREA_EFFECTS_BUFFER_BINDING, readonly);
-MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, NEW_AGENTS_BUFFER_BINDING, writeonly);
+MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, NEW_AGENTS_BUFFER_BINDING, );
 
 #include "areaEffectArray.glsl"
 

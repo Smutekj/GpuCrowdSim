@@ -14,7 +14,6 @@ class GlBuffer;
 DESCRIBED_ENUM(
     PathfindingShaderId,
     uint8_t,
-    FinalizeFlowfield,
     SetTargetTheta,
     InitBfsGrid,
     StepBfs,

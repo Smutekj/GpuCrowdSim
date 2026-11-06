@@ -8,6 +8,10 @@
             "program": "${workspaceFolder}/build-Debug/main",
             "args": [],
             "cwd": "${workspaceFolder}/build-Debug",
+            "env": {
+                "__NV_PRIME_RENDER_OFFLOAD": "1",
+                "__GLX_VENDOR_LIBRARY_NAME": "nvidia"
+            }
         },
         {
             "name": "Release",
@@ -15,7 +19,11 @@
             "request": "launch",
             "program": "${workspaceFolder}/build-Release/main",
             "args": [],
-            "cwd": "${workspaceFolder}/build-Release"
+            "cwd": "${workspaceFolder}/build-Release",
+            "env": {
+                "__NV_PRIME_RENDER_OFFLOAD": "1",
+                "__GLX_VENDOR_LIBRARY_NAME": "nvidia"
+            }
         }
     ]
 }

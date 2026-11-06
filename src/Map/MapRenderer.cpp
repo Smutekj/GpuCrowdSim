@@ -197,6 +197,7 @@ namespace render
         glBindBuffer(GL_ARRAY_BUFFER, s_tile_vbo);
         glBindBufferBase(GL_UNIFORM_BUFFER, 3, s_tileset_ubo);
         glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(g_tile_atlas), g_tile_atlas.data());
+        glCheckError();
 
         //! draw ground frist then everything else
         for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)

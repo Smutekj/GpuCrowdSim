@@ -57,11 +57,9 @@ out int v_tile_dir;
 uniform mat4 u_view_projection;
 uniform ivec2 u_map_size;
 
-uniform uint u_id_offset = 0u;
-
 void main() {
     
-    ivec2 tile_coord = tileCoord(u_id_offset + gl_InstanceID);
+    ivec2 tile_coord = tileCoord(gl_InstanceID);
     vec2 tile_pos = vec2(float(tile_coord.x) * u_tile_dim, float(tile_coord.y) * u_tile_dim);
     
     vec2 pos = a_position * u_tile_dim + tile_pos;

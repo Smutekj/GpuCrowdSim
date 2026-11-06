@@ -30,7 +30,6 @@ message("Texture Ids: \n${TEXTURE_IDS}\n")
 message("Sprite Ids: \n${SPRITE_IDS}\n")
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-set(CMAKE_ANDROID_STL_TYPE c++_shared)
 set(CMAKE_CXX_STANDARD 20)
 
 set(CMAKE_INTERPROCEDURAL_OPTIMIZATION OFF)
@@ -86,9 +85,9 @@ if (CMAKE_BUILD_TYPE STREQUAL "Debug")
     # )
 endif ()
 
-###======================================================#
-###==============ADD DEFINITIONS=========================#
-###======================================================#
+###======================================================###
+###==============ADD DEFINITIONS=========================###
+###======================================================###
 function(comma_list_length INPUT OUTPUT_VAR)
     string(REPLACE "," ";" _list "${INPUT}")
     list(LENGTH _list _len)
@@ -107,9 +106,11 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
     $<$<CONFIG:Debug>:DEBUG>
     $<$<CONFIG:RelWithDebInfo>:DEBUG>
 )
+set_target_compiler_flags(${PROJECT_NAME})
+# target_compile_options(${PROJECT_NAME} PRIVATE -O3)
+# target_compile_options(${PROJECT_NAME} PRIVATE -march=native)
 
 # set_target_config(main)
-# set_target_compiler_flags(main)
 # set_property(TARGET main PROPERTY RULE_LAUNCH_COMPILE "${CMAKE_COMMAND} -E time")
 # target_precompile_headers( main
 #     PRIVATE 

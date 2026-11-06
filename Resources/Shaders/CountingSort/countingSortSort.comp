@@ -3,7 +3,6 @@
 #define BLOCK_SIZE 1024
 layout(local_size_x = BLOCK_SIZE) in;
 
-#include "entityId.glsl"
 
 layout (std430, binding = 1) readonly buffer PrescanIn 
 {
@@ -57,4 +56,5 @@ void main() {
     {
         sorted_vals_out[offset*u_sorted_type_size + i] = vals_in[global_id * u_sorted_type_size + i];
     }
+    
 }

@@ -14,7 +14,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #line 15 0
 MAKE_ARRAY_BUFFER(light, Light, LIGHTS_ARRAY_BUFFER_BINDING, )
 MAKE_ALIVE_IDS_IN_BUFFER(light, Light, ALIVE_IN_BUFFER_BINDING, readonly)
-MAKE_ALIVE_IDS_OUT_BUFFER(light, Light, ALIVE_OUT_BUFFER_BINDING, writeonly)
+MAKE_ALIVE_IDS_OUT_BUFFER(light, Light, ALIVE_OUT_BUFFER_BINDING, )
     
 #include "lightArray.glsl"
 

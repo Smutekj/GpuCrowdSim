@@ -18,9 +18,9 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IN_BUFFER(weapon, Weapon, ALIVE_IN_BUFFER_BINDING, readonly);
-MAKE_ALIVE_OUT_BUFFER(weapon, Weapon, ALIVE_OUT_BUFFER_BINDING, writeonly);
-MAKE_ALIVE_OUT_BUFFER(beam, Beam, SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
-MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_OUT_BUFFER(weapon, Weapon, ALIVE_OUT_BUFFER_BINDING, );
+MAKE_ALIVE_OUT_BUFFER(beam, Beam, SPRITES_ALIVE_IN_BUFFER_BINDING, );
+MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, );
 
 #include "combatGridHelpers.glsl"
 #include "agentArray.glsl"

@@ -12,7 +12,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "../enemies/commonBindings.h"
 #include "bufferMacros.glsl"
 
-MAKE_ALIVE_IN_BUFFER(frontier, FrontierEntry, 2, writeonly);
+MAKE_ALIVE_IN_BUFFER(frontier, FrontierEntry, 2, );
 
 struct FlowfieldTarget
 {
