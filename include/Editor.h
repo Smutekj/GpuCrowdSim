@@ -1,7 +1,7 @@
 #pragma once
 
-#include <cstdint> 
-#include <vector> 
+#include <cstdint>
+#include <vector>
 
 #include "serializers.h"
 #include "Chunk.h"
@@ -28,6 +28,7 @@ struct AgentTemplate
     uint32_t type;
     uint32_t status;
 };
+BOOST_DESCRIBE_STRUCT(AgentTemplate, (), (damage, attack_speed, armor, health, range, radius, inv_mass, team_id, type, status));
 inline AgentGPU makeAgent(AgentTemplate agent_data)
 {
     return AgentGPU{};
@@ -80,7 +81,5 @@ struct GameData
     std::vector<UnitCPU> units;
 };
 
-
 GameData importGameData(const nlohmann::json &data);
 nlohmann::json exportGameData(const GameData &game, std::string map_filename);
-

@@ -10,6 +10,7 @@
 #include "Assets.h"
 #include "Editor.h"
 #include "Camera.h"
+#include "Layout.h"
 
 struct MapEdit
 {
@@ -23,7 +24,6 @@ struct MapEdit
 
 class EditorScreen : public Screen
 {
-
 public:
     EditorScreen(Renderer &window,
                  Assets &assets,
@@ -35,6 +35,7 @@ public:
     void activate() override;
 
 private:
+    void drawImGuiUI();
     void makeUI();
 
     void handleMouseUpEvent(const SDL_MouseButtonEvent &mouse);
@@ -47,6 +48,8 @@ private:
     void drawWorld(Renderer& window);
     
     void moveCamera(float dt);
+    
+    std::size_t selectMapSlot(Vec2 mouse_pos);
 
 private:
     PostOffice &m_messenger;
@@ -69,16 +72,21 @@ private:
     //! editor stuff
     bool m_editing_map = false;
     MapEdit m_map_edit;
-    BuildingType selected_building_type;
+    BuildingType m_selected_building_type;
     
     bool m_add_flowfield_target = false;
     bool m_draw_flowfield = false;
     
     
+    inline static constexpr std::size_t NULL_MAP_SLOT = WORLD_SIZE * WORLD_SIZE;
+    std::size_t m_selected_mapslot_index = NULL_MAP_SLOT;
     GameData data;
     
     Camera m_camera;
     
     float m_light_dist_factor = 1.f;
     glm::vec3 m_light_dir = {1,1,0};
+    
+    
+    ui::UI m_ui;
 };

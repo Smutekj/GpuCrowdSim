@@ -21,6 +21,7 @@
 #include "EnemySystemGPU.h"
 #include "PathfindingGPU.h"
 #include "MapRenderer.h"
+#include "GPUBridge.h"
 
 static bool s_left_button_held;
 static bool s_right_button_held;
@@ -37,6 +38,32 @@ static std::string registerKey(const std::string &ui_key)
     s_ui_key_registry.at(ui_key)++;
     return ui_key + "##" + std::to_string(s_ui_key_registry.at(ui_key));
 }
+
+template <class EnumType>
+bool drawEnumSelection(EnumType &value, const std::string &key_name)
+{
+    bool value_changed = false;
+    if (ImGui::BeginListBox(key_name.c_str()))
+    {
+        auto draw_enum_value = [&](auto D)
+        {
+            bool is_selected = D.value == value;
+            if (ImGui::Selectable(D.name, is_selected))
+            {
+                value = D.value;
+                value_changed = true;
+            }
+            if (is_selected)
+            {
+                ImGui::SetItemDefaultFocus();
+            }
+        };
+        boost::mp11::mp_for_each<boost::describe::describe_enumerators<EnumType>>(draw_enum_value);
+        ImGui::EndListBox();
+    }
+    return value_changed;
+}
+
 template <class DataType>
 static constexpr bool drawSpecLine(DataType &value, const std::string &key_name)
 {
@@ -89,10 +116,7 @@ static constexpr bool drawSpecLine(DataType &value, const std::string &key_name)
     }
     else if constexpr (std::is_enum_v<DataType>)
     {
-        if (key_name != "obj_type")
-        {
-            return drawEnumSelection(value, key_name);
-        }
+        return drawEnumSelection(value, ui_key);
     }
     return false;
 }
@@ -124,7 +148,8 @@ EditorScreen::EditorScreen(Renderer &window,
     : m_messenger(messenger),
       m_assets(assets),
       m_window(window),
-      m_camera(Vec2{0.f}, Vec2{0.f}, messenger)
+      m_camera(Vec2{0.f}, Vec2{0.f}, messenger),
+      m_ui(m_window.getTarget())
 {
     auto win_size = m_window.getTargetSize();
     std::filesystem::path shaders_directory = std::string{RESOURCES_DIR} + "Shaders/";
@@ -137,6 +162,8 @@ EditorScreen::EditorScreen(Renderer &window,
 
     m_camera.setSize(Vec2{WORLD_SIZE * TILE_DIM / 2.f, WORLD_SIZE * TILE_DIM / 2.f * window.getTarget().getAspect()});
     m_camera.setPostition(WORLD_CENTER);
+
+    makeUI();
 }
 
 void EditorScreen::handleWheelEvent(const SDL_MouseWheelEvent &wheel)
@@ -162,7 +189,6 @@ void EditorScreen::handleWheelEvent(const SDL_MouseWheelEvent &wheel)
 void EditorScreen::handleEvent(const SDL_Event &event)
 {
     ImGui_ImplSDL2_ProcessEvent(&event);
-
     ImGuiIO &io = ImGui::GetIO();
     if (io.WantCaptureKeyboard && (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP))
     {
@@ -171,6 +197,11 @@ void EditorScreen::handleEvent(const SDL_Event &event)
     if (io.WantCaptureMouse &&
         (event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP ||
          event.type == SDL_MOUSEMOTION || event.type == SDL_MOUSEWHEEL))
+    {
+        return;
+    }
+
+    if (m_ui.handleEvent(event))
     {
         return;
     }
@@ -251,6 +282,7 @@ void EditorScreen::handleMouseDownEvent(const SDL_MouseButtonEvent &mouse)
     {
         s_left_button_held = true;
 
+        m_selected_map_slot_id = selectMapSlot(mouse_pos);
         if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_F])
         {
             world_gen::removeInside(tileCoordAt(mouse_pos), 3);
@@ -261,7 +293,8 @@ void EditorScreen::handleMouseDownEvent(const SDL_MouseButtonEvent &mouse)
     //! select with right click
     if (mouse.button == SDL_BUTTON_RIGHT)
     {
-        s_left_button_held = true;
+        s_right_button_held = true;
+
     }
 }
 void EditorScreen::handleKeyDownEvent(const SDL_KeyboardEvent &key)
@@ -278,6 +311,30 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
     Map &map = data.map;
 
     auto key_sym = key.keysym.sym;
+    if (key_sym == SDLK_f)
+    {
+        m_draw_flowfield = !m_draw_flowfield;
+    }
+
+    if (key_sym == SDLK_b)
+    {
+        if (m_selected_building_type == BuildingType::Count)
+        {
+            return;
+        }
+        Vec2 mouse_pos = m_window.getMouseInWorld();
+        TileCoord mouse_coord = tileCoordAt(mouse_pos);
+        TileCoord brush_lower_left = {
+            std::clamp(mouse_coord.x - m_map_edit.rect_size.x / 2, 0u, data.map.map_size.x - 1u),
+            std::clamp(mouse_coord.y - m_map_edit.rect_size.y / 2, 0u, data.map.map_size.y - 1u)};
+
+        MapSlot new_slot;
+        new_slot.grid_pos = brush_lower_left;
+        new_slot.grid_size = {1u};
+        new_slot.building_type = m_selected_building_type;
+        m_selected_map_slot_id = data.map_slots.size();
+        data.map_slots.push_back(new_slot);
+    }
     if (key_sym == SDLK_g)
     {
         generateNewMap({WORLD_SIZE, WORLD_SIZE});
@@ -289,7 +346,7 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
             map.changed_chunk_ids.push_back(chunk_id);
         }
     }
-    if(key_sym == SDLK_s)
+    if (key_sym == SDLK_s)
     {
         data.map = smoothWorld(data.map);
     }
@@ -332,13 +389,14 @@ void EditorScreen::moveCamera(float dt)
         new_pos = {std::clamp(new_pos.x, cam_scale.x, WORLD_DIM - cam_scale.x), std::clamp(new_pos.y, cam_scale.y, WORLD_DIM - cam_scale.y)};
         m_camera.setPostition(new_pos);
     }
-    
 }
 
 void EditorScreen::update(float dt)
 {
     m_scheduler.update(dt);
     moveCamera(dt);
+
+    m_ui.applyLayout(dt);
 
     Vec2 mouse_pos = m_window.getMouseInWorld();
     TileCoord mouse_coord = tileCoordAt(mouse_pos);
@@ -350,49 +408,44 @@ void EditorScreen::update(float dt)
         pathfinding::insertFlowfieldTarget(mouse_coord, m_selected_flowfield_id);
     }
 
-    m_map_edit.brush_on = s_key_pushed[SDL_Scancode::SDL_SCANCODE_W];
+    TileCoord brush_lower_left = {
+        std::clamp(mouse_coord.x - m_map_edit.rect_size.x / 2, 0u, data.map.map_size.x - 1u),
+        std::clamp(mouse_coord.y - m_map_edit.rect_size.y / 2, 0u, data.map.map_size.y - 1u)};
+
     //! erase
     if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_D])
     {
         //! building
         std::vector<AgentId> to_erase;
-        for (int iy = 0; iy < m_map_edit.rect_size.y; ++iy)
+        auto erase_building = [&, this](Map &map, TileCoord coord)
         {
-            for (int ix = 0; ix < m_map_edit.rect_size.x; ++ix)
+            uint32_t building_id = agents::g_units.findBuildingAt(coord);
+            if (building_id != NULL_AGENT_ID)
             {
-                TileCoord rect_tile_pos = {mouse_coord.x + ix - m_map_edit.rect_size.x / 2,
-                                           mouse_coord.y + iy - m_map_edit.rect_size.y / 2};
-                uint32_t building_id = agents::g_units.findBuildingAt(rect_tile_pos);
-                if (building_id != NULL_AGENT_ID)
-                {
-                    to_erase.push_back(building_id);
-                }
+                to_erase.push_back(building_id);
             }
-        }
+        };
+        forEachInRect(data.map, brush_lower_left, m_map_edit.rect_size, erase_building);
 
-        //! map
-        for (int iy = 0; iy < m_map_edit.rect_size.y; ++iy)
+        auto erase_tile = [=, this](Map &map, TileCoord coord)
         {
-            for (int ix = 0; ix < m_map_edit.rect_size.x; ++ix)
-            {
-                TileCoord rect_tile_pos = {mouse_coord.x + ix - m_map_edit.rect_size.x / 2,
-                                           mouse_coord.y + iy - m_map_edit.rect_size.y / 2};
-                map.setTileAt(rect_tile_pos, TileType::None);
-            }
-        }
+            map.setTileAt(coord, TileType::None);
+        };
+        forEachInRect(data.map, brush_lower_left, m_map_edit.rect_size, erase_tile);
     }
+
+    m_map_edit.brush_on = s_key_pushed[SDL_Scancode::SDL_SCANCODE_W];
     if (m_map_edit.brush_on)
     {
-        for (int iy = 0; iy < m_map_edit.rect_size.y; ++iy)
+
+        auto erase_tile = [=, this](Map &map, TileCoord coord)
         {
-            for (int ix = 0; ix < m_map_edit.rect_size.x; ++ix)
-            {
-                TileCoord rect_tile_pos = {mouse_coord.x + ix - m_map_edit.rect_size.x / 2,
-                                           mouse_coord.y + iy - m_map_edit.rect_size.y / 2};
-                map.setTileAt(rect_tile_pos, m_map_edit.tile_type, TileDir::Center);
-            }
-        }
+            map.setTileAt(coord, TileType::Rock, TileDir::Center);
+        };
+        forEachInRect(data.map, brush_lower_left, m_map_edit.rect_size, erase_tile);
     }
+
+    pathfinding::update();
 }
 
 static void drawArrow(Renderer &canvas, Vec2 pos, Vec2 dir, Vec2 size, float shaft_length, Color color)
@@ -498,6 +551,46 @@ void EditorScreen::drawWorld(Renderer &window)
             }
         }
     }
+
+    //! draw map slots
+    for (std::size_t slot_id = 0; slot_id < data.map_slots.size(); ++slot_id)
+    {
+        const MapSlot &slot = data.map_slots.at(slot_id);
+
+        auto draw_tile = [&, this](const Map &map, TileCoord coord)
+        {
+            BlurredRect rect;
+            rect.pos = Vec2{slot.grid_pos} * TILE_DIM + Vec2{TILE_DIM / 2.f};
+            rect.scale = TILE_DIM / 2.f;
+            rect.corner_radius = 0.f;
+            rect.fill_color = {0, 0.5, 0., 0.3};
+            window.drawBatched(rect, TextureArray{}, &m_assets.shaders.getShader(ShaderId::RoundedRect));
+        };
+        forEachInRect(data.map, slot.grid_pos, slot.grid_size, draw_tile);
+
+        Vec2 slot_center = Vec2{slot.grid_pos} * TILE_DIM + Vec2{slot.grid_size} * TILE_DIM / 2.f;
+        Vec2 slot_width = Vec2{slot.grid_size} * TILE_DIM;
+        Text label{m_assets.fonts.at("MoonhouseTiny").get(), std::string{enumToString(m_selected_building_type)}};
+        Rectf bb = label.getBoundingBox();
+        label.centerAround(slot_center);
+        label.setScale(Vec2{slot_width.x / bb.width, slot_width.x / bb.width});
+        label.m_color = {0, 255, 0, 255};
+        bb = label.getBoundingBox();
+        window.drawText2(label);
+
+        if (m_selected_map_slot_id == slot_id)
+        {
+            BlurredRect circle;
+            circle.pos = slot_center;
+            circle.scale = slot_width * 0.55f;
+            circle.fill_color = Color{0.f};
+            circle.outline_color = {1., 0., 0., 1.};
+            circle.outline_width = circle.scale.x * 0.08f;
+            circle.corner_radius = 0.5f;
+            window.drawBatched(circle);
+        }
+    }
+
     window.drawAll();
 }
 
@@ -549,12 +642,129 @@ void EditorScreen::draw(Renderer &window)
     drawWorld(window);
     window.drawAll();
 
+    auto old_view = m_window.m_view;
+    m_window.m_view = m_window.getDefaultView();
+    ui::DrawParams params = {.layers = m_layers, .canvas = m_window, .assets = m_assets, .win_size = m_window.getTargetSize()};
+    m_ui.drawRecursion(m_window, params);
+    m_window.drawAll();
+    m_window.m_view = old_view;
+
     //! imgui
     s_ui_key_registry.clear();
-    makeUI();
+    drawImGuiUI();
 };
 
 void EditorScreen::makeUI()
+{
+
+    struct BuildingsUIData
+    {
+        BuildingType index;
+        Text name;
+        SpriteDrawable sprite;
+    };
+    auto draw_text = [this](const ui::UIElement &el, ui::DrawParams &params)
+    {
+        auto data = *(BuildingsUIData *)el.content;
+        Text text = data.name;
+        text.centerAround(el.getCenter());
+        params.canvas.drawText2(text);
+    };
+    auto draw_icon = [this](const ui::UIElement &el, ui::DrawParams &params)
+    {
+        auto data = *(BuildingsUIData *)el.content;
+        SpriteDrawable icon = data.sprite;
+        icon.trans = el.getCenter();
+        icon.scale = el.getContentSize() / 2.f;
+        icon.depth = params.depth;
+        TextureArray textures = {m_assets.atlases.getTexture(TextureId::GameThings).getHandle(), 0};
+        params.canvas.drawBatched(icon, textures);
+    };
+    auto draw_icon_border = [this](const ui::UIElement &el, ui::DrawParams &params)
+    {
+        auto data = *(BuildingsUIData *)el.content;
+        BlurredRect rect;
+        rect.pos = el.getCenter();
+        rect.scale = el.size / 2.f;
+        rect.depth = params.depth + 2.f;
+        rect.fill_color = Color{0.f};
+        rect.outline_color = Color{1., 0., 1., 1.f};
+        rect.outline_width = data.index == m_selected_building_type ? el.getContentHeight() / 8.f : 0.f;
+        params.canvas.drawBatched(rect);
+    };
+
+    Font *ui_font = m_assets.fonts.at("MoonhouseTiny").get();
+    static std::array s_buildings_ui_data = {
+        BuildingsUIData{BuildingType::Wall, Text{ui_font, "Wall"}, m_assets.atlases.getSpriteDrawable("Station")},
+        BuildingsUIData{BuildingType::GunTower, Text{ui_font, "Gun"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+        BuildingsUIData{BuildingType::FlameTower, Text{ui_font, "Flame"}, m_assets.atlases.getSpriteDrawable("PlayerShip3")},
+        BuildingsUIData{BuildingType::LaserTower, Text{ui_font, "Laser"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+        BuildingsUIData{BuildingType::FreezeTower, Text{ui_font, "Freeze"}, m_assets.atlases.getSpriteDrawable("PlayerShip1")},
+        BuildingsUIData{BuildingType::Healer, Text{ui_font, "Repair"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
+        BuildingsUIData{BuildingType::MainBuilding, Text{ui_font, "Main"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
+        BuildingsUIData{BuildingType::Light, Text{ui_font, "Light"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
+        BuildingsUIData{BuildingType::Spawner, Text{ui_font, "Spanwer"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
+    };
+
+    auto [buildings_bar, buildings_bar_id] = m_ui.addElementToBack2(0);
+    buildings_bar.layout.direction = ui::LayoutDirection::Column;
+    buildings_bar.layout.arrangement = ui::Arrangement::Back;
+    buildings_bar.layout.alignment = ui::Alignment::Center;
+    buildings_bar.size_strategy_x = 200.f;
+    buildings_bar.size_strategy_y = ui::ParentHeightRatio{0.8f};
+    buildings_bar.position = ui::ParentAnchor{ui::AnchorPosition::CenterRight};
+    buildings_bar.padding = {20, 20};
+
+    constexpr int COLS_COUNT = 2;
+    int ui_id = 0;
+    ui::UIElementId row_id;
+    for (BuildingsUIData &data : s_buildings_ui_data)
+    {
+        uint col = ui_id % COLS_COUNT;
+        uint row = ui_id / COLS_COUNT;
+        ui_id++;
+        if (col == 0)
+        {
+            row_id = m_ui.addElementToBack(buildings_bar_id);
+            ui::UIElement &row = m_ui.get(row_id);
+            row.layout.direction = ui::LayoutDirection::Row;
+            row.layout.arrangement = ui::Arrangement::Center;
+            row.size_strategy_x = ui::ParentWidthRatio{1.0f};
+            row.size_strategy_y = ui::ParentHeightRatio{1.0f / s_buildings_ui_data.size()};
+            row.layout.margin = {0.f};
+        }
+
+        auto [holder, holder_id] = m_ui.addElementToBack2(row_id);
+        holder.layout.direction = ui::LayoutDirection::Column;
+        holder.layout.arrangement = ui::Arrangement::Front;
+        holder.layout.margin = 10.f;
+        holder.size_strategy_x = ui::ForceAspect{1.f};
+        holder.size_strategy_y = ui::ParentHeightRatio{0.98f};
+        holder.content = &data;
+        holder.draw = draw_icon_border;
+        holder.padding = {10.f};
+        auto on_tower_ui_clicked = [this, &data](Vec2 click_pos)
+        {
+            m_selected_building_type = data.index;
+        };
+        m_ui.addClickCallback(holder_id, on_tower_ui_clicked);
+
+        // auto [price, price_id] = m_ui.addElementToBack2(holder_id);
+        auto [icon, icon_id] = m_ui.addElementToBack2(holder_id);
+        auto [label, label_id] = m_ui.addElementToBack2(holder_id);
+        icon.size_strategy_x = ui::ParentWidthRatio{1.f};
+        icon.size_strategy_y = ui::ParentHeightRatio{0.8f};
+        icon.draw = draw_icon;
+        icon.content = &data;
+
+        label.size_strategy_x = ui::ParentWidthRatio{1.f};
+        label.size_strategy_y = ui::ParentHeightRatio{0.2f};
+        label.content = &data;
+        label.draw = draw_text;
+    }
+}
+
+void EditorScreen::drawImGuiUI()
 {
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplSDL2_NewFrame();
@@ -565,6 +775,9 @@ void EditorScreen::makeUI()
         ImGui::Text("Map");
         bool value_changed = false;
 
+        value_changed |= ImGui::Checkbox("Show Flowfield", &m_draw_flowfield);
+        value_changed |= ImGui::SliderInt("Flowfield Id", &m_selected_flowfield_id, 0, MAX_FLOWFIELDS_COUNT - 1);
+        ImGui::NewLine();
         value_changed |= ImGui::InputFloat("Cave Size", &world_gen::g_world_gen_properties.cave_size);
         value_changed |= ImGui::InputFloat("Threshold", &world_gen::g_world_gen_properties.threshold);
         value_changed |= ImGui::InputFloat("Shadow Offset", &render::g_drop_shadow_offset);
@@ -575,7 +788,17 @@ void EditorScreen::makeUI()
     {
         ImGui::Text("Spawner");
         bool value_changed = false;
-        // drawUI();
+        if (m_selected_map_slot_id >= data.map_slots.size())
+        {
+            return;
+        }
+
+        drawSpecLine(m_selected_building_type, "Map Slot Type");
+        if (m_selected_building_type == BuildingType::Spawner)
+        {
+            value_changed |= drawUI(data.map_slots.at(m_selected_map_slot_id).spawner_data);
+            value_changed |= drawUI(data.map_slots.at(m_selected_map_slot_id).agent_data);
+        }
     };
 
     struct UIWindowState
@@ -655,4 +878,24 @@ void EditorScreen::makeUI()
 
 void EditorScreen::activate()
 {
+}
+
+std::size_t EditorScreen::selectMapSlot(Vec2 pos)
+{
+    TileCoord mouse_coord = tileCoordAt(pos);
+
+    std::size_t slot_id = 0;
+    for (const MapSlot &slot : data.map_slots)
+    {
+        auto is_in_slot = [=](const Map &map, TileCoord coord)
+        { return coord == mouse_coord; };
+
+        if (oneOfInRect(data.map, slot.grid_pos, slot.grid_size, is_in_slot))
+        {
+            return slot_id;
+        }
+
+        slot_id++;
+    }
+    return NULL_MAP_SLOT;
 }

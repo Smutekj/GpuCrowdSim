@@ -355,5 +355,67 @@ inline utils::Vector2f centerPos(TileCoord coord)
     return utils::Vector2f{coord} * TILE_DIM + utils::Vector2f{TILE_DIM / 2.f};
 }
 
+template <class Fn>
+void forEachInRect(Map &map, TileCoord lower_left, TileCoord rect_size, Fn callback)
+{
+    for (uint32_t diy = 0; diy < rect_size.y; ++diy)
+    {
+        for (uint32_t dix = 0; dix < rect_size.x; ++dix)
+        {
+            callback(map, lower_left + TileCoord{dix, diy});
+        }
+    }
+}
+
+template <class Fn>
+bool allOfInRect(const Map &map, TileCoord lower_left, TileCoord rect_size, Fn callback)
+{
+    for (uint32_t diy = 0; diy < rect_size.y; ++diy)
+    {
+        for (uint32_t dix = 0; dix < rect_size.x; ++dix)
+        {
+            TileCoord coord = lower_left + TileCoord{dix, diy};
+            if (!callback(map, coord))
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+template <class Fn>
+bool oneOfInRect(const Map &map, TileCoord lower_left, TileCoord rect_size, Fn callback)
+{
+    for (uint32_t diy = 0; diy < rect_size.y; ++diy)
+    {
+        for (uint32_t dix = 0; dix < rect_size.x; ++dix)
+        {
+            TileCoord coord = lower_left + TileCoord{dix, diy};
+            if (callback(map, coord))
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+template <class Fn>
+TileCoord findInRect(const Map &map, TileCoord lower_left, TileCoord rect_size, Fn callback)
+{
+    for (uint32_t diy = 0; diy < rect_size.y; ++diy)
+    {
+        for (uint32_t dix = 0; dix < rect_size.x; ++dix)
+        {
+            TileCoord coord = lower_left + TileCoord{dix, diy};
+            if (callback(map, coord))
+            {
+                return coord;
+            }
+        }
+    }
+    return {WORLD_SIZE, WORLD_SIZE};
+}
+
+
 void saveMap(const Map &map, std::string map_filename);
 void loadMap(Map &map, std::string map_filename);

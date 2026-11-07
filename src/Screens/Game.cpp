@@ -609,6 +609,9 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             spec.vel = 0.f;
             createMagnetTower(spec);
         }
+        if (key_sym == SDLK_b)
+        {
+        }
         if (key_sym == SDLK_g)
         {
         }
@@ -709,7 +712,7 @@ void Game::update(float dt)
 
     if (m_control_state == ControlState::Building && m_player_holds_left)
     {
-        BuildCommandResult build_result = buildBuilding(getMousePos(), m_selected_bulding_type);
+        BuildCommandResult build_result = buildBuilding(getMousePos(), m_selected_building_type);
         if (build_result.status == BuildStatus::Success)
         {
         }
@@ -925,9 +928,9 @@ void Game::draw(Renderer &window)
 
     Vec2 mouse_pos = getMousePos();
 
-    if (m_control_state == ControlState::Building && m_selected_bulding_type != BuildingType::Count)
+    if (m_control_state == ControlState::Building && m_selected_building_type != BuildingType::Count)
     {
-        TileCoord grid_size = agents::g_buildings_common[(uint32_t)m_selected_bulding_type].grid_size;
+        TileCoord grid_size = agents::g_buildings_common[(uint32_t)m_selected_building_type].grid_size;
         TileCoord grid_pos = tileCoordAt(mouse_pos);
         auto tile_is_buildable = [](TileCoord coord)
         {
@@ -1183,7 +1186,7 @@ void Game::initializeUI()
         rect.depth = params.depth + 2.f;
         rect.fill_color = Color{0.f};
         rect.outline_color = Color{1., 0., 1., 1.f};
-        rect.outline_width = data.index == m_selected_bulding_type ? el.getContentHeight() / 8.f : 0.f;
+        rect.outline_width = data.index == m_selected_building_type ? el.getContentHeight() / 8.f : 0.f;
         params.canvas.drawBatched(rect);
     };
 
@@ -1212,7 +1215,7 @@ void Game::initializeUI()
         holder.padding = {10.f};
         auto on_tower_ui_clicked = [this, &data](Vec2 click_pos)
         {
-            m_selected_bulding_type = data.index;
+            m_selected_building_type = data.index;
             m_control_state = ControlState::Building;
         };
         m_ui.addClickCallback(holder_id, on_tower_ui_clicked);

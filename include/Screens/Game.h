@@ -338,7 +338,7 @@ public:
     glm::vec3 m_light_pos = glm::vec3(1.f, 1.f, 5.f);
     glm::vec3 m_light_dir = glm::normalize(glm::vec3(0.1f, 0.1f, -1.f));
     float m_light_dist_factor = 1.1f;
-    BuildingType m_selected_bulding_type = BuildingType::Count;
+    BuildingType m_selected_building_type = BuildingType::Count;
 
     InventoryId m_player_inventory_id;
     InventoryId m_player_reaction_inventory_id;

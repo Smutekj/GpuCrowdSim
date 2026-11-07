@@ -7,9 +7,10 @@
 #ifndef CPP
 #define CPP 1
 #include "../Resources/Shaders/enemies/commonBindings.h"
+#include "../Resources/Shaders/pathfinding/commonBindings.h"
 #include "../Resources/Shaders/enemies/commonCombat.h"
 #include "../Resources/Shaders/enemies/upgrades.h"
-#endif //CPP
+#endif // CPP
 
 struct UnitGPU
 {
@@ -45,3 +46,14 @@ enum class BuildingType
     Spawner = TOWER_TYPE_SPAWNER,
     Count = TOWER_TYPES_COUNT
 };
+BOOST_DESCRIBE_ENUM(BuildingType,
+                    Wall,
+                    GunTower,
+                    FlameTower,
+                    LaserTower,
+                    Healer,
+                    MainBuilding,
+                    Light,
+                    FreezeTower,
+                    Spawner,
+                    Count)
