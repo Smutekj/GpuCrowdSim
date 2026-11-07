@@ -2542,7 +2542,7 @@ namespace agents
         glCheckError();
         glMemoryBarrier(GL_COMMAND_BARRIER_BIT);
         glBindBuffer(GL_DRAW_INDIRECT_BUFFER, s_indirect_draw_command_buffer.getHandle());
-        View light_buffer_view = render::getLightBufferView();
+        View light_buffer_view = render::getLightBufferView(g_map);
         s_lights_array_ssbo.bind(LIGHTS_ARRAY_BUFFER_BINDING);
         s_lights_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
         s_shaders.getShader(index_of<"DrawLight">()).setUniform("u_view_projection", getMatrix(light_buffer_view));

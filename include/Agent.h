@@ -45,7 +45,6 @@ struct BuildingCPU
 struct SpawnerCPU
 {
     float spawn_time;
-    std::vector<SpawnerGPU> components;
 };
 //! data that is shared by all instances of a  given unit type
 struct UnitCommonData
@@ -99,13 +98,15 @@ namespace agents
         std::array<UnitCPU, MAX_UNITS_COUNT_GPU + 1> units;
         std::array<UnitGPU, MAX_UNITS_COUNT_GPU + 1> gpu;
         std::array<BuildingCPU, MAX_UNITS_COUNT_GPU + 1> buildings;
-        std::array<SpawnerCPU, MAX_UNITS_COUNT_GPU + 1> buildings;
+        std::array<SpawnerCPU, MAX_UNITS_COUNT_GPU + 1> spawners;
 
         std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_cpu_ids;
         std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_tower_cpu_ids;
         std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_spawner_cpu_ids;
 
         uint32_t findBuildingAt(TileCoord coord);
+        
+        void clear();
         
     };
     extern std::array<UnitCommonData, (uint32_t)BuildingType::Count> g_buildings_common;

@@ -24,8 +24,8 @@ namespace render
     std::unique_ptr<BloomPhysical> s_bloom_effect;
 
     //! shadows
-   float g_drop_shadow_offset = TILE_DIM * 0.7f;
-   float g_shadow_color_factor = 0.7f;
+    float g_drop_shadow_offset = TILE_DIM * 0.7f;
+    float g_shadow_color_factor = 0.7f;
     //! light stuff
     LightProperties s_light_properties;
     inline static Vec2 s_light_buffer_world_center = WORLD_CENTER;
@@ -75,7 +75,8 @@ namespace render
     {
     }
 
-    void renderMapShadow(Renderer &canvas,
+    void renderMapShadow(const Map &map,
+                         Renderer &canvas,
                          Assets &assets,
                          const glm::mat4 &light_view_proj)
     {
@@ -91,10 +92,10 @@ namespace render
 
         //! update tile_ssbo but only for changed chunks
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, s_map_ssbo);
-        for (std::size_t chunk_id : g_map.changed_chunk_ids)
+        for (std::size_t chunk_id : map.changed_chunk_ids)
         {
-            std::size_t chunk_byte_size = sizeof(g_map.chunks[chunk_id]);
-            glBufferSubData(GL_SHADER_STORAGE_BUFFER, chunk_byte_size * chunk_id, chunk_byte_size, g_map.chunks[chunk_id].tiles.data());
+            std::size_t chunk_byte_size = sizeof(map.chunks[chunk_id]);
+            glBufferSubData(GL_SHADER_STORAGE_BUFFER, chunk_byte_size * chunk_id, chunk_byte_size, map.chunks[chunk_id].tiles.data());
             glCheckError();
         }
         glBindVertexArray(s_tile_vao);
@@ -102,10 +103,10 @@ namespace render
         glBindBufferBase(GL_UNIFORM_BUFFER, 3, s_tileset_ubo);
         glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(g_tile_atlas), g_tile_atlas.data());
 
-        for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
+        for (std::size_t chunk_id = 0; chunk_id < map.chunks.size(); ++chunk_id)
         {
-            const MapChunk &chunk = g_map.chunks.at(chunk_id);
-            const ChunkInfo &info = g_map.chunks_info.at(chunk_id);
+            const MapChunk &chunk = map.chunks.at(chunk_id);
+            const ChunkInfo &info = map.chunks_info.at(chunk_id);
 
             if (!isVisible(chunk_id, light_view_proj))
             {
@@ -164,9 +165,9 @@ namespace render
         return chunk_camera_bounds.intersects(screen_bounds);
     }
 
-    void renderMap(Rectf bounds,
+    void renderMap(const Map &map,
+                   Rectf bounds,
                    Renderer &canvas,
-                   Renderer &shiny_canvas,
                    Assets &assets,
                    const glm::mat4 &view_proj,
                    const glm::mat4 &light_view)
@@ -184,13 +185,13 @@ namespace render
         setBlendParams(blend);
         glViewport(0, 0, canvas.getTargetSize().x, canvas.getTargetSize().y);
 
-        // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(g_map.chunks), g_map.chunks.data());
+        // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(map.chunks), map.chunks.data());
         //! update tile_ssbo but only for changed chunks
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, s_map_ssbo);
-        for (std::size_t chunk_id : g_map.changed_chunk_ids)
+        for (std::size_t chunk_id : map.changed_chunk_ids)
         {
-            std::size_t chunk_byte_size = sizeof(g_map.chunks[chunk_id]);
-            glBufferSubData(GL_SHADER_STORAGE_BUFFER, chunk_byte_size * chunk_id, chunk_byte_size, g_map.chunks[chunk_id].tiles.data());
+            std::size_t chunk_byte_size = sizeof(map.chunks[chunk_id]);
+            glBufferSubData(GL_SHADER_STORAGE_BUFFER, chunk_byte_size * chunk_id, chunk_byte_size, map.chunks[chunk_id].tiles.data());
             glCheckError();
         }
         glBindVertexArray(s_tile_vao);
@@ -200,7 +201,7 @@ namespace render
         glCheckError();
 
         //! draw ground frist then everything else
-        for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
+        for (std::size_t chunk_id = 0; chunk_id < map.chunks.size(); ++chunk_id)
         {
             if (!isVisible(chunk_id, view_proj))
             {
@@ -218,7 +219,7 @@ namespace render
             glCheckError();
         }
         //! dropdown shadows (for 3d look)
-        for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
+        for (std::size_t chunk_id = 0; chunk_id < map.chunks.size(); ++chunk_id)
         {
             if (!isVisible(chunk_id, view_proj))
             {
@@ -235,7 +236,7 @@ namespace render
             glCheckError();
         }
         //! tiles themselves
-        for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
+        for (std::size_t chunk_id = 0; chunk_id < map.chunks.size(); ++chunk_id)
         {
             if (!isVisible(chunk_id, view_proj))
             {
@@ -251,27 +252,6 @@ namespace render
             glDrawArraysInstanced(GL_TRIANGLES, 0, 6, CHUNK_SIZE * CHUNK_SIZE);
             glCheckError();
         }
-
-        // shiny_canvas.getTarget().bind();
-        // s_shaders.getShader(MapShaderId::TilesShiny).setUniform("u_view_projection", view_proj);
-        // glCheckError();
-        // for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
-        // {
-        //     const MapChunk &chunk = g_map.chunks.at(chunk_id);
-        //     if (!isVisible(chunk_id, view_proj))
-        //     {
-        //         continue;
-        //     }
-
-        //     s_shaders.getShader(MapShaderId::TilesShiny).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
-        //     s_shaders.getShader(MapShaderId::TilesShiny).use();
-        //     glActiveTexture(GL_TEXTURE0 + 0);
-        //     glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
-        //     glDrawArraysInstanced(GL_TRIANGLES, 0, 6, chunk.tiles.size());
-        //     glCheckError();
-        // }
-        // s_bloom_effect->process(static_cast<FrameBuffer &>(shiny_canvas.getTarget()).getTexture(), canvas);
-        // glCheckError();
 
         glBindBuffer(GL_ARRAY_BUFFER, 0);
         glBindVertexArray(0);
@@ -305,7 +285,8 @@ namespace render
 
     static ChunkCoord s_ll_lightgrid_chunk_coord = {0, 0};
 
-    void renderLights(Vec2 player_pos,
+    void renderLights(const Map &map,
+                      Vec2 player_pos,
                       Renderer &canvas,
                       const glm::mat4 &view_proj,
                       Assets &assets)
@@ -346,8 +327,8 @@ namespace render
             {
                 ChunkCoord coord = {s_ll_lightgrid_chunk_coord.x + dix, s_ll_lightgrid_chunk_coord.y + diy};
                 ChunkId chunk_id = coord.x + coord.y * CHUNKS_IN_MAP_COUNT;
-                const MapChunk &chunk = g_map.chunks.at(chunk_id);
-                const ChunkInfo &info = g_map.chunks_info.at(chunk_id);
+                const MapChunk &chunk = map.chunks.at(chunk_id);
+                const ChunkInfo &info = map.chunks_info.at(chunk_id);
 
                 s_shaders.getShader(MapShaderId::LightEnvironment).setUniform("u_chunk_coord", Vec2i{dix, diy});
                 s_shaders.getShader(MapShaderId::LightEnvironment).setUniform("u_chunk_id", (int)chunk_id);
@@ -378,7 +359,7 @@ namespace render
         }
 
         //! multiply scene in window by light values
-        View light_view = getLightBufferView();
+        View light_view = getLightBufferView(map);
         Vec2 camera_ll = old_view.getCenter() - old_view.getSize() / 2.f;
         camera_ll = light_view.transformToScreen(camera_ll, {1.f, 1.f});
         Vec2 camera_size = old_view.getSize();
@@ -401,10 +382,10 @@ namespace render
         glPopDebugGroup();
     }
 
-    void updateTileMapOnGpu()
+    void updateTileMapOnGpu(const Map &map)
     {
         glBindBuffer(GL_SHADER_STORAGE_BUFFER, s_map_ssbo);
-        glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(g_map), (void *)&g_map, GL_DYNAMIC_DRAW);
+        glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(map), (void *)&map, GL_DYNAMIC_DRAW);
         glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
     }
 
@@ -596,16 +577,16 @@ namespace render
         return *s_light_buffer1;
     }
 
-    View getLightBufferView()
+    View getLightBufferView(const Map& map)
     {
         Vec2 buffer_size = LIGHT_GRID_TILE_DIM * s_light_buffer1->getSize();
         ChunkCoord coord = {s_ll_lightgrid_chunk_coord.x, s_ll_lightgrid_chunk_coord.y};
         ChunkId chunk_id = coord.x + coord.y * CHUNKS_IN_MAP_COUNT;
-        if (chunk_id >= g_map.chunks_info.size())
+        if (chunk_id >= map.chunks_info.size())
         {
             return {};
         }
-        Vec2 light_buffer_offset = g_map.chunks_info.at(chunk_id).lowerLeft(); // lower left light buffer coordinate in world
+        Vec2 light_buffer_offset = map.chunks_info.at(chunk_id).lowerLeft(); // lower left light buffer coordinate in world
 
         View view;
         view.setCenter(light_buffer_offset + buffer_size / 2.f);

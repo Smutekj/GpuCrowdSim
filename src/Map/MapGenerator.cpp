@@ -449,14 +449,15 @@ bool removeTightHalls()
     return changed;
 }
 
-void smoothWorld()
+Map smoothWorld(const Map& old_map)
 {
-    Map old_map = g_map;
-    for (ChunkId chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
+    Map map = old_map;
+
+    for (ChunkId chunk_id = 0; chunk_id < map.chunks.size(); ++chunk_id)
     {
-        MapChunk &old_chunk = old_map.chunks.at(chunk_id);
-        MapChunk &chunk = g_map.chunks.at(chunk_id);
-        ChunkCoord chunk_coord = g_map.chunkCoord(chunk_id);
+        MapChunk &old_chunk = map.chunks.at(chunk_id);
+        MapChunk &chunk = map.chunks.at(chunk_id);
+        ChunkCoord chunk_coord = map.chunkCoord(chunk_id);
         for (int yi = 0; yi < CHUNK_SIZE; ++yi)
         {
             for (int xi = 0; xi < CHUNK_SIZE; ++xi)
@@ -475,11 +476,11 @@ void smoothWorld()
                     continue;
                 }
 
-                Tile &c = g_map.tileAt(center_pos);
-                Tile &l = old_map.tileAt(left_pos);
-                Tile &r = old_map.tileAt(right_pos);
-                Tile &d = old_map.tileAt(down_pos);
-                Tile &u = old_map.tileAt(up_pos);
+                Tile &c = map.tileAt(center_pos);
+                const Tile &l = old_map.tileAt(left_pos);
+                const Tile &r = old_map.tileAt(right_pos);
+                const Tile &d = old_map.tileAt(down_pos);
+                const Tile &u = old_map.tileAt(up_pos);
                 bool l_none = l.type == TileType::None;
                 bool r_none = r.type == TileType::None;
                 bool u_none = u.type == TileType::None;
@@ -514,7 +515,14 @@ void smoothWorld()
     removeTightHalls();
     removePointyCorners();
 
-    g_map.updateOnGpu();
+    map.updateOnGpu();
+    
+    return map;
+}
+
+void smoothWorld()
+{
+    g_map = smoothWorld(g_map);
 }
 
 static void generatePlanet(Vec2 planet_center, float planet_radius)
@@ -537,9 +545,10 @@ static void generatePlanet(Vec2 planet_center, float planet_radius)
     }
 }
 
-void generateMap(utils::Vector2u map_size)
+Map generateNewMap(utils::Vector2u map_size)
 {
-    g_map.map_size = map_size;
+    Map map;
+    map.map_size = map_size;
 
     constexpr int CHUNK_COUNT = CHUNKS_IN_MAP_COUNT;
     constexpr int CENTER_CHUNK = chunkCoordAt(WORLD_CENTER).x;
@@ -554,7 +563,7 @@ void generateMap(utils::Vector2u map_size)
         for (int iy = 0; iy < CHUNKS_IN_MAP_COUNT; ++iy)
         {
             ChunkId chunk_id = ix + iy * CHUNKS_IN_MAP_COUNT;
-            g_map.chunks_info[chunk_id].coords = {ix, iy};
+            map.chunks_info[chunk_id].coords = {ix, iy};
         }
     }
 
@@ -562,7 +571,6 @@ void generateMap(utils::Vector2u map_size)
     {
         for (int iy = 0; iy < map_size.y; ++iy)
         {
-
             TileCoord coord = {ix, iy};
             Vec2 tile_center = Vec2{coord} * TILE_DIM;
             float dist_to_center = utils::dist(tile_center, WORLD_CENTER);
@@ -581,30 +589,19 @@ void generateMap(utils::Vector2u map_size)
 
             ChunkId chunk_id = ix + iy * CHUNKS_IN_MAP_COUNT;
 
-            g_map.tileAt(coord) = Tile{.type = tile_type};
+            map.tileAt(coord) = Tile{.type = tile_type};
         }
     }
 
-    // addNodes(g_map);
-
-    // uint32_t dx = std::floor(planet_radius / TILE_DIM);
-    // TileCoord planet_center_tile_coord = tileCoordAt(planet_center);
-    // TileCoord tile_lower_left = planet_center_tile_coord - dx;
-
-    // for (uint32_t ty = tile_lower_left.y; ty <= tile_lower_left.y + dx; ++ty)
-    // {
-    //     for (uint32_t tx = tile_lower_left.x; tx <= tile_lower_left.x + dx; ++tx)
-    //     {
-    //         Vec2 center = TILE_DIM * Vec2{tx + 0.5f, ty + 0.5f};
-    //         if (utils::norm2(center - planet_center) > planet_radius * planet_radius)
-    //         {
-    //             getTileAt(TileCoord{tx, ty}).type = TileType::None;
-    //         }
-    //     }
-    // }
+    return map;
 }
 
-std::vector<TileCoord> getAllInSameComponent(TileCoord seed)
+void generateMap(utils::Vector2u map_size)
+{
+    g_map = generateNewMap(map_size);
+}
+
+std::vector<TileCoord> getAllInSameComponent(const Map& map, TileCoord seed)
 {
     TileType component_type = g_map.tileAt(seed).type;
     std::vector<TileCoord> coords;
@@ -618,7 +615,7 @@ std::vector<TileCoord> getAllInSameComponent(TileCoord seed)
         TileCoord coord = to_visit.front();
         to_visit.pop_front();
 
-        uint32_t tile_id = g_map.tileId(coord);
+        uint32_t tile_id = map.tileId(coord);
         visited.insert(tile_id);
 
         coords.push_back(coord);
@@ -627,19 +624,19 @@ std::vector<TileCoord> getAllInSameComponent(TileCoord seed)
         TileCoord left = {coord.x - 1, coord.y + 0};
         TileCoord up = {coord.x + 0, coord.y + 1};
         TileCoord down = {coord.x + 0, coord.y - 1};
-        if (g_map.contains(right) && g_map.tileAt(right).type == component_type && !visited.contains(g_map.tileId(right)))
+        if (map.contains(right) && map.tileAt(right).type == component_type && !visited.contains(map.tileId(right)))
         {
             to_visit.push_back(right);
         }
-        if (g_map.contains(left) && g_map.tileAt(left).type == component_type && !visited.contains(g_map.tileId(left)))
+        if (map.contains(left) && map.tileAt(left).type == component_type && !visited.contains(map.tileId(left)))
         {
             to_visit.push_back(left);
         }
-        if (g_map.contains(up) && g_map.tileAt(up).type == component_type && !visited.contains(g_map.tileId(up)))
+        if (map.contains(up) && map.tileAt(up).type == component_type && !visited.contains(map.tileId(up)))
         {
             to_visit.push_back(up);
         }
-        if (g_map.contains(down) && g_map.tileAt(down).type == component_type && !visited.contains(g_map.tileId(down)))
+        if (map.contains(down) && map.tileAt(down).type == component_type && !visited.contains(map.tileId(down)))
         {
             to_visit.push_back(down);
         }

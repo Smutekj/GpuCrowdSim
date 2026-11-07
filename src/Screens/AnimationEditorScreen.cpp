@@ -15,7 +15,7 @@
 #include "RenderBones.h"
 #include "serializers.h"
 
-static std::array<bool, 256> s_button_pressed;
+static std::array<bool, 256> s_key_pushed;
 
 static std::vector<AnimatedBoneRect> draw_bones;
 namespace bones
@@ -328,7 +328,7 @@ void AnimationEditorScreen::handleMouseDownEvent(const SDL_MouseButtonEvent &mou
 }
 void AnimationEditorScreen::handleKeyDownEvent(const SDL_KeyboardEvent &key)
 {
-    s_button_pressed.at(key.keysym.scancode) = true;
+    s_key_pushed.at(key.keysym.scancode) = true;
     if (key.keysym.sym == SDLK_ESCAPE)
     {
         m_action = Action::Selection;
@@ -336,26 +336,26 @@ void AnimationEditorScreen::handleKeyDownEvent(const SDL_KeyboardEvent &key)
 }
 void AnimationEditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
 {
-    s_button_pressed.at(key.keysym.scancode) = false;
+    s_key_pushed.at(key.keysym.scancode) = false;
 }
 
 void AnimationEditorScreen::update(float dt)
 {
     m_scheduler.update(dt);
 
-    if (s_button_pressed[SDL_SCANCODE_G])
+    if (s_key_pushed[SDL_SCANCODE_G])
     {
         m_action = Action::Translation;
     }
-    else if (s_button_pressed[SDL_SCANCODE_S])
+    else if (s_key_pushed[SDL_SCANCODE_S])
     {
         m_action = Action::Scale;
     }
-    else if (s_button_pressed[SDL_SCANCODE_R])
+    else if (s_key_pushed[SDL_SCANCODE_R])
     {
         m_action = Action::Rotation;
     }
-    else if (s_button_pressed[SDL_SCANCODE_ESCAPE])
+    else if (s_key_pushed[SDL_SCANCODE_ESCAPE])
     {
         m_action = Action::Selection;
     }

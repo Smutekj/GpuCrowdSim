@@ -166,7 +166,7 @@ void LightSourceSystem::initializeBuffer(FrameBuffer &light_buffer)
 
 void LightSourceSystem::postUpdate(float dt, EntityArray &entities)
 {
-    m_light_canvas.m_view = render::getLightBufferView();
+    m_light_canvas.m_view = render::getLightBufferView(g_map);
     m_light_canvas.setTarget(render::getLightBuffer());
     for (std::size_t comp_id = 0; comp_id < m_components.size(); ++comp_id)
     {

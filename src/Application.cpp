@@ -86,6 +86,11 @@ Application::Application(int width, int height)
             pushScreen(ScreenId::Animations);
             break;
         }
+        case StateChangeEventType::Editor:
+        {
+            pushScreen(ScreenId::Editor);
+            break;
+        }
         case StateChangeEventType::Pause:
         {
             break;
@@ -117,6 +122,9 @@ void Application::run()
                                                                         m_assets,
                                                                         m_messenger);
     m_screens[(int)ScreenId::Animations] = std::make_unique<AnimationEditorScreen>(m_window_canvas,
+                                                                                   m_assets,
+                                                                                   m_messenger);
+    m_screens[(int)ScreenId::Editor] = std::make_unique<EditorScreen>(m_window_canvas,
                                                                                    m_assets,
                                                                                    m_messenger);
 

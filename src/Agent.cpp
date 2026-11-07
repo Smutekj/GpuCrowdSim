@@ -141,4 +141,13 @@ namespace agents
         }
         return *it;
     }
+    
+    
+        void UnitArray::clear()
+        {
+            g_units.agents_count = 0u;
+            g_units.towers_count = 0u;
+            g_units.max_count = 0u;
+            g_units.freelist_head = 0u;
+        }
 } // namespace agents

@@ -4,7 +4,6 @@
 
 #include "DrawLayer.h"
 
-#include "Render3D.h"
 #include "Commands.h"
 #include "Camera3D.h"
 #include "GameWorld.h"
@@ -33,6 +32,7 @@
 #include "ParticleSystemGPU.h"
 #include "EnemySystemGPU.h"
 
+class GameData;
 class GameWorld;
 
 template <class T,
@@ -67,27 +67,6 @@ struct BuildCommandResult
 {
     AgentId building_cpu_id = NULL_AGENT_ID;
     BuildStatus status;
-};
-struct BuildingState
-{
-    TileCoord pos;
-    BuildingType type;
-    TeamId team_id = PLAYER_TEAM_ID;
-};
-struct MapState
-{
-    Map map_tiles;
-    std::vector<BuildingState> buildings;
-};
-
-struct MapEdit
-{
-    utils::Vector2u rect_size = {2};
-    TileType tile_type = TileType::Rock;
-    TeamId team_id = PLAYER_TEAM_ID;
-    bool brush_on = false;
-    bool draw_brush = true;
-    bool draw_grid = true;
 };
 
 static Color lerp(const Color &a, const Color &b, float t)
@@ -184,7 +163,6 @@ struct DayNightCycle
         return night_light_hardness;
     }
 };
-
 class Game : public Screen
 {
 
@@ -398,9 +376,6 @@ public:
     Camera3D m_camera3d;
     glm::mat4 view_proj;
 
-    Model m_tower_model;
-    Model m_cube_model;
-
     float m_collision_grid_dim;
     utils::Vector2u m_collision_grid_size;
     using CollisionGridCoord = utils::Vector2i;
@@ -489,57 +464,14 @@ public:
 
     float m_unit_turn_speed = 6.f;
 
-    //! editor stuff
-    bool m_editing_map = false;
-    MapEdit m_map_edit;
-    void updateEditor(float dt);
-    void drawEditor(Renderer &window);
-    void saveGame();
 
     std::function<void(EnemyType, Vec2)> m_on_swarm_enemy_death;
     uint32_t m_selected_team_id = 0u;
     std::size_t m_money = 2000;
 
     DayNightCycle m_day_cycle;
-};
 
-struct Spawner
-{
-    Vec2 pos;
-    float radius;
-    float spawn_rate;
-    float time;
 
-    uint32_t spawned_count;
-    uint32_t max_spawned_count;
-
-    uint32_t enemy_type;
-    float enemy_damage;
-    float enemy_radius;
-    float enemy_range;
-    float enemy_attack_speed;
-    float enemy_health;
-    float enemy_speed;
-
-    void update(float dt)
-    {
-        uint32_t spawn_count = std::floor((time + dt) * spawn_rate) -
-                               std::floor((time)*spawn_rate);
-        time += dt;
-
-        AgentGPU agent;
-        for (uint32_t i = 0; i < spawn_count; ++i)
-        {
-            agent.pos = pos; // + radius*utils::angle2dir(utils::randf(0.f, 6.28f));
-            agent.max_attack_speed = enemy_type;
-            agent.max_damage = enemy_damage;
-            agent.max_health = enemy_health;
-            agent.health = enemy_health;
-            setMaxSpeed(agent, enemy_speed);
-            setType(agent, enemy_type);
-            setRadius(agent, enemy_radius);
-            setTeamId(agent, 1);
-            agents::insertEnemy(agent);
-        }
-    }
+    void loadGame(const GameData &data);
+    void saveGame();
 };

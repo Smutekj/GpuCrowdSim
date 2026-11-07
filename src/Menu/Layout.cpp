@@ -1080,6 +1080,19 @@ namespace ui
             }};
         return addListener(element_id, on_click);
     }
+    
+    EventListenerId UI::addClickCallback(UIElementId element_id,
+                                         std::function<void(utils::Vector2f, ui::UIElement&)> callback)
+    {
+        ui::EventListener on_click;
+        on_click.callback = ui::MouseClickCallback{
+            [callback](const SDL_MouseButtonEvent &event, ui::UIElement &el, utils::Vector2f mouse_pos, void *data)
+            {
+                callback(mouse_pos, el);
+                return ui::EventListenerResult::ConsumeEvent;
+            }};
+        return addListener(element_id, on_click);
+    }
 
     float UI::totalChildrenWidth(UIElementId query_id) const
     {

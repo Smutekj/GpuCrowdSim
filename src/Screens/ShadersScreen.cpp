@@ -18,7 +18,7 @@
 #include "serializers.h"
 #include "Utils/RandomTools.h"
 
-static std::array<bool, 256> s_button_pressed;
+static std::array<bool, 256> s_key_pushed;
 
 BOOST_DESCRIBE_STRUCT(GPUParticleEmitter, (), (timer, spawn_period, max_spawn_count, spawn_count, periodic, active));
 BOOST_DESCRIBE_STRUCT(GPUParticleUpdateData, (), (sprite_id, target_color1, target_color2, force, size_change_speed, slow_factor, alpha_change_speed1));
@@ -122,7 +122,7 @@ BOOST_DESCRIBE_STRUCT(EmitterParameters, (),
 
 template <class Type,
           class MembersD = boost::describe::describe_members<Type, boost::describe::mod_any_access | boost::describe::mod_inherited>>
-bool drawUI(Type &params)
+static bool drawUI(Type &params)
 {
     bool value_changed = false;
     auto draw_member = [&](auto spec_member)
@@ -300,14 +300,14 @@ void ShadersScreen::handleMouseDownEvent(const SDL_MouseButtonEvent &mouse)
 }
 void ShadersScreen::handleKeyDownEvent(const SDL_KeyboardEvent &key)
 {
-    s_button_pressed.at(key.keysym.scancode) = true;
+    s_key_pushed.at(key.keysym.scancode) = true;
     if (key.keysym.sym == SDLK_ESCAPE)
     {
     }
 }
 void ShadersScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
 {
-    s_button_pressed.at(key.keysym.scancode) = false;
+    s_key_pushed.at(key.keysym.scancode) = false;
 }
 
 void ShadersScreen::update(float dt)

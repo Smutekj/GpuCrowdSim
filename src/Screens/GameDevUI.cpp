@@ -16,11 +16,103 @@
 namespace devui
 {
 
+    static std::unordered_map<std::string, int> s_ui_key_registry;
+    static std::string registerKey(const std::string &ui_key)
+    {
+        if (!s_ui_key_registry.contains(ui_key))
+        {
+            s_ui_key_registry[ui_key] = 0;
+            return ui_key;
+        }
+        s_ui_key_registry.at(ui_key)++;
+        return ui_key + "##" + std::to_string(s_ui_key_registry.at(ui_key));
+    }
+    template <class DataType>
+    static constexpr bool drawSpecLine(DataType &value, const std::string &key_name)
+    {
+        auto ui_key = registerKey(key_name);
+
+        bool value_changed = false;
+        if constexpr (std::is_same_v<DataType, float>)
+        {
+            return ImGui::InputFloat(ui_key.c_str(), &value);
+        }
+        else if constexpr (std::is_same_v<DataType, glm::vec3>)
+        {
+            return ImGui::InputFloat3(ui_key.c_str(), &value.x);
+        }
+        else if constexpr (std::is_same_v<DataType, glm::vec4>)
+        {
+            return ImGui::InputFloat4(ui_key.c_str(), &value.x);
+        }
+        else if constexpr (std::is_same_v<DataType, utils::Vector2f> || std::is_same_v<DataType, glm::vec2>)
+        {
+            return ImGui::InputFloat2(ui_key.c_str(), &value.x);
+        }
+        else if constexpr (std::is_same_v<DataType, utils::Vector2i>)
+        {
+            return ImGui::InputInt2(ui_key.c_str(), &value.x);
+        }
+        else if constexpr (std::is_same_v<DataType, int>)
+        {
+            return ImGui::InputInt(ui_key.c_str(), &value);
+        }
+        else if constexpr (std::is_same_v<DataType, bool>)
+        {
+            return ImGui::Checkbox(ui_key.c_str(), &value);
+        }
+        else if constexpr (std::is_same_v<DataType, std::string>)
+        {
+            return ImGui::InputText(ui_key.c_str(), &value);
+        }
+        else if constexpr (std::is_same_v<DataType, ColorByte>)
+        {
+            float color_f[4] = {value.r / (255.f), value.g / (255.f), value.b / (255.f), value.a / (255.f)};
+            bool changed_value = ImGui::ColorPicker4(ui_key.c_str(), color_f);
+            value = {(u_int8_t)(color_f[0] * 255), (u_int8_t)(color_f[1] * 255), (u_int8_t)(color_f[2] * 255), (u_int8_t)(color_f[3] * 255)};
+            return changed_value;
+        }
+        else if constexpr (std::is_same_v<DataType, Color>)
+        {
+            ImGui::TextColored(ImVec4(value.r, value.g, value.b, value.a), "%s", ui_key.c_str());
+            return ImGui::InputFloat4(ui_key.c_str(), &value.r);
+        }
+        else if constexpr (std::is_enum_v<DataType>)
+        {
+            if (key_name != "obj_type")
+            {
+                return drawEnumSelection(value, key_name);
+            }
+        }
+        return false;
+    }
+
+    template <class Type,
+              class MembersD = boost::describe::describe_members<Type, boost::describe::mod_any_access | boost::describe::mod_inherited>>
+    static bool drawUI(Type &params)
+    {
+        bool value_changed = false;
+        auto draw_member = [&](auto spec_member)
+        {
+            using MemberType = std::decay_t<decltype(params.*spec_member.pointer)>;
+            if constexpr (boost::describe::has_describe_members<MemberType>::value)
+            {
+                value_changed |= drawUI<MemberType>(params.*spec_member.pointer);
+            }
+            else
+            {
+                value_changed |= drawSpecLine(params.*spec_member.pointer, spec_member.name);
+            }
+        };
+        boost::mp11::mp_for_each<MembersD>(draw_member);
+        return value_changed;
+    }
+
     static void drawLightsUI(Game &m_game)
     {
         static Color s_light_clear_color;
 
-        auto p_bloom_effect = static_cast<BloomPhysical*>(m_game.m_layers.getLayer("Bloom")->getEffect(0));
+        auto p_bloom_effect = static_cast<BloomPhysical *>(m_game.m_layers.getLayer("Bloom")->getEffect(0));
         ImGui::InputFloat("Bloom Threshold", &p_bloom_effect->brightness_threshold);
         ImGui::InputFloat("Bloom Radius", &p_bloom_effect->filter_radius);
         ImGui::Text("Light Properties");
@@ -35,7 +127,6 @@ namespace devui
         ImGui::InputFloat("Cutoff", &render::s_light_properties.cutoff);
         ImGui::InputFloat("Shininess", &render::s_light_properties.shininess);
         ImGui::InputFloat4("Ambient Light", (float *)&m_game.m_light_mask_color);
-        
 
         if (ImGui::Button("Clear Light"))
         {
@@ -45,13 +136,6 @@ namespace devui
         ImGui::InputFloat4("Light Clear Color", (float *)&s_light_clear_color);
     }
 
-    static void drawLayersUI(Game &m_game)
-    {
-        auto p_bloom = static_cast<BloomPhysical *>(m_game.m_layers.getLayer("Bloom")->getEffect(0));
-
-        ImGui::InputFloat("Source Weight", &p_bloom->source_weight);
-        ImGui::InputFloat("Modulation", &p_bloom->color_modulation);
-    }
 
     static void drawGraphicsUI(Game &m_game)
     {
@@ -215,7 +299,7 @@ namespace devui
         bool value_changed = false;
         ImGui::Checkbox("Show Flowfield", &m_game.m_show_flowfield);
         ImGui::SameLine();
-        ImGui::InputInt("Flowfield Id", (int*)&m_game.m_drawn_flowfield_id);
+        ImGui::InputInt("Flowfield Id", (int *)&m_game.m_drawn_flowfield_id);
         ImGui::Checkbox("Show Targets GPU", &agents::s_show_targets);
         ImGui::Checkbox("Show Collision Grid", &agents::g_draw_collision_grid);
         ImGui::Checkbox("Update Flowfield", &m_game.m_continous_flowfield_update);

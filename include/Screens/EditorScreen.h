@@ -1,0 +1,84 @@
+#pragma once
+
+#include "Screen.h"
+#include "DrawLayer.h"
+#include "Assets.h"
+#include "Utils/Scheduler.h"
+#include "PostOffice.h"
+#include "Layout.h"
+#include "UIElements.h"
+#include "Assets.h"
+#include "Editor.h"
+#include "Camera.h"
+
+struct MapEdit
+{
+    utils::Vector2u rect_size = {2};
+    TileType tile_type = TileType::Rock;
+    TeamId team_id = PLAYER_TEAM_ID;
+    bool brush_on = false;
+    bool draw_brush = true;
+    bool draw_grid = true;
+};
+
+class EditorScreen : public Screen
+{
+
+public:
+    EditorScreen(Renderer &window,
+                 Assets &assets,
+                 PostOffice &messenger);
+
+    void handleEvent(const SDL_Event &event) final;
+    void update(float dt) final;
+    void draw(Renderer &window) final;
+    void activate() override;
+
+private:
+    void makeUI();
+
+    void handleMouseUpEvent(const SDL_MouseButtonEvent &mouse);
+    void handleMouseDownEvent(const SDL_MouseButtonEvent &mouse);
+    void handleMouseMotion(const SDL_MouseMotionEvent &motion);
+    void handleKeyDownEvent(const SDL_KeyboardEvent &key);
+    void handleKeyUpEvent(const SDL_KeyboardEvent &key);
+    void handleWheelEvent(const SDL_MouseWheelEvent& wheel);
+    
+    void drawWorld(Renderer& window);
+    
+    void moveCamera(float dt);
+
+private:
+    PostOffice &m_messenger;
+    Assets &m_assets;
+    Renderer &m_window;
+    LayersHolder m_layers;
+
+    Scheduler m_scheduler;
+
+    Color m_background_color = {0, 0, 0, 1};
+
+
+    std::string m_game_savefile_name = "game0.dat";
+
+    uint32_t m_selected_map_slot_id = 0;
+    uint32_t m_selected_map_unit_id = 0;
+
+    int m_selected_flowfield_id = 0;
+    
+    //! editor stuff
+    bool m_editing_map = false;
+    MapEdit m_map_edit;
+    BuildingType selected_building_type;
+    
+    bool m_add_flowfield_target = false;
+    bool m_draw_flowfield = false;
+    
+    
+    GameData data;
+    
+    Camera m_camera;
+    
+    float m_light_dist_factor = 1.f;
+    glm::vec3 m_light_dir = {1,1,0};
+};

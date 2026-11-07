@@ -86,6 +86,7 @@ enum class StateChangeEventType
     Exit,
     Shaders,
     Animations,
+    Editor,
     Pause
 };
 

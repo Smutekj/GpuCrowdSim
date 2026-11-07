@@ -55,17 +55,17 @@ namespace render
    };
 
    void init(Assets &assets, int width, int height);
-   void updateTileMapOnGpu();
+   void updateTileMapOnGpu(const Map& map);
    void deinit();
 
    void clearLight(Color color);
-   void renderMap(Rectf bounds, Renderer &canvas, Renderer &shiny_canvas, Assets &assets, const glm::mat4 &view_proj, const glm::mat4 &light_view);
-   void renderMapShadow(Renderer &canvas, Assets &assets, const glm::mat4 &view_proj);
-   void renderLights(Vec2 player_pos, Renderer &canvas, const glm::mat4 &view_proj, Assets &assets);
+   void renderMap(const Map& map, Rectf bounds, Renderer &canvas, Assets &assets, const glm::mat4 &view_proj, const glm::mat4 &light_view);
+   void renderMapShadow(const Map& map, Renderer &canvas, Assets &assets, const glm::mat4 &view_proj);
+   void renderLights(const Map& map, Vec2 player_pos, Renderer &canvas, const glm::mat4 &view_proj, Assets &assets);
 
    ShaderProgram &getShader(MapShaderId id);
    FrameBuffer &getLightBuffer();
-   View getLightBufferView();
+   View getLightBufferView(const Map& map);
 
    void recompileShaders();
 

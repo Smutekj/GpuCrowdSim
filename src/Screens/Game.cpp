@@ -20,7 +20,7 @@
 #include "Utils/IOUtils.h"
 #include "Utils/Logging.h"
 
-#include "Render3D.h"
+#include "Editor.h"
 #include "Bindings/Bridge.h"
 #include "Config.h"
 #include "MapGenerator.h"
@@ -89,9 +89,8 @@ Game::Game(Renderer &window,
     initializeGameListeners();
     restartGame();
 
-    initializeInventory();
-    initializeAbilityBar();
-
+    // initializeInventory();
+    // initializeAbilityBar();
     createPlayer();
 
     for (int ix = -4; ix <= 4; ++ix)
@@ -205,7 +204,6 @@ void Game::initializeLayers()
         .price = 50,
     };
 
-    render::loadModels();
     render::init(m_assets, width, height);
     agents::init(m_assets, map_size);
     particles::init(m_assets);
@@ -384,6 +382,11 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
         {
             m_control_state = ControlState::Playing;
         }
+        if (m_control_state == ControlState::Playing)
+        {
+            setFocusToSelectedBuildings(mouse_pos);
+            findSelectionPath(mouse_pos);
+        }
     }
     if (button.type == SDL_MOUSEBUTTONDOWN && button.button == SDL_BUTTON_LEFT)
     {
@@ -410,11 +413,6 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
     }
     if (button.type == SDL_MOUSEBUTTONUP && button.button == SDL_BUTTON_RIGHT)
     {
-        if (m_control_state == ControlState::Playing)
-        {
-            setFocusToSelectedBuildings(mouse_pos);
-            findSelectionPath(mouse_pos);
-        }
     }
     if (button.type == SDL_MOUSEBUTTONUP && button.button == SDL_BUTTON_LEFT)
     {
@@ -526,13 +524,12 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
     {
         if (key_up)
         {
-            m_editing_map = !m_editing_map;
+            m_messenger.send(StateChangeEvent{.type = StateChangeEventType::Editor});
         }
     }
 
     if (key.type == SDL_KEYDOWN)
     {
-        static std::unordered_set<EntityId> inserted;
         if (key_sym == SDLK_ESCAPE)
         {
             m_messenger.send(StateChangeEvent{.type = StateChangeEventType::Pause});
@@ -612,21 +609,8 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             spec.vel = 0.f;
             createMagnetTower(spec);
         }
-        if (key_sym == SDLK_s && m_editing_map)
-        {
-            smoothWorld();
-        }
         if (key_sym == SDLK_g)
         {
-            // m_time_slow_factor = 1.f - m_time_slow_factor;
-            generateMap({WORLD_SIZE, WORLD_SIZE});
-            smoothWorld();
-            saveMap(g_map, "map0.dat");
-            g_map.changed_chunk_ids.clear();
-            for (ChunkId chunk_id = 0; chunk_id < CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT; ++chunk_id)
-            {
-                g_map.changed_chunk_ids.push_back(chunk_id);
-            }
         }
         if (key_sym == SDLK_l)
         {
@@ -738,7 +722,7 @@ void Game::update(float dt)
         createBuilding(getMousePos(), 1);
     }
 
-    // updateAgents(dt);
+    updateAgents(dt);
 
     m_window.m_view = m_camera.getView();
     Vec2 mouse_pos = getMousePos();
@@ -860,10 +844,6 @@ void Game::update(float dt)
 
     s_update_time = utils::getDt(utils::timeNow(), tic);
 
-    if (m_editing_map)
-    {
-        updateEditor(dt);
-    }
 }
 
 void Game::draw(Renderer &window)
@@ -904,14 +884,11 @@ void Game::draw(Renderer &window)
     glm::mat4 light_proj = glm::ortho(-r, r, -r, r, 0.f, 2.1f * dist);
     glm::mat4 light_view = glm::lookAt(m_light_pos, light_target, glm::vec3(0.f, 0.f, 1.f));
     glm::mat4 light_vp = light_proj * light_view;
-    // render::renderMapShadow(m_window, m_assets, light_vp);
+    // render::renderMapShadow(g_map, m_window, m_assets, light_vp);
 
-    render::renderMap(Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
-                            m_camera.getPostition().y - m_camera.getView().getScale().y,
-                            m_camera.getView().getSize().x,
-                            m_camera.getView().getSize().y},
+    render::renderMap(g_map,
+                      Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x, m_camera.getPostition().y - m_camera.getView().getScale().y, m_camera.getView().getSize().x, m_camera.getView().getSize().y},
                       m_window,
-                      m_layers.getCanvas("Bloom"),
                       m_assets,
                       view_proj,
                       light_vp);
@@ -1044,23 +1021,15 @@ void Game::draw(Renderer &window)
         r.m_color = m_light_mask_color;
         m_window.drawRectangle(r);
         m_window.drawAll();
-        render::renderLights(m_player.pos,
+        render::renderLights(g_map,
+                             m_player.pos,
                              m_window,
                              view_proj,
                              m_assets);
     }
     g_map.changed_chunk_ids.clear();
 
-    if (!m_is_2d)
-    {
-        agents::draw3d(m_window, view_proj);
-    }
-
     devui::draw(m_window.getTargetSize(), *this);
-    if (m_editing_map)
-    {
-        drawEditor(m_window);
-    }
 
     auto tic_ui = utils::timeNow();
     drawUI();
@@ -1080,7 +1049,6 @@ void Game::draw(Renderer &window)
 
 void Game::registerSystems()
 {
-
     auto &animation_system = std::get<AnimationSystem>(m_systems);
     auto &atlases = m_assets.atlases;
     animation_system.registerAnimation(atlases.getTexture(TextureId::LongShield),
@@ -1275,12 +1243,38 @@ void Game::initializeUI()
         params.canvas.drawBatched(sprite, textures);
     };
 
+    float minimap_width = 300;
+    Vec2 minimap_ui_size = {minimap_width, minimap_width * m_window.getTarget().getAspect()};
+    auto on_minimap_click = [=, this](Vec2 click_pos, ui::UIElement &el)
+    {
+        Vec2 rel_minimap_pos = click_pos - el.pos;
+        rel_minimap_pos = {rel_minimap_pos.x / minimap_ui_size.x, rel_minimap_pos.y / minimap_ui_size.y};
+        Vec2 world_pos = Vec2{g_map.map_size.x * rel_minimap_pos.x, g_map.map_size.y * rel_minimap_pos.y} * TILE_DIM;
+        m_camera.setPostition(world_pos);
+    };
+    auto on_mouse_motion = [=, this](const SDL_MouseMotionEvent &event, ui::UIElement &el, utils::Vector2f mouse_pos, void *data)
+    {
+        if (el.mouse_held)
+        {
+            Vec2 rel_minimap_pos = mouse_pos - el.pos;
+            rel_minimap_pos = {rel_minimap_pos.x / minimap_ui_size.x, rel_minimap_pos.y / minimap_ui_size.y};
+            Vec2 world_pos = Vec2{g_map.map_size.x * rel_minimap_pos.x, g_map.map_size.y * rel_minimap_pos.y} * TILE_DIM;
+            m_camera.setPostition(world_pos);
+            return ui::EventListenerResult::ConsumeEvent;
+        }
+        return ui::EventListenerResult::Pass;
+    };
+    ui::EventListener on_mouse_motion_event;
+    on_mouse_motion_event.callback = ui::MouseMotionCallback{on_mouse_motion};
+
     //! minimap
     auto [minimap, minimap_id] = m_ui.addElementToBack2(0u);
     minimap.position = ui::ParentAnchor{.type = ui::AnchorPosition::BottomLeft};
     minimap.size_strategy_x = 300.f;
     minimap.size_strategy_y = 200.f;
     minimap.draw = draw_minimap;
+    m_ui.addClickCallback(minimap_id, on_minimap_click);
+    m_ui.addListener(minimap_id, on_mouse_motion_event);
 }
 
 void Game::activate()
@@ -2203,24 +2197,45 @@ EntityId Game::createTower(TileCoord grid_pos, BuildingType type, TeamId team_id
 
 EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
 {
-    // EntityId new_id = m_world.insertEntity();
-
     TileCoord coords = tileCoordAt(pos);
 
     SoundSystem::play("Build");
 
+    std::vector<SpawnerGPU> spawners;
     SpawnerGPU spawner;
-    spawner.spawn_rate = 30;
+    spawner.spawn_rate = 3;
     spawner.lifetime = 100.f;
     spawner.timer = 0.f;
     spawner.max_alive_count = 1000;
+    spawner.damage = 50.f;
+    spawner.attack_speed = 1.f;
+    spawner.enemy_type = ENEMY_TYPE_EXPLODER;
+    spawner.health = 100.f;
+    spawner.range = TILE_DIM / 4.f;
+    spawner.speed = TILE_DIM * 4.f;
+    spawner.inv_mass = 1.f;
+    spawner.flowfield_id = 0u;
+    spawner.radius = TILE_DIM / 4.f;
+    spawners.push_back(spawner);
+
+    spawner.enemy_type = ENEMY_TYPE_GUNNER;
+    spawner.range = TILE_DIM * 3.f;
+    spawner.spawn_rate = 1;
+    spawners.push_back(spawner);
+
     AgentGPU agent;
     agent.pos = Vec2{coords} * TILE_DIM + Vec2{TILE_DIM / 2.f};
     setRadius(agent, TILE_DIM / 2.f);
-    setTeamId(agent, 1);
+    setTeamId(agent, team_id);
+    TowerGPU tower;
+    tower.grid_pos = coords;
+    tower.grid_size = {1u, 1u};
     agent.health = 2000;
-    agents::insertSpawner(spawner, agent);
-    return NULL_ENTITY;
+
+    uint32_t new_cpu_id = agents::insertTowerCPU(pos, TOWER_TYPE_SPAWNER, TILE_DIM / 2.f);
+    agents::insertSpawner(spawners, agent, tower, new_cpu_id);
+
+    return new_cpu_id;
 }
 template <class Callable, class CumulationData>
 void Game::forEachNeighbour(std::size_t agent_col_id,
@@ -2891,111 +2906,6 @@ void Game::spawnEnemies(Vec2 pos)
     }
 }
 
-void Game::updateEditor(float dt)
-{
-    Vec2 mouse_pos = m_window.getMouseInWorld();
-    TileCoord mouse_coord = tileCoordAt(mouse_pos);
-
-    if ((m_add_flowfield_target || s_key_pushed[SDL_SCANCODE_T]) && m_player_holds_left)
-    {
-        pathfinding::insertFlowfieldTarget(mouse_coord, m_drawn_flowfield_id);
-    }
-
-    m_map_edit.brush_on = s_key_pushed[SDL_Scancode::SDL_SCANCODE_W];
-
-    //! erase
-    if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_D])
-    {
-        //! building
-        std::vector<AgentId> to_erase;
-        for (int iy = 0; iy < m_map_edit.rect_size.y; ++iy)
-        {
-            for (int ix = 0; ix < m_map_edit.rect_size.x; ++ix)
-            {
-                TileCoord rect_tile_pos = {mouse_coord.x + ix - m_map_edit.rect_size.x / 2,
-                                           mouse_coord.y + iy - m_map_edit.rect_size.y / 2};
-                uint32_t building_id = agents::g_units.findBuildingAt(rect_tile_pos);
-                if (building_id != NULL_AGENT_ID)
-                {
-                    to_erase.push_back(building_id);
-                }
-            }
-        }
-        agents::eraseUnits(to_erase);
-
-        //! map
-        for (int iy = 0; iy < m_map_edit.rect_size.y; ++iy)
-        {
-            for (int ix = 0; ix < m_map_edit.rect_size.x; ++ix)
-            {
-                TileCoord rect_tile_pos = {mouse_coord.x + ix - m_map_edit.rect_size.x / 2,
-                                           mouse_coord.y + iy - m_map_edit.rect_size.y / 2};
-                g_map.setTileAt(rect_tile_pos, TileType::None);
-            }
-        }
-    }
-    if (m_map_edit.brush_on)
-    {
-        for (int iy = 0; iy < m_map_edit.rect_size.y; ++iy)
-        {
-            for (int ix = 0; ix < m_map_edit.rect_size.x; ++ix)
-            {
-                TileCoord rect_tile_pos = {mouse_coord.x + ix - m_map_edit.rect_size.x / 2,
-                                           mouse_coord.y + iy - m_map_edit.rect_size.y / 2};
-                g_map.setTileAt(rect_tile_pos, m_map_edit.tile_type, TileDir::Center);
-            }
-        }
-    }
-}
-
-void Game::drawEditor(Renderer &window)
-{
-    Vec2 mouse_pos = window.getMouseInWorld();
-    TileCoord mouse_coord = tileCoordAt(mouse_pos);
-
-    //! draw grid
-    if (m_map_edit.draw_grid)
-    {
-        RectangleSimple line;
-        line.m_color = Color{0.7, 0.7, 0.7, 0.5};
-        //! horizontal lines
-        for (int ix = 0; ix <= g_map.map_size.x; ++ix)
-        {
-            line.setPosition(ix * TILE_DIM, g_map.map_size.y * TILE_DIM / 2.f);
-            line.setScale(TILE_DIM / 40.f, g_map.map_size.y * TILE_DIM / 2.f);
-            window.drawBatched(line, TextureArray{}, &m_assets.shaders.getShader(ShaderId::SmoothLine));
-        }
-        //! vertical lines
-        line.setRotation(std::numbers::pi_v<float> / 2.f);
-        for (int iy = 0; iy <= g_map.map_size.y; ++iy)
-        {
-            line.setPosition(g_map.map_size.x * TILE_DIM / 2.f, iy * TILE_DIM);
-            line.setScale(TILE_DIM / 40.f, g_map.map_size.x * TILE_DIM / 2.f);
-            window.drawBatched(line, TextureArray{}, &m_assets.shaders.getShader(ShaderId::SmoothLine));
-        }
-    }
-
-    //! draw brush
-    if (m_map_edit.draw_brush)
-    {
-        for (int iy = 0; iy < m_map_edit.rect_size.y; ++iy)
-        {
-            for (int ix = 0; ix < m_map_edit.rect_size.x; ++ix)
-            {
-                Vec2 rect_tile_pos = Vec2{mouse_coord.x + ix - m_map_edit.rect_size.x / 2,
-                                          mouse_coord.y + iy - m_map_edit.rect_size.y / 2};
-                BlurredRect rect;
-                rect.pos = TILE_DIM * rect_tile_pos + Vec2{TILE_DIM / 2.f};
-                rect.scale = TILE_DIM / 2.f;
-                rect.corner_radius = 0.f;
-                rect.fill_color = {0, 0.5, 0., 0.3};
-                window.drawBatched(rect);
-            }
-        }
-    }
-    m_window.drawAll();
-}
-
 BuildCommandResult Game::buildBuilding(Vec2 pos, BuildingType type)
 {
     BuildCommandResult result;
@@ -3160,4 +3070,41 @@ void Game::finishSelection(Vec2 selection_end_pos)
             m_selected_buildings.push_back(cpu_id);
         }
     }
+}
+
+void Game::loadGame(const GameData &data)
+{
+    g_map = data.map;
+
+    for (MapSlot slot : data.map_slots)
+    {
+        if (slot.building_type == BuildingType::Spawner)
+        {
+            auto spawn_spawner = [=, this]()
+            {
+                AgentGPU agent = makeAgent(slot.agent_data);
+                agent.pos = Vec2{slot.grid_pos} * TILE_DIM + Vec2{TILE_DIM / 2.f};
+                setRadius(agent, TILE_DIM / 2.f);
+                setTeamId(agent, slot.agent_data.team_id);
+                TowerGPU tower;
+                tower.grid_pos = slot.grid_pos;
+                tower.grid_size = {1u, 1u};
+                tower.type = TOWER_TYPE_SPAWNER;
+
+                uint32_t new_cpu_id = agents::insertTowerCPU(agent.pos, TOWER_TYPE_SPAWNER, TILE_DIM / 2.f);
+                agents::insertSpawner(slot.spawner_data.spawners, agent, tower, new_cpu_id);
+            };
+            m_scheduler.runDelayed(spawn_spawner, slot.spawner_data.spawn_time);
+        }
+        else
+        {
+            AgentId building_cpu_id = createTower(slot.grid_pos, slot.building_type, slot.agent_data.team_id);
+        }
+    }
+}
+
+void Game::saveGame()
+{
+    GameData data;    
+    data.map = g_map;
 }

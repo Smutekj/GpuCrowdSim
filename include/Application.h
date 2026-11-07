@@ -25,6 +25,7 @@
 #include "Screens/AnimationEditorScreen.h"
 #include "Screens/ShadersScreen.h"
 #include "Screens/SettingsScreen.h"
+#include "Screens/EditorScreen.h"
 
 void gameLoop(void *mainLoopArg);
 
@@ -35,6 +36,7 @@ enum class ScreenId
     Pause,
     Shaders,
     Animations,
+    Editor,
     Settings,
     Count
 };
