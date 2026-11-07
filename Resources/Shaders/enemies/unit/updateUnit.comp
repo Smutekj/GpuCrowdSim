@@ -18,11 +18,11 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IDS_IN_BUFFER(unit, Unit, ALIVE_IN_BUFFER_BINDING, readonly);
-MAKE_ALIVE_OUT_BUFFER(gun_tank, GunTankVertexAttributes, ALIVE_OUT_BUFFER_BINDING, );
-MAKE_ALIVE_OUT_BUFFER(draw_shape, ShapeVertexAttributes, NEW_AGENTS_BUFFER_BINDING, );
+MAKE_ALIVE_OUT_BUFFER(draw_shape, ShapeVertexAttributes, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, );
-layout (std430, binding =  SPRITE_COMPS_ARRAY_BUFFER_BINDING) readonly buffer Cpu2GpuIds
+MAKE_AGENT_ENTITY_IDS(NEW_AGENTS_BUFFER_BINDING, readonly);
+layout (std430, binding = SPRITE_COMPS_ARRAY_BUFFER_BINDING) readonly buffer Cpu2GpuIds
 {
     uint unit_to_agents_count;
     uint unit_to_agents[];
@@ -139,26 +139,13 @@ void main() {
         vec2 target_dr = agents[target.entity_id].pos - agent_pos;
         target_angle = atan(target_dr.y, target_dr.x);
     }  
-    
-    GunTankVertexAttributes gun_tank;
-    gun_tank.world_pos = agent_pos;
-    gun_tank.scale = vec2(mod(agents[agent_index].action_time, 0.5), 1.);
-    gun_tank.radius = 1.5*agent_radius;
-    gun_tank.head_angle = agent_angle;
-    gun_tank.body_angle = target_angle;
-    gun_tank.outline_color = vec4(0.1,0.7,0.9, 1.);
-    gun_tank.color = vec4(0.f);
-    gun_tank.outline_width = agent_radius * 0.30f;
-    gun_tank.status = units[unit_cpu_id].status;
-    gun_tank.time = 0.f;
-    
-    // uint new_slot = atomicAdd(gun_tanks_alive_out_count, 1u);
-    // gun_tanks_alive_out[new_slot] = gun_tank;
+
     
     
     ShapeVertexAttributes unit_va;
     unit_va.pos = agent.pos;
-    unit_va.scale = vec2(agent_radius, agent_radius * 0.7);
+    unit_va.scale = vec2(agent_radius);
+    unit_va.scale2 = vec2(agent_radius, agent_radius * 0.7);
     unit_va.outline_color = vec4(0.3,0.8,0.9, 1.);
     unit_va.color = vec4(0.0,0.5,1.0, 1.);
     unit_va.outline_width = agent_radius * 0.3f;
@@ -170,4 +157,7 @@ void main() {
     
     uint new_slot = atomicAdd(draw_shapes_alive_out_count, 1u);
     draw_shapes_alive_out[new_slot] = unit_va;
+    
+    uint entity_index = decodeId(agent_entity_ids[agent_index]).id;
+    entities[entity_index].pos = agent_pos;
 }

@@ -42,5 +42,6 @@ enum class BuildingType
     MainBuilding = TOWER_TYPE_MAIN_BUILDING,
     Light = TOWER_TYPE_LIGHT,
     FreezeTower = TOWER_TYPE_FREEZE,
+    Spawner = TOWER_TYPE_SPAWNER,
     Count = TOWER_TYPES_COUNT
 };

@@ -171,18 +171,17 @@ void main() {
     //! do not navigate when fighting
     //! shoot projectile
     agent_action_time += u_dt * is_fighting;
-    float action_cooldown = 2.f / 2.f; //agent.max_attack_speed;
+    float action_cooldown = agent.max_attack_speed;
     if(agent_action_time >= action_cooldown && target_agent_index != NULL_AGENT_ID)
     {
         agent_action_time = 0.f;
 
         Agent target_agent = agents[target_agent_index];
         vec2 target_dr = target_agent.pos - agent_pos;
-        if(agent_type == ENEMY_TYPE_EXPLODER &&
-         length(target_dr) < 1.2*(agent_radius + getRadius(target_agent)))
+        if(agent_type == ENEMY_TYPE_EXPLODER && length(target_dr) < 1.2*(agent_radius + getRadius(target_agent)))
         {
-            agent_health = 0.f; 
             agents[target_agent_index].health -= 50.f;
+            agent_deaths[agent_index].reason = KILLED_DEATH_REASON;
         }
         if(agent_type == ENEMY_TYPE_GUNNER)
         {
@@ -263,7 +262,7 @@ void main() {
     if( agent_pos.x < 0. || agent_pos.x > u_chunk_size * u_chunks_in_map_count * u_tile_dim ||
         agent_pos.y < 0. || agent_pos.y > u_chunk_size * u_chunks_in_map_count * u_tile_dim)
     {
-        agent_health = 0.f;
+        agent_deaths[agent_index].reason = LEFT_MAP_DEATH_REASON;
     }
 
     agents[agent_index].vel = agent_vel;

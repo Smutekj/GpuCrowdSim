@@ -16,7 +16,7 @@ void updateLaserTower(inout Tower tower, inout Agent agent, uint target_agent_in
     bool is_fighting = getMotionState(agent.status) == AGENT_STATE_FIGHTING;
     vec2 start_pos = agent.pos;
     vec2 end_pos  = is_focused ? unit.focus_center : agents[target_agent_index].pos;
-    bool shoots = is_focused || (is_fighting && target_agent_index != NULL_AGENT_ID);
+    bool shoots = (target_agent_index != NULL_AGENT_ID);
 
     if(!shoots)
     {

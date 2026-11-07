@@ -52,11 +52,6 @@ void main() {
     NewTower new_data =  new_towers[invocation_id];
     uint cpu_id = new_data.cpu_id;
     uvec2 building_grid_size = new_data.tower.grid_size;
-    if(tileTypeAt(new_data.agent.pos) != TILE_TYPE_NONE)
-    {
-        //! do not build if not empty space
-        return; 
-    }
     
     //! tell the pathfinding to recalculate
     dispatch_command[RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
@@ -92,20 +87,6 @@ void main() {
     light.entity_id = encodeId(entity_id);
     uint new_light_index = atomicAdd(new_lights_count, 1u);
     new_lights[new_light_index] = light;
-    
-    //! give tower a weapon based on it's type
-    if(new_tower.type == TOWER_TYPE_HEALER)
-    {
-        // HealingWeapon healer;
-        // healer.agent_id = encodeId(agent_id);
-        // healer.heal_amount = 100.f;
-        // healer.range = 5.f*CONFIG_TILE_DIM;
-        // healer.cpu_id = cpu_id;
-        // healer.type = 0u;
-        // healer.target_id = NULL_AGENT_ID;
-        // uint new_slot = atomicAdd(healers_alive_out_count, 1u);
-        // healers_alive_out[new_slot] = healer;
-    }
 
     //!########### WRITE THE CPU-GPU MAPPING ###########
     atomicAdd(unit_to_agents_count, 1u);

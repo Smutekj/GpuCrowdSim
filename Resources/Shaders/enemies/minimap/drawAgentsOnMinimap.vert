@@ -32,7 +32,7 @@ void main()
 
     uint team_id = getTeamId(p);
     vec2 radius_angle = getRadiusAngle(p);
-    float radius = radius_angle.x;
+    float radius = CONFIG_TILE_DIM; //radius_angle.x;
     float angle = radius_angle.y;
     vec2 orient = vec2(cos(angle), sin(angle));
     
@@ -44,7 +44,7 @@ void main()
     
     v_resolution = vec2(2.f*radius);
     v_uv = a_tex_pos;
-    v_fill_color =  team_id == 0 ? vec4(0.,1.,0.,0.9) : vec4(1.,0.,0.,0.7);
+    v_fill_color =  team_id == 0 ? vec4(0.,1.,0.,1.0) : vec4(1.,0.,0.,1.0);
     v_outline_width = radius * 0.25f;
     v_tex_coord = a_tex_pos;
 }                                             

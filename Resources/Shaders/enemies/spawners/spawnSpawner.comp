@@ -5,22 +5,20 @@ precision highp float;
 layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "../commonBindings.h"
+#include "entityId.glsl"
 #include "agent.glsl"
 #include "map/mapTiles.glsl"
 #include "spawner.glsl"
+#include "towers/tower.glsl"
 #include "render/renderComp.glsl"
 #include "bufferMacros.glsl"
 
-struct NewSpawner
-{
-    Agent agent;
-    Spawner spawner;
-};
 
-MAKE_NEW_OBJECTS_BUFFER(spawner, NewSpawner, NEW_SPAWNERS_BUFFER_BINDING, readonly);
+MAKE_NEW_OBJECTS_BUFFER(spawner, Spawner, NEW_SPAWNERS_BUFFER_BINDING, readonly);
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(spawner, Spawner, SPAWNERS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(sprite_comp, SpriteComp, SPRITE_COMPS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_OUT_BUFFER(tower, Tower, NEW_AGENTS_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_OUT_BUFFER(spawner, Spawner, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_OUT_BUFFER(sprite_comp, SpriteComp, SPRITES_ALIVE_OUT_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_OUT_BUFFER(agent, AgentIds, ALIVE_IN_BUFFER_BINDING, );
@@ -29,50 +27,71 @@ MAKE_AGENT_ENTITY_IDS(NEW_AREA_EFFECTS_BUFFER_BINDING, writeonly);
 #include "spawnerArray.glsl"
 #include "render/renderCompArray.glsl"
 
-#line 32 0
+layout(std140, binding = NEW_SPAWNER_UNIFORM_BINDING) uniform NewSpawnersData
+{
+    Agent agent;
+    Tower tower;
+    uint component_offset;
+    uint cpu_id;
+};
+
+#line 37 0
 void main() {
-    uint invocation_id = gl_GlobalInvocationID.x;
     
-    NewSpawner new_data =  new_spawners[invocation_id];
-    if(tileTypeAt(new_data.agent.pos) != TILE_TYPE_NONE)
+
+    //! check if we are building on empty space
+    for(uint iy = tower.grid_pos.y;  iy < tower.grid_pos.y + tower.grid_size.y; ++iy)
     {
-        //! do not build if not empty space
-        return; 
-    }
-    
-    uint new_slot  = atomicAdd(spawners_alive_out_count, 1u);
-    if(new_slot >= MAX_TOWERS_COUNT)
-    {
-        //! do not spawn if we exceeded the limit
-        atomicAdd(spawners_alive_out_count, -1u);
-        return;
+        for(uint ix = tower.grid_pos.x;  ix < tower.grid_pos.x + tower.grid_size.x; ++ix)
+        {
+            if(tileTypeAt(uvec2(ix, iy)) != TILE_TYPE_NONE)
+            {
+                //! do not build if not empty space
+                return; 
+            }
+        }
     }
 
-    setTileTypeAt(new_data.agent.pos, TILE_TYPE_BUILDING);
+    //! change tile on build region 
+    for(uint iy = tower.grid_pos.y;  iy < tower.grid_pos.y + tower.grid_size.y; ++iy)
+    {
+        for(uint ix = tower.grid_pos.x;  ix < tower.grid_pos.x + tower.grid_size.x; ++ix)
+        {
+            setTileTypeAt(uvec2(ix, iy), TILE_TYPE_BUILDING);
+        }
+    }
     
     EntityId id = insertEntity();
     
-    new_data.agent.target_id = NULL_AGENT_ID;
-    new_data.agent.status_effects_list_head = NULL_EFFECT_ID;
-    uint agent_index = insertAgent(new_data.agent);
+    Agent new_agent = agent;
+    new_agent.target_id = NULL_AGENT_ID;
+    new_agent.status_effects_list_head = NULL_EFFECT_ID;
+    uint agent_index = insertAgent(new_agent);
     uint agent_id = encodeId(agent_index, getGeneration(agents[agent_index]));
 
     agent_entity_ids[agent_index] = encodeId(id);
     
-    uint new_agent_slot = atomicAdd(agents_alive_out_count, 1u);
-    agents_alive_out[new_agent_slot] = agent_id;
     
+    for(uint spawner_id = 0; spawner_id < new_spawners_count; ++spawner_id)
+    {
+        Spawner new_spawner = new_spawners[spawner_id + component_offset];
+        new_spawner.agent_id = agent_id;
+        new_spawner.timer = 0.;
+        uint new_spawner_id = insertSpawner(new_spawner);
+    
+        uint new_slot  = atomicAdd(spawners_alive_out_count, 1u);
+        spawners_alive_out[new_slot] = decodeId(new_spawner_id).id;
+    }
 
-    Spawner new_spawner = new_data.spawner;
-    new_spawner.agent_id = agent_id;
-    new_spawner.target_id = NULL_AGENT_ID;
-    new_spawner.timer = 0.;
-    uint new_spawner_id = insertSpawner(new_spawner);
+    Tower new_tower = tower;
+    new_tower.type = TOWER_TYPE_SPAWNER;
+    new_tower.agent_id = agent_id;
+    new_tower.cpu_id = cpu_id;
     
     SpriteComp sprite; 
     sprite.sprite_id = 0;
-    sprite.pos = new_data.agent.pos;
-    sprite.scale = vec2(getRadius(new_data.agent));
+    sprite.pos = new_agent.pos;
+    sprite.scale = vec2(getRadius(new_agent));
     sprite.orient = vec2(1,0);
     sprite.time = 0.f;
     sprite.entity_id = encodeId(id);
@@ -81,5 +100,9 @@ void main() {
     uint new_count = atomicAdd(sprite_comps_alive_out_count, 1);
     sprite_comps_alive_out[new_count] = new_sprite_id;
     
-    spawners_alive_out[new_slot] = decodeId(new_spawner_id).id;
+    uint new_tower_slot = atomicAdd(towers_alive_out_count, 1u);
+    towers_alive_out[new_tower_slot] = new_tower;
+    
+    uint new_agent_slot = atomicAdd(agents_alive_out_count, 1u);
+    agents_alive_out[new_agent_slot] = agent_id;
 }

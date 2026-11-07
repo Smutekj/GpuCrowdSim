@@ -16,7 +16,6 @@
 #include <DrawLayer.h>
 
 #include "Utils/Time.h"
-#include "Render3D.h"
 #include "Camera3D.h"
 #include "GameWorld.h"
 #include "Assets.h"
@@ -94,14 +93,14 @@
 
 #define MAKE_ATTRIBUTE(Type) makeAttribute<Type>(),
 
-#define MAKE_INSTANCED_VERTEX_ARRAY(instance_name, TypeName, ...)                                                                   \
+#define MAKE_INSTANCED_VERTEX_ARRAY(instance_name, TypeName, ...)                                                        \
     s_##instance_name##_instances_buffer.initialize(GlBufferType::SSBO, 16 + MAX_SPRITE_COMPS_COUNT * sizeof(TypeName)); \
-    VAOId instance_name##s_layout;                                                                                                  \
-    instance_name##s_layout.vertex_attirbutes = {makeAttribute<Vec2>(), makeAttribute<Vec2>()};                                     \
-    instance_name##s_layout.vertex_size = 2 * sizeof(Vec2);                                                                         \
-    instance_name##s_layout.instanced_attributes = {                                                                                \
-        FOR_EACH(MAKE_ATTRIBUTE, __VA_ARGS__)};                                                                                     \
-    instance_name##s_layout.instance_size = sizeof(TypeName);                                                                       \
+    VAOId instance_name##s_layout;                                                                                       \
+    instance_name##s_layout.vertex_attirbutes = {makeAttribute<Vec2>(), makeAttribute<Vec2>()};                          \
+    instance_name##s_layout.vertex_size = 2 * sizeof(Vec2);                                                              \
+    instance_name##s_layout.instanced_attributes = {                                                                     \
+        FOR_EACH(MAKE_ATTRIBUTE, __VA_ARGS__)};                                                                          \
+    instance_name##s_layout.instance_size = sizeof(TypeName);                                                            \
     s_##instance_name##s_vertex_array.init(instance_name##s_layout, 0, s_particles_vbo, 16, s_##instance_name##_instances_buffer.getHandle());
 
 //! Command Dispatch offsets
@@ -214,14 +213,12 @@ struct NewSpawnersGPU
     uint32_t padding1;
     uint32_t padding2;
     uint32_t padding3;
-    struct Data
-    {
-        AgentGPU entity;
-        SpawnerGPU component;
-    };
-    std::array<Data, MAX_TOWERS_COUNT> new_spawners;
+
+    std::array<SpawnerGPU, MAX_TOWERS_COUNT> new_spawners;
 };
-static NewSpawnersGPU s_new_spawners_gpu_data;
+static NewSpawnersGPU s_new_spawners_components_gpu_data;
+static uint32_t s_new_spawners_agent_gpu_data_count = 0;
+static std::array<NewSpawnerAgentGPU, 10> s_new_spawners_agent_gpu_data;
 
 struct NewProjectilesGPU
 {
@@ -472,6 +469,7 @@ namespace agents
     static GlBuffer s_map_grid_dimensions_ubo;
     static GlBuffer s_sprite_atlas_ubo;
     static GlBuffer s_upgrades_ubo;
+    static GlBuffer s_new_spawner_agent_ubo;
 
     static GLuint s_particles_vao;
     static GLuint s_particles_vbo;
@@ -628,7 +626,7 @@ namespace agents
         s_beams_alive_in_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_AREA_EFFECTS_COUNT * sizeof(BeamGPU));
         s_beams_alive_out_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_AREA_EFFECTS_COUNT * sizeof(BeamGPU));
 
-        s_new_spawners_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_AREA_EFFECTS_COUNT * sizeof(NewSpawnersGPU::Data));
+        s_new_spawners_ssbo.initialize(GlBufferType::SSBO, sizeof(NewSpawnersGPU));
         s_spawners_array_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_AREA_EFFECTS_COUNT * sizeof(SpawnerGPU));
         s_spawners_alive_in_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_AREA_EFFECTS_COUNT * sizeof(uint32_t));
         s_spawners_alive_out_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_AREA_EFFECTS_COUNT * sizeof(uint32_t));
@@ -765,6 +763,7 @@ namespace agents
         s_combat_grid_dimensions_ubo.initialize(GlBufferType::UBO, sizeof(GridDimensionsGPU));
         s_collision_grid_dimensions_ubo.initialize(GlBufferType::UBO, sizeof(GridDimensionsGPU));
         s_map_grid_dimensions_ubo.initialize(GlBufferType::UBO, sizeof(MapGridDimensionsGPU));
+        s_new_spawner_agent_ubo.initialize(GlBufferType::UBO, sizeof(NewSpawnerAgentGPU));
         s_sprite_atlas_ubo.initialize(GlBufferType::UBO, sizeof(SpriteAtlas));
         s_sprite_atlas_ubo.setData(sizeof(SpriteAtlas), &s_sprite_atlas, 0);
         //! init arrays by settings freelist head to null and
@@ -1123,12 +1122,16 @@ namespace agents
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"render/drawShape.frag"}},
         };
         pipelines[index_of<"DrawMapOnMinimap">()] = {
-            {ShaderType::Vertex, absolute_path / std::filesystem::path{"drawMapOnMinimap.vert"}},
-            {ShaderType::Fragment, absolute_path / std::filesystem::path{"drawMapOnMinimap.frag"}},
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"minimap/drawMapOnMinimap.vert"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"minimap/drawMapOnMinimap.frag"}},
         };
         pipelines[index_of<"DrawAgentsOnMinimap">()] = {
-            {ShaderType::Vertex, absolute_path / std::filesystem::path{"drawAgentsOnMinimap.vert"}},
-            {ShaderType::Fragment, absolute_path / std::filesystem::path{"drawAgentsOnMinimap.frag"}},
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"minimap/drawAgentsOnMinimap.vert"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"minimap/drawAgentsOnMinimap.frag"}},
+        };
+        pipelines[index_of<"DrawViewOnMinimap">()] = {
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"minimap/drawViewOnMinimap.vert"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"minimap/drawViewOnMinimap.frag"}},
         };
         pipelines[index_of<"DrawTargetLine">()] = {
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"agent/drawTargetLine.vert"}},
@@ -1294,14 +1297,14 @@ namespace agents
         //! bind grid and map dimensions UBOs
         GridDimensionsGPU combat_grid_dimensions = {
             .grid_size = s_combat_grid_size,
-            .grid_lower_left = grid_center - Vec2{s_combat_grid_size} / 2.f * COMBAT_GRID_DIM,
+            .grid_lower_left = {0.f, 0.f},
             .grid_dim = COMBAT_GRID_DIM};
         s_combat_grid_dimensions_ubo.bind(COMBAT_GRID_DIMENSIONS_UNIFORM_BINDING);
         s_combat_grid_dimensions_ubo.setData(sizeof(combat_grid_dimensions), &combat_grid_dimensions, 0);
 
         GridDimensionsGPU collision_grid_dimensions = {
             .grid_size = s_collision_grid_size,
-            .grid_lower_left = grid_center - Vec2{s_collision_grid_size} / 2.f * COLLISION_GRID_DIM,
+            .grid_lower_left = {0.f, 0.f},
             .grid_dim = COLLISION_GRID_DIM};
         s_collision_grid_dimensions_ubo.bind(COLLISION_GRID_DIMENSIONS_UNIFORM_BINDING);
         s_collision_grid_dimensions_ubo.setData(sizeof(collision_grid_dimensions), &collision_grid_dimensions, 0);
@@ -1861,8 +1864,8 @@ namespace agents
         s_spawner_agent_links_alive_out_ssbo.setData(4, &ZERO, 0);
         //! update new_spawners buffer with data from CPU
         s_new_spawners_ssbo.bind(NEW_SPAWNERS_BUFFER_BINDING);
-        s_new_spawners_ssbo.setData(16 + s_new_spawners_gpu_data.count * sizeof(NewSpawnersGPU::Data),
-                                    &s_new_spawners_gpu_data,
+        s_new_spawners_ssbo.setData(16 + s_new_spawners_components_gpu_data.count * sizeof(SpawnerGPU),
+                                    &s_new_spawners_components_gpu_data,
                                     0);
 
         //! update command buffers --> shaders will be called alive_in_count times
@@ -1920,19 +1923,28 @@ namespace agents
     }
     void postupdateSpawners(float dt)
     {
+
         s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
         s_sprite_comps_array_ssbo.bind(SPRITE_COMPS_ARRAY_BUFFER_BINDING);
         s_agent_entity_ids_ssbo.bind(NEW_AREA_EFFECTS_BUFFER_BINDING);
         s_sprite_comps_alive_out_ssbo.bind(SPRITES_ALIVE_OUT_BUFFER_BINDING);
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_new_spawners_ssbo.bind(NEW_SPAWNERS_BUFFER_BINDING);
+        s_towers_alive_out_ssbo.bind(NEW_AGENTS_BUFFER_BINDING);
         s_spawners_alive_out_ssbo.bind(ALIVE_OUT_BUFFER_BINDING);
         s_alive_out_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
-        s_shaders.getShader(index_of<"SpawnSpawners">()).use();
-        glDispatchCompute(s_new_spawners_gpu_data.count, 1, 1);
-        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+
+        s_new_spawner_agent_ubo.bind(NEW_SPAWNER_UNIFORM_BINDING);
+        for (std::size_t spawner_id = 0; spawner_id < s_new_spawners_agent_gpu_data_count; ++spawner_id)
+        {
+            s_new_spawner_agent_ubo.setData(sizeof(NewSpawnerAgentGPU), &s_new_spawners_agent_gpu_data.at(spawner_id), 0u);
+            s_shaders.getShader(index_of<"SpawnSpawners">()).use();
+            glDispatchCompute(1, 1, 1);
+            glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        }
         //! spawners are never updated from GPU (for now at least so we know exactly here how many will be spawned)
-        s_new_spawners_gpu_data.count = 0;
+        s_new_spawners_components_gpu_data.count = 0;
+        s_new_spawners_agent_gpu_data_count = 0;
         glCheckError();
     }
 
@@ -2091,13 +2103,13 @@ namespace agents
         //! Agents Update Step
         nvtx3::push_range("Update Units");
         s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
+        s_agent_entity_ids_ssbo.bind(NEW_AGENTS_BUFFER_BINDING);
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_unit_to_agents_ssbo.bind(SPRITE_COMPS_ARRAY_BUFFER_BINDING);
         s_units_array_ssbo.bind(UNITS_ARRAY_BUFFER_BINDING);
         s_units_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
-        s_gun_tank_instances_buffer.bind(ALIVE_OUT_BUFFER_BINDING);
         s_new_projectiles_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
-        s_draw_shape_instances_buffer.bind(NEW_AGENTS_BUFFER_BINDING);
+        s_draw_shape_instances_buffer.bind(ALIVE_OUT_BUFFER_BINDING);
         particles::s_new_particle_spawners.bind(PARTICLE_SPAWNERS_IN_BUFFER_BINDING);
         s_shaders.getShader(index_of<"UpdateUnits">()).setUniform("u_dt", dt);
         s_shaders.getShader(index_of<"UpdateUnits">()).use();
@@ -2269,60 +2281,6 @@ namespace agents
         glCheckError();
     }
 
-    void draw3d(Renderer &canvas, const glm::mat4 &view_mat)
-    {
-        PUSH_DEBUG_LITERAL_GL(0, "Draw 3D");
-
-        const Model &model = render::getModel<"TowerGun">();
-        struct DrawElementsIndirectCommand
-        {
-            uint32_t count;
-            uint32_t instance_count;
-            uint32_t first_index;
-            int base_vertex;
-            uint32_t base_instance;
-        } command;
-        command.count = model.indexCount;
-        command.first_index = 0;
-        command.base_vertex = 0;
-        command.base_instance = 0;
-        s_indirect_draw_command_buffer2.bind();
-        s_indirect_draw_command_buffer2.setData(sizeof(command), &command, 0);
-        glCheckError();
-
-        glCopyNamedBufferSubData(
-            s_towers_alive_in_ssbo.getHandle(),
-            s_indirect_draw_command_buffer2.getHandle(),
-            0,
-            offsetof(DrawElementsIndirectCommand, instance_count),
-            4);
-        glCheckError();
-
-        s_shaders.getShader(index_of<"DrawTowerModel">()).setUniform("u_emissive", g_emissive);
-        s_shaders.getShader(index_of<"DrawTowerModel">()).setUniform("u_ambient", g_ambient_color);
-        s_shaders.getShader(index_of<"DrawTowerModel">()).setUniform("u_sun_intensity", g_sun_intensity);
-        s_shaders.getShader(index_of<"DrawTowerModel">()).setUniform("u_sun_color", g_sun_color);
-        s_shaders.getShader(index_of<"DrawTowerModel">()).setUniform("u_sun_pos", g_sun_pos);
-        s_shaders.getShader(index_of<"DrawTowerModel">()).setUniform("u_view_projection", view_mat);
-        s_shaders.getShader(index_of<"DrawTowerModel">()).use();
-        glCheckError();
-
-        glEnable(GL_DEPTH_TEST);
-        glEnable(GL_CULL_FACE);
-        glCullFace(GL_BACK);
-        glFrontFace(GL_CW);
-        s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
-        s_towers_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
-        glBindVertexArray(model.vao);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, model.ebo);
-        glBindBuffer(GL_DRAW_INDIRECT_BUFFER, s_indirect_draw_command_buffer2.getHandle());
-        glDrawElementsIndirect(GL_TRIANGLES, GL_UNSIGNED_INT, (void *)0);
-        glCheckError();
-        glDisable(GL_DEPTH_TEST);
-        glDisable(GL_CULL_FACE);
-
-        POP_DEBUG_GL()
-    }
     void draw(Renderer &window, LayersHolder &layers, Assets &assets, const glm::mat4 &view_mat)
     {
         glCheckError();
@@ -2350,10 +2308,10 @@ namespace agents
 
         if (s_show_targets)
         {
-            // ShaderProgram &draw_target_line_shader = s_shaders.getShader(index_of<"DrawTargetLine">());
-            // draw_target_line_shader.setUniform("u_view_projection", view_mat);
-            // draw_target_line_shader.use();
-            // glDrawArraysIndirect(GL_TRIANGLES, (void *)AGENTS_DRAW_DISPATCH_BUFFER_OFFSET);
+            ShaderProgram &draw_target_line_shader = s_shaders.getShader(index_of<"DrawTargetLine">());
+            draw_target_line_shader.setUniform("u_view_projection", view_mat);
+            draw_target_line_shader.use();
+            glDrawArraysIndirect(GL_TRIANGLES, (void *)AGENTS_DRAW_DISPATCH_BUFFER_OFFSET);
         }
 
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, ALIVE_IN_BUFFER_BINDING, 0);
@@ -2530,6 +2488,12 @@ namespace agents
         glBindVertexArray(s_particles_vao);
         glDrawArraysInstanced(GL_TRIANGLES, 0, 6, WORLD_SIZE * WORLD_SIZE);
 
+        glCopyNamedBufferSubData(
+            s_alive_in_ssbo.getHandle(),
+            s_indirect_draw_command_buffer.getHandle(),
+            0,
+            AGENTS_DRAW_DISPATCH_BUFFER_ID + offsetof(DrawDispatchCommand, instance_count),
+            4);
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
         glBindBuffer(GL_DRAW_INDIRECT_BUFFER, s_indirect_draw_command_buffer.getHandle());
@@ -2539,6 +2503,17 @@ namespace agents
         glBindVertexArray(s_particles_vao);
         glDrawArraysIndirect(GL_TRIANGLES, (void *)AGENTS_DRAW_DISPATCH_BUFFER_OFFSET);
         glCheckError();
+
+        glm::mat4 world = glm::inverse(view_mat);
+        glm::vec3 position = glm::vec3(world[3]);
+        glm::vec3 scale( glm::length(glm::vec3(world[0])), glm::length(glm::vec3(world[1])), glm::length(glm::vec3(world[2])));
+        s_shaders.getShader(index_of<"DrawViewOnMinimap">()).setUniform("u_map_size", s_minimap_pixels->getSize());
+        s_shaders.getShader(index_of<"DrawViewOnMinimap">()).setUniform("u_view_projection", getMatrix(minimap_view));
+        s_shaders.getShader(index_of<"DrawViewOnMinimap">()).setUniform("u_camera_center", Vec2{position.x, position.y});
+        s_shaders.getShader(index_of<"DrawViewOnMinimap">()).setUniform("u_camera_scale", Vec2{scale.x, scale.y});
+        s_shaders.getShader(index_of<"DrawViewOnMinimap">()).use();
+        glBindVertexArray(s_particles_vao);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
     }
 
     void drawLights(const glm::mat4 &view_mat)
@@ -2701,13 +2676,21 @@ namespace agents
         return cpu_id;
     }
 
-    void insertSpawner(SpawnerGPU spawner, AgentGPU agent)
+    void insertSpawner(std::vector<SpawnerGPU> spawners, AgentGPU agent, TowerGPU tower, uint32_t cpu_id)
     {
-        s_new_spawners_gpu_data.new_spawners[s_new_spawners_gpu_data.count] = {
-            .entity = agent,
-            .component = spawner,
-        };
-        s_new_spawners_gpu_data.count++;
+        //! add agent + tower
+        s_new_spawners_agent_gpu_data[s_new_spawners_agent_gpu_data_count].agent = agent;
+        s_new_spawners_agent_gpu_data[s_new_spawners_agent_gpu_data_count].tower = tower;
+        s_new_spawners_agent_gpu_data[s_new_spawners_agent_gpu_data_count].component_offset = s_new_spawners_components_gpu_data.count;
+        s_new_spawners_agent_gpu_data[s_new_spawners_agent_gpu_data_count].cpu_id = cpu_id;
+        s_new_spawners_agent_gpu_data_count++;
+
+        //! add components
+        for (auto &spawner : spawners)
+        {
+            s_new_spawners_components_gpu_data.new_spawners[s_new_spawners_components_gpu_data.count] = spawner;
+            s_new_spawners_components_gpu_data.count++;
+        }
     }
 
     void parseEvents(
@@ -3335,6 +3318,7 @@ namespace agents
     {
         glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_indirect_dispatch_update_command_buffer.getHandle());
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
+        s_agents_deaths_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
         s_swarm_agents_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
         s_shaders.getShader(index_of<"KillAllEnemies">()).use();
         glDispatchComputeIndirect(SWARM_AGENTS_COMMAND_DISPATCH_BUFFER_OFFSET);

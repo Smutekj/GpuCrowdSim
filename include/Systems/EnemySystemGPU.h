@@ -13,7 +13,6 @@
 #include "../Resources/Shaders/enemies/commonCombat.h"
 #include "Settings.h"
 #include "Chunk.h"
-#include "Render3D.h"
 #include "Camera3D.h"
 #include "Agent.h"
 
@@ -133,6 +132,7 @@ namespace agents
 
         "DrawAgentsOnMinimap",
         "DrawMapOnMinimap",
+        "DrawViewOnMinimap",
     };
     template <size_t N>
     struct FixedString
@@ -561,20 +561,41 @@ struct NewUnitGPU
     uint32_t cpu_id;
 };
 
+struct NewSpawnerAgentGPU
+{
+    alignas(16) AgentGPU agent;
+    alignas(16) TowerGPU tower;
+    alignas(16) uint32_t component_offset;
+    uint32_t cpu_id;
+};
 struct SpawnerGPU
 {
-    uint32_t agent_id = 0;
-    uint32_t target_id = 0;
-    uint32_t cpu_id;
-
-    float spawn_rate = 10;
+    alignas(8) uint32_t agent_id;
+    
     uint32_t alive_count = 0u;
-    uint32_t max_alive_count = 10u;
+    uint32_t max_alive_count = 200u;
+
     float timer = 0.f;
     float lifetime = -1.f;
+    
+    float spawn_rate = 10.f;
+    float day_spawn_rate_factor = 0.1f;
+    float night_spawn_rate_factor = 1.f;
+    
+    uint32_t flowfield_id = 0u;
+    
+    float damage;
+    float armor;
+    float health;
+    float range;
+    float attack_speed;
+    float speed;
+    float inv_mass;
+    float radius;
+    uint32_t enemy_type;
 
-    uint32_t spawn_type = 0;
-    uint32_t type = 0;
+    uint32_t generation;
+    uint32_t type;
 };
 
 struct LightGPU
@@ -616,7 +637,6 @@ namespace agents
 
     void setView(const glm::mat4 &view_mat);
     void draw(Renderer &canvas, LayersHolder &layers, Assets &assets, const glm::mat4 &view_mat);
-    void draw3d(Renderer &canvas, const glm::mat4 &view_mat);
     void drawSelection(const std::vector<AgentId> &selection, Renderer &canvas, const glm::mat4 &view_mat);
     void drawLights(const glm::mat4 &view_mat);
 
@@ -645,7 +665,7 @@ namespace agents
     AgentId insertTower(TowerGPU tower, AgentGPU agent);
     AgentId insertUnit(AgentGPU agent, WeaponGPU weapon);
     void eraseUnits(std::vector<AgentId> cpu_ids);
-    void insertSpawner(SpawnerGPU spawner, AgentGPU agent);
+    void insertSpawner(std::vector<SpawnerGPU> spawners, AgentGPU agent, TowerGPU tower, uint32_t cpu_id);
 
     GLuint getMinimapTextureId();
 

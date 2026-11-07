@@ -209,7 +209,7 @@ namespace ui
     class UIElement;
     using EventListenerId = uint32_t;
 
-    template <class...FnArgumentsT>
+    template <class... FnArgumentsT>
     struct TypedCallback
     {
         std::function<ui::EventListenerResult(FnArgumentsT...)> fn;
@@ -465,6 +465,8 @@ namespace ui
 
         EventListenerId addClickCallback(UIElementId element_id,
                                          std::function<void(utils::Vector2f)> callback);
+        EventListenerId addClickCallback(UIElementId element_id,
+                                         std::function<void(utils::Vector2f, UIElement &)> callback);
 
     private:
         void updateAnimations(float dt);

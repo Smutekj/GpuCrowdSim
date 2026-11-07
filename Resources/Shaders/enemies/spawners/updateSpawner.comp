@@ -34,18 +34,18 @@ Agent spawnAgent(Agent spawner_entity, Spawner spawner, uint index)
     Agent new_agent; 
     new_agent.pos = spawner_entity.pos + vec2(0.05, 0.);
     new_agent.vel = vec2(0., 0.);
-    setRadiusAngle(new_agent, 0.018, 0.0);
+    setRadiusAngle(new_agent, spawner.radius, 0.0);
     setTeamId(new_agent, getTeamId(spawner_entity));
-    new_agent.health = 120.;
-    new_agent.max_health = 120.;
+    new_agent.health = spawner.health;
+    new_agent.max_health = spawner.health;
     new_agent.target_id = NULL_AGENT_ID;
-    new_agent.goal_id = 1u;
-    setMaxSpeed(new_agent, CONFIG_TILE_DIM * 4.f);
+    new_agent.goal_id = spawner.flowfield_id;
+    new_agent.max_attack_speed = spawner.attack_speed;
+    new_agent.max_damage = spawner.damage;
+    setMaxSpeed(new_agent, spawner.speed);
     setSpeed(new_agent, 0.0);
-    setInvMass(new_agent, 1.);
-    new_agent.max_attack_speed = 2.;
-    new_agent.max_damage = 40.;
-    setType(new_agent, AGENT_TYPE_MELEE_BLOB);
+    setInvMass(new_agent, spawner.inv_mass);
+    setType(new_agent, spawner.enemy_type);
     new_agent.status = setMotionState(0u, AGENT_STATE_CHASING);
     new_agent.action_time = 0.;
     new_agent.next_list_item = NULL_AGENT_ID;
@@ -78,9 +78,16 @@ void spawnParticlesOnDeath(in Agent agent)
     new_particle_spawners[new_count] = part_spawner;
 }
 
-uniform float u_dt;
+#define DAWN_DAY_PERIOD     0u
+#define DAY_DAY_PERIOD      1u
+#define DUSK_DAY_PERIOD     2u
+#define NIGHT_DAY_PERIOD    3u
 
-void main() {
+uniform float u_dt;
+uniform uint u_day_period = 0u;
+
+void main()
+{
     uint invocation_id = gl_GlobalInvocationID.x;
     
     uint spawner_id =  spawners_alive_in[invocation_id];

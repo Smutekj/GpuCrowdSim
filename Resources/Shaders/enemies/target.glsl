@@ -56,6 +56,11 @@ uint findTarget(inout Agent agent, uint agent_index, uint team_id, uint cpu_id, 
         {
             target_agent_index =
                 findFirstAgentInFocus(agent_index, team_id, search_center, search_radius, max_search_radius, see_through_walls);
+            if(is_focused && target_agent_index == NULL_AGENT_ID)
+            {
+                target_agent_index =
+                    findFirstAgentInFocus(agent_index, team_id, agent.pos, max_search_radius, max_search_radius, see_through_walls);
+            }
             break;
         }
         case FURTHEST_TARGET_SEARCH_MODE:
