@@ -19,6 +19,15 @@ struct SimulationAgent
     uint agent_id;
 };
 
+struct Data
+{
+    vec4 pos_vel;
+};
+struct Data2
+{
+    uint radius_inv_mass;
+};
+
 layout(std430, binding = 0) readonly buffer SimulationAgentsIn{
     uint simulation_agents_count_in;
     SimulationAgent simulation_agents_in[];

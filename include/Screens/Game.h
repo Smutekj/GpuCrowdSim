@@ -4,6 +4,7 @@
 
 #include "DrawLayer.h"
 
+#include "Utils/EnumeratedArray.h"
 #include "Commands.h"
 #include "Camera3D.h"
 #include "GameWorld.h"
@@ -35,26 +36,6 @@
 class GameData;
 class GameWorld;
 
-template <class T,
-          class IndexT,
-          std::size_t MAX_COUNT,
-          std::enable_if_t<std::is_enum_v<IndexT>, bool> = true>
-class EnumeratedArray
-{
-public:
-    T &at(const IndexT &index)
-    {
-        return m_data.at((std::size_t)index);
-    }
-
-    std::size_t size() const
-    {
-        return MAX_COUNT;
-    }
-
-private:
-    std::array<T, MAX_COUNT> m_data;
-};
 
 enum class BuildStatus
 {
@@ -356,7 +337,7 @@ public:
 
     TimedEventId m_spawner_id;
 
-    EnumeratedArray<uint32_t, TileType, (int)TileType::Count> m_materials;
+    utils::EnumeratedArray<uint32_t, TileType, (int)TileType::Count> m_materials;
 
     bool m_continous_flowfield_update = true;
     int m_new_enemies_count = 5000;

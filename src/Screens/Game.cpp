@@ -846,7 +846,6 @@ void Game::update(float dt)
     m_ui.applyLayout(dt);
 
     s_update_time = utils::getDt(utils::timeNow(), tic);
-
 }
 
 void Game::draw(Renderer &window)
@@ -3083,6 +3082,9 @@ void Game::loadGame(const GameData &data)
     {
         if (slot.building_type == BuildingType::Spawner)
         {
+            std::vector<SpawnerGPU> spawners;
+            std::for_each(begin(slot.spawner_data.spawners), end(slot.spawner_data.spawners), [&](const SpawnerTemplate &temp)
+                          { spawners.push_back(makeSpawner(temp)); });
             auto spawn_spawner = [=, this]()
             {
                 AgentGPU agent = makeAgent(slot.agent_data);
@@ -3095,8 +3097,9 @@ void Game::loadGame(const GameData &data)
                 tower.type = TOWER_TYPE_SPAWNER;
 
                 uint32_t new_cpu_id = agents::insertTowerCPU(agent.pos, TOWER_TYPE_SPAWNER, TILE_DIM / 2.f);
-                agents::insertSpawner(slot.spawner_data.spawners, agent, tower, new_cpu_id);
+                agents::insertSpawner(spawners, agent, tower, new_cpu_id);
             };
+
             m_scheduler.runDelayed(spawn_spawner, slot.spawner_data.spawn_time);
         }
         else
@@ -3108,6 +3111,6 @@ void Game::loadGame(const GameData &data)
 
 void Game::saveGame()
 {
-    GameData data;    
+    GameData data;
     data.map = g_map;
 }

@@ -15,6 +15,7 @@
 #include "Chunk.h"
 #include "Camera3D.h"
 #include "Agent.h"
+#include "GPUBridge.h"
 
 class GameWorld;
 class Renderer;
@@ -567,35 +568,6 @@ struct NewSpawnerAgentGPU
     alignas(16) TowerGPU tower;
     alignas(16) uint32_t component_offset;
     uint32_t cpu_id;
-};
-struct SpawnerGPU
-{
-    alignas(8) uint32_t agent_id;
-    
-    uint32_t alive_count = 0u;
-    uint32_t max_alive_count = 200u;
-
-    float timer = 0.f;
-    float lifetime = -1.f;
-    
-    float spawn_rate = 10.f;
-    float day_spawn_rate_factor = 0.1f;
-    float night_spawn_rate_factor = 1.f;
-    
-    uint32_t flowfield_id = 0u;
-    
-    float damage;
-    float armor;
-    float health;
-    float range;
-    float attack_speed;
-    float speed;
-    float inv_mass;
-    float radius;
-    uint32_t enemy_type;
-
-    uint32_t generation;
-    uint32_t type;
 };
 
 struct LightGPU

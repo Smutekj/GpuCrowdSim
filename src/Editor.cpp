@@ -1,5 +1,26 @@
 #include "Editor.h"
 
+namespace fs = std::filesystem;
+
+std::vector<fs::path> readFilesFromDirectory(const fs::path &directory, const std::string &extension)
+{
+    std::vector<fs::path> file_list;
+
+    if (!fs::exists(directory) || !fs::is_directory(directory))
+    {
+        return file_list;
+    }
+
+    for (const auto &entry : fs::directory_iterator(directory))
+    {
+        if (entry.is_regular_file() && entry.path().extension() == extension)
+        {
+            file_list.push_back(entry.path());
+        }
+    }
+
+    return file_list;
+}
 
 GameData importGameData(const nlohmann::json &data)
 {
@@ -7,13 +28,17 @@ GameData importGameData(const nlohmann::json &data)
     assert(data.contains("map_filename"));
     loadMap(game.map, data.at("map_filename"));
 
-    for (const nlohmann::json &spawner_data : data.at("spawner_slots"))
+    if (data.contains("spawner_slots"))
     {
-        game.map_slots.push_back(deserialize<MapSlot>(spawner_data));
+        for (const nlohmann::json &spawner_data : data.at("spawner_slots"))
+        {
+            game.map_slots.push_back(deserialize<MapSlot>(spawner_data));
+        }
     }
 
     return game;
 }
+
 nlohmann::json exportGameData(const GameData &game, std::string map_filename)
 {
     saveMap(game.map, map_filename);
@@ -23,7 +48,7 @@ nlohmann::json exportGameData(const GameData &game, std::string map_filename)
 
     for (const MapSlot &slot : game.map_slots)
     {
-        if(slot.building_type == BuildingType::Spawner)
+        if (slot.building_type == BuildingType::Spawner)
         {
             data["spawner_slots"].push_back(serialize(slot));
         }

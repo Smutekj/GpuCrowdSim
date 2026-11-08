@@ -22,6 +22,11 @@
 #include "PathfindingGPU.h"
 #include "MapRenderer.h"
 #include "GPUBridge.h"
+#include "Utils/IOUtils.h"
+
+namespace fs = std::filesystem;
+
+static fs::path s_save_dir = fs::path{RESOURCES_DIR} / "../WorldState/";
 
 static bool s_left_button_held;
 static bool s_right_button_held;
@@ -294,7 +299,6 @@ void EditorScreen::handleMouseDownEvent(const SDL_MouseButtonEvent &mouse)
     if (mouse.button == SDL_BUTTON_RIGHT)
     {
         s_right_button_held = true;
-
     }
 }
 void EditorScreen::handleKeyDownEvent(const SDL_KeyboardEvent &key)
@@ -330,7 +334,7 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
 
         MapSlot new_slot;
         new_slot.grid_pos = brush_lower_left;
-        new_slot.grid_size = {1u};
+        new_slot.grid_size = agents::g_buildings_common.at(m_selected_building_type).grid_size;
         new_slot.building_type = m_selected_building_type;
         m_selected_map_slot_id = data.map_slots.size();
         data.map_slots.push_back(new_slot);
@@ -346,9 +350,19 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
             map.changed_chunk_ids.push_back(chunk_id);
         }
     }
-    if (key_sym == SDLK_s)
+    if (key_sym == SDLK_r)
     {
         data.map = smoothWorld(data.map);
+    }
+    if (key_sym == SDLK_s && ((key.keysym.mod & KMOD_CTRL) != 0))
+    {
+        nlohmann::json exported_data = exportGameData(data, m_map_filename);
+        std::ofstream save_file(s_save_dir / std::string{m_game_savefile_name + ".gamedat"});
+        save_file << exported_data.dump();
+        save_file.close();
+    }
+    if (key_sym == SDLK_l && ((key.keysym.mod & KMOD_CTRL) != 0))
+    {
     }
 }
 
@@ -533,6 +547,16 @@ void EditorScreen::drawWorld(Renderer &window)
         }
     }
 
+    static utils::EnumeratedArray<Color, BuildingType, (uint32_t)BuildingType::Count> s_building_colors;
+    s_building_colors[BuildingType::FlameTower] = Color{1, 0.4, 0};
+    s_building_colors[BuildingType::Spawner] = Color{1, 1.0, 1};
+    s_building_colors[BuildingType::LaserTower] = Color{0, 1, 1};
+    s_building_colors[BuildingType::GunTower] = Color{0.6, 0.6, 0.6};
+    s_building_colors[BuildingType::Healer] = Color{0, 0.8, 0.1};
+    s_building_colors[BuildingType::FreezeTower] = Color{0, 0.0, 1};
+    s_building_colors[BuildingType::MainBuilding] = Color{1, 0.2, 0.6};
+    s_building_colors[BuildingType::Light] = Color{1, 1.0, 0.0};
+
     //! draw brush
     if (m_map_edit.draw_brush)
     {
@@ -560,21 +584,23 @@ void EditorScreen::drawWorld(Renderer &window)
         auto draw_tile = [&, this](const Map &map, TileCoord coord)
         {
             BlurredRect rect;
-            rect.pos = Vec2{slot.grid_pos} * TILE_DIM + Vec2{TILE_DIM / 2.f};
+            rect.pos = Vec2{coord} * TILE_DIM + Vec2{TILE_DIM / 2.f};
             rect.scale = TILE_DIM / 2.f;
             rect.corner_radius = 0.f;
-            rect.fill_color = {0, 0.5, 0., 0.3};
+            rect.fill_color = s_building_colors.at(slot.building_type);
             window.drawBatched(rect, TextureArray{}, &m_assets.shaders.getShader(ShaderId::RoundedRect));
         };
         forEachInRect(data.map, slot.grid_pos, slot.grid_size, draw_tile);
 
         Vec2 slot_center = Vec2{slot.grid_pos} * TILE_DIM + Vec2{slot.grid_size} * TILE_DIM / 2.f;
         Vec2 slot_width = Vec2{slot.grid_size} * TILE_DIM;
-        Text label{m_assets.fonts.at("MoonhouseTiny").get(), std::string{enumToString(m_selected_building_type)}};
+        Text label{m_assets.fonts.at("MoonhouseTiny").get(), std::string{enumToString(slot.building_type)}};
         Rectf bb = label.getBoundingBox();
-        label.centerAround(slot_center);
         label.setScale(Vec2{slot_width.x / bb.width, slot_width.x / bb.width});
+        label.centerAround(slot_center);
+        label.m_edge_color = {0, 0, 0, 1};
         label.m_color = {0, 255, 0, 255};
+        label.m_depth = 0.f;
         bb = label.getBoundingBox();
         window.drawText2(label);
 
@@ -587,6 +613,7 @@ void EditorScreen::drawWorld(Renderer &window)
             circle.outline_color = {1., 0., 0., 1.};
             circle.outline_width = circle.scale.x * 0.08f;
             circle.corner_radius = 0.5f;
+            circle.depth = 1;
             window.drawBatched(circle);
         }
     }
@@ -770,6 +797,37 @@ void EditorScreen::drawImGuiUI()
     ImGui_ImplSDL2_NewFrame();
     ImGui::NewFrame();
 
+    auto drawLoadUI = [this]()
+    {
+        ImGui::InputText("Save Filename", &m_game_savefile_name);
+
+        fs::path savefile_path = s_save_dir / fs::path{m_game_savefile_name};
+        bool selected_file_exists = fs::exists(savefile_path);
+        if (selected_file_exists && ImGui::Button("Load File"))
+        {
+            nlohmann::json savefile_data = utils::loadJson(savefile_path.c_str());
+            data = importGameData(savefile_data);
+        }
+        std::vector<fs::path> save_files = readFilesFromDirectory(s_save_dir, ".gamedat");
+
+        if (ImGui::BeginListBox("Save Files"))
+        {
+            for (fs::path &path : save_files)
+            {
+                bool is_selected = path.filename().string() == std::string{m_game_savefile_name + ".gamedat"};
+                if (ImGui::Selectable(path.filename().c_str(), is_selected))
+                {
+                    m_game_savefile_name = path.filename().string();
+                }
+                if (is_selected)
+                {
+                    ImGui::SetItemDefaultFocus();
+                }
+            }
+            ImGui::EndListBox();
+        }
+    };
+
     auto drawMapUI = [this]()
     {
         ImGui::Text("Map");
@@ -793,11 +851,35 @@ void EditorScreen::drawImGuiUI()
             return;
         }
 
-        drawSpecLine(m_selected_building_type, "Map Slot Type");
+        MapSlot &slot = data.map_slots.at(m_selected_map_slot_id);
+        value_changed |= drawUI(slot.agent_data);
         if (m_selected_building_type == BuildingType::Spawner)
         {
-            value_changed |= drawUI(data.map_slots.at(m_selected_map_slot_id).spawner_data);
-            value_changed |= drawUI(data.map_slots.at(m_selected_map_slot_id).agent_data);
+            value_changed |= drawUI(slot.spawner_data);
+
+            std::vector<SpawnerTemplate> &spawners = slot.spawner_data.spawners;
+
+            if (ImGui::Button("Add Spawner Component"))
+            {
+                spawners.push_back(SpawnerTemplate{});
+            }
+            int spawner_components_count = (int)spawners.size();
+            if (spawner_components_count > 0)
+            {
+                if (ImGui::InputInt("Spawner Id", &m_selected_spawner_id))
+                {
+                    m_selected_spawner_id = std::clamp(m_selected_spawner_id, 0, spawner_components_count - 1);
+                }
+                ImGui::SameLine();
+                ImGui::Text("Spawners Count, %d", spawner_components_count);
+
+                drawUI(spawners.at(m_selected_spawner_id));
+
+                if (ImGui::Button("Erase Component"))
+                {
+                    spawners.erase(begin(spawners) + m_selected_spawner_id);
+                }
+            }
         }
     };
 
@@ -817,6 +899,10 @@ void EditorScreen::drawImGuiUI()
             {
                 screen.m_messenger.send(StateChangeEvent{.type = StateChangeEventType::Resume});
             }},
+        UIWindowState{
+            .name = "Save / Load",
+            .draw = drawLoadUI,
+        },
         UIWindowState{
             .name = "Map",
             .draw = drawMapUI,
@@ -892,6 +978,7 @@ std::size_t EditorScreen::selectMapSlot(Vec2 pos)
 
         if (oneOfInRect(data.map, slot.grid_pos, slot.grid_size, is_in_slot))
         {
+            m_selected_building_type = slot.building_type;
             return slot_id;
         }
 

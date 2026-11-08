@@ -7,7 +7,7 @@
 #include <Utils/Vector2.h>
 
 #include "Chunk.h"
-
+#include "Utils/EnumeratedArray.h"
 #include "GPUBridge.h"
 
 
@@ -109,7 +109,7 @@ namespace agents
         void clear();
         
     };
-    extern std::array<UnitCommonData, (uint32_t)BuildingType::Count> g_buildings_common;
+    extern utils::EnumeratedArray<UnitCommonData, BuildingType, (uint32_t)BuildingType::Count> g_buildings_common;
     extern UnitArray g_units;
     extern EnemySimulationProperties s_simulation_properties;
 
