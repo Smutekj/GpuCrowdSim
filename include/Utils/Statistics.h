@@ -31,8 +31,7 @@ public:
 
 struct Statistics
 {
-
-    explicit Statistics();
+    Statistics();
 
     void addNumber(double num);
 

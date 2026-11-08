@@ -82,6 +82,7 @@ namespace agents
         float m_max_particle_vel;
         float m_max_particle_acc;
         float m_repulsion_force;
+        float m_agent_repulsion_factor;
         float boid_push_strength;
         float boid_align_strength;
         int solver_iterations;

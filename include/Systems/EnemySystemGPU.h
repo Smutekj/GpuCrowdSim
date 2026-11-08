@@ -39,6 +39,7 @@ namespace agents
         "ExtractSimulationData",
         "FillAgentCollisionGrid",
         "SimulateAgents",
+        "SimulateAgentsForce",
         "SimulateAgentsSolver",
         "SimulateAgentsIntegrate",
         "ReturnSimulationData",

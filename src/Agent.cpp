@@ -18,6 +18,7 @@ namespace agents
           m_max_particle_vel(3.f * TILE_DIM),
           m_max_particle_acc(10000.f),
           m_repulsion_force(1.0f),
+          m_agent_repulsion_factor(0.05),
           boid_push_strength(10.0f),
           boid_align_strength(10.0f),
           solver_iterations(3),

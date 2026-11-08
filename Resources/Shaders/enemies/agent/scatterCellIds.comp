@@ -36,7 +36,6 @@ layout(std430, binding = 4) writeonly buffer RanksOut{
 };
 
 
-
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     if(invocation_id >= agents_alive_in_count)
