@@ -29,6 +29,9 @@ struct SimulationAgent
 // };
 layout (std430, binding = 0) readonly buffer SortedKeysIn{
     uint sorted_grid_ids_count;
+    uint keys_out_padding1;
+    uint keys_out_padding2;
+    uint keys_out_padding3;
     SimulationAgent keys_in[];
 };
 layout (std430, binding = 1) buffer AgentsCollisionGrid{

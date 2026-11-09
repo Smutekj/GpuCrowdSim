@@ -74,58 +74,13 @@ void main() {
     float agent_angle = radius_angle.y;
     // vec2 agent_orient = vec2(cos(angle), sin(angle));
 
-    agent_status &= (~(1u<<BURN_STATUS_BIT_OFFSET)) & (~(1u<<STUN_STATUS_BIT_OFFSET)) & (~(1u<<SLOW_STATUS_BIT_OFFSET));
-    //! apply status effects
-    float burn_damage = 0.f;
-    float stun_factor = 0.f;
-    float slow_factor = 1.f;
-    bool stunned = false;
-    bool rooted = false; 
-    
+    bool stunned = getBit(agent_status, STUN_STATUS_BIT_OFFSET);
+    bool rooted = getBit(agent_status, ROOT_STATUS_BIT_OFFSET); 
+    bool frozen = getBit(agent_status, FREEZE_STATUS_BIT_OFFSET); 
     float is_fighting = agent_motion_state == AGENT_STATE_FIGHTING ? 1. : 0.;
 
-    uint curr_status_index = agent.status_effects_list_head;
-     while(curr_status_index != NULL_EFFECT_ID)    
-    {
-        StatusEffect current_effect = status_effects[curr_status_index];
-        switch(current_effect.type) 
-        {
-            case STUN_STATUS_TYPE:                        
-            {
-                agent_status = setBit(agent_status, STUN_STATUS_BIT_OFFSET);
-                stunned = true;
-                break;
-            }
-            case BURN_STATUS_TYPE:                        
-            {
-                agent_status = setBit(agent_status, BURN_STATUS_BIT_OFFSET);
-                burn_damage += current_effect.value1 * u_dt;
-                break;
-            }
-            case SLOW_STATUS_TYPE:                        
-            {
-                agent_status = setBit(agent_status, SLOW_STATUS_BIT_OFFSET);
-                slow_factor *= 1. - current_effect.value1;
-                break;
-            }
-            case FREEZE_STATUS_TYPE:                        
-            {
-                agent_status = setBit(agent_status, FREEZE_STATUS_BIT_OFFSET);
-                stunned = true;
-                break;
-            }
-            case ROOT_STATUS_TYPE:                        
-            {
-                agent_status = setBit(agent_status, ROOT_STATUS_BIT_OFFSET);
-                rooted = true;
-                break;
-            }
-        }
-        curr_status_index = current_effect.next_list_item;
-    } 
-    agent_speed = agent_max_speed * slow_factor *(1. - float(rooted)) * (1. - float(stunned));
+    agent_speed = agent_speed * (1. - float(rooted)) * (1. - float(stunned)) * (1. -float(frozen));
     agent_speed = mix(agent_speed, agent_speed, is_fighting);
-    agent_health  -= burn_damage;
     
     Target target = getTarget(agent.target_id);
     uint target_agent_index = target.entity_id;
@@ -158,44 +113,47 @@ void main() {
         agent_deaths[agent_index].reason = LEFT_MAP_DEATH_REASON;
     }
 
-    if(agent_type == ENEMY_TYPE_EXPLODER)
-    {
+    // if(agent_type == ENEMY_TYPE_EXPLODER)
+    // {
         agent_vel += nav_dir*(agent_speed * u_slow)*u_dt;
-    }else{
-        agent_vel += nav_dir*((1. - is_fighting) * agent_speed * u_slow)*u_dt;
-    }
+    // }else{
+    //     agent_vel += nav_dir*((1. - is_fighting) * agent_speed * u_slow)*u_dt;
+    // }
     // agent_vel += nav_dir*(agent_speed * u_slow)*u_dt;
     
     
 
     //! do not navigate when fighting
     //! shoot projectile
+    float attack_speed = getAttackSpeed(agent);
+    float action_cooldown = 1. / attack_speed;
     agent_action_time += u_dt * is_fighting;
-    float action_cooldown = agent.max_attack_speed;
     if(agent_action_time >= action_cooldown && target_agent_index != NULL_AGENT_ID)
     {
         agent_action_time = 0.f;
+        float damage = getDamage(agent);
 
         Agent target_agent = agents[target_agent_index];
         vec2 target_dr = target_agent.pos - agent_pos;
-        if(agent_type == ENEMY_TYPE_EXPLODER && length(target_dr) < 1.2*(agent_radius + getRadius(target_agent)))
+        if(agent_type == AGENT_TYPE_EXPLODER_ENEMY && length(target_dr) < 1.2*(agent_radius + getRadius(target_agent)))
         {
-            agents[target_agent_index].health -= 50.f;
+            agents[target_agent_index].health -= damage;
             agent_deaths[agent_index].reason = KILLED_DEATH_REASON;
         }
-        if(agent_type == ENEMY_TYPE_GUNNER)
+        if(agent_type == AGENT_TYPE_GUNNER_ENEMY)
         {
             target_dr = normalize(target_dr);
             
             Projectile new_projectile;
-            new_projectile.pos = agent.pos;
+            new_projectile.pos            = agent.pos;
             new_projectile.vel            = target_dr * CONFIG_TILE_DIM * 2.;
-            new_projectile.target_id      = 0;
-            new_projectile.status         = 0;
+            new_projectile.target_id      = NULL_AGENT_ID;
+            new_projectile.status         = 0u;
             new_projectile.team_id        = getTeamId(agent);
-            new_projectile.damage         = 20.f ; //agent.max_damage;
-            new_projectile.radius         = agent_radius*0.095f;
+            new_projectile.damage         = damage;
+            new_projectile.radius         = agent_radius*0.1f;
             new_projectile.hit_points     = 1;
+            setSplitCount(new_projectile, 0u);
             new_projectile.type           = ENEMY_PROJECTILE_TYPE;
             new_projectile.lifetime       = 5.f;
             
@@ -207,7 +165,7 @@ void main() {
     // ! draw the agent if not culled
     if(isInView(agent_pos, agent_radius))
     {
-        if(agent_type == ENEMY_TYPE_EXPLODER)
+        if(agent_type == AGENT_TYPE_EXPLODER_ENEMY)
         {
             const vec3 colors[5] = {
                 {0.5, 0., 0.1},
@@ -229,7 +187,7 @@ void main() {
             uint new_blob_slot = atomicAdd(blobs_alive_in_count, 1u);
             blobs_alive_in[new_blob_slot] = blob;
         }
-        else if(agent_type == ENEMY_TYPE_GUNNER)
+        else if(agent_type == AGENT_TYPE_GUNNER_ENEMY)
         {
             TriVertexAttributes tri;
             tri.world_pos = agent_pos;
@@ -271,5 +229,4 @@ void main() {
     agents[agent_index].status = agent_status;
     agents[agent_index].radius_angle = packUnorm2x16(vec2(agent_radius / RADIUS_SCALE, agent_angle / ANGLE_SCALE));
     agents[agent_index].speed_max_speed = packUnorm2x16(vec2(agent_speed / SPEED_SCALE, agent_max_speed / SPEED_SCALE));
-
 }

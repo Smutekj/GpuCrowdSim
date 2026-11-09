@@ -45,11 +45,17 @@ layout (std430, binding = 3) readonly buffer RanksIn
 
 layout(std430, binding = 4) readonly buffer KeysIn{
     uint keys_in_count;
+    uint keys_in_padding1;
+    uint keys_in_padding2;
+    uint keys_in_padding3;
     SimulationAgent keys_in[];
 };
 
 layout(std430, binding = 5) writeonly buffer KeysOut{
     uint keys_out_count;
+    uint keys_out_padding1;
+    uint keys_out_padding2;
+    uint keys_out_padding3;
     SimulationAgent keys_out[];
 };
 

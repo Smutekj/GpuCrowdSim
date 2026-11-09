@@ -15,7 +15,8 @@ MAKE_ARRAY_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ARRAY_BUFFER_BINDI
 MAKE_ALIVE_IDS_OUT_BUFFER(status_effect, StatusEffect, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, );
-MAKE_AGENT_ENTITY_IDS(NEW_PROJECTILES_BUFFER_BINDING, readonly);
+MAKE_AGENT_ENTITY_IDS(NEW_AGENTS_BUFFER_BINDING, readonly);
+MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
 
 #include "statusEffectArray.glsl"
 
@@ -34,6 +35,7 @@ void main() {
     new_effect.duration = 0.;
     uint agent_index = decodeId(new_effect.entity_id).id;
 
+    new_effect.next_list_item = NULL_EFFECT_ID;
     uint new_effect_id = insertStatusEffect(new_effect);
     status_effects_alive_out[new_count] = new_effect_id;
 
@@ -41,9 +43,9 @@ void main() {
     //! maybe add some upper limit on tries? (but it should almost always be 1-2 at max...) 
     while (true)
     {
-        uint old_head = atomicAdd(agents[agent_index].status_effects_list_head, 0);
+        uint old_head = atomicAdd(agent_modifiers[agent_index].status_effects_list_head, 0);
         status_effects[new_effect_id].next_list_item = old_head;
-        uint prev = atomicCompSwap(agents[agent_index].status_effects_list_head, old_head, new_effect_id);
+        uint prev = atomicCompSwap(agent_modifiers[agent_index].status_effects_list_head, old_head, new_effect_id);
         if (prev == old_head)
         {
             break;

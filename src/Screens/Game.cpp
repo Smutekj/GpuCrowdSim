@@ -120,29 +120,20 @@ Game::Game(Renderer &window,
     createBorders();
 }
 
-void Game::initializeLayers()
+void Game::initializeAgentData()
 {
-    auto width = m_window.getTargetSize().x;
-    auto height = m_window.getTargetSize().y;
-
-    utils::Vector2u map_size = {CHUNKS_IN_MAP_COUNT * CHUNK_SIZE, CHUNKS_IN_MAP_COUNT * CHUNK_SIZE};
-
     agents::g_buildings_common[(uint32_t)BuildingType::FlameTower] = {
         .range = 5.f * TILE_DIM,
         .angle_spread = 1.1,
-        .attack_speed = 120,
-        .damage = 2,
-        .health = 500,
-        .grid_size = {2, 2},
+        .agent_type = AGENT_TYPE_FLAME_TOWER,
+        .grid_size = {1, 1},
         .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>(),
         .price = 300,
     };
     agents::g_buildings_common[(uint32_t)BuildingType::GunTower] = {
         .range = 8.f * TILE_DIM,
         .angle_spread = 0.1,
-        .attack_speed = 2,
-        .damage = 60,
-        .health = 800,
+        .agent_type = AGENT_TYPE_GUN_TOWER,
         .grid_size = {1, 1},
         .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>(),
         .price = 100,
@@ -150,9 +141,7 @@ void Game::initializeLayers()
     agents::g_buildings_common[(uint32_t)BuildingType::LaserTower] = {
         .range = 12. * TILE_DIM,
         .angle_spread = 0.0,
-        .attack_speed = 1.0,
-        .damage = 240,
-        .health = 500,
+        .agent_type = AGENT_TYPE_LASER_TOWER,
         .grid_size = {1, 1},
         .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>(),
         .price = 200,
@@ -160,9 +149,7 @@ void Game::initializeLayers()
     agents::g_buildings_common[(uint32_t)BuildingType::Healer] = {
         .range = 6 * TILE_DIM,
         .angle_spread = 2.f * std::numbers::pi_v<float>,
-        .attack_speed = 1,
-        .damage = 100,
-        .health = 200,
+        .agent_type = AGENT_TYPE_HEALER_TOWER,
         .grid_size = {2, 2},
         .tower_status = 0u,
         .price = 300,
@@ -170,39 +157,142 @@ void Game::initializeLayers()
     agents::g_buildings_common[(uint32_t)BuildingType::FreezeTower] = {
         .range = 5 * TILE_DIM,
         .angle_spread = 2.f * std::numbers::pi_v<float>,
-        .attack_speed = 1,
-        .damage = 100,
-        .health = 2000,
+        .agent_type = AGENT_TYPE_FREEZE_TOWER,
         .grid_size = {2, 2},
         .price = 200,
     };
     agents::g_buildings_common[(uint32_t)BuildingType::Wall] = {
         .range = 5 * TILE_DIM,
         .angle_spread = 2.f * std::numbers::pi_v<float>,
-        .attack_speed = 1,
-        .damage = 0,
-        .health = 4000,
+        .agent_type = AGENT_TYPE_WALL_TOWER,
         .grid_size = {1, 1},
         .price = 25,
     };
     agents::g_buildings_common[(uint32_t)BuildingType::MainBuilding] = {
         .range = 0,
         .angle_spread = 2.f * std::numbers::pi_v<float>,
-        .attack_speed = 0,
-        .damage = 0,
-        .health = 10000,
+        .agent_type = AGENT_TYPE_MAIN_BUILDING,
         .grid_size = {4, 4},
         .price = 500,
     };
     agents::g_buildings_common[(uint32_t)BuildingType::Light] = {
         .range = 0,
         .angle_spread = 2.f * std::numbers::pi_v<float>,
-        .attack_speed = 0,
-        .damage = 0,
-        .health = 50,
+        .agent_type = AGENT_TYPE_LIGHT_TOWER,
         .grid_size = {3, 3},
         .price = 50,
     };
+
+    agents::g_agent_bases.at(AGENT_TYPE_WALL_TOWER) = {
+        .attack_speed = 0.,
+        .damage = 0.,
+        .health = 3000,
+        .armor = 5,
+        .range = 0,
+        .speed = 0.,
+        .damage_armor_type = 0,
+    };
+    agents::g_agent_bases.at(AGENT_TYPE_GUN_TOWER) = {
+        .attack_speed = 1.,
+        .damage = 50.,
+        .health = 500,
+        .armor = 2,
+        .range = 6 * CONFIG_TILE_DIM,
+        .speed = 0.,
+        .damage_armor_type = 0,
+    };
+    agents::g_agent_bases.at(AGENT_TYPE_FLAME_TOWER) = {
+        .attack_speed = 1.,
+        .damage = 50.,
+        .health = 500,
+        .armor = 2,
+        .range = 6 * CONFIG_TILE_DIM,
+        .speed = 0.,
+        .damage_armor_type = 0,
+    };
+    agents::g_agent_bases.at(AGENT_TYPE_LASER_TOWER) = {
+        .attack_speed = 1.,
+        .damage = 50.,
+        .health = 500,
+        .armor = 2,
+        .range = 6 * CONFIG_TILE_DIM,
+        .speed = 0.,
+        .damage_armor_type = 0,
+    };
+    agents::g_agent_bases.at(AGENT_TYPE_HEALER_TOWER) = {
+        .attack_speed = 1.,
+        .damage = 50.,
+        .health = 500,
+        .armor = 2,
+        .range = 6 * CONFIG_TILE_DIM,
+        .speed = 0.,
+        .damage_armor_type = 0,
+    };
+    agents::g_agent_bases.at(AGENT_TYPE_MAIN_BUILDING) = {
+        .attack_speed = 0.,
+        .damage = 0.,
+        .health = 10000,
+        .armor = 2,
+        .range = 0 * CONFIG_TILE_DIM,
+        .speed = 0.,
+        .damage_armor_type = 0,
+    };
+    agents::g_agent_bases.at(AGENT_TYPE_LIGHT_TOWER) = {
+        .attack_speed = 0.,
+        .damage = 0.,
+        .health = 1000,
+        .armor = 1,
+        .range = 0 * CONFIG_TILE_DIM,
+        .speed = 0.,
+        .damage_armor_type = 0,
+    };
+    agents::g_agent_bases.at(AGENT_TYPE_FREEZE_TOWER) = {
+        .attack_speed = 0.4,
+        .damage = 0.,
+        .health = 1000,
+        .armor = 0,
+        .range = 5 * CONFIG_TILE_DIM,
+        .speed = 0.,
+        .damage_armor_type = 0,
+    };
+    agents::g_agent_bases.at(AGENT_TYPE_SPAWNER_TOWER) = {
+        .attack_speed = 0.0,
+        .damage = 0.,
+        .health = 5000,
+        .armor = 0,
+        .range = 0 * CONFIG_TILE_DIM,
+        .speed = 0.,
+        .damage_armor_type = 0,
+    };
+    agents::g_agent_bases.at(AGENT_TYPE_EXPLODER_ENEMY) = {
+        .attack_speed = 0.2,
+        .damage = 50.,
+        .health = 100,
+        .armor = 0,
+        .range = 0.5 * CONFIG_TILE_DIM,
+        .speed = CONFIG_TILE_DIM * 3,
+        .damage_armor_type = 0,
+        .logic_type = 0,
+    };
+    agents::g_agent_bases.at(AGENT_TYPE_GUNNER_ENEMY) = {
+        .attack_speed = 2.0,
+        .damage = 20.,
+        .health = 50,
+        .armor = 0,
+        .range = 0.5 * CONFIG_TILE_DIM,
+        .speed = CONFIG_TILE_DIM * 3,
+        .damage_armor_type = 0,
+        .logic_type = 1,
+    };
+}
+void Game::initializeLayers()
+{
+    initializeAgentData();
+
+    auto width = m_window.getTargetSize().x;
+    auto height = m_window.getTargetSize().y;
+
+    utils::Vector2u map_size = {CHUNKS_IN_MAP_COUNT * CHUNK_SIZE, CHUNKS_IN_MAP_COUNT * CHUNK_SIZE};
 
     render::init(m_assets, width, height);
     agents::init(m_assets, map_size);
@@ -511,10 +601,10 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             effect.lifetime = 0.f;
             effect.time = 0.f;
             effect.damage = 0.f;
-            effect.instant_damage = 100.f;
-            effect.type = BURN_AREA_EFFECT_TYPE;
+            effect.instant_damage = 10.f;
+            effect.type = SLOW_AREA_EFFECT_TYPE;
             effect.status_effect_duration = 5.f;
-            effect.status_effect_value1 = 15.f;
+            effect.status_effect_value1 = 0.5f;
             effect.status_effect_value2 = 0.f;
             agents::insertAreaEffect(effect);
         }
@@ -2127,10 +2217,8 @@ uint32_t Game::createUnit(Vec2 pos, uint32_t type)
     agent.pos = pos;
     setRadius(agent, TILE_DIM / 2.f);
     setTeamId(agent, 0u);
+    setType(agent, 0u);
     agent.health = 2000;
-    agent.max_range = 6. * TILE_DIM;
-    agent.max_attack_speed = 3;
-    agent.max_damage = 100;
     WeaponGPU weapon;
     weapon.attack_rate = 2.;
     weapon.range = TILE_DIM * 8.;
@@ -2159,10 +2247,9 @@ EntityId Game::createTower(TileCoord grid_pos, BuildingType type, TeamId team_id
     TowerGPU tower;
     tower.status = agents::g_buildings_common[(uint32_t)type].tower_status;
     AgentGPU agent;
-    agent.max_attack_speed = agents::g_buildings_common[(uint32_t)type].attack_speed;
-    agent.max_range = agents::g_buildings_common[(uint32_t)type].range;
-    agent.max_damage = agents::g_buildings_common[(uint32_t)type].damage;
-    agent.health = agents::g_buildings_common[(uint32_t)type].health;
+    uint32_t agent_type = agents::g_buildings_common[(uint32_t)type].agent_type;
+    setType(agent, agent_type);
+    agent.health = agents::g_agent_bases[agent_type].health;
     agent.max_health = agent.health;
 
     tower.type = (uint32_t)type;
@@ -2211,7 +2298,7 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
     spawner.max_alive_count = 1000;
     spawner.damage = 50.f;
     spawner.attack_speed = 1.f;
-    spawner.enemy_type = ENEMY_TYPE_EXPLODER;
+    spawner.enemy_type = AGENT_TYPE_EXPLODER_ENEMY;
     spawner.health = 100.f;
     spawner.range = TILE_DIM / 4.f;
     spawner.speed = TILE_DIM * 4.f;
@@ -2220,7 +2307,7 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
     spawner.radius = TILE_DIM / 4.f;
     spawners.push_back(spawner);
 
-    spawner.enemy_type = ENEMY_TYPE_GUNNER;
+    spawner.enemy_type = AGENT_TYPE_EXPLODER_ENEMY;
     spawner.range = TILE_DIM * 3.f;
     spawner.spawn_rate = 1;
     spawners.push_back(spawner);
@@ -2873,12 +2960,6 @@ void Game::spawnEnemies(Vec2 pos)
     AgentGPU a;
     setTeamId(a, 1u);
     setMaxSpeed(a, m_new_enemy_speed);
-    a.max_attack_speed = m_new_enemy_attack_speed;
-    a.max_damage = m_new_enemy_damage;
-    a.health = m_new_enemy_health;
-    a.max_health = m_new_enemy_health;
-    a.max_range = 4.f * TILE_DIM;
-    setRadius(a, m_new_enemy_radius);
     a.health = m_new_enemy_health;
     a.max_health = m_new_enemy_health;
     a.status |= (1u << 24u);
@@ -2889,14 +2970,14 @@ void Game::spawnEnemies(Vec2 pos)
         if (utils::randi(0, 20) == 0)
         {
             //! gunner
-            setType(a, 1);
+            setType(a, AGENT_TYPE_GUNNER_ENEMY);
             setInvMass(a, 1.f);
             setRadius(a, m_new_enemy_radius * 2.0f);
         }
         else
         {
             //! exploder
-            setType(a, 0);
+            setType(a, AGENT_TYPE_EXPLODER_ENEMY);
             setInvMass(a, 2.f);
             setRadius(a, m_new_enemy_radius);
             setStatusBit(a, LIVING_STATUS_BIT_OFFSET);

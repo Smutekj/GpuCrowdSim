@@ -21,13 +21,15 @@ struct SimulationAgent
     uint agent_id;
 };
 
-
 layout(std430, binding = 2) buffer CountsOut {
     uint counts_out_count;
     uint counts_out[];
 };
 layout(std430, binding = 3) writeonly buffer KeysOut{
     uint keys_out_count;
+    uint keys_out_padding1;
+    uint keys_out_padding2;
+    uint keys_out_padding3;
     SimulationAgent keys_out[];
 };
 layout(std430, binding = 4) writeonly buffer RanksOut{
@@ -43,18 +45,18 @@ void main() {
         return;
     }
     
-    EntityId agent_id =decodeId(agents_alive_in[invocation_id]); 
+    EntityId agent_id = decodeId(agents_alive_in[invocation_id]); 
     uint agent_index = agent_id.id; 
     vec2 agent_pos = agents[agent_index].pos;
     vec2 agent_vel = agents[agent_index].vel;
     float agent_radius = getRadius(agents[agent_index]);
     float agent_speed = getSpeed(agents[agent_index]);
     float agent_inv_mass = getInvMass(agents[agent_index]);
-    if(agent_id.generation != getGeneration(agents[agent_id.id]))
-    {
-        //! agent has died -> do not continue simulating
-        return;
-    }
+    // if(agent_id.generation != getGeneration(agents[agent_id.id]))
+    // {
+    //     //! agent has died -> do not continue simulating
+    //     return;
+    // }
     
     ivec2 grid_coord = collisionGridCoord(agent_pos);
     uint grid_index = collisionGridCoordToId(grid_coord);

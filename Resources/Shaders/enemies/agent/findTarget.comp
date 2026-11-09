@@ -76,7 +76,8 @@ void main() {
         vec2 cast_target = agents[target.entity_id].pos;
         float vision_range = 10.f * u_tile_dim;
         float target_distance2 = dot(cast_target - agent.pos, cast_target - agent.pos);
-        if(target_distance2 < 16.*agent.max_range * agent.max_range)
+        float attack_range = getRange(agent);
+        if(target_distance2 < 16. * attack_range * attack_range)
         {
             agent_motion_state = AGENT_STATE_FIGHTING;
         }else{

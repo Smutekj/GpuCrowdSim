@@ -1,0 +1,51 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "agent.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
+
+layout(std430, binding = 20)readonly buffer SortedAgentIds{
+    uint sorted_agent_ids_count;
+    uint sorted_agent_ids[];
+};
+
+struct SimulationAgent
+{
+    vec2 pos;
+    float radius;
+    float speed;
+    float inv_mass;
+    uint agent_id;
+};
+
+
+
+layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer SimulationAgents{
+    uint simulation_agents_count;
+    SimulationAgent simulation_agents[];
+};
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= simulation_agents_count)
+    {
+        return;
+    }
+    
+    Agent agent = agents[sorted_agent_ids[invocation_id]];
+    SimulationAgent sim_agent;
+    sim_agent.pos = vec4(agent.pos, agent.vel);
+    sim_agent.radius = getRadius(agent);
+    sim_agent.speed = getSpeed(agent);
+    sim_agent.inv_mass = getInvMass(agent);
+    sim_agent.agent_id = sorted_agent_ids[invocation_id];
+    
+    simulation_agents[invocation_id] = sim_agent;
+}
+

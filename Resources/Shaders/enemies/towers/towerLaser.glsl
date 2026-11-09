@@ -23,7 +23,8 @@ void updateLaserTower(inout Tower tower, inout Agent agent, uint target_agent_in
         return;
     }
     tower.action_time += dt;
-    if(tower.action_time >= 1. / agent.max_attack_speed)
+    float attack_speed = getAttackSpeed(agent);
+    if(tower.action_time >= 1. / attack_speed)
     {
         tower.action_time = 0.f;
         
@@ -34,7 +35,7 @@ void updateLaserTower(inout Tower tower, inout Agent agent, uint target_agent_in
         new_beam.width              = CONFIG_TILE_DIM/2.f;
         new_beam.status             = 0;
         new_beam.team_id            = getTeamId(agent);
-        new_beam.damage             = 10.*agent.max_damage;
+        new_beam.damage             = getDamage(agent);
         new_beam.lifetime           = 0.6;
         new_beam.age                = 0.0;
         new_beam.length_grow_speed  = distance(end_pos, start_pos) / 0.05;
@@ -54,7 +55,7 @@ void drawLaserTower(in Tower tower, in Agent agent)
     float agent_angle = radius_angle.y;
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
 
-    float anim_period = 1. / agent.max_attack_speed;
+    float anim_period = 1. / getAttackSpeed(agent);
     float x_offset = peak(tower.action_time, 0., anim_period*0.1f, anim_period*0.6f, 1.);
     float animated_scale = mix(agent_radius*0.9, agent_radius*1., x_offset);
     

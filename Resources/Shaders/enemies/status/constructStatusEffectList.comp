@@ -1,0 +1,70 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonBindings.h"
+#include "agent.glsl"
+#include "statusEffect.glsl"
+#include "commandBuffers.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
+MAKE_ARRAY_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IDS_IN_BUFFER(status_effect, StatusEffect, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IDS_OUT_BUFFER(status_effect, StatusEffect, ALIVE_OUT_BUFFER_BINDING, );
+MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
+
+#include "statusEffectArray.glsl"
+
+void pushStatusEffectToList(uint status_effect_id)
+{
+    StatusEffect effect = status_effects[status_effect_id];
+    uint index = decodeId(effect.entity_id).id;
+
+    //! add the status effects id to the status_effect_list of the applied entity
+    //! maybe add some upper limit on tries? (but it should almost always be 1-2 at max...) 
+    while (true)
+    {
+        uint old_head = atomicAdd(agent_modifiers[index].status_effects_list_head, 0);
+        status_effects[status_effect_id].next_list_item = old_head;
+        uint prev = atomicCompSwap(agent_modifiers[index].status_effects_list_head, old_head, status_effect_id);
+        if (prev == old_head)
+        {
+            return ;
+        }
+        old_head = prev;
+    }
+}
+
+void main() 
+{
+    uint invocation_id = gl_GlobalInvocationID.x;
+    
+    uint comp_id =  status_effects_alive_in[invocation_id];
+    StatusEffect effect =  status_effects[comp_id];
+    EntityId id = decodeId(effect.entity_id);
+    Agent agent = agents[id.id];
+
+    if(id.generation != getGeneration(agent))
+    {
+        //! entity containing this component is dead or has been reused
+        pushStatusEffectFreelist(comp_id);
+        atomicAdd(status_effects_count, -1u);
+        return; 
+    }
+    
+    if(effect.duration >= effect.total_duration)
+    {
+        //! effect has expired
+        pushStatusEffectFreelist(comp_id);
+        atomicAdd(status_effects_count, -1u);
+        return;
+    }
+
+    pushStatusEffectToList(comp_id);
+
+    uint new_alive_index = atomicAdd(status_effects_alive_out_count, 1);
+    status_effects_alive_out[new_alive_index] = comp_id;
+}

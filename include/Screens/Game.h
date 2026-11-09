@@ -180,6 +180,7 @@ public:
 
     void registerSystems();
     void initializeLayers();
+    void initializeAgentData();
     void initializeGameListeners();
     void initializeUI();
     void positionUI();

@@ -1,0 +1,209 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "mapCollision.glsl"
+#include "collisionGrid.glsl"
+#include "map/mapTiles.glsl"
+
+#include "simulateAgentsHelper.glsl"
+
+layout(std430, binding = 0) readonly buffer VelocitiesIn{
+    ivec2 fixed_vels_in[];
+};
+layout(std430, binding = 1) writeonly buffer VelocitiesOut{
+    ivec2 fixed_vels_out[];
+};
+
+layout(std430, binding = 4) readonly buffer SimulationAgentsIn{
+    uint simulation_agents_count_in;
+    vec4 pos_radius_invmass[];
+};
+
+struct AgentCollisionCell
+{
+    uint start_agent_id;
+    uint end_agent_id;
+};
+
+layout (std430, binding = 3) readonly buffer AgentsCollisionGrid{
+    AgentCollisionCell agent_collision_grid[];
+};
+
+uniform float u_dt;
+uniform float u_beta       = 0.5;    // fraction of penetration fixed per step (0.1–0.3)
+uniform float u_slop      = 0.001;   // allowed overlap, in world units
+uniform float u_max_push   = 5.0;    // max separation speed, avoids "explosions"
+uniform float u_relax      = 0.9;    // Jacobi under-relaxation
+uniform float WALL_BETA     = 0.9;   
+uniform float WALL_SLOP     = 0.00001;   
+uniform float WALL_RELAX    = 0.2;   
+
+void  contactImpulse(uint id, vec2 pos, vec2 vel, float inv_mass, float radius, float margin)
+{
+    uint grid_id = collisionGridCoordToId(collisionGridCoord(pos));
+
+    for (int diy = -1; diy <= 1; ++diy)
+    for (int dix = -1; dix <= 1; ++dix)
+    {
+        uint ngrid  = grid_id + dix + diy * int(collision_grid_size.x);
+        uint nstart = agent_collision_grid[ngrid].start_agent_id;
+        uint nend   = agent_collision_grid[ngrid].end_agent_id;
+
+        for (uint nid = nstart; nid < nend; ++nid)
+        {
+            if (nid == id) 
+            {
+                continue;
+            }
+
+            vec4 nb_pos_radius_invmass = simulation_agents_in[nid];
+            vec2  dr       = pos - nb.pos_radius_invmass.xy;
+            float diameter = radius + nb.pos_radius_invmass.z;
+            float d2       = dot(dr, dr);
+            float reach    = diameter + margin;          // margin = max_speed * dt
+            if (d2 >= reach * reach)
+            {
+                continue;               
+            } 
+
+            float d = sqrt(d2);
+            // Antisymmetric fallback so exactly-coincident agents separate
+            vec2 n = d > 1e-5 ? dr / d
+                              : (id < nid ? vec2(1, 0) : vec2(-1, 0));
+
+            //! baumgarte correction of overlap
+            float penetration = diameter - d;                    // >0 overlap, <0 gap
+            float target = penetration > u_slop
+                ? min(u_beta * (penetration - u_slop) / u_dt, u_max_push)   
+                : u_beta * penetration / u_dt;                                  
+
+            vec2 nb_vel = toFloat(fixed_vels_in[nid]);
+            float vn  = dot(vel - nv_vel, n);
+            float dvn = target - vn;
+            if (dvn <= 0.0) 
+            {
+                continue;
+            }
+
+            float w_a = inv_mass;
+            float w_b = nb.pos_radius_invmass.w; 
+
+            ivec2 impulse_a = toFixed(n * dvn * (w_a / (w_a + w_b)));
+            ivec2 impulse_b = toFixed(-n * dvn * (w_b / (w_a + w_b)));
+            atomicAdd(vels_fixed_out[id].x, impulse_a.x);
+            atomicAdd(vels_fixed_out[id].y, impulse_a.y);
+            atomicAdd(vels_fixed_out[nid].x, impulse_b.x);
+            atomicAdd(vels_fixed_out[nid].y, impulse_b.y);
+        }
+    }
+    // averaging keeps many simultaneous contacts from overshooting
+}
+
+bool isSolid(Tile tile) 
+{
+    return tile.id != TILE_TYPE_NONE;
+}
+
+bool tileContact(vec2 tile_center, Tile tile, vec2 pos, float radius,
+                 out vec2 n, out float pen)
+{
+    n = vec2(0.0);
+    pen = -1e9;
+    if (!isSolid(tile))
+    {
+        return false;  
+    } 
+    
+    const vec2 diag_points_norm[5][3] = {
+        {vec2(0.), vec2(0.), vec2(1., 0.)},
+        {vec2(-1., +1.), vec2(+1., -1.), vec2(+1./SQRT2_F, +1./SQRT2_F)},
+        {vec2(-1., -1.), vec2(+1., +1.), vec2(+1./SQRT2_F, -1./SQRT2_F)},
+        {vec2(-1., +1.), vec2(+1., -1.), vec2(-1./SQRT2_F, -1./SQRT2_F)},
+        {vec2(-1., -1.), vec2(+1., +1.), vec2(-1./SQRT2_F, +1./SQRT2_F)},
+    };
+
+    if (tile.dir != TILE_DIR_CENTER)
+    {
+        // Diagonal tile: hypotenuse segment with a fixed normal
+        vec2 v1 = diag_points_norm[tile.dir][0];
+        vec2 v2 = diag_points_norm[tile.dir][1];
+        n       = diag_points_norm[tile.dir][2];
+
+        vec2 cp = closestPointOnSegment(pos - tile_center,
+                                        0.5 * u_tile_dim * v1,
+                                        0.5 * u_tile_dim * v2);
+        float dist = length(pos - (tile_center + cp));
+        pen = radius - dist;
+        return true;
+    }
+
+    // Full box tile: SDF gives smooth rounded corners for free
+    SDFData s = sdgRoundedBox(pos - tile_center, vec2(0.5 * u_tile_dim), 0.0);
+    n   = s.gradient;
+    pen = radius  - s.sdf;
+    return true;
+}
+
+vec2 solveWalls(vec2 pos, vec2 vel, float radius, float margin)
+{
+    ivec2 agent_tile = tileCoordAt(pos);
+
+    for (int diy = -1; diy <= 1; ++diy)
+    for (int dix = -1; dix <= 1; ++dix)
+    {
+        ivec2 tc   = agent_tile + ivec2(dix, diy);
+        Tile  tile = mapTileAtCoord(tc);
+        vec2  center = (vec2(tc) + 0.5) * u_tile_dim - u_origin;
+
+        vec2 n;
+        float penetration;
+        if (!tileContact(center, tile, pos, radius, n, penetration)) continue;
+        if (penetration < -margin)
+        {
+            continue;            
+        } 
+
+        // Seam rejection, boxes only: if the normal points toward a solid
+        // neighbour, this is an internal edge or corner and would give ghost bumps.
+        // if (tile.dir == TILE_DIR_CENTER)
+        // {
+        //     if (abs(n.x) > 0.01 && isSolid(mapTileAtCoord(tc + ivec2(int(sign(n.x)), 0)))) continue;
+        //     if (abs(n.y) > 0.01 && isSolid(mapTileAtCoord(tc + ivec2(0, int(sign(n.y)))))) continue;
+        // }
+
+        //! baumgarde correction of penetration
+        float target = penetration > WALL_SLOP
+            ? min(WALL_BETA * (penetration - WALL_SLOP) / u_dt, u_max_push)
+            : WALL_BETA * penetration / u_dt;
+
+        float dvn = target - dot(vel, n);
+        if (dvn > 0.0)
+        {
+            vel += n * dvn;           
+        } 
+    }
+    return vel;
+}
+
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= simulation_agents_count_in)
+    {
+        return;
+    }
+    
+    vec4 pos_radius_invmass = simulation_agents_in[invocation_id];
+    
+    vec2 pos = pos_radius_invmass.xy;
+    vec2 vel = toFloat(fixed_vels_in[invocation_id]);
+    float radius = pos_radius_invmass.z;
+    float inv_mass = pos_radius_invmass.w;
+
+    contactImpulse(invocation_id, pos, vel, inv_mass, radius, length(vel) * u_dt);                    
+    // vel = solveWalls(pos, vel, radius, 0.25 * u_dt);                    
+}

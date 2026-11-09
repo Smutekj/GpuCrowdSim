@@ -9,7 +9,7 @@ uint findTarget(inout Agent agent, uint agent_index, uint team_id, uint cpu_id, 
 {
     Unit unit = units[cpu_id];
     bool is_focused = getBit(unit.status, FOCUSED_UNIT_STATUS_BIT_OFFSET);
-    float max_search_radius = agent.max_range;
+    float max_search_radius = getRange(agent);
     float search_radius = is_focused ? unit.focus_radius : max_search_radius;
     vec2 search_center = is_focused ? unit.focus_center : agent.pos;
 
@@ -26,7 +26,7 @@ uint findTarget(inout Agent agent, uint agent_index, uint team_id, uint cpu_id, 
         //! check if target is still visible
         vec2 cast_target = agents[target.entity_id].pos;
 
-        float vision_range = agent.max_range;
+        float vision_range = getRange(agent);
         float target_distance2 = dot(cast_target - agent.pos, cast_target - agent.pos);
         bool target_in_vision_range = target_distance2 < vision_range * vision_range;
         if(target_in_vision_range)

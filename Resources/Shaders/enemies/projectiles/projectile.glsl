@@ -3,6 +3,7 @@
 
 #include "entity.glsl"
 #include "commonBindings.h"
+#include "getSetMacros.glsl"
 
 #define APPLY_BURN_PROJECTILE_STATUS_BIT        0
 #define TARGETED_PROJECTILE_STATUS_BIT          1 //! projectile flies towards it's target
@@ -48,30 +49,6 @@ struct Projectile{
     uint value3;
     uint value4;
 };
-
-#define MAKE_GETSET_UINT(Type, Name, value_name, bit_offset, bit_count) \
-void set##Name(inout Type entry, uint new_value)                       \
-{                                                                            \
-    entry.value_name = bitfieldInsert(entry.value_name, new_value, bit_offset, bit_count); \
-} \
-uint get##Name(in Type entry) \
-{ \
-    return bitfieldExtract(entry.value_name, bit_offset, bit_count); \
-}
-
-#define MAKE_GETSET(Type, Name, value_name, bit_offset, bit_count, scale) \
-void set##Name(inout Type entry, float new_value)                       \
-{                                                                            \
-    float normalized_value = clamp(new_value/scale, 0., 1.);        \
-    uint encoded_value = uint(round(normalized_value* float((1 << (bit_count) - 1)))); \
-    entry.value_name = bitfieldInsert(entry.value_name, encoded_value, bit_offset, bit_count); \
-} \
-float get##Name(in Type entry) \
-{ \
-    uint encoded_value = bitfieldExtract(entry.value_name, bit_offset, bit_count); \
-    float value = float(encoded_value)  / float((1 << (bit_count)) - 1); \
-    return value * scale; \
-}
     
 MAKE_GETSET(Projectile, BurnDamage, value1, 0, 16, 100.)
 MAKE_GETSET(Projectile, BurnDuration, value1, 16, 16, 10.)

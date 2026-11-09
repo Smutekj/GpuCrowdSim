@@ -65,7 +65,6 @@ void main() {
     
     Agent new_agent = agent;
     new_agent.target_id = NULL_AGENT_ID;
-    new_agent.status_effects_list_head = NULL_EFFECT_ID;
     uint agent_index = insertAgent(new_agent);
     uint agent_id = encodeId(agent_index, getGeneration(agents[agent_index]));
 

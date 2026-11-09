@@ -10,7 +10,6 @@
 #include "Utils/EnumeratedArray.h"
 #include "GPUBridge.h"
 
-
 enum class UnitMotionState
 {
     Standing = 0,
@@ -22,7 +21,7 @@ struct UnitCPU
     Vec2 pos = {0.f, 0.f};
     Vec2 vel = {0.f, 0.f};
     Vec2 orient = {1.f, 0.f};
-    
+
     Vec2 nav_goal;
     Vec2 path_pos;
     Vec2 next_path_pos;
@@ -55,13 +54,13 @@ struct UnitCommonData
     float movement_speed;
     float damage;
 
-    float health;
+    uint32_t agent_type;
 
     utils::Vector2u grid_size = {1, 1};
 
     uint32_t status = 0u;
     uint32_t tower_status = 0u;
-    
+
     uint32_t price = 20;
 };
 
@@ -106,11 +105,25 @@ namespace agents
         std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_spawner_cpu_ids;
 
         uint32_t findBuildingAt(TileCoord coord);
-        
+
         void clear();
-        
     };
+
+    struct AgentBase
+    {
+        alignas(16) float attack_speed = 1.;
+        float damage = 10;
+        float health = 100;
+        float armor = 0;
+        float range = 0.;
+        float speed = 0.;
+        uint32_t damage_armor_type = 0;
+        uint32_t logic_type = 0;
+    };
+
     extern utils::EnumeratedArray<UnitCommonData, BuildingType, (uint32_t)BuildingType::Count> g_buildings_common;
+    extern std::array<AgentBase, AGENT_TYPES_MAX_COUNT> g_agent_bases;
+
     extern UnitArray g_units;
     extern EnemySimulationProperties s_simulation_properties;
 

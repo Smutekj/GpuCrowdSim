@@ -6,7 +6,7 @@ uint popStatusEffectFreelist()
     uint old_head = atomicAdd(status_effects_freelist_head, 0);
     while (old_head != NULL_EFFECT_ID)
     {
-        uint next_head = status_effects[old_head].type;
+        uint next_head = status_effects[old_head].next_list_item;
         uint prev = atomicCompSwap(status_effects_freelist_head, old_head, next_head);
         if (prev == old_head)
         {
@@ -21,7 +21,7 @@ void pushStatusEffectFreelist(uint id)
     while (true)
     {
         uint old_head = atomicAdd(status_effects_freelist_head, 0);
-        status_effects[id].type = old_head;
+        status_effects[id].next_list_item = old_head;
         uint prev = atomicCompSwap(status_effects_freelist_head, old_head, id);
         if (prev == old_head)
         {

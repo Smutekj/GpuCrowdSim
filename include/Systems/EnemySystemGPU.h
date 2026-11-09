@@ -45,6 +45,10 @@ namespace agents
         "ReturnSimulationData",
         "UpdateAgentsSimple",
 
+        "ClearAgentModifiers",
+        "ApplyAgentModifiers",
+        "ApplyHealthModifiers",
+
         "CountingSortCount",
         "CountingSortWriteCommand",
         "Prescan",
@@ -108,6 +112,7 @@ namespace agents
         "SpawnStatusEffects",
         "ResetStatusEffectList",
         "UpdateStatusEffect",
+        "ConstructStatusEffectList",
 
         "WriteCommandUnits",
         "UpdateUnits",
@@ -282,15 +287,6 @@ struct GunTankVertexAttributes
     float time;
 };
 
-struct AgentPrototype
-{
-    float max_speed;
-    float max_attack_speed;
-    float max_damage;
-    float max_health;
-    float inv_mass;
-    uint32_t status;
-};
 constexpr uint32_t bitfieldExtract(uint32_t value, uint32_t offset, uint32_t bits)
 {
     const uint32_t mask = (bits >= 32) ? 0xFFFFFFFFu : ((1u << bits) - 1u);
@@ -352,17 +348,15 @@ struct AgentGPU
 
     uint32_t generation_team_id_type_inv_mass;
 
-    float max_attack_speed;
-    float max_damage;
-
     float max_health;
-    float max_range;
+    
+    uint32_t attack_speed_damage;
+    uint32_t range_armor;
 
     uint32_t goal_id;
     uint32_t next_list_item;
-    uint32_t status_effects_list_head;
 };
-constexpr auto WTF = sizeof(AgentGPU);
+constexpr int WTF = sizeof(AgentGPU);
 inline void setTeamId(AgentGPU &agent, uint32_t team_id)
 {
     agent.generation_team_id_type_inv_mass =
@@ -445,10 +439,14 @@ struct StatusEffectGPU
     uint32_t entity_id;        //! who the effect is applied to
     uint32_t applier_agent_id; //! who applied the effect
 
-    uint32_t type; //! what the effect is
+    uint32_t type;              //! what the effect is
+    uint32_t generation;
 
     float value1; //! contains necessary values to apply the effect
     float value2; //! contains necessary values to apply the effect
+    uint32_t value3;
+    uint32_t value4;
+    uint32_t value5;
 
     uint32_t next_list_item;
 };

@@ -40,7 +40,8 @@ void updateGunTower(inout Tower tower, inout Agent agent, uint target_agent_inde
     {
         //! shoot projectile
         // agent.action_time += dt;
-        float attack_cooldown = 1. / agent.max_attack_speed;
+        float attack_speed = getAttackSpeed(agent);
+        float attack_cooldown = 1. / attack_speed;
         if(agent.action_time > attack_cooldown)
         {
             agent.action_time = 0.f;
@@ -54,11 +55,12 @@ void updateGunTower(inout Tower tower, inout Agent agent, uint target_agent_inde
             new_projectile.target_id      = encodeId(target_agent_index, getGeneration(agents[target_agent_index]));
             new_projectile.status         = 0;
             new_projectile.team_id        = getTeamId(agent);
-            new_projectile.damage         = agent.max_damage;
+            new_projectile.damage         = getDamage(agent);
             new_projectile.radius         = getRadius(agent)*0.08f;
             new_projectile.hit_points     = 10;
+            setSplitCount(new_projectile, 3u);
             new_projectile.type           = BASIC_PROJECTILE_TYPE;
-            new_projectile.lifetime       = agent.max_range / projectile_speed;
+            new_projectile.lifetime       = getRange(agent) / projectile_speed;
             
             // new_projectile.status = setBit(new_projectile.status, TARGETED_PROJECTILE_STATUS_BIT);
             new_projectile.status = setBit(new_projectile.status, PASSES_WALLS_PROJECTILE_STATUS_BIT);
@@ -118,7 +120,8 @@ void drawGunTower(in Tower tower, in Agent agent)
     float agent_angle = radius_angle.y;
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
 
-    float anim_period = 1.0/agent.max_attack_speed;
+    float attack_speed = getAttackSpeed(agent);
+    float anim_period = 1.0/attack_speed;
     float t0 = anim_period * 0.0;
     float t1 = anim_period * 0.2;
     float t2 = anim_period * 0.7;

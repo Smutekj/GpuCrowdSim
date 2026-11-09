@@ -17,25 +17,8 @@ void drawLightTower(in Tower tower, in Agent agent)
     float agent_radius = radius_angle.x;
     float agent_angle = radius_angle.y;
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
-
-    // float anim_period = 1.0/agent.max_attack_speed;
-    // float t0 = anim_period * 0.0;
-    // float t1 = anim_period * 0.2;
-    // float t2 = anim_period * 0.7;
-    // float t3 = anim_period * 1.0;
-    // float time0 = clamp(agent.action_time - t0, 0., t1 - t0) / (t1 - t0);
-    // float time1 = clamp(agent.action_time - t1, 0., t2 - t1) / (t2 - t1);
-    // float time2 = clamp(agent.action_time - t2, 0., t3 - t2) / (t3 - t2);
-    // float max_radius = agent_radius * 1.15;
-    // float min_radius = agent_radius * 0.9;
-    // float animated_radius1 = mix(agent_radius, max_radius, exponentialIn(time0));
-    // float animated_radius2 = mix(max_radius, min_radius, linearIn(time1));
-    // float animated_radius3 = mix(min_radius, agent_radius, linearIn(time2));
+;
     float animated_radius =  agent_radius;
-    // rect(agent.action_time, t0, t1)  * animated_radius1 +
-    //                         rect(agent.action_time, t1, t2)  * animated_radius2 +
-    //                         step(t2, agent.action_time)  * animated_radius3 ;
-
     vec4 gun_colors = vec4(2.1, 3.1, 0.1, 1.0);
     //! shadow
     ShapeVertexAttributes tower_va;

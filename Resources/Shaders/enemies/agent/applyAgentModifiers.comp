@@ -1,0 +1,38 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "agent.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, readonly);
+MAKE_AGENT_BASES(AGENT_BASES_UNIFORM_BINDING);
+
+void main() 
+{
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= agents_alive_in_count)
+    {
+        return;
+    }
+    
+    uint agent_index =  decodeId(agents_alive_in[invocation_id]).id;
+    
+    AgentBase base = agent_bases[getType(agents[agent_index])];
+    AgentModifiers modifier = agent_modifiers[agent_index];
+    
+    //! clear status bits
+    agents[agent_index].status &= (~(1u<<BURN_STATUS_BIT_OFFSET)) & (~(1u<<STUN_STATUS_BIT_OFFSET)) & (~(1u<<SLOW_STATUS_BIT_OFFSET));
+    agents[agent_index].status |= modifier.status;
+
+    setSpeed(agents[agent_index], decodeLog(modifier.speed_log) * base.speed);
+    setAttackSpeed(agents[agent_index], decodeLog(modifier.attack_speed_log) * base.attack_speed);
+    setDamage(agents[agent_index], decodeLog(modifier.damage_log) * base.damage);
+    setRange(agents[agent_index], decodeRange(modifier.range) + base.range);
+    setArmor(agents[agent_index], decodeArmor(modifier.armor) + base.armor);
+}

@@ -9,6 +9,7 @@ namespace agents
 {
 
     utils::EnumeratedArray<UnitCommonData, BuildingType, (uint32_t)BuildingType::Count> g_buildings_common;
+    std::array<AgentBase, AGENT_TYPES_MAX_COUNT> g_agent_bases;
     UnitArray g_units;
     EnemySimulationProperties s_simulation_properties;
 

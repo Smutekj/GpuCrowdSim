@@ -39,7 +39,8 @@ void updateFreezeTower(inout Tower tower, inout Agent agent, uint agent_id, uint
     {
         //! shoot projectile
         agent.action_time += dt;
-        float attack_cooldown = 1. / agent.max_attack_speed;
+        float attack_speed = getAttackSpeed(agent);
+        float attack_cooldown = 1. / attack_speed;
         if(agent.action_time > attack_cooldown)
         {
             agent.action_time = 0.f;
@@ -79,7 +80,7 @@ void drawFreezeTower(in Tower tower, in Agent agent)
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
     
 
-    float anim_period = 0.5/agent.max_attack_speed;
+    float anim_period = 0.5/getAttackSpeed(agent);
     float t0 = anim_period * 0.0;
     float t1 = anim_period * 0.2;
     float t2 = anim_period * 0.7;

@@ -21,8 +21,9 @@ MAKE_ALIVE_IDS_IN_BUFFER(projectile, Projectile, ALIVE_IN_BUFFER_BINDING, readon
 MAKE_ALIVE_IDS_OUT_BUFFER(projectile, Projectile, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(area_effect, AreaEffect, NEW_AREA_EFFECTS_BUFFER_BINDING, );
+MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, );
 // MAKE_DAMAGE_EVENTS_BUFFER(NEW_PROJECTILES_BUFFER_BINDING, writeonly);
-MAKE_AGENT_DEATH_BUFFER(NEW_PROJECTILES_BUFFER_BINDING, writeonly);
+MAKE_AGENT_DEATH_BUFFER(SPRITE_COMPS_ARRAY_BUFFER_BINDING, writeonly);
 
 #include "projectileArray.glsl"
 
@@ -113,7 +114,7 @@ void makeExplosion(vec2 pos, float radius, float damage, uint team_id)
     new_area_effects[slot] = area;
 }
 
-void onProjectileDeath(Projectile projectile)
+void onProjectileDeath(in Projectile projectile)
 {
     if(projectile.type == BASIC_PROJECTILE_TYPE)
     {
@@ -139,10 +140,22 @@ void onProjectileDeath(Projectile projectile)
         makeExplosion(projectile.pos, explosion_radius, explosion_damage, projectile.team_id);
     }
     
+    Projectile new_projectile = projectile;
+    new_projectile.lifetime  = 2.;
+    new_projectile.hit_points = 1;
+    setSplitCount(new_projectile, 0u);
     uint split_count = getSplitCount(projectile);
-    for(uint new_proj_i = 0; new_proj_i < split_count; ++new_proj_i)
+    for(uint new_proj_i = 0u; new_proj_i < split_count; ++new_proj_i)
     {
-          
+        float angle_spread = (2*int(new_proj_i) - int(split_count)/2)*30.f * 3.141592/180.;
+        mat2 rot = mat2(
+            vec2(cos(angle_spread), sin(angle_spread)),
+            vec2(-sin(angle_spread), cos(angle_spread))
+        );
+        new_projectile.vel = rot * projectile.vel;
+    
+        uint new_projectile_slot = atomicAdd(new_projectiles_count, 1u);  
+        new_projectiles[new_projectile_slot] = new_projectile;
     }
 }
 

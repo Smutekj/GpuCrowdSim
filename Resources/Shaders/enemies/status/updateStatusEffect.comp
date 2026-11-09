@@ -10,35 +10,16 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "commandBuffers.glsl"
 #include "bufferMacros.glsl"
 
-MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
 MAKE_ARRAY_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_IN_BUFFER(status_effect, StatusEffect, ALIVE_IN_BUFFER_BINDING, readonly);
-MAKE_ALIVE_IDS_OUT_BUFFER(status_effect, StatusEffect, ALIVE_OUT_BUFFER_BINDING, );
-MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, );
+MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
+MAKE_AGENT_BASES(AGENT_BASES_UNIFORM_BINDING);
 
 #include "statusEffectArray.glsl"
 
+#line 22 0
 uniform float u_dt;
-
-void pushStatusEffectToList(uint status_effect_id)
-{
-    StatusEffect effect = status_effects[status_effect_id];
-    uint index = decodeId(effect.entity_id).id;
-
-    //! add the status effects id to the status_effect_list of the applied entity
-    //! maybe add some upper limit on tries? (but it should almost always be 1-2 at max...) 
-    while (true)
-    {
-        uint old_head = atomicAdd(agents[index].status_effects_list_head, 0);
-        status_effects[status_effect_id].next_list_item = old_head;
-        uint prev = atomicCompSwap(agents[index].status_effects_list_head, old_head, status_effect_id);
-        if (prev == old_head)
-        {
-            return ;
-        }
-        old_head = prev;
-    }
-}
 
 void main() 
 {
@@ -47,7 +28,8 @@ void main()
     uint comp_id =  status_effects_alive_in[invocation_id];
     StatusEffect effect =  status_effects[comp_id];
     EntityId id = decodeId(effect.entity_id);
-    Agent agent = agents[id.id];
+    uint agent_index = id.id;
+    Agent agent = agents[agent_index];
 
     if(id.generation != getGeneration(agent))
     {
@@ -57,19 +39,35 @@ void main()
         return; 
     }
     
-    effect.duration += u_dt;
-    if(effect.duration >= effect.total_duration)
+
+    AgentBase base_values = agent_bases[getType(agents[agent_index])];
+
+    switch(getType(effect))
     {
-        //! effect has expired
-        pushStatusEffectFreelist(comp_id);
-        atomicAdd(status_effects_count, -1u);
-        return;
+        case STUN_STATUS_TYPE:                       
+            atomicOr(agent_modifiers[agent_index].status, 1u << STUN_STATUS_BIT_OFFSET);
+            break;
+        case SLOW_STATUS_TYPE: 
+             atomicOr(agent_modifiers[agent_index].status, 1u << SLOW_STATUS_BIT_OFFSET);
+             atomicAdd(agent_modifiers[agent_index].speed_log, encodeLog(effect.value1));
+            break;
+        case SHOCK_STATUS_TYPE:                      
+             atomicOr(agent_modifiers[agent_index].status, 1u << SHOCK_STATUS_TYPE);
+            break;
+        case FREEZE_STATUS_TYPE:                     
+            atomicOr(agent_modifiers[agent_index].status, 1u << FREEZE_STATUS_BIT_OFFSET);
+            break;
+        case BURN_STATUS_TYPE: 
+            if(floor(effect.duration + u_dt) - floor(effect.duration) != 0)
+            {
+                atomicAdd(agent_modifiers[agent_index].damage_received, encodeDamage(effect.value1));
+            }
+            break;
+        case ROOT_STATUS_TYPE:                       
+            atomicOr(agent_modifiers[agent_index].status, 1u << ROOT_STATUS_BIT_OFFSET);
+            break;
     }
-
+    
+    effect.duration += u_dt;
     status_effects[comp_id] = effect;
-
-    pushStatusEffectToList(comp_id);
-
-    uint new_alive_index = atomicAdd(status_effects_alive_out_count, 1);
-    status_effects_alive_out[new_alive_index] = comp_id;
 }

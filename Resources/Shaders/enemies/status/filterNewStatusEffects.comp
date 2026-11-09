@@ -9,9 +9,10 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "statusEffect.glsl"
 #include "bufferMacros.glsl"
 
-MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
 MAKE_ARRAY_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ARRAY_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, readonly);
 layout (std430, binding = ALIVE_OUT_BUFFER_BINDING) buffer FilteredStatusEffectsOut
 {
     uint filtered_status_effects_count;
@@ -28,13 +29,13 @@ void main() {
     uint agent_index = decodeId(new_effect.entity_id).id;
     uint agent_generation = decodeId(new_effect.entity_id).generation;
     
-    //! agent has died in before the effect was processed
+    //! agent has died before the effect was processed
     if(agent_generation != getGeneration(agents[agent_index]))
     {
         return;
     }
     
-    uint curr = agents[agent_index].status_effects_list_head;
+    uint curr = agent_modifiers[agent_index].status_effects_list_head;
     while(curr != NULL_EFFECT_ID)
     {
         StatusEffect curr_effect = status_effects[curr];
@@ -48,7 +49,6 @@ void main() {
         
         curr = curr_effect.next_list_item;        
     }
-    
 
     uint new_id = atomicAdd(filtered_status_effects_count, 1u);
     filtered_status_effects[new_id] = new_effect;

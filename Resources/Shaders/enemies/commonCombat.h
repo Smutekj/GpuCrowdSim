@@ -28,10 +28,10 @@
 #define ROOT_STATUS_BIT_OFFSET                  5
 #define COMBAT_STATE_TARGET_VISIBLE             6
 #define COMBAT_STATE_AVOIDING_STATIC            7
-#define COMBAT_STATE_AVOIDING_STATIC_RIGHT      8  
+#define COMBAT_STATE_AVOIDING_STATIC_RIGHT      8 
 #define TOUCHING_WALL_BIT_OFFSET                9 
 #define LIVING_STATUS_BIT_OFFSET                10 
-#define MOTION_STATE_BIT_OFFSET                 11 
+#define MOTION_STATE_BIT_OFFSET                 11
 #define MOTION_STATE_BIT_COUNT                  3
 
 #define ANGLE_SCALE 7.
@@ -52,12 +52,24 @@
 #define INV_MASS_SCALE 10.
 
 
-#define ENEMY_TYPE_EXPLODER     0
-#define ENEMY_TYPE_GUNNER       1
-#define ENEMY_TYPE_TANK         2
-#define ENEMY_TYPE_RAM          3
-#define ENEMY_TYPE_SIEGE        4
-#define ENEMY_TYPE_BOSS         5
+#define AGENT_TYPES_MAX_COUNT           256
+#define AGENT_TYPE_WALL_TOWER           0
+#define AGENT_TYPE_GUN_TOWER            1
+#define AGENT_TYPE_FLAME_TOWER          2
+#define AGENT_TYPE_LASER_TOWER          3
+#define AGENT_TYPE_HEALER_TOWER         4
+#define AGENT_TYPE_MAIN_BUILDING        5
+#define AGENT_TYPE_LIGHT_TOWER          6        
+#define AGENT_TYPE_FREEZE_TOWER         7
+#define AGENT_TYPE_SPAWNER_TOWER        8
+#define AGENT_TYPE_EXPLODER_ENEMY       9
+#define AGENT_TYPE_GUNNER_ENEMY         10
+#define AGENT_TYPE_TANK_ENEMY           11 
+#define AGENT_TYPE_RAM_ENEMY            12
+#define AGENT_TYPE_SIEGE_ENEMY          13
+#define AGENT_TYPE_BOSS_ENEMY           14
+#define AGENT_TYPES_COUNT               15
+
 
 #define WEAPON_TYPE_GUN     0
 #define WEAPON_TYPE_FLAME   1

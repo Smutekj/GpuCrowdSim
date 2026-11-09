@@ -3,6 +3,7 @@
 
 #include "commonCombat.h"
 #include "entityId.glsl"
+#include "getSetMacros.glsl"
 
 #define REACH_REGION_GOAL_TYPE  0
 #define KILL_AGENT_GOAL_TYPE    1
@@ -51,22 +52,6 @@ layout(std430, binding = binding_point) specifiers buffer AgentDeathBuffer      
     AgentDeath agent_deaths[];                                                            \
 };
 
-struct DamageEvent
-{
-    float base_damage;
-    uint damage_type;
-    uint dealer_agent_id;
-    uint receiver_agent_id;
-};
-#define MAKE_DAMAGE_EVENTS_BUFFER(binding_point, specifiers)                          \
-layout(std430, binding = binding_point) specifiers buffer DamageEvents                 \
-{                                                                                       \
-    uint damage_events_count;                                                           \
-    DamageEvent damage_events[];                                                         \
-};
-
-
-
 struct Agent{
     vec2 pos;
     vec2 vel;
@@ -77,19 +62,97 @@ struct Agent{
     uint status;
     
     uint radius_angle;
-
     uint target_id;
 
     uint generation_team_id_type_inv_mass;
 
-    float max_attack_speed;
-    float max_damage;
     float max_health;
-    float max_range;
-
+    
+    uint attack_speed_damage;
+    uint range_armor;
+    
     uint goal_id; 
     uint next_list_item;
+};
+
+#define ATTACK_SPEED_SCALE 500.
+#define RANGE_SCALE 16.
+#define DAMAGE_SCALE 1000.
+#define ARMOR_SCALE 1000. 
+MAKE_GETSET2(Agent, AttackSpeed, attack_speed_damage, 0, 16, 0., ATTACK_SPEED_SCALE)
+MAKE_GETSET2(Agent, Damage, attack_speed_damage, 16, 16, 0., DAMAGE_SCALE)
+MAKE_GETSET2(Agent, Range, range_armor, 0, 16, 0., RANGE_SCALE)
+MAKE_GETSET2(Agent, Armor, range_armor, 16, 16, -ARMOR_SCALE, ARMOR_SCALE)
+
+struct AgentBase
+{
+    float attack_speed;
+    float damage;
+    float health;
+    float armor;
+    float range;
+    float speed;
+    uint damage_armor_type;
+    uint logic_type; 
+};
+
+//! all values are in fixed format because One agent can have multiple status effects 
+struct AgentModifiers
+{
+    uint status;
+    uint killer_agent_id;
+    
+    int speed;
+    int speed_log;
+    int attack_speed_log;
+    int range;
+    int armor;
+    int damage_log;
+    
+    uint damage_received;
+    uint health_healed;
     uint status_effects_list_head;
+    uint padding1;
+};
+
+#define LOG_SCALE  65536.0   // 16.16 fixed point
+int encodeLog(float factor)
+{
+    factor = max(factor, 1e-3);                   // avoid log2(0) = -inf
+    return int(round(log2(factor) * LOG_SCALE));
+}
+float decodeLog(int log_fixed)
+{
+    return exp2(float(log_fixed) / LOG_SCALE);
+}
+
+#define HP_SCALE 1024.0   // 1/1024 hp resolution
+int encodeDamage(float dmg)
+{
+    return int(round(max(dmg, 0.0) * HP_SCALE));
+}
+float decodeDamage(uint fx)
+{
+    return float(fx) / HP_SCALE;
+}
+float decodeRange(uint fx)
+{
+    return float(fx) / 65536.0;
+}
+float decodeArmor(int fx)
+{
+    return float(fx) / 65536.0;
+}
+
+#define MAKE_AGENT_BASES(binding_point) \
+layout(std140, binding = AGENT_BASES_UNIFORM_BINDING) uniform AgentBases \
+{ \
+    AgentBase agent_bases[AGENT_TYPES_MAX_COUNT]; \
+};
+#define MAKE_AGENT_MODIFIERS(binding_point, specifiers) \
+layout(std430, binding = binding_point) specifiers buffer AgentModifiersBuffer \
+{ \
+    AgentModifiers agent_modifiers[]; \
 };
 
 struct AgentMappings
@@ -162,7 +225,6 @@ void setMaxSpeed(inout Agent agent, float max_speed)
     agent.speed_max_speed = packUnorm2x16(vec2(n.x, max_speed / MAX_SPEED_SCALE));
 }
 
-
 uint getGeneration(in Agent agent)
 {
     return bitfieldExtract(agent.generation_team_id_type_inv_mass, AGENT_GENERATION_BIT_OFFSET, AGENT_GENERATION_BIT_COUNT);
@@ -209,17 +271,6 @@ void setInvMass(inout Agent agent, in float inv_mass)
         bitfieldInsert(agent.generation_team_id_type_inv_mass, inv_mass_fixed, AGENT_INV_MASS_BIT_OFFSET, AGENT_INV_MASS_BIT_COUNT);
 }
 
-struct AgentPrototype
-{
-    float rotation_speed;
-    float max_speed;
-    float max_attack_speed;
-    float max_damage;
-    float max_health;
-    float inv_mass;
-    uint status;
-};
-
 
 //! ########################################## //!
 //! ########## HELPER FUNCITONS ############## //!
@@ -264,6 +315,10 @@ bool getStatusBit(Agent agent, uint bit_position)
 {
     return (agent.status & (1u << bit_position)) != 0u;
 }
+bool getStatusBit(Agent agent, int bit_position)
+{
+    return (agent.status & (1 << bit_position)) != 0;
+}
 
 struct Target
 {
@@ -283,6 +338,21 @@ uint targetId(Target target)
 {
     return (target.generation << 24) | target.entity_id;
 }
+
+struct DamageEvent
+{
+    float base_damage;
+    uint damage_type;
+    uint dealer_agent_id;
+    uint receiver_agent_id;
+};
+#define MAKE_DAMAGE_EVENTS_BUFFER(binding_point, specifiers)                          \
+layout(std430, binding = binding_point) specifiers buffer DamageEvents                 \
+{                                                                                       \
+    uint damage_events_count;                                                           \
+    DamageEvent damage_events[];                                                         \
+};
+
 
 
 #endif //ENEMY_H

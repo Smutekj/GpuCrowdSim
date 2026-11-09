@@ -47,8 +47,7 @@ void drawWallTower(in Tower tower, in Agent agent)
     float agent_angle = radius_angle.y;
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
     
-
-    float anim_period = 0.5/agent.max_attack_speed;
+    float anim_period = 0.8;
     float t0 = anim_period * 0.0;
     float t1 = anim_period * 0.2;
     float t2 = anim_period * 0.7;

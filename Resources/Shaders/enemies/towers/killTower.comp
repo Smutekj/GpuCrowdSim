@@ -33,7 +33,6 @@ void main() {
     uint agent_generation = decodeId(tower.agent_id).generation;
     Agent agent = agents[agent_index];
 
-    agents[agent_index].status_effects_list_head = NULL_EFFECT_ID;
     if(agent_generation == getGeneration(agent))
     {
         //! tower is alive 

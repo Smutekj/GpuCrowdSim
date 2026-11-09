@@ -13,12 +13,6 @@ layout (std430, binding = 1) readonly buffer ValsIn
     uint vals_in[];
 };
 
-layout (std430, binding = 2) writeonly buffer KeysOut 
-{
-    uint simulated_agents_count_in;
-    uint garbage[];
-};
-
 void main() {
     uint cell_count = collision_grid_size.x * collision_grid_size.y;
     uint block_count = (cell_count + BLOCK_SIZE -1) / BLOCK_SIZE;
@@ -29,6 +23,4 @@ void main() {
     dispatch_command[SORT2_COMMAND_DISPATCH_BUFFER_ID].num_groups_x = (block_count + BLOCK_SIZE -1) / BLOCK_SIZE;
     dispatch_command[SORT2_COMMAND_DISPATCH_BUFFER_ID].num_groups_y = 1;
     dispatch_command[SORT2_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
-    
-    simulated_agents_count_in = vals_in_count;
 }

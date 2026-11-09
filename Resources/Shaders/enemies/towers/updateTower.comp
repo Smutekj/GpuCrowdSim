@@ -144,7 +144,6 @@ void main() {
     towers_alive_in[invocation_id] = tower;
 
     agents[agent_index] = agent;
-    agents[agent_index].status_effects_list_head = NULL_EFFECT_ID;
     setRadiusAngle(agents[agent_index], agent_radius, atan(agent_orient.y, agent_orient.x));
     
     uint entity_index = decodeId(agent_entity_ids[agent_index]).id;

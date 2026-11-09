@@ -101,12 +101,9 @@ void main() {
         return;
     }
     
-    //! zero the status_effects list
-    agents[agent_index].status_effects_list_head = NULL_EFFECT_ID;
-        
     float agent_angle = getAngle(agent);
     float agent_radius = getRadius(agent);
-    uint entity_index = agent_entity_ids[agent_index];
+    uint entity_index = decodeId(agent_entity_ids[agent_index]).id;
     entities[entity_index].pos = agent.pos;
     entities[entity_index].scale = vec2(agent_radius);
     entities[entity_index].orient = vec2(cos(agent_angle), sin(agent_angle));

@@ -21,6 +21,9 @@ struct SimulationAgent
 
 layout(std430, binding = ALIVE_IN_BUFFER_BINDING) readonly buffer SimulationAgents{
     uint simulation_agents_count;
+    uint keys_out_padding1;
+    uint keys_out_padding2;
+    uint keys_out_padding3;
     SimulationAgent simulation_agents[];
 };
 

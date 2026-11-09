@@ -46,7 +46,7 @@ void updateRepairTower(inout Tower tower, inout Agent agent, uint agent_id, uint
             agent.target_id = NULL_AGENT_ID; //! reset the target if we fully healed the unit
         }else{
             //! heal found target 
-            agents[target_agent_index].health += agent.max_damage * u_dt; 
+            agents[target_agent_index].health += getDamage(agent) * u_dt; 
             agent.status = setMotionState(agent.status, AGENT_STATE_FIGHTING);
         }
     }
@@ -62,7 +62,8 @@ void drawRepairTower(in Tower tower, in Agent agent)
     float agent_angle = radius_angle.y;
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
     
-    float anim_period = 1.0/agent.max_attack_speed;
+    float attack_speed = getAttackSpeed(agent);
+    float anim_period = 1.0/attack_speed;
     float max_radius = agent_radius * 1.0;
     float min_radius = agent_radius * 0.8;
     float animated_radius = mix(min_radius, max_radius, sin(agent.action_time/anim_period)*0.5 + 0.5);
