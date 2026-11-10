@@ -68,7 +68,8 @@
 #define AGENT_TYPE_RAM_ENEMY            12
 #define AGENT_TYPE_SIEGE_ENEMY          13
 #define AGENT_TYPE_BOSS_ENEMY           14
-#define AGENT_TYPES_COUNT               15
+#define AGENT_TYPE_GUN_UNIT             15
+#define AGENT_TYPES_COUNT               16
 
 
 #define WEAPON_TYPE_GUN     0

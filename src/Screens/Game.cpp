@@ -202,9 +202,9 @@ void Game::initializeAgentData()
         .damage_armor_type = 0,
     };
     agents::g_agent_bases.at(AGENT_TYPE_FLAME_TOWER) = {
-        .attack_speed = 1.,
-        .damage = 50.,
-        .health = 500,
+        .attack_speed = 60.,
+        .damage = 1.,
+        .health = 1000,
         .armor = 2,
         .range = 6 * CONFIG_TILE_DIM,
         .speed = 0.,
@@ -251,9 +251,19 @@ void Game::initializeAgentData()
         .damage = 0.,
         .health = 1000,
         .armor = 0,
-        .range = 5 * CONFIG_TILE_DIM,
+        .range = 6 * CONFIG_TILE_DIM,
         .speed = 0.,
         .damage_armor_type = 0,
+    };
+    agents::g_agent_bases.at(AGENT_TYPE_GUN_UNIT) = {
+        .attack_speed = 1.0,
+        .damage = 50.,
+        .health = 500,
+        .armor = 0,
+        .range = 6 * CONFIG_TILE_DIM,
+        .speed = CONFIG_TILE_DIM * 3,
+        .damage_armor_type = 0,
+        .logic_type = 1,
     };
     agents::g_agent_bases.at(AGENT_TYPE_SPAWNER_TOWER) = {
         .attack_speed = 0.0,
@@ -265,9 +275,9 @@ void Game::initializeAgentData()
         .damage_armor_type = 0,
     };
     agents::g_agent_bases.at(AGENT_TYPE_EXPLODER_ENEMY) = {
-        .attack_speed = 0.2,
+        .attack_speed = 1.0,
         .damage = 50.,
-        .health = 100,
+        .health = 10,
         .armor = 0,
         .range = 0.5 * CONFIG_TILE_DIM,
         .speed = CONFIG_TILE_DIM * 3,
@@ -275,9 +285,9 @@ void Game::initializeAgentData()
         .logic_type = 0,
     };
     agents::g_agent_bases.at(AGENT_TYPE_GUNNER_ENEMY) = {
-        .attack_speed = 2.0,
-        .damage = 20.,
-        .health = 50,
+        .attack_speed = 1.0,
+        .damage = 10.,
+        .health = 40,
         .armor = 0,
         .range = 0.5 * CONFIG_TILE_DIM,
         .speed = CONFIG_TILE_DIM * 3,
@@ -899,12 +909,12 @@ void Game::update(float dt)
         std::string sound_id = utils::randomValue(std::vector<std::string>{"Pop0", "Pop1", "Pop2"});
         SoundSystem::play(sound_id, utils::dist(pos, view_center));
 
-        switch (type)
+        switch ((uint32_t)type)
         {
-        case EnemyType::ExploBlob:
+        case AGENT_TYPE_EXPLODER_ENEMY: 
             m_money += 1;
             break;
-        case EnemyType::Shooter:
+        case AGENT_TYPE_GUNNER_ENEMY:
             m_money += 3;
             break;
         default:
@@ -1225,15 +1235,6 @@ void Game::initializeUI()
     gold_text.content = &resources_types[1];
     gold_text.draw = draw_resource_amount;
 
-    auto [buildings_bar, buildings_bar_id] = m_ui.addElementToBack2(0);
-    buildings_bar.layout.direction = ui::LayoutDirection::Row;
-    buildings_bar.layout.arrangement = ui::Arrangement::Back;
-    buildings_bar.layout.alignment = ui::Alignment::Center;
-    buildings_bar.size_strategy_x = ui::ParentWidthRatio{0.8f};
-    buildings_bar.size_strategy_y = 110.f;
-    buildings_bar.position = ui::ParentAnchor{ui::AnchorPosition::BottomRight};
-    buildings_bar.padding = {20, 20};
-
     struct BuildingsUIData
     {
         uint32_t price;
@@ -1291,9 +1292,35 @@ void Game::initializeUI()
         BuildingsUIData{800, BuildingType::Light, Text{ui_font, "Light"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
     };
 
+    auto [buildings_bar, buildings_bar_id] = m_ui.addElementToBack2(0);
+    buildings_bar.layout.direction = ui::LayoutDirection::Column;
+    buildings_bar.layout.arrangement = ui::Arrangement::Back;
+    buildings_bar.layout.alignment = ui::Alignment::Center;
+    buildings_bar.size_strategy_x = 200.f;
+    buildings_bar.size_strategy_y = ui::ParentHeightRatio{0.8f};
+    buildings_bar.position = ui::ParentAnchor{ui::AnchorPosition::CenterRight};
+    buildings_bar.padding = {20, 20};
+
+    constexpr int COLS_COUNT = 2;
+    int ui_id = 0;
+    ui::UIElementId row_id;
     for (BuildingsUIData &data : s_buildings_ui_data)
     {
-        auto [holder, holder_id] = m_ui.addElementToBack2(buildings_bar_id);
+        uint col = ui_id % COLS_COUNT;
+        uint row = ui_id / COLS_COUNT;
+        ui_id++;
+        if (col == 0)
+        {
+            row_id = m_ui.addElementToBack(buildings_bar_id);
+            ui::UIElement &row = m_ui.get(row_id);
+            row.layout.direction = ui::LayoutDirection::Row;
+            row.layout.arrangement = ui::Arrangement::Center;
+            row.size_strategy_x = ui::ParentWidthRatio{1.0f};
+            row.size_strategy_y = ui::ParentHeightRatio{1.0f / s_buildings_ui_data.size()};
+            row.layout.margin = {0.f};
+        }
+
+        auto [holder, holder_id] = m_ui.addElementToBack2(row_id);
         holder.layout.direction = ui::LayoutDirection::Column;
         holder.layout.arrangement = ui::Arrangement::Front;
         holder.layout.margin = 10.f;
@@ -2217,7 +2244,7 @@ uint32_t Game::createUnit(Vec2 pos, uint32_t type)
     agent.pos = pos;
     setRadius(agent, TILE_DIM / 2.f);
     setTeamId(agent, 0u);
-    setType(agent, 0u);
+    setType(agent, AGENT_TYPE_GUN_UNIT);
     agent.health = 2000;
     WeaponGPU weapon;
     weapon.attack_rate = 2.;

@@ -37,7 +37,7 @@ void main()
     vec4 color = u_fill_color;
     const vec4 COLOR_TABLE[] = {
         vec4(0., 2.7, 5., 1.),
-        vec4(2., 0.7, 0., 1.),
+        vec4(5., 2.1, 0., 1.),
         vec4(0.1, 2.0, 0.1, 1.),
         vec4(1.8, 1.8, 1.8, 1.)
     };

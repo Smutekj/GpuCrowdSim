@@ -79,7 +79,7 @@ void main() {
     bool frozen = getBit(agent_status, FREEZE_STATUS_BIT_OFFSET); 
     float is_fighting = agent_motion_state == AGENT_STATE_FIGHTING ? 1. : 0.;
 
-    agent_speed = agent_speed * (1. - float(rooted)) * (1. - float(stunned)) * (1. -float(frozen));
+    agent_speed = agent_speed * (1. - float(rooted)) * (1. - float(stunned)) * (1. - float(frozen));
     agent_speed = mix(agent_speed, agent_speed, is_fighting);
     
     Target target = getTarget(agent.target_id);
@@ -178,8 +178,9 @@ void main() {
             blob.pos = agent_pos;
             blob.radius = agent_radius;
             blob.angle = agent_angle;
-            blob.outline_color = vec4(3.*colors[MOD(agent_index,5)], 0.8f);
+            blob.outline_color = vec4(0.8,0,0,1);
             blob.color = vec4(colors[MOD(agent_index,5 )], 0.8f);
+            blob.color = frozen ? vec4(0,0.5,0.5,1) : blob.color;
             blob.status = agent_motion_state == AGENT_STATE_FIGHTING ? 1u : 0u;
             blob.outline_width = agent_radius * 0.20f;
             blob.time = agent_action_time;

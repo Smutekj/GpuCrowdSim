@@ -307,10 +307,12 @@ void main() {
         if(target_id.generation != getGeneration(agents[target_id.id]))
         {
             projectile.status = unsetBit(projectile.status, TARGETED_PROJECTILE_STATUS_BIT);
+            projectile.hit_points = 0;
+        }else{
+            vec2 target_dr = normalize(agents[target_id.id].pos - projectile.pos);
+            projectile.vel = target_dr * length(projectile.vel);
         }
 
-        vec2 target_dr = normalize(agents[target_id.id].pos - projectile.pos);
-        projectile.vel = target_dr * length(projectile.vel);
     }
     projectile.pos += projectile.vel * u_dt;
 

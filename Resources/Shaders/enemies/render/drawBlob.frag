@@ -71,8 +71,8 @@ float sdRoundedBox(vec2 p, vec2 size, float radius) {
 void main()
 {
     const float base_radius = 0.60;
-    const float smooth_factor = 0.05;
-    float border_width = v_outline_width;
+    const float smooth_factor = 0.02;
+    float border_width = 0.2;
     const float radius_pertrurbation = 0.20;
     const float perturbation_dist_factor = 3.5f;
     
@@ -91,8 +91,8 @@ void main()
     float right_gun_sdf = sdRoundedBox(uv - vec2(0.4, -0.40), vec2(0.50, 0.12), 0.1);
     sdf = min(sdf, min(left_gun_sdf, right_gun_sdf));
     float shape = 1.0 - smoothstep(-smooth_factor + border_width / 2.0, smooth_factor + border_width / 2.0, sdf);
-    float border = smoothstep(-border_width / 2.f - smooth_factor / 2.f, - border_width / 2.f + smooth_factor / 2.f, sdf);
-    // smoothstep(border_width / 2.f - smooth_factor / 2.f, border_width / 2.f + smooth_factor / 2.f, sdf);
+    float border = smoothstep(-border_width / 2.f - smooth_factor / 2.f, - border_width / 2.f + smooth_factor / 2.f, sdf) -
+                    smoothstep(border_width / 2.f - smooth_factor / 2.f, border_width / 2.f + smooth_factor / 2.f, sdf);
     
 
     

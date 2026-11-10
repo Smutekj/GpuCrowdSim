@@ -48,7 +48,7 @@ void updateFreezeTower(inout Tower tower, inout Agent agent, uint agent_id, uint
             AreaEffect freeze;
             freeze.pos = agent.pos;
             freeze.scale = vec2(5.*CONFIG_TILE_DIM, 5.*CONFIG_TILE_DIM);
-            freeze.radius_angle = vec2(5.*CONFIG_TILE_DIM, 0.);
+            freeze.radius_angle = vec2(getRange(agent), 0.);
             freeze.time = 0.;
             freeze.lifetime = 0.06;
             freeze.damage = 0.;
@@ -56,7 +56,7 @@ void updateFreezeTower(inout Tower tower, inout Agent agent, uint agent_id, uint
             freeze.status = 0;
             freeze.type = FREEZE_AREA_EFFECT_TYPE;
             freeze.team_id = getTeamId(agent);
-            freeze.status_effect_duration = 2.f;
+            freeze.status_effect_duration = attack_cooldown;
             freeze.status_effect_value1 = 0.f;
             freeze.status_effect_value2 = 0.f;
             freeze.applier_agent_id = agent_id;

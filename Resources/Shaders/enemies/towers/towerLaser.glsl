@@ -32,7 +32,7 @@ void updateLaserTower(inout Tower tower, inout Agent agent, uint target_agent_in
         new_beam.start_pos          = start_pos + agent_orient * agent_radius * 0.7;
         new_beam.dir                = normalize(end_pos - start_pos);
         new_beam.beam_length        = 0.;
-        new_beam.width              = CONFIG_TILE_DIM/2.f;
+        new_beam.width              = CONFIG_TILE_DIM;
         new_beam.status             = 0;
         new_beam.team_id            = getTeamId(agent);
         new_beam.damage             = getDamage(agent);
@@ -63,16 +63,18 @@ void drawLaserTower(in Tower tower, in Agent agent)
     vec4 gun_color = vec4(0., 4., 5.1 + x_offset * 10.f, 1.5);
     ShapeVertexAttributes tower_va;
     tower_va.pos = pos;
-    tower_va.scale = vec2(agent_radius);
-    tower_va.scale2 = vec2(agent_radius, animated_scale);
-    tower_va.corner_radius = tower_va.scale.x/8.f;
+    // tower_va.scale = vec2(agent_radius);
+    // tower_va.scale2 = vec2(agent_radius, animated_scale);
+    tower_va.scale = vec2(animated_scale, 0.6 * animated_scale);
+    tower_va.scale2 = vec2(agent_radius, agent_radius);
+    tower_va.corner_radius = tower_va.scale.x/2.f;
     tower_va.angle = agent_angle;
     tower_va.outline_color = vec4(gun_color.rgb, 1.);
     tower_va.color = vec4(gun_color.rgb*0.1, 1.);
-    tower_va.outline_width = agent_radius * (0.15f + x_offset * 0.5f);
+    tower_va.outline_width = agent_radius * (0.15f + x_offset * 0.8f);
     tower_va.smooth_factor = agent_radius * (0.25f + x_offset * 0.5f);
     tower_va.depth = 1u;//uint(round((agent.pos.y/(CONFIG_TILE_DIM*256.) * 100000.f)));
-    tower_va.shape_type = TRI_SHAPE_TYPE;
+    tower_va.shape_type = RECT_SHAPE_TYPE;
     uint new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
 }

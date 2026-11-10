@@ -85,8 +85,9 @@ void updateGunUnit(in Unit unit, inout Agent agent, uint agent_id, uint target_a
             new_projectile.team_id        = getTeamId(agent);
             new_projectile.damage         = getDamage(agent);
             new_projectile.radius         = getRadius(agent)*0.08f;
-            new_projectile.hit_points     = 1;
+            new_projectile.hit_points     = 3;
             new_projectile.type           = 0;
+            setSplitCount(new_projectile, 0u);
             new_projectile.lifetime       = 2.*getRange(agent) / projectile_speed;
             
             uint new_proj_id = atomicAdd(new_projectiles_count, 1);
@@ -141,13 +142,12 @@ void main() {
         target_angle = atan(target_dr.y, target_dr.x);
     }  
 
-    
-    
+
     ShapeVertexAttributes unit_va;
     unit_va.pos = agent.pos;
     unit_va.scale = vec2(agent_radius);
     unit_va.scale2 = vec2(agent_radius, agent_radius * 0.7);
-    unit_va.outline_color = vec4(0.3,0.8,0.9, 1.);
+    unit_va.outline_color = vec4(0.3,0.8,1.9, 1.);
     unit_va.color = vec4(0.0,0.5,1.0, 1.);
     unit_va.outline_width = agent_radius * 0.3f;
     unit_va.smooth_factor = agent_radius * 0.15f;
@@ -157,6 +157,21 @@ void main() {
     unit_va.depth = uint(round((agent.pos.y + agent.pos.x)/(CONFIG_TILE_DIM*256.) * 100000.f));
     
     uint new_slot = atomicAdd(draw_shapes_alive_out_count, 1u);
+    draw_shapes_alive_out[new_slot] = unit_va;
+    
+    unit_va.pos = agent.pos;
+    unit_va.scale = vec2(agent_radius);
+    unit_va.scale2 = vec2(agent_radius);
+    unit_va.outline_color = vec4(0.3,0.8,0.9, 1.);
+    unit_va.color = vec4(0.0,0.5,1.0, 0.7);
+    unit_va.outline_width = agent_radius * 0.3f;
+    unit_va.smooth_factor = agent_radius * 0.15f;
+    unit_va.angle = agent_angle;
+    unit_va.shape_type = RECT_SHAPE_TYPE;
+    unit_va.corner_radius = agent_radius;
+    unit_va.depth = uint(round((agent.pos.y + agent.pos.x)/(CONFIG_TILE_DIM*256.) * 100000.f)) - 1u;
+    
+    new_slot = atomicAdd(draw_shapes_alive_out_count, 1u);
     draw_shapes_alive_out[new_slot] = unit_va;
     
     uint entity_index = decodeId(agent_entity_ids[agent_index]).id;

@@ -79,14 +79,11 @@ void main() {
     Agent agent = agents[agent_index];
     AgentDeath death_info = agent_deaths[agent_index];
     
-    if(death_info.reason != ALIVE_DEATH_REASON)
+    if(agent.health <= 0.f)
     {
         eraseEntity(agent_entity_ids[agent_index]);
         eraseAgent(agent_index);
-
-        //! reset the reason for the next agent that gets this agent_index
-        agent_deaths[agent_index].reason = ALIVE_DEATH_REASON;
-        
+ 
         ParticleSpawner spawner;
         if(getStatusBit(agent, LIVING_STATUS_BIT_OFFSET))
         {
