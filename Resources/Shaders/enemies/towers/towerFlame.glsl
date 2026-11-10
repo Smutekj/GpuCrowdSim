@@ -4,6 +4,58 @@
 #line 5 __FILE__ 
 
 #ifdef UPDATE 
+
+TowerPose getFlameTargetPose(uint state, float state_time, float action_time, float anim_period)
+{
+    TowerPose p;
+    if(state == ANIM_STATE_FIGHTING)
+    {
+        float anim = peak(action_time, 0., anim_period*0.5, anim_period, 1.);
+        p.offset = 1.;
+        p.scale  = mix(0.7, 1., anim);
+    }
+    else if(state == ANIM_STATE_BUILDING)
+    {
+        float t = clamp(state_time / BUILDING_BUILD_TIME, 0., 1.);
+        p.offset = peak(t, 0., 0.25, 1., 1.);
+        p.scale  = 0.9 * buildingAnim(t, 1.);   
+    }
+    else // IDLE
+    {
+        p.offset = 0.;
+        p.scale  = 0.9;
+    }
+    return p;
+}
+void updateFlameTowerAnim(inout Tower tower, uint requested_anim_state, float anim_period, float dt)
+{
+    float blend_durations[3];
+    blend_durations[ANIM_STATE_FIGHTING] = 8.;
+    blend_durations[ANIM_STATE_BUILDING] = ANIM_BLEND_DURATION;
+    blend_durations[ANIM_STATE_IDLE] = 5.;
+
+    tower.anim_state_time += dt;
+    tower.anim_blend_time += dt;
+
+    if(requested_anim_state != tower.anim_state)
+    {
+        // Snapshot what's on screen right now, so interrupted blends stay smooth.
+        tower.anim_offset_at_change = tower.anim_offset;
+        tower.anim_scale_at_change  = tower.anim_scale;
+        tower.anim_state       = requested_anim_state;
+        tower.anim_state_time  = 0.;
+        tower.anim_blend_time  = 0.;
+    }
+
+    TowerPose target = getFlameTargetPose(tower.anim_state, tower.anim_state_time, tower.action_time, 60. * anim_period);
+
+    float t = clamp(tower.anim_blend_time / blend_durations[requested_anim_state], 0., 1.);
+    t = t*t*(3. - 2.*t); // smoothstep
+
+    tower.anim_offset = mix(tower.anim_offset_at_change, target.offset, t);
+    tower.anim_scale  = mix(tower.anim_scale_at_change,  target.scale,  t);
+}
+
 void spawnParticlesOnShootingFlame(Agent agent)
 {
     vec2 radius_angle = getRadiusAngle(agent);
@@ -40,7 +92,8 @@ void updateFlameTower(inout Tower tower, inout Agent agent, uint target_agent_in
 {
     Unit unit = units[tower.cpu_id];
     bool is_focused = getBit(unit.status, FOCUSED_UNIT_STATUS_BIT_OFFSET);
-    bool is_fighting = getMotionState(agent.status) == AGENT_STATE_FIGHTING;
+    bool is_building = isStatusSet(tower, TOWER_STATUS_BUILDING);
+    bool is_fighting = !is_building && getMotionState(agent.status) == AGENT_STATE_FIGHTING;
     bool shoots = (target_agent_index != NULL_AGENT_ID);
     
     vec2 radius_angle = getRadiusAngle(agent);
@@ -51,13 +104,24 @@ void updateFlameTower(inout Tower tower, inout Agent agent, uint target_agent_in
     vec2 target_dr = normalize(agents[target_agent_index].pos - agent.pos);
     float projectile_speed = 0.5f;
     
-    if(!shoots)
+    if(!is_fighting)
     {
+        agent.status = setMotionState(agent.status, AGENT_STATE_TURNING);
         return;
     }
-    tower.action_time += u_dt * float(is_fighting);
+
     float attack_speed =  getAttackSpeed(agent);
-    uint spawned_count = uint(floor((tower.action_time + u_dt) * attack_speed) - floor(tower.action_time * attack_speed)); 
+    tower.action_time += u_dt;
+    if(tower.action_time >= 60. / attack_speed)
+    {
+        tower.action_time = 0.;
+    }
+    if(!shoots)
+    {
+        agent.status = setMotionState(agent.status, AGENT_STATE_TURNING);
+        return;
+    }
+    uint spawned_count = uint(floor((agent.action_time + u_dt) * attack_speed) - floor(agent.action_time * attack_speed)); 
     for(int i = 0; i < spawned_count; ++i)
     {
         float angle_spread = 0.3*(2.f*rand(vec2(u_time, u_time*4.42141f + float(i)*12.123))-1.);
@@ -94,16 +158,8 @@ void drawFlameTower(in Tower tower, in Agent agent)
     float agent_angle = radius_angle.y;
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
 
-    float anim_period = 60. / getAttackSpeed(agent);
-    float expansion_time = anim_period * 0.7;
-    float contraction_time = anim_period * 0.3;
-    float agent_action_time = mod(tower.action_time, anim_period);
-
-    // uint new_slot = atomicAdd(tris_alive_in_count, 1u);
-    // tris_alive_in[new_slot] = tri; 
-    vec4 gun_color = vec4(8., 3., 0.1, 2.);
-    float anim_x = peak(agent_action_time, 0.f, expansion_time, anim_period, 1.);
-    float animated_scale = mix(agent_radius*0.9, agent_radius*1., anim_x);
+    float animated_scale = agent_radius * tower.anim_scale;
+    vec4 gun_color = vec4(2., 2., 2.1, 2.);
     
     ShapeVertexAttributes tower_va;
     tower_va.pos = agent.pos + vec2(0., -agent_radius*0.0f);
@@ -111,11 +167,11 @@ void drawFlameTower(in Tower tower, in Agent agent)
     tower_va.scale2 = vec2(agent_radius, animated_scale);
     tower_va.corner_radius = tower_va.scale.x/8.f;
     tower_va.angle = agent_angle;
-    tower_va.outline_color = vec4(gun_color.rgb, 1.);
-    tower_va.color = vec4(gun_color.rgb*0.1, 1.);
-    tower_va.outline_width = agent_radius * 0.15f;
-    tower_va.smooth_factor = agent_radius * 0.15f;
-    tower_va.depth = 1u;//uint(round((agent.pos.y/(CONFIG_TILE_DIM*256.) * 100000.f)));
+    tower_va.outline_color = vec4(gun_color.rgb + vec3(9., 1., 0.) * tower.anim_offset, 1.);
+    tower_va.color = vec4(gun_color.rgb*0.03, 1.);
+    tower_va.outline_width = agent_radius * (0.15f + tower.anim_offset * 0.7);
+    tower_va.smooth_factor = agent_radius * (0.15f + tower.anim_offset * 0.9);
+    tower_va.depth = uint(round((agent.pos.y/(CONFIG_TILE_DIM*256.) * 100000.f)));
     tower_va.shape_type = TRI_SHAPE_TYPE;
     uint new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;

@@ -3,7 +3,9 @@
 precision highp float;
 
 uniform float u_thickness = 0.016f;
-uniform float u_antialias = 0.001f;
+uniform float u_antialias = 0.0005f;
+uniform vec4 u_color;
+uniform vec4 u_center_color;
 
 in vec2 v_tex_coord;
 in vec4 v_color;
@@ -20,9 +22,9 @@ float horizontalLineRegion(vec2 uv, float center_height, float thickness, float 
 
 void main() {
 
-    vec3 wave_color = v_color.rgb;
+    vec3 wave_color =u_color.rgb;// v_color.rgb;
 
-    float region = horizontalLineRegion(v_tex_coord, 0.f, u_thickness*2., u_antialias);
+    float region = horizontalLineRegion(v_tex_coord, -u_thickness/2., u_thickness*2., u_antialias);
 
     FragColor = vec4(v_color.rgb * v_color.a * region, v_color.a * region);
 }

@@ -202,6 +202,7 @@ public:
     EntityId createBuilding(Vec2 pos, uint8_t team_id);
     BuildCommandResult buildBuilding(Vec2 pos, BuildingType type);
 
+    void eraseSelection();
     void finishSelection(Vec2 selection_end_pos);
     void selectBuildingOnClick(Vec2 click_pos);
     void setFocusToSelectedBuildings(Vec2 focus_pos);
@@ -441,8 +442,10 @@ public:
     float m_border_width = 0.02;
     float m_border_radius = m_border_width;
     float m_border_smooth_width = m_border_width * 3.93f;
-    Color m_border_color1 = {0, 19.6, 60.6, 1};
-    Color m_border_color2 = {0, 19.6, 60.6, 1};
+    // Color m_border_color1 = {0, 19.6, 60.6, 1};
+    // Color m_border_color2 = {0, 19.6, 60.6, 1};
+    Color m_border_color1 = {0, 0, 0, 1};
+    Color m_border_color2 = {0, 0, 0, 1};
 
     float m_unit_turn_speed = 6.f;
 

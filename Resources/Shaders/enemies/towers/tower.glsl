@@ -12,15 +12,24 @@ struct Tower{
     uint agent_id;
     uint cpu_id;
     
+    uint anim_state;
+    float anim_blend_time;
+    float anim_state_time;
+    float anim_offset;
+    float anim_scale;
+    float anim_offset_at_change;
+    float anim_scale_at_change;
+    
     uint status;
     uint type;
 };
+
 
 void setStatus(inout Tower tower, uint bit_position)
 {
     tower.status |= (1u << bit_position); 
 }
-void unsetStatusin(out Tower tower, uint bit_position)
+void unsetStatus(inout Tower tower, uint bit_position)
 {
     tower.status &= (~(1u << bit_position)); 
 }

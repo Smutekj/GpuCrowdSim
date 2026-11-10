@@ -123,15 +123,13 @@ Game::Game(Renderer &window,
 void Game::initializeAgentData()
 {
     agents::g_buildings_common[(uint32_t)BuildingType::FlameTower] = {
-        .range = 5.f * TILE_DIM,
         .angle_spread = 1.1,
         .agent_type = AGENT_TYPE_FLAME_TOWER,
-        .grid_size = {1, 1},
+        .grid_size = {2, 2},
         .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>(),
         .price = 300,
     };
     agents::g_buildings_common[(uint32_t)BuildingType::GunTower] = {
-        .range = 8.f * TILE_DIM,
         .angle_spread = 0.1,
         .agent_type = AGENT_TYPE_GUN_TOWER,
         .grid_size = {1, 1},
@@ -139,15 +137,13 @@ void Game::initializeAgentData()
         .price = 100,
     };
     agents::g_buildings_common[(uint32_t)BuildingType::LaserTower] = {
-        .range = 12. * TILE_DIM,
         .angle_spread = 0.0,
         .agent_type = AGENT_TYPE_LASER_TOWER,
-        .grid_size = {1, 1},
+        .grid_size = {2, 2},
         .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>(),
         .price = 200,
     };
     agents::g_buildings_common[(uint32_t)BuildingType::Healer] = {
-        .range = 6 * TILE_DIM,
         .angle_spread = 2.f * std::numbers::pi_v<float>,
         .agent_type = AGENT_TYPE_HEALER_TOWER,
         .grid_size = {2, 2},
@@ -155,28 +151,24 @@ void Game::initializeAgentData()
         .price = 300,
     };
     agents::g_buildings_common[(uint32_t)BuildingType::FreezeTower] = {
-        .range = 5 * TILE_DIM,
         .angle_spread = 2.f * std::numbers::pi_v<float>,
         .agent_type = AGENT_TYPE_FREEZE_TOWER,
         .grid_size = {2, 2},
         .price = 200,
     };
     agents::g_buildings_common[(uint32_t)BuildingType::Wall] = {
-        .range = 5 * TILE_DIM,
         .angle_spread = 2.f * std::numbers::pi_v<float>,
         .agent_type = AGENT_TYPE_WALL_TOWER,
         .grid_size = {1, 1},
         .price = 25,
     };
     agents::g_buildings_common[(uint32_t)BuildingType::MainBuilding] = {
-        .range = 0,
         .angle_spread = 2.f * std::numbers::pi_v<float>,
         .agent_type = AGENT_TYPE_MAIN_BUILDING,
         .grid_size = {4, 4},
         .price = 500,
     };
     agents::g_buildings_common[(uint32_t)BuildingType::Light] = {
-        .range = 0,
         .angle_spread = 2.f * std::numbers::pi_v<float>,
         .agent_type = AGENT_TYPE_LIGHT_TOWER,
         .grid_size = {3, 3},
@@ -202,8 +194,8 @@ void Game::initializeAgentData()
         .damage_armor_type = 0,
     };
     agents::g_agent_bases.at(AGENT_TYPE_FLAME_TOWER) = {
-        .attack_speed = 60.,
-        .damage = 1.,
+        .attack_speed = 120.,
+        .damage = 2.,
         .health = 1000,
         .armor = 2,
         .range = 6 * CONFIG_TILE_DIM,
@@ -212,16 +204,16 @@ void Game::initializeAgentData()
     };
     agents::g_agent_bases.at(AGENT_TYPE_LASER_TOWER) = {
         .attack_speed = 1.,
-        .damage = 50.,
+        .damage = 100.,
         .health = 500,
         .armor = 2,
-        .range = 6 * CONFIG_TILE_DIM,
+        .range = 10 * CONFIG_TILE_DIM,
         .speed = 0.,
         .damage_armor_type = 0,
     };
     agents::g_agent_bases.at(AGENT_TYPE_HEALER_TOWER) = {
         .attack_speed = 1.,
-        .damage = 50.,
+        .damage = 200.,
         .health = 500,
         .armor = 2,
         .range = 6 * CONFIG_TILE_DIM,
@@ -712,6 +704,13 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         if (key_sym == SDLK_b)
         {
         }
+        if (key_sym == SDLK_d)
+        {
+            agents::eraseUnits(m_selected_buildings);
+            m_selected_buildings.clear();
+            agents::eraseUnits(m_selection);
+            m_selection.clear();
+        }
         if (key_sym == SDLK_g)
         {
         }
@@ -906,12 +905,12 @@ void Game::update(float dt)
     m_on_swarm_enemy_death = [this](EnemyType type, Vec2 pos)
     {
         Vec2 view_center = m_camera.getView().getCenter();
-        std::string sound_id = utils::randomValue(std::vector<std::string>{"Pop0", "Pop1", "Pop2"});
-        SoundSystem::play(sound_id, utils::dist(pos, view_center));
+        // std::string sound_id = utils::randomValue(std::vector<std::string>{"Pop0", "Pop1", "Pop2"});
+        // SoundSystem::play(sound_id, utils::dist(pos, view_center));
 
         switch ((uint32_t)type)
         {
-        case AGENT_TYPE_EXPLODER_ENEMY: 
+        case AGENT_TYPE_EXPLODER_ENEMY:
             m_money += 1;
             break;
         case AGENT_TYPE_GUNNER_ENEMY:
@@ -1081,11 +1080,19 @@ void Game::draw(Renderer &window)
     agents::setView(view_proj);
     agents::draw(m_window, m_layers, m_assets, view_proj);
     agents::drawSelection(m_selection, m_window, view_proj);
+    render::drawTiles(g_map,
+                      Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x, m_camera.getPostition().y - m_camera.getView().getScale().y, m_camera.getView().getSize().x, m_camera.getView().getSize().y},
+                      m_window,
+                      m_assets,
+                      view_proj,
+                      light_vp);
     drawPlayerUI();
     agents::drawLights(view_proj);
 
     m_assets.shaders.getShader(ShaderId::Border).setUniform("u_thickness", m_border_width);
     m_assets.shaders.getShader(ShaderId::Border).setUniform("u_antialias", m_border_smooth_width);
+    m_assets.shaders.getShader(ShaderId::Border).setUniform("u_color", m_border_color1);
+    m_assets.shaders.getShader(ShaderId::Border).setUniform("u_center_color", m_border_color2);
     m_layers.drawInto(m_window, view_proj);
     // m_layers.getCanvas("Bloom").getTarget().bind();
     m_window.getTarget().bind();
@@ -2946,7 +2953,7 @@ void Game::drawPlayerUI()
         uint32_t type_index = units_cpu[cpu_id].type;
         BuildingType type = (BuildingType)type_index;
 
-        float range = agents::g_buildings_common[type_index].range;
+        float range = agents::g_agent_bases[agents::g_buildings_common[type_index].agent_type].range;
         Vec2 pos = units_cpu[cpu_id].pos;
         Vec2 focus_center = units_gpu[cpu_id].focus_center;
         float focus_radius = units_gpu[cpu_id].focus_radius;
@@ -3092,6 +3099,8 @@ void Game::createBorders()
     std::size_t offset = 0;
     for (std::vector<Vertex> &verts : m_border_verts)
     {
+        std::for_each(begin(verts), end(verts), [](Vertex &vert)
+                      { vert.pos.y += render::g_drop_shadow_offset; });
         std::size_t bytes_size = verts.size() * sizeof(Vertex);
         s_border_vertices_vbo.setData(bytes_size, verts.data(), offset);
         offset += bytes_size;
@@ -3111,7 +3120,7 @@ void Game::setFocusToSelectedBuildings(Vec2 focus_pos)
     for (AgentId cpu_id : m_selected_buildings)
     {
         uint32_t type_index = agents::g_units.units[cpu_id].type;
-        float range = agents::g_buildings_common[type_index].range;
+        float range = agents::g_agent_bases[agents::g_buildings_common[type_index].agent_type].range;
 
         Vec2 pos = agents::g_units.gpu[cpu_id].pos;
         Vec2 new_center = focus_pos;

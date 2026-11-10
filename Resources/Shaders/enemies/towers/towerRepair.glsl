@@ -46,7 +46,7 @@ void updateRepairTower(inout Tower tower, inout Agent agent, uint agent_id, uint
             agent.target_id = NULL_AGENT_ID; //! reset the target if we fully healed the unit
         }else{
             //! heal found target 
-            agents[target_agent_index].health += getDamage(agent) * u_dt; 
+            atomicAdd(agent_modifiers[target_agent_index].health_healed, encodeDamage(getDamage(agent) * u_dt)); 
             agent.status = setMotionState(agent.status, AGENT_STATE_FIGHTING);
         }
     }

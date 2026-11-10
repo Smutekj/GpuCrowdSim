@@ -136,7 +136,6 @@ namespace devui
         ImGui::InputFloat4("Light Clear Color", (float *)&s_light_clear_color);
     }
 
-
     static void drawGraphicsUI(Game &m_game)
     {
         ImGui::Text("Graphics");
@@ -186,6 +185,11 @@ namespace devui
         value_changed |= ImGui::InputFloat4("Border Color 2", &m_game.m_border_color2.r);
         value_changed |= ImGui::InputFloat("Shadow Offset", &render::g_drop_shadow_offset);
         value_changed |= ImGui::InputFloat("Shadow Color Factor", &render::g_shadow_color_factor);
+
+        if (ImGui::ColorPicker3("Ground Color", &render::g_ground_color.r))
+        {
+        }
+        ImGui::ColorPicker3("Wall Color", &render::g_wall_color.r);
     }
 
     static bool drawParticleOwner(GPUParticleUpdateData &data)

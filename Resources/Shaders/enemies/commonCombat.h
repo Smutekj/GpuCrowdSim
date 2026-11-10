@@ -6,6 +6,7 @@
 #define SWARM_AGENT_DIED_EVENT_TYPE             0
 #define BUILDING_DESTROYED_EVENT_TYPE           1
 #define UNIT_DIED_EVENT_TYPE                    2
+#define GUN_PROJECTILE_SHOT_EVENT_TYPE          3
 
 //! combat state enum values
 #define AGENT_STATE_IDLE                        0
@@ -91,6 +92,7 @@
 
 #define TOWER_STATUS_TURNS_IDLE 0
 #define TOWER_STATUS_TURNS_TO_ENEMY 1
+#define TOWER_STATUS_BUILDING 2
 
 #define CLOSEST_TARGET_SEARCH_MODE 0
 #define FURTHEST_TARGET_SEARCH_MODE 1

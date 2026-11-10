@@ -79,6 +79,7 @@ void main() {
     Tower new_tower = new_data.tower;
     new_tower.agent_id = encodeId(agent_id);
     new_tower.cpu_id = cpu_id;
+    setStatus(new_tower, TOWER_STATUS_BUILDING);
     
     Light light;
     light.pos = new_data.agent.pos;

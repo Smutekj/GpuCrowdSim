@@ -24,8 +24,10 @@ namespace render
     std::unique_ptr<BloomPhysical> s_bloom_effect;
 
     //! shadows
-    float g_drop_shadow_offset = TILE_DIM * 0.7f;
-    float g_shadow_color_factor = 0.7f;
+    float g_drop_shadow_offset = TILE_DIM * 0.5f;
+    float g_shadow_color_factor = 0.5f;
+    Color g_ground_color = {0.1, 0.1, 0.1};
+    Color g_wall_color = {0.2, 0.3, 0.2};
     //! light stuff
     LightProperties s_light_properties;
     inline static Vec2 s_light_buffer_world_center = WORLD_CENTER;
@@ -183,7 +185,6 @@ namespace render
         canvas.getTarget().bind();
         BlendParams blend = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha, BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
         setBlendParams(blend);
-        glViewport(0, 0, canvas.getTargetSize().x, canvas.getTargetSize().y);
 
         // glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(map.chunks), map.chunks.data());
         //! update tile_ssbo but only for changed chunks
@@ -209,6 +210,7 @@ namespace render
             }
 
             s_shaders.getShader(MapShaderId::Ground).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
+            s_shaders.getShader(MapShaderId::Ground).setUniform("u_ground_color", g_ground_color);
             s_shaders.getShader(MapShaderId::Ground).use();
             glActiveTexture(GL_TEXTURE0 + 0);
             glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
@@ -229,23 +231,7 @@ namespace render
             glActiveTexture(GL_TEXTURE0 + 0);
             glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
             s_shaders.getShader(MapShaderId::Tiles).setUniform("u_color_factor", g_shadow_color_factor);
-            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, -g_drop_shadow_offset});
-            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
-            s_shaders.getShader(MapShaderId::Tiles).use();
-            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, CHUNK_SIZE * CHUNK_SIZE);
-            glCheckError();
-        }
-        //! tiles themselves
-        for (std::size_t chunk_id = 0; chunk_id < map.chunks.size(); ++chunk_id)
-        {
-            if (!isVisible(chunk_id, view_proj))
-            {
-                continue;
-            }
-
-            glActiveTexture(GL_TEXTURE0 + 0);
-            glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
-            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_color_factor", 1.0f);
+            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_wall_color", g_wall_color);
             s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, 0.f});
             s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
             s_shaders.getShader(MapShaderId::Tiles).use();
@@ -259,6 +245,43 @@ namespace render
         glBindBufferBase(GL_UNIFORM_BUFFER, 3, 0);
 
         glPopDebugGroup();
+    }
+    
+    void drawTiles(const Map &map,
+                   Rectf bounds,
+                   Renderer &canvas,
+                   Assets &assets,
+                   const glm::mat4 &view_proj,
+                   const glm::mat4 &light_view)
+    {
+        
+        s_shaders.getShader(MapShaderId::Tiles).setUniform("u_view_projection", view_proj);
+        s_shaders.getShader(MapShaderId::Tiles).setUniform("u_light_view", light_view);
+        canvas.getTarget().bind();
+
+        glBindVertexArray(s_tile_vao);
+        glBindBuffer(GL_ARRAY_BUFFER, s_tile_vbo);
+        glBindBufferBase(GL_UNIFORM_BUFFER, 3, s_tileset_ubo);
+        glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(g_tile_atlas), g_tile_atlas.data());
+        //! tiles themselves
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, s_map_ssbo);
+        for (std::size_t chunk_id = 0; chunk_id < map.chunks.size(); ++chunk_id)
+        {
+            if (!isVisible(chunk_id, view_proj))
+            {
+                continue;
+            }
+
+            glActiveTexture(GL_TEXTURE0 + 0);
+            glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
+            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_color_factor", 1.0f);
+            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, g_drop_shadow_offset});
+            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_wall_color", g_wall_color);
+            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
+            s_shaders.getShader(MapShaderId::Tiles).use();
+            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, CHUNK_SIZE * CHUNK_SIZE);
+            glCheckError();
+        }
     }
 
     void moveLightBuffer(Vec2i dr_tiles)

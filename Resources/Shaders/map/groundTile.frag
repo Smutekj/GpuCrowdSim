@@ -19,6 +19,7 @@ uniform float u_smooth_width = 0.12;
 uniform sampler2D u_atlas;
 uniform sampler2D u_shadows;
 uniform mat4 u_light_view;
+uniform vec4 u_ground_color;
 
 out vec4 FragColor;
 
@@ -69,6 +70,7 @@ void main()
     color = mix(color, vec3(60., 50., 40.)/255., dirt_shape);
     color += 0.1*dirt_noise * dirt_shape;
     
-    color = vec3(0.1, 0.1, 0.2);
+    color =  u_ground_color.rgb;
+    color += 0.04 * dirt_noise * vec3(1.);
     FragColor = vec4(color * shadow * alpha, alpha);
 }

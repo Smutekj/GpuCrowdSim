@@ -68,7 +68,7 @@ void updateGunUnit(in Unit unit, inout Agent agent, uint agent_id, uint target_a
     {
         //! shoot projectile
         agent.action_time += dt;
-        float attack_speed = getAttackSpeed(agent);
+        float attack_speed = 5.*getAttackSpeed(agent);
         float attack_cooldown = 1. / attack_speed;
         if(agent.action_time > attack_cooldown)
         {
@@ -81,7 +81,7 @@ void updateGunUnit(in Unit unit, inout Agent agent, uint agent_id, uint target_a
             new_projectile.pos            = agent.pos;
             new_projectile.vel            = target_dr * projectile_speed;
             new_projectile.target_id      = target_agent_index;
-            new_projectile.status         = 1u  << TARGETED_PROJECTILE_STATUS_BIT;
+            new_projectile.status         = 0;//1u  << TARGETED_PROJECTILE_STATUS_BIT;
             new_projectile.team_id        = getTeamId(agent);
             new_projectile.damage         = getDamage(agent);
             new_projectile.radius         = getRadius(agent)*0.08f;

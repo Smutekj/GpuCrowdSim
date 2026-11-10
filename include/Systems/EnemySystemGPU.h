@@ -349,7 +349,7 @@ struct AgentGPU
     uint32_t generation_team_id_type_inv_mass;
 
     float max_health;
-    
+
     uint32_t attack_speed_damage;
     uint32_t range_armor;
 
@@ -439,7 +439,7 @@ struct StatusEffectGPU
     uint32_t entity_id;        //! who the effect is applied to
     uint32_t applier_agent_id; //! who applied the effect
 
-    uint32_t type;              //! what the effect is
+    uint32_t type; //! what the effect is
     uint32_t generation;
 
     float value1; //! contains necessary values to apply the effect
@@ -506,13 +506,21 @@ struct ProjectileGPU
 
 struct TowerGPU
 {
-    TileCoord grid_size;
+    alignas(8) TileCoord grid_size;
     TileCoord grid_pos;
 
     float turn_speed = 3.14f;
     float action_time = 0.f;
     uint32_t agent_id;
     uint32_t cpu_id;
+
+    uint anim_state = 0;
+    float anim_blend_time = 0.;
+    float anim_state_time = 0.;
+    float anim_offset = 0.;
+    float anim_scale = 0.;
+    float anim_offset_at_change = 0.;
+    float anim_scale_at_change = 0.;
 
     uint32_t status = 0;
     uint32_t type = 0;

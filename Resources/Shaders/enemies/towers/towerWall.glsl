@@ -69,7 +69,8 @@ void drawWallTower(in Tower tower, in Agent agent)
     vec4 gun_colors = vec4(3.7, 3.7, 3.7, 1.0);
     ShapeVertexAttributes tower_va;
     tower_va.pos = agent.pos + vec2(0., -agent_radius*0.23f);
-    tower_va.scale = vec2(animated_radius*0.8);
+    tower_va.scale = vec2(animated_radius);
+    tower_va.scale2 = vec2(animated_radius*0.96);
     tower_va.corner_radius = tower_va.scale.x/8.f;
     tower_va.angle = 0.f;
     tower_va.outline_color = vec4(gun_colors.rgb*0.1, 1.);
@@ -83,13 +84,13 @@ void drawWallTower(in Tower tower, in Agent agent)
     tower_va.pos = agent.pos + vec2(0., 0.);
 
     tower_va.pos = agent.pos;
-    tower_va.scale = vec2(animated_radius*0.8);
+    tower_va.scale = vec2(animated_radius);
     tower_va.corner_radius = tower_va.scale.x/4.f;
     tower_va.angle = 0.;
     tower_va.outline_color = gun_colors;
     tower_va.color = vec4(vec3(0.), 1.);//gun_colors;
     tower_va.outline_width = animated_radius * 0.35f;
-    tower_va.smooth_factor = animated_radius * 0.95f; 
+    tower_va.smooth_factor = animated_radius * 0.15f; 
     tower_va.depth = uint(round((agent.pos.y + agent.pos.x)/(CONFIG_TILE_DIM*256.) * 100000.f)) + 1u;
     new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;

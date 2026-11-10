@@ -48,7 +48,6 @@ struct SpawnerCPU
 //! data that is shared by all instances of a  given unit type
 struct UnitCommonData
 {
-    float range;
     float angle_spread;
     float attack_speed;
     float movement_speed;

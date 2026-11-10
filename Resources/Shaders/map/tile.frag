@@ -21,6 +21,7 @@ uniform float u_color_factor = 1.;
 uniform sampler2D u_atlas;
 uniform sampler2D u_shadows;
 uniform mat4 u_light_view;
+uniform vec4 u_wall_color;
 
 out vec4 FragColor;
 
@@ -137,7 +138,8 @@ void main() {
         {0.3, 0.3, 0.3},
         {0.3, 0.3, 0.3},
     };
-    tile_color.rgb = (v_tile != TILE_TYPE_ROCK) ? tile_color.rgb : tile_colors[v_tile];
+    tile_color.rgb = (v_tile == TILE_TYPE_NONE) ? tile_color.rgb : u_wall_color.rgb;
+    tile_color.rgb = u_wall_color.rgb;
 
     
     // float height = float(v_tile != TILE_TYPE_NONE) * (3.f*u_tile_dim);
@@ -152,7 +154,13 @@ void main() {
 
     // vec3 color = mix(tile_color.rgb, 1.5*tile_color.rgb, border_region);
     // FragColor = vec4(color * shadow * alpha, alpha);
+
+    float grass_noise = fbm(v_world_pos/u_tile_dim); 
+    vec3 color = tile_color.rgb;
+    float dirt_noise = grass_noise; 
+
     
-    vec3 color = tile_color.rgb * u_color_factor;
+    tile_color += 0.02*float(v_tile == TILE_TYPE_NONE) * dirt_noise;
+    color = tile_color.rgb * u_color_factor;
     FragColor = vec4(color *  alpha, alpha);
 }

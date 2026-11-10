@@ -136,7 +136,7 @@ void main()
     switch(v_shape_type)
     {
         case RECT_SHAPE_TYPE:
-            shape_outline_combined_sdf = drawRect(uv_world, vec2(0.), v_scale, 0., v_outline_width, v_smooth_width, v_corner_radius);
+            shape_outline_combined_sdf = drawRect(uv_world, vec2(0.), v_scale2, 0., v_outline_width, v_smooth_width, v_corner_radius);
             break;
         case TRI_SHAPE_TYPE:
             shape_outline_combined_sdf = drawTri(uv_world, vec2(0.*v_scale2.x/2.f, 0.f), vec2(v_scale2.x, v_scale2.y), 0., v_outline_width, v_smooth_width, v_corner_radius);
