@@ -9,7 +9,6 @@
 
 Map generateNewMap(utils::Vector2u map_size);
 void generateMap(utils::Vector2u map_size);
-void generateWorld();
 void smoothWorld();
 Map smoothWorld(const Map& old_map);
 std::vector<TileCoord> extractEdgeTiles(TileCoord coord, uint32_t thickness = 0);

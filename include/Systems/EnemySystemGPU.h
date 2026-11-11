@@ -625,7 +625,6 @@ namespace agents
 
     void setAgentPos(uint32_t entity_id, Vec2 pos, Vec2 vel, Vec2 orient);
     void setAgentTarget(uint32_t entity_id, uint32_t target_id);
-    void addEnemies(Vec2 pos, float region_size, AgentGPU prototype, int count);
     void insertAreaEffect(AreaEffectGPU effect);
 
     void countingSort(GlBuffer &vals_in, GlBuffer &vals_out);

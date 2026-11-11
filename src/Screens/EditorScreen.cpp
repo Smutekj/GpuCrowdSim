@@ -1,4 +1,3 @@
-
 #include "EditorScreen.h"
 
 #include <imgui.h>
@@ -44,8 +43,39 @@ static std::string registerKey(const std::string &ui_key)
     return ui_key + "##" + std::to_string(s_ui_key_registry.at(ui_key));
 }
 
+template <class Fn1, class Fn2>
+static void drawAlertButton(std::string button_text, const std::string &alert_text, Fn1 on_success, Fn2 on_failure)
+{
+    if (ImGui::Button(button_text.c_str()))
+    {
+        ImGui::OpenPopup("Alert");
+    }
+
+    ImVec2 center = ImGui::GetMainViewport()->GetCenter();
+    ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+
+    if (ImGui::BeginPopupModal("Alert", NULL, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::Text("%s", alert_text.c_str());
+        ImGui::Separator();
+
+        if (ImGui::Button("OK", ImVec2(120, 0)))
+        {
+            on_success();
+            ImGui::CloseCurrentPopup();
+        }
+        if (ImGui::Button("Back", ImVec2(240, 0)))
+        {
+            on_failure();
+            ImGui::CloseCurrentPopup();
+        }
+
+        ImGui::EndPopup();
+    }
+}
+
 template <class EnumType>
-bool drawEnumSelection(EnumType &value, const std::string &key_name)
+static bool drawEnumSelection(EnumType &value, const std::string &key_name)
 {
     bool value_changed = false;
     if (ImGui::BeginListBox(key_name.c_str()))
@@ -165,8 +195,8 @@ EditorScreen::EditorScreen(Renderer &window,
     loadMap(data.map, "map0.dat");
     data.map = smoothWorld(data.map);
 
-    m_camera.setSize(Vec2{WORLD_SIZE * TILE_DIM / 2.f, WORLD_SIZE * TILE_DIM / 2.f * window.getTarget().getAspect()});
-    m_camera.setPostition(WORLD_CENTER);
+    m_camera.setSize(Vec2{data.map.dim().x / 2.f, data.map.dim().x / 2.f * window.getTarget().getAspect()});
+    m_camera.setPostition(data.map.center());
 
     makeUI();
 }
@@ -341,9 +371,9 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
     }
     if (key_sym == SDLK_g)
     {
-        generateNewMap({WORLD_SIZE, WORLD_SIZE});
+        map = generateNewMap(map.map_size);
+        saveMap(map, "map1.dat");
         smoothWorld();
-        saveMap(map, "map0.dat");
         map.changed_chunk_ids.clear();
         for (ChunkId chunk_id = 0; chunk_id < CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT; ++chunk_id)
         {
@@ -400,7 +430,9 @@ void EditorScreen::moveCamera(float dt)
         {
             new_pos = old_cam_pos + Vec2{0.f, -camera_displacement.y};
         }
-        new_pos = {std::clamp(new_pos.x, cam_scale.x, WORLD_DIM - cam_scale.x), std::clamp(new_pos.y, cam_scale.y, WORLD_DIM - cam_scale.y)};
+        new_pos = {
+            std::clamp(new_pos.x, cam_scale.x, data.map.dim().x - cam_scale.x),
+            std::clamp(new_pos.y, cam_scale.y, data.map.dim().y - cam_scale.y)};
         m_camera.setPostition(new_pos);
     }
 }
@@ -443,7 +475,7 @@ void EditorScreen::update(float dt)
 
         auto erase_tile = [=, this](Map &map, TileCoord coord)
         {
-            map.setTileAt(coord, TileType::None);
+            map.setTileAt(coord, Tile{TileType::None, TileDir::Center});
         };
         forEachInRect(data.map, brush_lower_left, m_map_edit.rect_size, erase_tile);
     }
@@ -454,7 +486,7 @@ void EditorScreen::update(float dt)
 
         auto erase_tile = [=, this](Map &map, TileCoord coord)
         {
-            map.setTileAt(coord, TileType::Rock, TileDir::Center);
+            map.setTileAt(coord, Tile{TileType::Rock, TileDir::Center});
         };
         forEachInRect(data.map, brush_lower_left, m_map_edit.rect_size, erase_tile);
     }
@@ -635,17 +667,16 @@ void EditorScreen::draw(Renderer &window)
 
     //! draw Map
     float max_caster_height = 10.f * TILE_DIM;
-    float map_size_x = WORLD_DIM;
     Vec2 camera_size = m_camera.getView().getSize();
     float r = glm::length(glm::vec2(camera_size.x, camera_size.y)) + max_caster_height;
     float dist = m_light_dist_factor * r;
-    glm::vec3 light_target = glm::vec3(WORLD_CENTER.x, WORLD_CENTER.y, 0.f);
+    glm::vec3 light_target = glm::vec3(data.map.center().x, data.map.center().y, 0.f);
     glm::vec3 light_pos = light_target - glm::normalize(m_light_dir) * dist;
     glm::mat4 light_proj = glm::ortho(-r, r, -r, r, 0.f, 2.1f * dist);
     glm::mat4 light_view = glm::lookAt(light_pos, light_target, glm::vec3(0.f, 0.f, 1.f));
     glm::mat4 light_vp = light_proj * light_view;
-    // render::renderMapShadow(m_window, m_assets, light_vp);
 
+    Color old_color = render::g_wall_color;
     render::renderMap(data.map,
                       Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
                             m_camera.getPostition().y - m_camera.getView().getScale().y,
@@ -655,6 +686,17 @@ void EditorScreen::draw(Renderer &window)
                       m_assets,
                       getMatrix(m_camera.getView()),
                       light_vp);
+    render::g_wall_color = {0, 0.3, 0.7, 1.};
+    render::drawTiles(data.map,
+                      Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
+                            m_camera.getPostition().y - m_camera.getView().getScale().y,
+                            m_camera.getView().getSize().x,
+                            m_camera.getView().getSize().y},
+                      m_window,
+                      m_assets,
+                      getMatrix(m_camera.getView()),
+                      light_vp);
+    render::g_wall_color = old_color;
 
     if (m_draw_flowfield)
     {
@@ -840,6 +882,16 @@ void EditorScreen::drawImGuiUI()
         value_changed |= ImGui::InputFloat("Threshold", &world_gen::g_world_gen_properties.threshold);
         value_changed |= ImGui::InputFloat("Shadow Offset", &render::g_drop_shadow_offset);
         value_changed |= ImGui::InputFloat("Shadow Color Factor", &render::g_shadow_color_factor);
+
+        if (ImGui::InputInt2("Map Size", (int*)&m_selected_map_size.x))
+        {
+            m_selected_map_size.x = std::clamp(m_selected_map_size.x, 1u, CHUNKS_IN_MAP_COUNT);
+            m_selected_map_size.y = std::clamp(m_selected_map_size.y, 1u, CHUNKS_IN_MAP_COUNT);
+        }
+        drawAlertButton("Change Map Size", "Do you really want to change map size?", [this]()
+                        { data.map.map_size = CHUNK_SIZE * m_selected_map_size; }, [this]() {});
+        drawAlertButton("Clear Map", "Do you really want to clear the map?", [this]()
+                        { clearMap(); }, [this]() {});
     };
 
     auto drawSpawnerUI = [this]()
@@ -985,4 +1037,10 @@ std::size_t EditorScreen::selectMapSlot(Vec2 pos)
         slot_id++;
     }
     return NULL_MAP_SLOT;
+}
+
+void EditorScreen::clearMap()
+{
+    std::for_each(begin(data.map.chunks), end(data.map.chunks), [](MapChunk &chunk)
+                  { chunk.tiles.fill({TileType::None, TileDir::Center}); });
 }

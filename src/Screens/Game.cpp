@@ -81,7 +81,10 @@ Game::Game(Renderer &window,
     srand(seed);
     utils::seed(seed);
 
-    loadMap(g_map, "map0.dat");
+    // loadMap(g_map, "map0.dat");
+    std::filesystem::path savefile_dir = std::filesystem::path{RESOURCES_DIR} / "../WorldState/";
+    nlohmann::json game_json_data = utils::loadJson(std::filesystem::path{savefile_dir / "game0.gamedat"}.c_str());
+    loadGame(importGameData(game_json_data));
 
     initializeLayers();
     registerSystems();
@@ -97,22 +100,23 @@ Game::Game(Renderer &window,
     {
         for (int iy = -4; iy <= 4; ++iy)
         {
-            g_map.setTileAt(TileCoord{WORLD_SIZE / 2 + ix, WORLD_SIZE / 2 + iy}, TileType::None);
+            TileCoord center_tile = g_map.centerTileCoord();
+            g_map.setTileAt(TileCoord{center_tile.x + ix, center_tile.y + iy}, Tile{TileType::None, TileDir::Center});
         }
     }
     //! add solid edge around the border of the map
     for (int ix = 0; ix < g_map.map_size.x; ++ix)
     {
-        g_map.setTileAt(TileCoord{ix, 0}, TileType::Rock);
-        g_map.setTileAt(TileCoord{ix, g_map.map_size.y - 1}, TileType::Rock);
+        g_map.setTileAt(TileCoord{ix, 0}, Tile{TileType::Rock, TileDir::Center});
+        g_map.setTileAt(TileCoord{ix, g_map.map_size.y - 1}, Tile{TileType::Rock, TileDir::Center});
     }
     for (int iy = 0; iy < g_map.map_size.y; ++iy)
     {
-        g_map.setTileAt(TileCoord{0, iy}, TileType::Rock);
-        g_map.setTileAt(TileCoord{g_map.map_size.x - 1, iy}, TileType::Rock);
+        g_map.setTileAt(TileCoord{0, iy}, Tile{TileType::Rock, TileDir::Center});
+        g_map.setTileAt(TileCoord{g_map.map_size.x - 1, iy}, Tile{TileType::Rock, TileDir::Center});
     }
     smoothWorld();
-    createTower(TileCoord{WORLD_SIZE / 2}, BuildingType::MainBuilding, PLAYER_TEAM_ID);
+    createTower(g_map.centerTileCoord(), BuildingType::MainBuilding, PLAYER_TEAM_ID);
     for (ChunkId chunk_id = 0; chunk_id < CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT; ++chunk_id)
     {
         g_map.changed_chunk_ids.push_back(chunk_id);
@@ -189,7 +193,7 @@ void Game::initializeAgentData()
         .damage = 50.,
         .health = 500,
         .armor = 2,
-        .range = 6 * CONFIG_TILE_DIM,
+        .range = 6 * TILE_DIM,
         .speed = 0.,
         .damage_armor_type = 0,
     };
@@ -198,7 +202,7 @@ void Game::initializeAgentData()
         .damage = 2.,
         .health = 1000,
         .armor = 2,
-        .range = 6 * CONFIG_TILE_DIM,
+        .range = 6 * TILE_DIM,
         .speed = 0.,
         .damage_armor_type = 0,
     };
@@ -207,7 +211,7 @@ void Game::initializeAgentData()
         .damage = 100.,
         .health = 500,
         .armor = 2,
-        .range = 10 * CONFIG_TILE_DIM,
+        .range = 10 * TILE_DIM,
         .speed = 0.,
         .damage_armor_type = 0,
     };
@@ -216,7 +220,7 @@ void Game::initializeAgentData()
         .damage = 200.,
         .health = 500,
         .armor = 2,
-        .range = 6 * CONFIG_TILE_DIM,
+        .range = 6 * TILE_DIM,
         .speed = 0.,
         .damage_armor_type = 0,
     };
@@ -225,7 +229,7 @@ void Game::initializeAgentData()
         .damage = 0.,
         .health = 10000,
         .armor = 2,
-        .range = 0 * CONFIG_TILE_DIM,
+        .range = 0 * TILE_DIM,
         .speed = 0.,
         .damage_armor_type = 0,
     };
@@ -234,7 +238,7 @@ void Game::initializeAgentData()
         .damage = 0.,
         .health = 1000,
         .armor = 1,
-        .range = 0 * CONFIG_TILE_DIM,
+        .range = 0 * TILE_DIM,
         .speed = 0.,
         .damage_armor_type = 0,
     };
@@ -243,7 +247,7 @@ void Game::initializeAgentData()
         .damage = 0.,
         .health = 1000,
         .armor = 0,
-        .range = 6 * CONFIG_TILE_DIM,
+        .range = 6 * TILE_DIM,
         .speed = 0.,
         .damage_armor_type = 0,
     };
@@ -252,8 +256,8 @@ void Game::initializeAgentData()
         .damage = 50.,
         .health = 500,
         .armor = 0,
-        .range = 6 * CONFIG_TILE_DIM,
-        .speed = CONFIG_TILE_DIM * 3,
+        .range = 6 * TILE_DIM,
+        .speed = TILE_DIM * 3,
         .damage_armor_type = 0,
         .logic_type = 1,
     };
@@ -262,7 +266,7 @@ void Game::initializeAgentData()
         .damage = 0.,
         .health = 5000,
         .armor = 0,
-        .range = 0 * CONFIG_TILE_DIM,
+        .range = 0 * TILE_DIM,
         .speed = 0.,
         .damage_armor_type = 0,
     };
@@ -271,8 +275,8 @@ void Game::initializeAgentData()
         .damage = 50.,
         .health = 10,
         .armor = 0,
-        .range = 0.5 * CONFIG_TILE_DIM,
-        .speed = CONFIG_TILE_DIM * 3,
+        .range = 0.5 * TILE_DIM,
+        .speed = TILE_DIM * 3,
         .damage_armor_type = 0,
         .logic_type = 0,
     };
@@ -281,8 +285,8 @@ void Game::initializeAgentData()
         .damage = 10.,
         .health = 40,
         .armor = 0,
-        .range = 0.5 * CONFIG_TILE_DIM,
-        .speed = CONFIG_TILE_DIM * 3,
+        .range = 0.5 * TILE_DIM,
+        .speed = TILE_DIM * 3,
         .damage_armor_type = 0,
         .logic_type = 1,
     };
@@ -294,7 +298,7 @@ void Game::initializeLayers()
     auto width = m_window.getTargetSize().x;
     auto height = m_window.getTargetSize().y;
 
-    utils::Vector2u map_size = {CHUNKS_IN_MAP_COUNT * CHUNK_SIZE, CHUNKS_IN_MAP_COUNT * CHUNK_SIZE};
+    utils::Vector2u map_size = g_map.map_size;
 
     render::init(m_assets, width, height);
     agents::init(m_assets, map_size);
@@ -415,9 +419,9 @@ void Game::restartGame()
 
     m_time = 0.f;
     m_camera3d.setViewport(m_window.getTargetSize().x, m_window.getTargetSize().y);
-    m_camera3d.target = {WORLD_CENTER.x, WORLD_CENTER.y, 0.f};
+    m_camera3d.target = {g_map.center().x, g_map.center().y, 0.f};
     m_camera.setSize({4, m_window.getTarget().getAspect() * 4});
-    m_camera.setPostition(WORLD_CENTER);
+    m_camera.setPostition(g_map.center());
     m_player.updateFromLevels(g_player_state);
 
     m_event_listeners.clear();
@@ -552,7 +556,7 @@ Vec2 Game::getMousePos() const
     std::optional<glm::vec3> mouse_ground = m_camera3d.groundHit(mouse_screen_pos.x, mouse_screen_pos.y);
     if (!mouse_ground.has_value())
     {
-        return {WORLD_CENTER};
+        return {g_map.center()};
     }
     auto mouse_ground_value = mouse_ground.value();
     return {mouse_ground_value.x, mouse_ground_value.y};
@@ -801,13 +805,17 @@ void Game::update(float dt)
         {
             new_pos = old_cam_pos + Vec2{0.f, -camera_displacement.y};
         }
-        new_pos = {std::clamp(new_pos.x, cam_scale.x, WORLD_DIM - cam_scale.x), std::clamp(new_pos.y, cam_scale.y, WORLD_DIM - cam_scale.y)};
+        new_pos = {
+            std::clamp(new_pos.x, cam_scale.x, g_map.dim().x - cam_scale.x),
+            std::clamp(new_pos.y, cam_scale.y, g_map.dim().y - cam_scale.y)};
         m_camera.setPostition(new_pos);
     }
     m_camera3d.target = glm::vec3{m_camera.getPostition().x, m_camera.getPostition().y, 0.};
 
     dt *= m_time_slow_factor * g_game_settings.speed;
     m_dt = dt;
+
+    updateBuildingTiles(dt);
 
     if (m_control_state == ControlState::Building && m_player_holds_left)
     {
@@ -976,11 +984,10 @@ void Game::draw(Renderer &window)
     m_window.m_view = m_camera.getView();
 
     float max_caster_height = 10.f * TILE_DIM;
-    float map_size_x = WORLD_DIM;
     Vec2 camera_size = m_camera.getView().getSize();
     float r = glm::length(glm::vec2(camera_size.x, camera_size.y)) + max_caster_height;
     float dist = m_light_dist_factor * r;
-    glm::vec3 light_target = glm::vec3(WORLD_CENTER.x, WORLD_CENTER.y, 0.f);
+    glm::vec3 light_target = glm::vec3(g_map.center().x, g_map.center().y, 0.f);
     m_light_pos = light_target - glm::normalize(m_light_dir) * dist;
     glm::mat4 light_proj = glm::ortho(-r, r, -r, r, 0.f, 2.1f * dist);
     glm::mat4 light_view = glm::lookAt(m_light_pos, light_target, glm::vec3(0.f, 0.f, 1.f));
@@ -1030,26 +1037,33 @@ void Game::draw(Renderer &window)
     {
         TileCoord grid_size = agents::g_buildings_common[(uint32_t)m_selected_building_type].grid_size;
         TileCoord grid_pos = tileCoordAt(mouse_pos);
-        auto tile_is_buildable = [](TileCoord coord)
-        {
-            return g_map.tileAt(coord).dir == TileDir::Center && g_map.tileAt(coord).type != TileType::Building;
-        };
 
         BlurredRect rect;
         rect.scale = {TILE_DIM / 2.f};
+        for (uint32_t tile_id : m_buildable_tile_list)
+        {
+            TileCoord buildable_tile_coord = g_map.tileCoord(tile_id);
+            rect.pos = Vec2{buildable_tile_coord} * TILE_DIM + Vec2{TILE_DIM / 2.f};
+            rect.fill_color = Color{0, 0.4, 0, 0.2};
+            m_window.drawBatched(rect);
+        }
+
         for (uint32_t diy = 0; diy < grid_size.y; ++diy)
         {
             for (uint32_t dix = 0; dix < grid_size.x; ++dix)
             {
                 TileCoord coord = grid_pos + TileCoord{dix, diy};
                 rect.pos = Vec2{coord} * TILE_DIM + Vec2{TILE_DIM / 2.f};
-                rect.fill_color = tile_is_buildable(coord) ? Color{0, 0.7, 0, 0.7} : Color{0.8, 0, 0., 0.8};
+
+                rect.fill_color = tileIsBuildable(coord) ? Color{0, 0.7, 0, 0.5} : Color{0.5, 0, 0., 0.5};
+                // rect.fill_color = tileIsBlocked(coord) ? Color{0.8, 0, 0., 0.5} : rect.fill_color;
 
                 m_window.drawBatched(rect);
             }
         }
     }
-    if (tileAt(mouse_pos).type != TileType::None)
+    TileCoord mouse_tile_coord = tileCoordAt(mouse_pos);
+    if (g_map.isInside(mouse_tile_coord) && g_map.tileAt(mouse_tile_coord).type != TileType::None)
     {
         Vec2 tile_center = {
             (std::floor(mouse_pos.x / TILE_DIM) + 0.5f) * TILE_DIM,
@@ -2207,7 +2221,7 @@ EntityId Game::createPlayer()
     m_player_id = m_world.insertEntity();
     m_world.get(m_player_id).scale *= 0.5;
     m_player.scale *= 0.5;
-    m_player.pos = WORLD_CENTER;
+    m_player.pos = g_map.center();
     m_world.insertComponent(m_player_id, c_comp, light_comp);
 
     GPUParticleUpdateData gpu_data;
@@ -2272,7 +2286,7 @@ EntityId Game::createTower(TileCoord grid_pos, BuildingType type, TeamId team_id
         for (uint32_t dix = 0; dix < grid_size.x; ++dix)
         {
             TileCoord coord = grid_pos + TileCoord{dix, diy};
-            g_map.setTileAt(coord, TileType::Building);
+            g_map.setTileAt(coord, {TileType::Building, TileDir::Center});
         }
     }
 
@@ -2307,7 +2321,6 @@ EntityId Game::createTower(TileCoord grid_pos, BuildingType type, TeamId team_id
     units[new_cpu_id].pos = agent.pos;
     units[new_cpu_id].vel = {0.f};
     units[new_cpu_id].radius = radius;
-    units[new_cpu_id].type = tower.type;
 
     units_gpu[new_cpu_id].target_mode = (tower.type == TOWER_TYPE_HEALER) ? LEAST_HP_TARGET_SEARCH_MODE : CLOSEST_TARGET_SEARCH_MODE;
 
@@ -2840,13 +2853,6 @@ void Game::updateSpawners(float dt)
     {
         uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
         // SpawnerGPU &spawner = agents::g_units.spawners_gpu[cpu_id];
-
-        // spawner.timer += dt;
-        // if (spawner.timer >= 1. / spawner.spawn_rate)
-        // {
-        //     // AgentGPU enemy;
-        //     // agents::addEnemies(spawner.pos, 0.f, )
-        // }
     }
 }
 
@@ -2950,7 +2956,7 @@ void Game::drawPlayerUI()
 
     for (AgentId cpu_id : m_selected_buildings)
     {
-        uint32_t type_index = units_cpu[cpu_id].type;
+        uint32_t type_index = agents::g_units.buildings[cpu_id].type;
         BuildingType type = (BuildingType)type_index;
 
         float range = agents::g_agent_bases[agents::g_buildings_common[type_index].agent_type].range;
@@ -3016,7 +3022,8 @@ void Game::spawnEnemies(Vec2 pos)
             setRadius(a, m_new_enemy_radius);
             setStatusBit(a, LIVING_STATUS_BIT_OFFSET);
         }
-        if (tileAt(a.pos).type == TileType::None)
+        TileCoord tile_coord = tileCoordAt(a.pos);
+        if (g_map.isInside(tile_coord) && g_map.tileAt(tile_coord).type == TileType::None)
         {
             agents::insertEnemy(a);
         }
@@ -3047,10 +3054,6 @@ BuildCommandResult Game::buildBuilding(Vec2 pos, BuildingType type)
         return result;
     }
 
-    auto tile_is_buildable = [](TileCoord coord)
-    {
-        return g_map.tileAt(coord).dir == TileDir::Center && g_map.tileAt(coord).type != TileType::Building;
-    };
     TileCoord grid_pos = tileCoordAt(pos);
     TileCoord grid_size = agents::g_buildings_common[(uint32_t)type].grid_size;
     //! check if spot is occupied
@@ -3059,7 +3062,7 @@ BuildCommandResult Game::buildBuilding(Vec2 pos, BuildingType type)
         for (uint32_t dix = 0; dix < grid_size.x; ++dix)
         {
             TileCoord coord = grid_pos + TileCoord{dix, diy};
-            if (!tile_is_buildable(coord))
+            if (!tileIsBuildable(coord))
             {
                 result.status = BuildStatus::Blocked;
                 return result;
@@ -3119,7 +3122,7 @@ void Game::setFocusToSelectedBuildings(Vec2 focus_pos)
 {
     for (AgentId cpu_id : m_selected_buildings)
     {
-        uint32_t type_index = agents::g_units.units[cpu_id].type;
+        uint32_t type_index = agents::g_units.buildings[cpu_id].type;
         float range = agents::g_agent_bases[agents::g_buildings_common[type_index].agent_type].range;
 
         Vec2 pos = agents::g_units.gpu[cpu_id].pos;
@@ -3194,6 +3197,7 @@ void Game::finishSelection(Vec2 selection_end_pos)
 void Game::loadGame(const GameData &data)
 {
     g_map = data.map;
+    m_buildable_tiles.map_size = g_map.map_size;
 
     for (MapSlot slot : data.map_slots)
     {
@@ -3230,4 +3234,74 @@ void Game::saveGame()
 {
     GameData data;
     data.map = g_map;
+}
+
+void Game::updateBuildingTiles(float dt)
+{
+    m_buildable_tile_list.clear();
+    //! reset each frame and repopulate based on existing units/buildings
+    forEachTile(m_buildable_tiles, [](auto &map, TileCoord coord)
+                { map.setTileAt(coord, BuildTile::Empty); });
+
+    //! make tiles around commander buildable
+    for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
+    {
+        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
+        UnitCPU &unit = agents::g_units.units[cpu_id];
+
+        if (unit.type == UnitType::Commander)
+        {
+            float build_radius = TILE_DIM * 6.f;
+            TileCoord rect_size = tileCoordAt(build_radius * 2.);
+            TileCoord ll = tileCoordAt(unit.pos - Vec2{build_radius});
+            auto make_tile_buildable = [=, this](auto &build_map, TileCoord coord)
+            {
+                if (utils::dist(centerPos(coord), unit.pos) > build_radius)
+                {
+                    return;
+                }
+                build_map.tileAt(coord) = BuildTile::Buildable;
+                m_buildable_tile_list.insert(g_map.tileId(coord));
+            };
+            forEachInRect(m_buildable_tiles, ll, rect_size, make_tile_buildable);
+        }
+    }
+
+    for (uint32_t i = 0; i < agents::g_units.towers_count; ++i)
+    {
+        uint32_t cpu_id = agents::g_units.alive_tower_cpu_ids[i];
+        BuildingCPU &building = agents::g_units.buildings[cpu_id];
+        UnitCPU &unit = agents::g_units.units[cpu_id];
+        auto building_type = (BuildingType)building.type;
+
+        if (building_type == BuildingType::MainBuilding || building_type == BuildingType::Light)
+        {
+            float build_radius = TILE_DIM * 12.f;
+            TileCoord rect_size = tileCoordAt(build_radius * 2.);
+            TileCoord ll = tileCoordAt(unit.pos - Vec2{build_radius});
+            auto make_tile_buildable = [=, this](auto &build_map, TileCoord coord)
+            {
+                if (utils::dist(centerPos(coord), unit.pos) > build_radius)
+                {
+                    return;
+                }
+                build_map.tileAt(coord) = BuildTile::Buildable;
+                m_buildable_tile_list.insert(g_map.tileId(coord));
+            };
+            forEachInRect(m_buildable_tiles, ll, rect_size, make_tile_buildable);
+        }
+    }
+}
+
+bool Game::tileIsBuildable(TileCoord coord) const
+{
+    return g_map.isInside(coord) &&
+           m_buildable_tiles[coord] == BuildTile::Buildable &&
+           g_map.tileAt(coord).dir == TileDir::Center && g_map.tileAt(coord).type != TileType::Building;
+}
+bool Game::tileIsBlocked(TileCoord coord) const
+{
+    return g_map.isInside(coord) &&
+           m_buildable_tiles[coord] == BuildTile::Buildable &&
+           (g_map.tileAt(coord).dir != TileDir::Center || g_map.tileAt(coord).type == TileType::Building);
 }

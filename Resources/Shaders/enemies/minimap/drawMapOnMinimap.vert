@@ -9,17 +9,24 @@ layout(location = 1)in vec2 a_tex_pos;
 
 #define MOD(num, base) num - (num / base) * base
 
+uniform mat4 u_view_projection;
+uniform uvec2 u_map_size;
+
 ivec2 tileCoord(uint global_id)
 {
-    uint chunks_cell_count = u_chunk_size * u_chunk_size;
-    uint chunk_id = global_id / chunks_cell_count;
-    uint local_id = MOD(global_id, chunks_cell_count);
+    return ivec2(
+        MOD(global_id, u_map_size.x),
+        global_id / u_map_size.x
+    );
+    // uint chunks_cell_count = u_chunk_size * u_chunk_size;
+    // uint chunk_id = global_id / chunks_cell_count;
+    // uint local_id = MOD(global_id, chunks_cell_count);
 
-    uint local_x = MOD(local_id, u_chunk_size);
-    uint local_y = local_id / u_chunk_size;
-    uint chunk_x = MOD(chunk_id, u_chunks_in_map_count);
-    uint chunk_y = chunk_id / u_chunks_in_map_count;
-    return ivec2(int(chunk_x * u_chunk_size + local_x), int(chunk_y * u_chunk_size + local_y));
+    // uint local_x = MOD(local_id, u_chunk_size);
+    // uint local_y = local_id / u_chunk_size;
+    // uint chunk_x = MOD(chunk_id, u_chunks_in_map_count);
+    // uint chunk_y = chunk_id / u_chunks_in_map_count;
+    // return ivec2(int(chunk_x * u_chunk_size + local_x), int(chunk_y * u_chunk_size + local_y));
 }
 
 uint tileIdAt(ivec2 coord)
@@ -35,10 +42,6 @@ uint tileIdAt(ivec2 coord)
     return chunk_id * chunks_cell_count + (local_x + local_y * u_chunk_size);
 }
 
-Tile tileAt(ivec2 coord)
-{
-    return chunks[tileIdAt(coord)];
-}
 
 struct TexRect {
     vec2 pos;
@@ -54,8 +57,6 @@ out vec2 v_uv;
 out int v_tile;
 out int v_tile_dir;
 
-uniform mat4 u_view_projection;
-uniform ivec2 u_map_size;
 
 void main() {
     

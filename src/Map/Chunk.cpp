@@ -31,32 +31,6 @@ bool loadChunk(ChunkCoord chunk_coord, MapChunk &chunk)
     return true;
 }
 
-void loadMap(utils::Vector2f player_pos)
-{
-    
-}
-void loadChunksAroundPlayer(utils::Vector2f player_pos, utils::Vector2f distance)
-{
-    int min_xi = CHUNKS_IN_MAP_COUNT / 2;
-    int min_yi = CHUNKS_IN_MAP_COUNT / 2;
-    for (int yi = 0; yi < CHUNKS_IN_MAP_COUNT; ++yi)
-    {
-        for (int xi = 0; xi < CHUNKS_IN_MAP_COUNT; ++xi)
-        {
-            MapChunk &chunk = g_map.chunks.at(yi * CHUNKS_IN_MAP_COUNT + xi);
-            ChunkInfo &info = g_map.chunks_info.at(yi * CHUNKS_IN_MAP_COUNT + xi);
-            ChunkCoord coord = {xi, yi};
-            if(!loadChunk(coord, chunk))
-            {
-                LOGE("FAILED TO LOAD CHUNK AT: [%d, %d]", coord.x, coord.y);
-            }
-
-            info.coords = coord;
-            info.state = ChunkState::Loaded;
-        }
-    }
-}
-
 void saveChunk(const MapChunk &chunk, ChunkCoord coord)
 {
     std::filesystem::path chunk_path = chunkPath(coord);

@@ -64,12 +64,12 @@ void turnTower(inout Tower tower, inout Agent agent, in uint target_agent_index,
     
     if(!turns_to_enemy)
     {
+        bool has_target = target_agent_index != NULL_AGENT_ID;
+        agent_status = setMotionState(agent_status, has_target ? AGENT_STATE_FIGHTING : AGENT_STATE_TURNING);
         if(getMotionState(agent_status) == AGENT_STATE_FIGHTING)
         {
             return;        
         }
-        bool has_target = target_agent_index != NULL_AGENT_ID;
-        agent_status = setMotionState(agent_status, has_target ? AGENT_STATE_FIGHTING : AGENT_STATE_TURNING);
         agent.action_time = 0.;
         tower.action_time = 0.;
         return;
@@ -194,7 +194,10 @@ void main() {
         agent.status = agent_status;
     }
 
-    turnTower(tower, agent, target_agent_index, agent_pos, agent_orient, agent_status);
+    if(tower.type != TOWER_TYPE_MAIN_BUILDING)
+    {
+        turnTower(tower, agent, target_agent_index, agent_pos, agent_orient, agent_status);
+    }
     agent.status = agent_status;
     
     bool is_building = isStatusSet(tower, TOWER_STATUS_BUILDING);

@@ -38,9 +38,6 @@ void main()
         atomicAdd(status_effects_count, -1u);
         return; 
     }
-    
-
-    AgentBase base_values = agent_bases[getType(agents[agent_index])];
 
     switch(getType(effect))
     {

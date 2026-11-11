@@ -8,9 +8,9 @@
 #include "Settings.h"
 
 #define CONFIG_TILE_DIM 0.0625f
-#define CONFIG_CHUNK_SIZE 64
-#define CONFIG_CHUNKS_IN_MAP_COUNT 3
-#define CONFIG_WORLD_CHUNK_COUNT 3
+#define CONFIG_CHUNK_SIZE 16
+#define CONFIG_CHUNKS_IN_MAP_COUNT 16
+#define CONFIG_WORLD_CHUNK_COUNT 16
 
 inline constexpr float TILE_DIM = CONFIG_TILE_DIM;
 inline constexpr uint32_t CHUNK_SIZE = CONFIG_CHUNK_SIZE;
@@ -20,7 +20,6 @@ inline constexpr uint32_t WORLD_CHUNK_COUNT = CONFIG_WORLD_CHUNK_COUNT;
 inline constexpr float CHUNK_DIM = CHUNK_SIZE * TILE_DIM;
 inline constexpr float WORLD_DIM = CHUNK_DIM * WORLD_CHUNK_COUNT;
 inline constexpr uint32_t WORLD_SIZE = CHUNKS_IN_MAP_COUNT * CHUNK_SIZE;
-inline constexpr utils::Vector2f WORLD_CENTER = {WORLD_DIM / 2.f, WORLD_DIM / 2.f};
 
 using ChunkCoord = utils::Vector2u;
 using TileCoord = utils::Vector2u;
@@ -63,10 +62,12 @@ enum class ChunkState
 
 using ChunkId = uint32_t;
 static inline constexpr ChunkId NULL_CHUNK_ID = std::numeric_limits<ChunkId>::max();
-struct MapChunk
+template <class TileDataType>
+struct MapChunkT
 {
-    std::array<Tile, CHUNK_SIZE * CHUNK_SIZE> tiles;
+    std::array<TileDataType, CHUNK_SIZE * CHUNK_SIZE> tiles;
 };
+using MapChunk = MapChunkT<Tile>;
 
 struct ChunkInfo
 {
@@ -105,13 +106,13 @@ struct ChunkInfo
     }
 };
 
-struct Map
+template <class TileDataType>
+struct MapT
 {
-    std::array<MapChunk, CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT> chunks;
-    std::array<ChunkInfo, CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT> chunks_info;
+    std::array<MapChunkT<TileDataType>, CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT> chunks;
 
     std::vector<ChunkId> changed_chunk_ids; //! holds ids of chunks that have changes
-                                            //
+
     utils::Vector2u map_size;
 
     void updateOnGpu()
@@ -121,6 +122,33 @@ struct Map
         {
             changed_chunk_ids.push_back(i);
         }
+    }
+
+    uint32_t tilesCount() const
+    {
+        return map_size.x * map_size.y;
+    }
+
+    utils::Vector2u chunksCount() const
+    {
+        assert(map_size.x % CHUNK_SIZE == 0);
+        assert(map_size.y % CHUNK_SIZE == 0);
+        return {map_size.x / CHUNK_SIZE, map_size.y / CHUNK_SIZE};
+    }
+
+    Vec2 dim() const
+    {
+        return Vec2{map_size} * TILE_DIM;
+    }
+
+    TileCoord centerTileCoord() const
+    {
+        return TileCoord{map_size.x / 2, map_size.y / 2};
+    }
+
+    Vec2 center() const
+    {
+        return Vec2{map_size} * TILE_DIM / 2.;
     }
 
     bool contains(Vec2 pos) const
@@ -143,7 +171,7 @@ struct Map
         return chunk_id * CHUNKS_CELL_COUNT + (local_x + local_y * CHUNK_SIZE);
     }
 
-    const Tile &operator[](TileCoord coord) const
+    const TileDataType &operator[](TileCoord coord) const
     {
         assert(coord.x >= 0 && coord.x < WORLD_SIZE);
         assert(coord.y >= 0 && coord.y < WORLD_SIZE);
@@ -157,7 +185,7 @@ struct Map
         return chunks[chunk_id].tiles[local_x + local_y * CHUNK_SIZE];
     }
 
-    Tile &operator[](TileCoord coord)
+    TileDataType &operator[](TileCoord coord)
     {
         assert(coord.x >= 0 && coord.x < WORLD_SIZE);
         assert(coord.y >= 0 && coord.y < WORLD_SIZE);
@@ -189,7 +217,12 @@ struct Map
         return {chunk_id % CHUNKS_IN_MAP_COUNT, chunk_id / CHUNKS_IN_MAP_COUNT};
     }
 
-    Tile &tileAt(TileCoord coord)
+    Vec2 chunkLowerLeft(uint32_t chunk_id) const
+    {
+        return Vec2{chunkCoord(chunk_id)} * CHUNK_DIM;
+    }
+
+    TileDataType &tileAt(TileCoord coord)
     {
         assert(coord.x >= 0 && coord.x < WORLD_SIZE);
         assert(coord.y >= 0 && coord.y < WORLD_SIZE);
@@ -200,11 +233,11 @@ struct Map
         uint32_t local_y = coord.y % CHUNK_SIZE;
         ChunkId chunk_id = chunk_x + chunk_y * CHUNKS_IN_MAP_COUNT;
 
-        MapChunk &chunk = chunks.at(chunk_id);
+        auto &chunk = chunks.at(chunk_id);
         return chunk.tiles.at(local_x + local_y * CHUNK_SIZE);
     }
 
-    const Tile &tileAt(TileCoord coord) const
+    const TileDataType &tileAt(TileCoord coord) const
     {
         assert(coord.x >= 0 && coord.x < WORLD_SIZE);
         assert(coord.y >= 0 && coord.y < WORLD_SIZE);
@@ -215,21 +248,14 @@ struct Map
         uint32_t local_y = coord.y % CHUNK_SIZE;
         ChunkId chunk_id = chunk_x + chunk_y * CHUNKS_IN_MAP_COUNT;
 
-        const MapChunk &chunk = chunks.at(chunk_id);
+        const auto &chunk = chunks.at(chunk_id);
         return chunk.tiles.at(local_x + local_y * CHUNK_SIZE);
     }
 
-    void setTileAt(TileCoord coord, TileType type, TileDir dir)
+    void setTileAt(TileCoord coord, TileDataType type)
     {
         ChunkId chunk_id = chunkIdAt(coord);
-        tileAt(coord).type = type;
-        tileAt(coord).dir = dir;
-        changed_chunk_ids.push_back(chunk_id);
-    }
-    void setTileAt(TileCoord coord, TileType type)
-    {
-        ChunkId chunk_id = chunkIdAt(coord);
-        tileAt(coord).type = type;
+        tileAt(coord) = type;
         changed_chunk_ids.push_back(chunk_id);
     }
 
@@ -244,8 +270,8 @@ struct Map
     {
         return coord.x > 0 &&
                coord.y > 0 &&
-               coord.x < CHUNK_SIZE * CHUNKS_IN_MAP_COUNT - 1 &&
-               coord.y < CHUNK_SIZE * CHUNKS_IN_MAP_COUNT - 1;
+               coord.x < map_size.x - 1 &&
+               coord.y < map_size.y - 1;
     }
 };
 
@@ -260,69 +286,10 @@ constexpr ChunkCoord chunkCoordAt(const utils::Vector2f &pos)
                       (int)std::floor((pos.y) / CHUNK_DIM)};
 }
 
+using Map = MapT<Tile>;
 extern Map g_map;
 
-inline MapChunk &chunkAt(utils::Vector2f pos)
-{
-    return g_map.chunks.at(g_map.chunkIdAt(pos));
-}
-
-inline MapChunk *findChunkAt(utils::Vector2f pos)
-{
-    ChunkCoord chunk_coord = chunkCoordAt(pos);
-
-    for (std::size_t chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
-    {
-        if (g_map.chunks_info.at(chunk_id).coords == chunk_coord)
-        {
-            return g_map.chunks.data() + chunk_id;
-        }
-    }
-    return nullptr;
-}
-
-inline ChunkId getChunk(ChunkCoord coord)
-{
-    int ix = coord.x;
-    int iy = coord.y;
-    int id = ix + iy * CHUNKS_IN_MAP_COUNT;
-    if (id < 0 || id >= g_map.chunks.size())
-    {
-        return NULL_CHUNK_ID;
-    }
-    return id;
-}
-
-inline ChunkCoord chunkFromTile(TileCoord coord)
-{
-    return ChunkCoord{
-        coord.x / CHUNK_SIZE,
-        coord.y / CHUNK_SIZE};
-}
-
-inline Tile &getTileAt(utils::Vector2f pos)
-{
-    TileCoord tile_coord = tileCoordAt(pos);
-    return g_map.tileAt(tile_coord);
-}
-
-inline Tile &getTileAt(TileCoord coord)
-{
-    return g_map.tileAt(coord);
-}
-
-inline Tile tileAt(utils::Vector2f pos)
-{
-    TileCoord tile_coord = tileCoordAt(pos);
-    if (!g_map.isInside(tile_coord))
-    {
-        return Tile{.type = TileType::None};
-    }
-    return g_map.tileAt(tile_coord);
-}
-
 bool loadChunk(ChunkCoord chunk_coord, MapChunk &chunk);
-void loadChunksAroundPlayer(utils::Vector2f player_pos, utils::Vector2f distance);
 void saveChunk(const MapChunk &chunk, ChunkCoord coord);
 
 inline utils::Vector2f snapToGrid(utils::Vector2f pos)
@@ -355,8 +322,8 @@ inline utils::Vector2f centerPos(TileCoord coord)
     return utils::Vector2f{coord} * TILE_DIM + utils::Vector2f{TILE_DIM / 2.f};
 }
 
-template <class Fn>
-void forEachInRect(Map &map, TileCoord lower_left, TileCoord rect_size, Fn callback)
+template <class TileTypeData, class Fn>
+void forEachInRect(MapT<TileTypeData> &map, TileCoord lower_left, TileCoord rect_size, Fn callback)
 {
     for (uint32_t diy = 0; diy < rect_size.y; ++diy)
     {
@@ -399,6 +366,17 @@ bool oneOfInRect(const Map &map, TileCoord lower_left, TileCoord rect_size, Fn c
     }
     return false;
 }
+template <class MapTileType, class Fn>
+void forEachTile(MapT<MapTileType> &map, Fn callback)
+{
+    for (uint32_t iy = 0; iy < map.map_size.y; ++iy)
+    {
+        for (uint32_t ix = 0; ix < map.map_size.x; ++ix)
+        {
+            callback(map, TileCoord{ix, iy});
+        }
+    }
+}
 template <class Fn>
 TileCoord findInRect(const Map &map, TileCoord lower_left, TileCoord rect_size, Fn callback)
 {
@@ -415,7 +393,6 @@ TileCoord findInRect(const Map &map, TileCoord lower_left, TileCoord rect_size, 
     }
     return {WORLD_SIZE, WORLD_SIZE};
 }
-
 
 void saveMap(const Map &map, std::string map_filename);
 void loadMap(Map &map, std::string map_filename);

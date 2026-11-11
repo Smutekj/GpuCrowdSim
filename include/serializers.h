@@ -131,7 +131,7 @@ nlohmann::json &toJson(const DataType &value, const std::string &key_name, nlohm
     {
         data[key_name] = value;
     }
-    else if constexpr (std::is_same_v<DataType, utils::Vector2f> || std::is_same_v<DataType, utils::Vector2i>)
+    else if constexpr (std::is_same_v<DataType, utils::Vector2f> || std::is_same_v<DataType, utils::Vector2i> || std::is_same_v<DataType, utils::Vector2u>)
     {
         data[key_name] = {value.x, value.y};
     }

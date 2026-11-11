@@ -410,7 +410,11 @@ public:
                           std::vector<CollisionAgentData> &collision_data_out,
                           Callable action);
     void updateAgents(float dt);
+    void updateBuildingTiles(float dt);
     void updateSpawners(float dt);
+    
+    bool tileIsBuildable(TileCoord coord)const;
+    bool tileIsBlocked(TileCoord coord)const;
 
     void findSelectionPath(Vec2 navigation_target);
 
@@ -459,4 +463,14 @@ public:
 
     void loadGame(const GameData &data);
     void saveGame();
+    
+    enum class BuildTile
+    {
+        Buildable,
+        Powered,
+        Empty,
+    };
+    MapT<BuildTile> m_buildable_tiles;
+    
+    std::unordered_set<uint32_t> m_buildable_tile_list;
 };

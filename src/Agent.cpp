@@ -111,7 +111,7 @@ namespace agents
             for (uint32_t dix = 0; dix < grid_size.x; ++dix)
             {
                 TileCoord coord = grid_pos + TileCoord{dix, diy};
-                g_map.setTileAt(coord, TileType::None);
+                g_map.setTileAt(coord, Tile{TileType::None, TileDir::Center});
             }
         }
         if (g_units.buildings.at(cpu_id).type == TOWER_TYPE_LIGHT || g_units.buildings.at(cpu_id).type == TOWER_TYPE_MAIN_BUILDING)

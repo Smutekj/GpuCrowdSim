@@ -15,6 +15,16 @@ enum class UnitMotionState
     Standing = 0,
     Navigating,
 };
+
+enum class UnitType : uint32_t
+{
+    Commander = 0u,
+    Gunner,
+    Healer,
+    Repairer,
+    Shocker,
+};
+
 constexpr uint32_t NULL_NAV_GOAL = -1u;
 struct UnitCPU
 {
@@ -30,7 +40,7 @@ struct UnitCPU
     float speed = 0.0625 * 4.f;
     UnitMotionState motion_state = UnitMotionState::Standing;
     uint32_t status;
-    uint32_t type;
+    UnitType type = UnitType::Commander;
 
     bool needs_next_path = false;
 };

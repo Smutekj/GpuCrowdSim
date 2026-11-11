@@ -192,7 +192,10 @@ RayCastResultDirect rayCastDirect(const Map &map, utils::Vector2f start, utils::
     int dtile_x = (dir.x > 0.f);
     int dtile_y = (dir.y > 0.f);
 
-    if (!findChunkAt(start))
+    int tile_x = tileCoordAt(start).x;
+    int tile_y = tileCoordAt(start).y;
+    TileType tile = g_map.tileAt({tile_x, tile_y}).type;
+    if (!map.isInside({tile_x, tile_y}))
     {
         return result;
     }
@@ -200,10 +203,6 @@ RayCastResultDirect rayCastDirect(const Map &map, utils::Vector2f start, utils::
     float max_distance = utils::norm(dir);
     dir /= max_distance;
     utils::Vector2f point = start;
-
-    int tile_x = tileCoordAt(start).x;
-    int tile_y = tileCoordAt(start).y;
-    TileType tile = g_map.tileAt({tile_x, tile_y}).type;
 
     Vec2 pos = start;
     float distance = 0.f;
@@ -254,7 +253,11 @@ RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vecto
     int dtile_x = (dir.x > 0.f);
     int dtile_y = (dir.y > 0.f);
 
-    if (!findChunkAt(start))
+    int tile_x = tileCoordAt(start).x;
+    int tile_y = tileCoordAt(start).y;
+    TileType tile = g_map.tileAt({tile_x, tile_y}).type;
+
+    if (map.isInside({tile_x, tile_y}))
     {
         return result;
     }
@@ -262,9 +265,6 @@ RayCastResultTile rayCastMap(const Map &map, utils::Vector2f start, utils::Vecto
     utils::Vector2f point = start;
     dir /= utils::norm(dir);
 
-    int tile_x = tileCoordAt(start).x;
-    int tile_y = tileCoordAt(start).y;
-    TileType tile = g_map.tileAt({tile_x, tile_y}).type;
 
     float gradient = dir.y / dir.x;
     float inv_gradient = dir.x / dir.y;

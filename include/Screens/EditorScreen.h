@@ -48,6 +48,7 @@ private:
     void drawWorld(Renderer& window);
     
     void moveCamera(float dt);
+    void clearMap();
     
     std::size_t selectMapSlot(Vec2 mouse_pos);
 
@@ -78,8 +79,9 @@ private:
     bool m_add_flowfield_target = false;
     bool m_draw_flowfield = false;
     
+    utils::Vector2u m_selected_map_size = {4, 4};
     
-    inline static constexpr std::size_t NULL_MAP_SLOT = WORLD_SIZE * WORLD_SIZE;
+    inline static constexpr std::size_t NULL_MAP_SLOT = std::numeric_limits<std::size_t>::max();
     std::size_t m_selected_mapslot_index = NULL_MAP_SLOT;
     int m_selected_spawner_id = 0;
     GameData data;

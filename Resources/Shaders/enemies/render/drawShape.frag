@@ -121,7 +121,7 @@ vec4 drawOctagon(vec2 uv, vec2 pos, vec2 scale, float angle, float outline_width
 {
     mat2 rot = { vec2(+cos(angle), sin(angle)), vec2(-sin(angle), cos(angle)) };
     uv = rot * uv;
-    float sdf = sdOctogon(uv - pos, scale.x);
+    float sdf = sdOctogon(uv - pos, scale.x) - corner_radius;
     return makeShape(sdf, outline_width, smooth_width);
 }
 
@@ -142,7 +142,7 @@ void main()
             shape_outline_combined_sdf = drawTri(uv_world, vec2(0.*v_scale2.x/2.f, 0.f), vec2(v_scale2.x, v_scale2.y), 0., v_outline_width, v_smooth_width, v_corner_radius);
             break;
         case OCTAGON_SHAPE_TYPE:
-            shape_outline_combined_sdf = drawOctagon(uv_world, vec2(0.), v_scale, 0., v_outline_width, v_smooth_width, v_corner_radius);
+            shape_outline_combined_sdf = drawOctagon(uv_world, vec2(0.), v_scale2, 0., v_outline_width, v_smooth_width, v_corner_radius);
             break;
         case HEART_SHAPE_TYPE:
             shape_outline_combined_sdf = drawHeart(uv_world, vec2(-0.*v_scale.x/2.,-v_scale.y/2.), v_scale, 0., v_outline_width, v_smooth_width, v_corner_radius);

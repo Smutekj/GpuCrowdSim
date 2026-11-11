@@ -171,7 +171,8 @@ static void updateTimings()
 
         for (auto &[name, timing] : s_timings)
         {
-            LOGI("%s Time Elapsed: %f", name.c_str(), timing.stats.getAverage());
+            LOGI("%s Avg Time Elapsed: %f", name.c_str(), timing.stats.getAverage());
+            LOGI("%s Max Time Elapsed: %f", name.c_str(), timing.stats.getMax());
         }
     }
 }
@@ -385,7 +386,7 @@ WeaponGPU::WeaponGPU()
 {
 }
 HealerGPU::HealerGPU()
-    : focus_center(WORLD_CENTER),
+    : focus_center({0.}),
       agent_id(NULL_AGENT_ID),
       target_id(NULL_AGENT_ID),
       cpu_id(NULL_AGENT_ID),
@@ -701,7 +702,6 @@ namespace agents
         s_entity_array_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_GPU_ENTITY_COUNT * sizeof(EntityGPU));
         s_agent_entity_ids_ssbo.initialize(GlBufferType::SSBO, MAX_GPU_ENTITY_COUNT * sizeof(uint32_t));
         s_combat_grid_ssbo.initialize(GlBufferType::SSBO, sizeof(CombatGridCellGPU) * s_combat_grid_size.x * s_combat_grid_size.y);
-        // s_heights_grid_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) * (WORLD_SIZE * WORLD_SIZE));
 
         s_agents_array_ssbo.initialize(GlBufferType::SSBO, sizeof(AgentsDataGPU));
         s_agents_deaths_ssbo.initialize(GlBufferType::SSBO, sizeof(AgentDeathsBufferGPU));
@@ -2668,18 +2668,18 @@ namespace agents
         POP_DEBUG_GL();
 
         View minimap_view;
-        minimap_view.setCenter(WORLD_CENTER);
-        minimap_view.setSize(WORLD_DIM, WORLD_DIM);
+        minimap_view.setCenter(g_map.center());
+        minimap_view.setSize(g_map.dim());
         //! draw minimap
         s_minimap_pixels->clear({0, 0, 0, 1});
         s_minimap_pixels->bind();
         glViewport(0, 0, s_minimap_pixels->getSize().x, s_minimap_pixels->getSize().y);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
-        s_shaders.getShader(index_of<"DrawMapOnMinimap">()).setUniform("u_map_size", s_minimap_pixels->getSize());
+        s_shaders.getShader(index_of<"DrawMapOnMinimap">()).setUniform("u_map_size", g_map.map_size);
         s_shaders.getShader(index_of<"DrawMapOnMinimap">()).setUniform("u_view_projection", getMatrix(minimap_view));
         s_shaders.getShader(index_of<"DrawMapOnMinimap">()).use();
         glBindVertexArray(s_particles_vao);
-        glDrawArraysInstanced(GL_TRIANGLES, 0, 6, WORLD_SIZE * WORLD_SIZE);
+        glDrawArraysInstanced(GL_TRIANGLES, 0, 6, g_map.tilesCount());
 
         glCopyNamedBufferSubData(
             s_alive_in_ssbo.getHandle(),
@@ -2787,41 +2787,6 @@ namespace agents
     {
         s_new_agents_gpu_data.new_agents.at(s_new_agents_gpu_data.count) = agent;
         s_new_agents_gpu_data.count++;
-    }
-    void addEnemies(Vec2 pos, float region_size, AgentGPU prototype, int count)
-    {
-        std::vector<Vec2> spawn_positions;
-        spawn_positions.reserve(count);
-        int added_count = 0;
-        int old_count = s_new_agents_gpu_data.count;
-        for (int i = 0; i < count; ++i)
-        {
-            Vec2 spawn_pos = pos + utils::randomPosInBox({-region_size / 2.f}, {region_size});
-            AgentGPU p = prototype;
-            p.pos = spawn_pos;
-            if (utils::randi(0, 4) == 0)
-            {
-                //! gunner
-                setType(p, 1);
-                setInvMass(p, 0.4);
-            }
-            else
-            {
-                //! exploder
-                setType(p, 0);
-                setInvMass(p, 2);
-                setStatusBit(p, LIVING_STATUS_BIT_OFFSET);
-            }
-            if (tileAt(p.pos).type == TileType::None)
-            {
-                s_new_agents_gpu_data.new_agents.at(old_count + added_count) = p;
-                spawn_positions.push_back(spawn_pos);
-                added_count++;
-            }
-        }
-
-        g_entity_count += added_count;
-        s_new_agents_gpu_data.count += added_count;
     }
 
     AgentId insertTower(TowerGPU tower, AgentGPU agent)

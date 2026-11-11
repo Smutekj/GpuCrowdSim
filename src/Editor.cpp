@@ -51,6 +51,8 @@ nlohmann::json exportGameData(const GameData &game, std::string map_filename)
         if (slot.building_type == BuildingType::Spawner)
         {
             data["spawner_slots"].push_back(serialize(slot));
+        }else{
+            data["building_slots"].push_back(serialize(slot));
         }
     }
 

@@ -30,7 +30,6 @@ namespace render
     Color g_wall_color = {0.2, 0.3, 0.2};
     //! light stuff
     LightProperties s_light_properties;
-    inline static Vec2 s_light_buffer_world_center = WORLD_CENTER;
     inline constexpr static int LIGHT_TILES_PER_CHUNK_TILE = 4;
     inline constexpr static float LIGHT_GRID_TILE_DIM = TILE_DIM / LIGHT_TILES_PER_CHUNK_TILE;
     inline constexpr static ChunkId LIGHT_CHUNK_COUNT = CHUNKS_IN_MAP_COUNT;
@@ -108,7 +107,6 @@ namespace render
         for (std::size_t chunk_id = 0; chunk_id < map.chunks.size(); ++chunk_id)
         {
             const MapChunk &chunk = map.chunks.at(chunk_id);
-            const ChunkInfo &info = map.chunks_info.at(chunk_id);
 
             if (!isVisible(chunk_id, light_view_proj))
             {
@@ -332,16 +330,6 @@ namespace render
         glBindVertexArray(s_tile_vao);
         glBindBuffer(GL_ARRAY_BUFFER, s_tile_vbo);
         glCheckError();
-        ChunkCoord ll_chunk_coord = chunkCoordAt(player_pos - Vec2{CHUNK_DIM} * (LIGHT_CHUNK_COUNT / 2));
-        // if (s_ll_lightgrid_chunk_coord != ll_chunk_coord)
-        // {
-        //     Vec2i dr = Vec2i{ll_chunk_coord} - Vec2i{s_ll_lightgrid_chunk_coord};
-        //     // moveLightBuffer(dr * CHUNK_SIZE * LIGHT_TILES_PER_CHUNK_TILE);
-        //     s_light_buffer_world_center = {std::floor(player_pos.x / TILE_DIM) * TILE_DIM,
-        //                                    std::floor(player_pos.y / TILE_DIM) * TILE_DIM};
-        //     s_ll_lightgrid_chunk_coord = ll_chunk_coord;
-        // }
-        //! draw light environment data for each chunk covering the light buffer
         s_environment_buffer->clear({0, 0, 0, 0});
         s_environment_buffer->bind();
         for (std::size_t diy = 0; diy < LIGHT_CHUNK_COUNT; ++diy)
@@ -351,7 +339,6 @@ namespace render
                 ChunkCoord coord = {s_ll_lightgrid_chunk_coord.x + dix, s_ll_lightgrid_chunk_coord.y + diy};
                 ChunkId chunk_id = coord.x + coord.y * CHUNKS_IN_MAP_COUNT;
                 const MapChunk &chunk = map.chunks.at(chunk_id);
-                const ChunkInfo &info = map.chunks_info.at(chunk_id);
 
                 s_shaders.getShader(MapShaderId::LightEnvironment).setUniform("u_chunk_coord", Vec2i{dix, diy});
                 s_shaders.getShader(MapShaderId::LightEnvironment).setUniform("u_chunk_id", (int)chunk_id);
@@ -605,11 +592,8 @@ namespace render
         Vec2 buffer_size = LIGHT_GRID_TILE_DIM * s_light_buffer1->getSize();
         ChunkCoord coord = {s_ll_lightgrid_chunk_coord.x, s_ll_lightgrid_chunk_coord.y};
         ChunkId chunk_id = coord.x + coord.y * CHUNKS_IN_MAP_COUNT;
-        if (chunk_id >= map.chunks_info.size())
-        {
-            return {};
-        }
-        Vec2 light_buffer_offset = map.chunks_info.at(chunk_id).lowerLeft(); // lower left light buffer coordinate in world
+
+        Vec2 light_buffer_offset = map.chunkLowerLeft(chunk_id); // lower left light buffer coordinate in world
 
         View view;
         view.setCenter(light_buffer_offset + buffer_size / 2.f);

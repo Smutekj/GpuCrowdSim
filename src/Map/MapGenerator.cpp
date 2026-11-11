@@ -17,9 +17,6 @@ namespace world_gen
 
 void addNodes(MapChunk &chunk, ChunkInfo info, utils::Vector2f planet_center, float planet_radius);
 
-static void generatePlanet(Vec2 planet_center,
-                           float planet_radius);
-
 static std::pair<MapChunk, ChunkInfo> generateCave(ChunkCoord coord,
                                                    Vec2 planet_center,
                                                    float planet_radius,
@@ -222,36 +219,6 @@ void addNodes(Map &g_map)
     }
 }
 
-void generateWorld()
-{
-    constexpr int CHUNK_COUNT = CHUNKS_IN_MAP_COUNT;
-    constexpr int CENTER_CHUNK = chunkCoordAt(WORLD_CENTER).x;
-
-    utils::Vector2f planet_center = WORLD_CENTER;
-    float planet_radius = 1000. * CHUNKS_IN_MAP_COUNT * CHUNK_DIM * 0.48f;
-
-    open_simplex_noise(utils::randi(10000), &ctx);
-
-    for (int ix = 0; ix < CHUNK_COUNT; ++ix)
-    {
-        for (int iy = 0; iy < CHUNK_COUNT; ++iy)
-        {
-            MapChunk chunk;
-            ChunkInfo info;
-            ChunkCoord coords = {ix, iy};
-            chunk = generateCave(coords,
-                                 planet_center,
-                                 planet_radius,
-                                 world_gen::g_world_gen_properties.cave_size,
-                                 world_gen::g_world_gen_properties.threshold)
-                        .first;
-
-            info.coords = coords;
-            saveChunk(chunk, coords);
-        }
-    }
-}
-
 template <class Callback>
 void forEachTile(Callback callback)
 {
@@ -259,7 +226,7 @@ void forEachTile(Callback callback)
     for (ChunkId chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
     {
         MapChunk &chunk = g_map.chunks.at(chunk_id);
-        ChunkCoord chunk_coords = g_map.chunks_info.at(chunk_id).coords;
+        ChunkCoord chunk_coords = g_map.chunkCoord(chunk_id);
         for (int yi = 0; yi < CHUNK_SIZE; ++yi)
         {
             for (int xi = 0; xi < CHUNK_SIZE; ++xi)
@@ -525,47 +492,16 @@ void smoothWorld()
     g_map = smoothWorld(g_map);
 }
 
-static void generatePlanet(Vec2 planet_center, float planet_radius)
-{
-
-    uint32_t dx = std::floor(planet_radius / TILE_DIM);
-    TileCoord planet_center_tile_coord = tileCoordAt(planet_center);
-    TileCoord tile_lower_left = planet_center_tile_coord - dx;
-
-    for (uint32_t ty = tile_lower_left.y; ty <= tile_lower_left.y + dx; ++ty)
-    {
-        for (uint32_t tx = tile_lower_left.x; tx <= tile_lower_left.x + dx; ++tx)
-        {
-            Vec2 center = TILE_DIM * Vec2{tx + 0.5f, ty + 0.5f};
-            if (utils::norm2(center - planet_center) > planet_radius * planet_radius)
-            {
-                getTileAt(TileCoord{tx, ty}).type = TileType::None;
-            }
-        }
-    }
-}
 
 Map generateNewMap(utils::Vector2u map_size)
 {
     Map map;
     map.map_size = map_size;
 
-    constexpr int CHUNK_COUNT = CHUNKS_IN_MAP_COUNT;
-    constexpr int CENTER_CHUNK = chunkCoordAt(WORLD_CENTER).x;
-
     open_simplex_noise(utils::randi(10000), &ctx);
 
     float cave_size = world_gen::g_world_gen_properties.cave_size;
     float threshold = world_gen::g_world_gen_properties.threshold;
-
-    for (int ix = 0; ix < CHUNKS_IN_MAP_COUNT; ++ix)
-    {
-        for (int iy = 0; iy < CHUNKS_IN_MAP_COUNT; ++iy)
-        {
-            ChunkId chunk_id = ix + iy * CHUNKS_IN_MAP_COUNT;
-            map.chunks_info[chunk_id].coords = {ix, iy};
-        }
-    }
 
     for (int ix = 0; ix < map_size.x; ++ix)
     {
@@ -573,7 +509,7 @@ Map generateNewMap(utils::Vector2u map_size)
         {
             TileCoord coord = {ix, iy};
             Vec2 tile_center = Vec2{coord} * TILE_DIM;
-            float dist_to_center = utils::dist(tile_center, WORLD_CENTER);
+            float dist_to_center = utils::dist(tile_center, map.center());
             float value = open_simplex_noise2(ctx, (double)tile_center.x / (cave_size), (double)tile_center.y / (cave_size));
             // value += 0.5 * open_simplex_noise2(ctx, 2. * (double)center.x / (cave_size) + 0.5f, 2. * (double)center.y / (cave_size) + 0.1f);
 
@@ -1433,7 +1369,7 @@ namespace world_gen
             }
             if (level >= thickness)
             {
-                g_map.setTileAt(coord, TileType::None);
+                g_map.setTileAt(coord, Tile{TileType::None, TileDir::Center});
             }
 
             visited_lvl[g_map.tileId(coord)] = level;
