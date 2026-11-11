@@ -62,6 +62,19 @@ void turnTower(inout Tower tower, inout Agent agent, in uint target_agent_index,
         return;  
     }
     
+    if(!turns_to_enemy)
+    {
+        if(getMotionState(agent_status) == AGENT_STATE_FIGHTING)
+        {
+            return;        
+        }
+        bool has_target = target_agent_index != NULL_AGENT_ID;
+        agent_status = setMotionState(agent_status, has_target ? AGENT_STATE_FIGHTING : AGENT_STATE_TURNING);
+        agent.action_time = 0.;
+        tower.action_time = 0.;
+        return;
+    }
+    
     if(is_focused)
     {
         //! always turn toward focus center
@@ -221,6 +234,7 @@ void main() {
             updateFlameTower(tower, agent, target_agent_index, u_dt);
             break;
         case TOWER_TYPE_FREEZE:
+            updateFreezeTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             updateFreezeTower(tower, agent, tower.agent_id, target_agent_index, u_dt);
             break;
         case TOWER_TYPE_LIGHT:
@@ -230,6 +244,7 @@ void main() {
             updateMainTower(tower, agent, tower.agent_id, target_agent_index, u_dt);
             break;
         case TOWER_TYPE_HEALER:
+            updateRepairTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             updateRepairTower(tower, agent, tower.agent_id, target_agent_index, u_dt);
             break;
     }

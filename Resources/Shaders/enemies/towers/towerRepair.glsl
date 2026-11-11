@@ -4,6 +4,60 @@
 #line 5 __FILE__ 
 
 #ifdef UPDATE 
+
+TowerPose getRepairTargetPose(uint state, float state_time, float action_time, float anim_period)
+{
+    TowerPose p;
+    if(state == ANIM_STATE_FIGHTING)
+    {
+        float anim = peak(action_time, 0., anim_period*0.5, anim_period, 1.);
+        p.offset = 1.;
+        p.scale  = mix(0.8, 1.2, anim);
+    }
+    else if(state == ANIM_STATE_BUILDING)
+    {
+        float t = clamp(state_time / BUILDING_BUILD_TIME, 0., 1.);
+        p.offset = peak(t, 0., 0.25, 1., 1.);
+        p.scale  = 0.9 * buildingAnim(t, 1.);   
+    }
+    else // IDLE
+    {
+        p.offset = 0.;
+        p.scale  = 0.9;
+    }
+    return p;
+}
+
+void updateRepairTowerAnim(inout Tower tower, uint requested_anim_state, float anim_period, float dt)
+{
+    float blend_durations[3];
+    blend_durations[ANIM_STATE_FIGHTING] = 3.;
+    blend_durations[ANIM_STATE_BUILDING] = ANIM_BLEND_DURATION;
+    blend_durations[ANIM_STATE_IDLE] = 3.;
+
+    tower.anim_state_time += dt;
+    tower.anim_blend_time += dt;
+
+    if(requested_anim_state != tower.anim_state)
+    {
+        // Snapshot what's on screen right now, so interrupted blends stay smooth.
+        tower.anim_offset_at_change = tower.anim_offset;
+        tower.anim_scale_at_change  = tower.anim_scale;
+        tower.anim_state       = requested_anim_state;
+        tower.anim_state_time  = 0.;
+        tower.anim_blend_time  = 0.;
+    }
+
+    TowerPose target = getFreezeTargetPose(tower.anim_state, tower.anim_state_time, tower.action_time, anim_period);
+
+    float t = clamp(tower.anim_blend_time / blend_durations[requested_anim_state], 0., 1.);
+    t = t*t*(3. - 2.*t); // smoothstep
+
+    tower.anim_offset = mix(tower.anim_offset_at_change, target.offset, t);
+    tower.anim_scale  = mix(tower.anim_scale_at_change,  target.scale,  t);
+}
+
+
 void spawnParticlesOnHealing(Agent agent)
 {
     vec2 radius_angle = getRadiusAngle(agent);
@@ -36,25 +90,34 @@ void spawnParticlesOnHealing(Agent agent)
 void updateRepairTower(inout Tower tower, inout Agent agent, uint agent_id, uint target_agent_index, float dt)
 {
     agent.status = setMotionState(agent.status, AGENT_STATE_CHASING);
-    if(target_agent_index != NULL_AGENT_ID)
+    if(target_agent_index == NULL_AGENT_ID)
     {
-        float max_health = agents[target_agent_index].max_health;
-        if(agents[target_agent_index].health >= max_health)
-        {
-            //! there is no need to heal -> reset target 
-            agents[target_agent_index].health = max_health;
-            agent.target_id = NULL_AGENT_ID; //! reset the target if we fully healed the unit
-        }else{
-            //! heal found target 
-            atomicAdd(agent_modifiers[target_agent_index].health_healed, encodeDamage(getDamage(agent) * u_dt)); 
-            agent.status = setMotionState(agent.status, AGENT_STATE_FIGHTING);
-        }
+        tower.action_time = 0.;
+        agent.action_time = 0.;
+        return;
     }
+    
+    tower.action_time += dt;
+    agent.action_time += dt;
+    float max_health = agents[target_agent_index].max_health;
+    if(agents[target_agent_index].health >= max_health)
+    {
+        //! there is no need to heal -> reset target 
+        agents[target_agent_index].health = max_health;
+        agent.target_id = NULL_AGENT_ID; //! reset the target if we fully healed the unit
+    }else{
+        //! heal found target 
+        atomicAdd(agent_modifiers[target_agent_index].health_healed, encodeDamage(getDamage(agent) * u_dt)); 
+        agent.status = setMotionState(agent.status, AGENT_STATE_FIGHTING);
+        spawnParticlesOnHealing(agents[target_agent_index]);
+    }
+    
 }
 #endif //UPDATE
 
 #ifdef DRAW
 
+#line 114 13
 void drawRepairTower(in Tower tower, in Agent agent)
 {
     vec2 radius_angle = getRadiusAngle(agent);
@@ -62,20 +125,17 @@ void drawRepairTower(in Tower tower, in Agent agent)
     float agent_angle = radius_angle.y;
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
     
-    float attack_speed = getAttackSpeed(agent);
-    float anim_period = 1.0/attack_speed;
-    float max_radius = agent_radius * 1.0;
-    float min_radius = agent_radius * 0.8;
-    float animated_radius = mix(min_radius, max_radius, sin(agent.action_time/anim_period)*0.5 + 0.5);
+    float color_factor = tower.anim_offset;
+    float animated_radius = agent_radius * tower.anim_scale;
 
-    vec4 gun_colors = vec4(0.0, 3.5, 0.2, 1.3);
+    vec4 gun_colors = vec4(1.0, 1.2, 1.2, 2.0);
     ShapeVertexAttributes tower_va;
     tower_va.pos = agent.pos + vec2(0., -agent_radius*0.23f);
     tower_va.scale = vec2(animated_radius*1.0);
     tower_va.corner_radius = tower_va.scale.x*0.1f;
     tower_va.angle = agent_angle;
     tower_va.outline_color = vec4(gun_colors.rgb*0.3, 1.);
-    tower_va.color = vec4(gun_colors.rgb*0.3, 1.);
+    tower_va.color = vec4(gun_colors.rgb*0.03, 1.);
     tower_va.outline_width = animated_radius * 0.35f;
     tower_va.smooth_factor = animated_radius * 0.15f;
     tower_va.depth = 1u;//uint(round((agent.pos.y/(CONFIG_TILE_DIM*256.) * 100000.f)));
@@ -88,8 +148,8 @@ void drawRepairTower(in Tower tower, in Agent agent)
     tower_va.scale2 = animated_radius * vec2(1., 0.4);
     tower_va.corner_radius = tower_va.scale.x*0.1f;
     tower_va.angle = agent_angle;
-    tower_va.outline_color = gun_colors;
-    tower_va.color = vec4(gun_colors.rgb*0.1f, 1.f);
+    tower_va.outline_color = vec4(gun_colors.rgb*(1. + color_factor) ,1.);
+    tower_va.color = vec4(gun_colors.rgb*0.01f, 1.f);
     tower_va.outline_width = animated_radius * 0.15f;
     tower_va.smooth_factor = animated_radius * 0.05f; 
     tower_va.shape_type = CROSS_SHAPE_TYPE;
@@ -98,7 +158,7 @@ void drawRepairTower(in Tower tower, in Agent agent)
     shapes_alive_in[new_slot] = tower_va;
     
     tower_va.pos = agent.pos + vec2(0., -0.23 * agent_radius);
-    tower_va.color = vec4(gun_colors.rgb*0.1f, 1.f);
+    tower_va.color = vec4(gun_colors.rgb*0.001f, 1.f);
     tower_va.outline_color = tower_va.color;
     tower_va.depth = 1u;
     new_slot = atomicAdd(shapes_alive_in_count, 1u);

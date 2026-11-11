@@ -92,12 +92,12 @@ void eraseEntity(uint entity_id)
     }
 
     //! wrap generation at 255 to fit into 1 byte
-    if(entities[index].generation == 255)
+    if(entities[index].generation == 255u)
     {
-        entities[index].generation = 0;
+        entities[index].generation = 0u;
     }else
     {
-        entities[index].generation += 1;
+        entities[index].generation += 1u;
     }
     pushEntityFreelist(index);
     atomicAdd(entity_alive_count, -1u);

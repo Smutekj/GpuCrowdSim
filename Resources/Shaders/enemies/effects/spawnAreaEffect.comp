@@ -21,6 +21,7 @@ MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
 
 #include "areaEffectArray.glsl"
 
+#line 25 0
 void main()
 {
     uint invocation_id = gl_GlobalInvocationID.x;
@@ -31,22 +32,17 @@ void main()
     
     
     AreaEffect new_effect = new_area_effects[invocation_id];
-    EntityId id = decodeId(new_effect.entity_id);
-    
-    if(id.id == NULL_ENTITY_ID)
-    {
-        //! we do not add this effect to an existing entity -> we create it's own
-        id = insertEntity();
-    }
+    EntityId entity_id = insertEntity();
+    new_effect.entity_id = encodeId(entity_id);
+    uint entity_index = entity_id.id;
     
     vec2 radius_angle = new_effect.radius_angle;
     float radius = radius_angle.x;
     float angle = radius_angle.y;
     
-    new_effect.entity_id = encodeId(id);
-    entities[id.id].pos = new_effect.pos;
-    entities[id.id].scale = new_effect.scale;
-    entities[id.id].orient = vec2(cos(angle), sin(angle));
+    entities[entity_index].pos = new_effect.pos;
+    entities[entity_index].scale = new_effect.scale;
+    entities[entity_index].orient = vec2(cos(angle), sin(angle));
     
     //! apply instant damage
     uint team_id = 1 - new_effect.team_id;
@@ -77,5 +73,6 @@ void main()
         }
     }
 
+    new_effect.time = 0.;
     insertAreaEffect(new_effect);
 }

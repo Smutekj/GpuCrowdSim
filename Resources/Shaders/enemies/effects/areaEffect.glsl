@@ -3,8 +3,8 @@
 
 #include "../commonBindings.h"
 
-#define DIES_WITH_ENTITY_AREA_STATUS_BIT 0
-#define MOVES_WITH_ENTITY_AREA_STATUS_BIT 1
+#define DIES_WITH_OWNER_AREA_STATUS_BIT    0
+#define MOVES_WITH_OWNER_AREA_STATUS_BIT   1
 
 struct AreaEffect
 {

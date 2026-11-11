@@ -74,7 +74,7 @@ void main() {
     agent_id.id = agent_index;
     agent_id.generation = getGeneration(agents[agent_index]);
 
-    agent_entity_ids[agent_index] = encodeId(entity_id) ;
+    agent_entity_ids[agent_index] = encodeId(entity_id);
 
     Tower new_tower = new_data.tower;
     new_tower.agent_id = encodeId(agent_id);

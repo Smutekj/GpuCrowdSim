@@ -124,27 +124,27 @@ void drawLaserTower(inout Tower tower, in Agent agent)
     vec2 pos = agent.pos - x_offset * agent_orient * agent_radius * 0.3f;
     vec4 gun_color = vec4(5., 4., 5.1 + x_offset * 10.f, 1.5);
     ShapeVertexAttributes tower_va;
-    tower_va.pos = pos;
+    tower_va.pos = pos - animated_scale * 0.2 * agent_orient;
     tower_va.scale = vec2(animated_scale, animated_scale);
-    tower_va.scale2 = vec2(animated_scale*0.9, animated_scale * 0.6);
-    tower_va.corner_radius = tower_va.scale.x/2.f;
+    tower_va.scale2 = vec2(animated_scale*0.8, animated_scale * 0.5);
+    tower_va.corner_radius = tower_va.scale.x/4.f;
     tower_va.angle = agent_angle;
     tower_va.outline_color =  vec4(gun_color.rgb, 1.);
     tower_va.color = vec4(gun_color.rgb*(0.01), 1.);
     tower_va.outline_width = agent_radius * (0.15f + x_offset * 0.4f);
     tower_va.smooth_factor = agent_radius * (0.25f + x_offset * 0.4f);
-    tower_va.depth = 1u;//uint(round((agent.pos.y/(CONFIG_TILE_DIM*256.) * 100000.f)));
+    tower_va.depth = uint(round((agent.pos.y/(CONFIG_TILE_DIM*256.) * 100000.f)));
     tower_va.shape_type = RECT_SHAPE_TYPE;
     uint new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
     
     tower_va.pos = pos + tower_va.scale.x * 0.6 * agent_orient;
-    tower_va.scale = vec2(animated_scale/2.f, animated_scale/2.f);
-    tower_va.scale2 = vec2(animated_scale*0.4, animated_scale * 0.2);
+    tower_va.scale = vec2(animated_scale*0.8, animated_scale*0.8);
+    tower_va.scale2 = vec2(animated_scale*0.5, animated_scale * 0.2);
     tower_va.corner_radius = tower_va.scale2.x/4.f;
-    tower_va.outline_width = agent_radius * (0.05f);
-    tower_va.smooth_factor = agent_radius * (0.05f);
-    tower_va.depth = uint(round((agent.pos.y/(CONFIG_TILE_DIM*256.) * 100000.f)));
+    tower_va.outline_width = agent_radius * (0.15f + x_offset * 0.4f);
+    tower_va.smooth_factor = agent_radius * (0.25f + x_offset * 0.4f);
+    tower_va.depth = uint(round((agent.pos.y/(CONFIG_TILE_DIM*256.) * 100000.f)))-1u;
     new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
 }

@@ -32,12 +32,18 @@ void main() {
     
     uint effect_id = area_effects_alive_in[invocation_id];
     AreaEffect effect = area_effects[effect_id];
-    EntityId id  = decodeId(effect.entity_id);
-    Entity entity = entities[id.id];
+    EntityId entity_id  = decodeId(effect.entity_id);
+    EntityId owner_agent_id  = decodeId(effect.applier_agent_id);
+    uint owner_agent_index = owner_agent_id.id;
+    Entity entity = entities[entity_id.id];
 
-    if(id.generation != entity.generation)
+    bool dies_with_owner = getBit(effect.status, DIES_WITH_OWNER_AREA_STATUS_BIT);
+    if( owner_agent_index != NULL_AGENT_ID &&
+        dies_with_owner &&
+        owner_agent_id.generation != getGeneration(agents[owner_agent_index]))
     {
-        //! entity containing this component is dead or has been reused
+        //! owner containing this component is dead or has been reused
+        eraseEntity(effect.entity_id);
         pushAreaEffectFreelist(effect_id);
         return; 
     }
@@ -48,11 +54,19 @@ void main() {
         pushAreaEffectFreelist(effect_id);
         return; 
     }
+
     if(!isInCombatGrid(effect.pos))
     {
         eraseEntity(effect.entity_id);
         pushAreaEffectFreelist(effect_id);
         return;
+    }
+    
+    bool moves_with_owner = getBit(effect.status, MOVES_WITH_OWNER_AREA_STATUS_BIT);
+    if( owner_agent_index != NULL_AGENT_ID &&
+        moves_with_owner)
+    {
+        effect.pos = agents[owner_agent_index].pos;
     }
     
     effect.time += u_dt;
