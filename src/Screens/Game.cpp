@@ -84,6 +84,7 @@ Game::Game(Renderer &window,
     // loadMap(g_map, "map0.dat");
     std::filesystem::path savefile_dir = std::filesystem::path{RESOURCES_DIR} / "../WorldState/";
     nlohmann::json game_json_data = utils::loadJson(std::filesystem::path{savefile_dir / "game0.gamedat"}.c_str());
+    m_scheduler.clear();
     loadGame(importGameData(game_json_data));
 
     initializeLayers();
@@ -92,9 +93,7 @@ Game::Game(Renderer &window,
     initializeGameListeners();
     restartGame();
 
-    // initializeInventory();
-    // initializeAbilityBar();
-    createPlayer();
+    // createPlayer();
 
     for (int ix = -4; ix <= 4; ++ix)
     {
@@ -273,10 +272,10 @@ void Game::initializeAgentData()
     agents::g_agent_bases.at(AGENT_TYPE_EXPLODER_ENEMY) = {
         .attack_speed = 1.0,
         .damage = 50.,
-        .health = 10,
+        .health = 5,
         .armor = 0,
         .range = 0.5 * TILE_DIM,
-        .speed = TILE_DIM * 3,
+        .speed = TILE_DIM * 4,
         .damage_armor_type = 0,
         .logic_type = 0,
     };
@@ -413,7 +412,6 @@ void Game::restartGame()
 {
     Vec2 win_size = m_window.getTargetSize();
 
-    m_scheduler.clear();
     bridge::notifySyncPlayer();
     bridge::notifySyncSettings();
 
@@ -805,9 +803,11 @@ void Game::update(float dt)
         {
             new_pos = old_cam_pos + Vec2{0.f, -camera_displacement.y};
         }
+        utils::Vector2f camera_min_pos = cam_scale - 10. * Vec2{TILE_DIM};
+        utils::Vector2f camera_max_pos = g_map.dim() - cam_scale + 10. * Vec2{TILE_DIM};
         new_pos = {
-            std::clamp(new_pos.x, cam_scale.x, g_map.dim().x - cam_scale.x),
-            std::clamp(new_pos.y, cam_scale.y, g_map.dim().y - cam_scale.y)};
+            std::clamp(new_pos.x, camera_min_pos.x, camera_max_pos.y),
+            std::clamp(new_pos.y, camera_min_pos.y, camera_max_pos.y)};
         m_camera.setPostition(new_pos);
     }
     m_camera3d.target = glm::vec3{m_camera.getPostition().x, m_camera.getPostition().y, 0.};
@@ -1103,21 +1103,21 @@ void Game::draw(Renderer &window)
     drawPlayerUI();
     agents::drawLights(view_proj);
 
-    m_assets.shaders.getShader(ShaderId::Border).setUniform("u_thickness", m_border_width);
-    m_assets.shaders.getShader(ShaderId::Border).setUniform("u_antialias", m_border_smooth_width);
-    m_assets.shaders.getShader(ShaderId::Border).setUniform("u_color", m_border_color1);
-    m_assets.shaders.getShader(ShaderId::Border).setUniform("u_center_color", m_border_color2);
-    m_layers.drawInto(m_window, view_proj);
-    // m_layers.getCanvas("Bloom").getTarget().bind();
-    m_window.getTarget().bind();
+    m_layers.getCanvas("Bloom").getTarget().bind();
+    // m_window.getTarget().bind();
     if (s_border_vertices_vao.getHandle() != 0)
     {
+        m_assets.shaders.getShader(ShaderId::Border).setUniform("u_thickness", m_border_width_shader);
+        m_assets.shaders.getShader(ShaderId::Border).setUniform("u_antialias", m_border_smooth_width);
+        m_assets.shaders.getShader(ShaderId::Border).setUniform("u_color", m_border_color1);
+        m_assets.shaders.getShader(ShaderId::Border).setUniform("u_center_color", m_border_color2);
         m_assets.shaders.getShader(ShaderId::Border).setUniform("u_view_projection", view_proj);
         m_assets.shaders.getShader(ShaderId::Border).use();
         s_border_vertices_vao.bind();
         glDrawArrays(GL_TRIANGLES, 0, s_border_vertices_vbo.size() / sizeof(Vertex));
     }
     m_particles_manager.draw(m_window, m_assets, view_proj);
+    m_layers.drawInto(m_window, view_proj);
 
     if (m_show_flowfield)
     {
@@ -2339,7 +2339,7 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
 
     std::vector<SpawnerGPU> spawners;
     SpawnerGPU spawner;
-    spawner.spawn_rate = 3;
+    spawner.spawn_rate = 15;
     spawner.lifetime = 100.f;
     spawner.timer = 0.f;
     spawner.max_alive_count = 1000;
@@ -2348,10 +2348,10 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
     spawner.enemy_type = AGENT_TYPE_EXPLODER_ENEMY;
     spawner.health = 100.f;
     spawner.range = TILE_DIM / 4.f;
-    spawner.speed = TILE_DIM * 4.f;
+    spawner.speed = TILE_DIM * 8.f;
     spawner.inv_mass = 1.f;
     spawner.flowfield_id = 0u;
-    spawner.radius = TILE_DIM / 4.f;
+    spawner.radius = TILE_DIM / 6.f;
     spawners.push_back(spawner);
 
     spawner.enemy_type = AGENT_TYPE_EXPLODER_ENEMY;
@@ -3206,27 +3206,42 @@ void Game::loadGame(const GameData &data)
             std::vector<SpawnerGPU> spawners;
             std::for_each(begin(slot.spawner_data.spawners), end(slot.spawner_data.spawners), [&](const SpawnerTemplate &temp)
                           { spawners.push_back(makeSpawner(temp)); });
-            auto spawn_spawner = [=, this]()
-            {
-                AgentGPU agent = makeAgent(slot.agent_data);
-                agent.pos = Vec2{slot.grid_pos} * TILE_DIM + Vec2{TILE_DIM / 2.f};
-                setRadius(agent, TILE_DIM / 2.f);
-                setTeamId(agent, slot.agent_data.team_id);
-                TowerGPU tower;
-                tower.grid_pos = slot.grid_pos;
-                tower.grid_size = {1u, 1u};
-                tower.type = TOWER_TYPE_SPAWNER;
+            // auto spawn_spawner = [=, this]()
+            // {
+            AgentGPU agent = makeAgent(slot.agent_data);
+            agent.pos = Vec2{slot.grid_pos} * TILE_DIM + Vec2{TILE_DIM / 2.f};
+            setRadius(agent, TILE_DIM / 2.f);
+            setTeamId(agent, slot.agent_data.team_id);
+            TowerGPU tower;
+            tower.grid_pos = slot.grid_pos;
+            tower.grid_size = {1u, 1u};
+            tower.type = TOWER_TYPE_SPAWNER;
 
-                uint32_t new_cpu_id = agents::insertTowerCPU(agent.pos, TOWER_TYPE_SPAWNER, TILE_DIM / 2.f);
-                agents::insertSpawner(spawners, agent, tower, new_cpu_id);
-            };
+            uint32_t new_cpu_id = agents::insertTowerCPU(agent.pos, TOWER_TYPE_SPAWNER, TILE_DIM / 2.f);
+            agents::insertSpawner(spawners, agent, tower, new_cpu_id);
+            // };
 
-            m_scheduler.runDelayed(spawn_spawner, slot.spawner_data.spawn_time);
+            // m_scheduler.runDelayed(spawn_spawner, slot.spawner_data.spawn_time);
         }
         else
         {
             AgentId building_cpu_id = createTower(slot.grid_pos, slot.building_type, slot.agent_data.team_id);
         }
+    }
+
+    auto run_event_visitor = [this](auto &&event_data)
+    {
+        using T = std::decay_t<decltype(event_data)>;
+        performEvent(event_data);
+    };
+
+    for (const GameplayEvent &event : data.events)
+    {
+        auto run_event = [=, this]()
+        {
+            std::visit(run_event_visitor, event.data);
+        };
+        m_scheduler.runDelayed(run_event, (float)event.time_stamp);
     }
 }
 
@@ -3304,4 +3319,43 @@ bool Game::tileIsBlocked(TileCoord coord) const
     return g_map.isInside(coord) &&
            m_buildable_tiles[coord] == BuildTile::Buildable &&
            (g_map.tileAt(coord).dir != TileDir::Center || g_map.tileAt(coord).type == TileType::Building);
+}
+void Game::performEvent(const SpawnEnemiesEvent &enemies_event)
+{
+    auto spawn = [=, this](float t, int c) -> bool
+    {
+        int total_spawned_count = std::floor((t)*enemies_event.spawn_rate);
+        if (total_spawned_count >= enemies_event.count)
+        {
+            return false;
+        }
+        int spawn_count = std::floor((t + m_dt) * enemies_event.spawn_rate) - std::floor(t * enemies_event.spawn_rate);
+        for (int i = 0; i < spawn_count; ++i)
+        {
+            TileCoord spawn_coord = utils::randomValue(enemies_event.tile_coords);
+            AgentGPU agent;
+            agent.pos = cornerPos(spawn_coord) + utils::randomPosInBox({0, 0}, {TILE_DIM, TILE_DIM});
+            agent.vel = enemies_event.init_vel * 8. * TILE_DIM;
+            agent.goal_id = enemies_event.goal_id;
+            agent.health = agents::g_agent_bases[enemies_event.type].health;
+            agent.max_health = agent.health;
+            setTeamId(agent, enemies_event.team_id);
+            setRadius(agent, enemies_event.enemy_radius);
+            setMaxSpeed(agent, 8. * TILE_DIM);
+            setType(agent, AGENT_TYPE_EXPLODER_ENEMY);
+            setInvMass(agent, 1.f);
+            agents::insertEnemy(agent);
+        }
+        return true;
+    };
+    m_scheduler.addInfiniteEvent(spawn, 0., 0.);
+}
+
+void Game::performEvent(const ChangeFlowfieldTargetsEvent &flowfield_change)
+{
+    pathfinding::clearFlowfieldTargets(flowfield_change.flowfield_id);
+    for (TileCoord flowfield_target : flowfield_change.flowfield_target_coords)
+    {
+        pathfinding::insertFlowfieldTarget(flowfield_target, flowfield_change.flowfield_id);
+    }
 }

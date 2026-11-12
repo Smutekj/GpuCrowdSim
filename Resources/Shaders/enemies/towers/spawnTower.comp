@@ -56,6 +56,7 @@ void main() {
     //! tell the pathfinding to recalculate
     dispatch_command[RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID].num_groups_z = 1;
     //! set tiles to Building
+    bool is_rock = false;
     for(uint iy = new_data.tower.grid_pos.y;  iy < new_data.tower.grid_pos.y + new_data.tower.grid_size.y; ++iy)
     {
         for(uint ix = new_data.tower.grid_pos.x;  ix < new_data.tower.grid_pos.x + new_data.tower.grid_size.x; ++ix)

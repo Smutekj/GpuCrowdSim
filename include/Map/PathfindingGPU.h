@@ -39,15 +39,16 @@ namespace pathfinding
     void reset();
     void update();
 
-    void draw(Renderer & window, const glm::mat4 &view_mat, uint32_t flowfield_id);
+    void draw(Renderer &window, const glm::mat4 &view_mat, uint32_t flowfield_id);
 
     void recompileShaders();
 
     GlBuffer &getPathfindingGridBuffer();
     GlBuffer &getPathfindingGridDimensionUniform();
 
+    void clearFlowfieldTargets(uint32_t flowfield_id);
     void insertFlowfieldTarget(TileCoord target_coord, uint32_t flowfield_id);
     void eraseFlowfieldTarget(TileCoord target_coord, uint32_t flowfield_id);
-    
+
     void constructPath(Vec2 start, uint32_t flowfield_id);
 } // namespace pathfinding

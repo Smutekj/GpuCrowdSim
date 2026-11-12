@@ -7,6 +7,7 @@
 #include "serializers.h"
 #include "Chunk.h"
 #include "EnemySystemGPU.h"
+#include "../Resources/Shaders/enemies/commonBindings.h"
 
 struct AgentTemplate
 {
@@ -62,14 +63,23 @@ inline SpawnerGPU makeSpawner(SpawnerTemplate spawner)
     return spawner_gpu;
 }
 
+enum class SpawnerFlag : uint32_t
+{
+    DiesAfterSpawning = 1u << 0u, //! dies after spawning max_count if it is a building the building dies with it
+    DiesAfterLifetime = 1u << 1u, //! dies after some lifetime, if it is a building, the building dies with it
+    IsBuilding = 1u << 2u,        //! connected to a building (dies with the building)
+    IsPeriodic = 1u << 3u,        //! spawns waves with some period
+    LimitedByMaxCount = 1u << 4u, //! spawns only up to max_count
+};
+
 struct SpawnerMapSlot
 {
-    float spawn_time = 0.f;
-    bool is_timed = false;
-    float life_time;
+    float life_time = 1.;
+    Vec2 spawn_direction = {1, 1}; //! where the agents will be thrown when spawned
+    SpawnerFlag flags;
     std::vector<SpawnerTemplate> spawners;
 };
-BOOST_DESCRIBE_STRUCT(SpawnerMapSlot, (), (spawn_time, is_timed, life_time));
+BOOST_DESCRIBE_STRUCT(SpawnerMapSlot, (), (life_time, spawn_direction, spawners));
 
 //! each one slot lives on a map grid
 //! it corresponds to a single agent on GPU
@@ -85,10 +95,6 @@ struct MapSlot
     BuildingType building_type;
 
     SpawnerMapSlot spawner_data;
-};
-struct FlowfieldTemplate
-{
-    std::vector<TileCoord> targets;
 };
 BOOST_DESCRIBE_STRUCT(SpawnerGPU, (),
                       (max_alive_count,
@@ -110,11 +116,79 @@ BOOST_DESCRIBE_STRUCT(SpawnerGPU, (),
                        type));
 BOOST_DESCRIBE_STRUCT(MapSlot, (), (grid_pos, grid_size, agent_data, building_type, spawner_data));
 
+struct SpawnEnemiesEvent
+{
+    std::vector<TileCoord> tile_coords;
+    float spawn_rate = 50.;
+    uint32_t count = 50;
+    Vec2 init_vel = {1, 0};
+    float health = 100;
+    float enemy_radius = 0.3 * TILE_DIM;
+    uint32_t type = 0;
+    uint32_t goal_id = 0;
+    uint32_t team_id = 1;
+};
+BOOST_DESCRIBE_STRUCT(SpawnEnemiesEvent, (), (tile_coords, spawn_rate, init_vel, health, enemy_radius, type, count, goal_id, team_id))
+
+struct SpawnBuildingEvent
+{
+    TileCoord position;
+    BuildingType type;
+    uint32_t team_id = 1;
+};
+BOOST_DESCRIBE_STRUCT(SpawnBuildingEvent, (), (position, type, team_id))
+
+struct SpawnSpawnerEvent
+{
+    TileCoord position;
+    uint32_t team_id = 1;
+    SpawnerMapSlot slot;
+};
+BOOST_DESCRIBE_STRUCT(SpawnSpawnerEvent, (), (position, team_id, slot))
+
+struct ChangeMapEvent
+{
+    std::vector<TileCoord> erased_tile_coords;
+    std::vector<std::pair<TileType, TileCoord>> inserted_tiles;
+};
+BOOST_DESCRIBE_STRUCT(ChangeMapEvent, (), (erased_tile_coords, inserted_tiles))
+
+struct ChangeFlowfieldTargetsEvent
+{
+    uint32_t flowfield_id = 1u;
+    std::vector<TileCoord> flowfield_target_coords;
+};
+BOOST_DESCRIBE_STRUCT(ChangeFlowfieldTargetsEvent, (), (flowfield_id, flowfield_target_coords))
+
+using GameplayEventData = std::variant<
+    SpawnBuildingEvent,
+    ChangeFlowfieldTargetsEvent,
+    SpawnEnemiesEvent,
+    ChangeMapEvent>;
+constexpr static inline std::array<const char *, std::variant_size_v<GameplayEventData>>
+    GAME_EVENT_NAMES = {
+        "Spawn Building",
+        "Change Flowfield",
+        "Spawn Wave",
+        "Change Map",
+};
+
+struct GameplayEvent
+{
+    GameplayEventData data;
+    uint32_t time_stamp = 0u;
+};
+
+nlohmann::json serialize(const GameplayEvent &event);
+GameplayEvent deserializeEvent(const nlohmann::json& event_data);
+
 struct GameData
 {
     Map map;
+    std::array<std::vector<TileCoord>, MAX_FLOWFIELDS_COUNT> flowfield_targets;
     std::vector<MapSlot> map_slots;
     std::vector<UnitCPU> units;
+    std::vector<GameplayEvent> events;
 };
 
 GameData importGameData(const nlohmann::json &data);

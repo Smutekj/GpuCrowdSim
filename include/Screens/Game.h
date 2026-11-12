@@ -11,6 +11,7 @@
 #include "Camera.h"
 #include "Assets.h"
 #include "Screen.h"
+#include "Editor.h"
 #include "PostOffice.h"
 #include "PostBox.h"
 #include "Menu/UIButtons.h"
@@ -35,7 +36,6 @@
 
 class GameData;
 class GameWorld;
-
 
 enum class BuildStatus
 {
@@ -212,6 +212,14 @@ public:
     InventoryItemId insertToInventory(Inventory &inventory, InventoryItem item, ui::UIElementId position_id);
     ui::UIElementId makeInventoryUIRect(ui::UI &ui, ui::UIElementId parent_id, InventoryId inventory_id);
     ui::UIElementId makeAbilityUIRect(ui::UI &ui, ui::UIElementId parent_id, ItemLocationId &content);
+
+    void loadGame(const GameData &data);
+    void saveGame();
+
+    void performEvent(const SpawnEnemiesEvent &enemy_wave);
+    void performEvent(const ChangeFlowfieldTargetsEvent &flowfield_change);
+    void performEvent(const SpawnBuildingEvent &building){}
+    void performEvent(const ChangeMapEvent& map_change){}
 
 public:
     PostOffice &m_messenger;
@@ -412,9 +420,9 @@ public:
     void updateAgents(float dt);
     void updateBuildingTiles(float dt);
     void updateSpawners(float dt);
-    
-    bool tileIsBuildable(TileCoord coord)const;
-    bool tileIsBlocked(TileCoord coord)const;
+
+    bool tileIsBuildable(TileCoord coord) const;
+    bool tileIsBlocked(TileCoord coord) const;
 
     void findSelectionPath(Vec2 navigation_target);
 
@@ -444,15 +452,15 @@ public:
     std::vector<std::vector<Vec2>> m_borders;
     std::vector<std::vector<Vertex>> m_border_verts;
     float m_border_width = 0.02;
+    float m_border_width_shader = 0.01;
     float m_border_radius = m_border_width;
-    float m_border_smooth_width = m_border_width * 3.93f;
+    float m_border_smooth_width = m_border_width_shader * 1.00f;
     // Color m_border_color1 = {0, 19.6, 60.6, 1};
     // Color m_border_color2 = {0, 19.6, 60.6, 1};
-    Color m_border_color1 = {0, 0, 0, 1};
+    Color m_border_color1 = {0, 1.6, 1.1, 1};
     Color m_border_color2 = {0, 0, 0, 1};
 
     float m_unit_turn_speed = 6.f;
-
 
     std::function<void(EnemyType, Vec2)> m_on_swarm_enemy_death;
     uint32_t m_selected_team_id = 0u;
@@ -460,10 +468,6 @@ public:
 
     DayNightCycle m_day_cycle;
 
-
-    void loadGame(const GameData &data);
-    void saveGame();
-    
     enum class BuildTile
     {
         Buildable,
@@ -471,6 +475,7 @@ public:
         Empty,
     };
     MapT<BuildTile> m_buildable_tiles;
-    
+
     std::unordered_set<uint32_t> m_buildable_tile_list;
 };
+

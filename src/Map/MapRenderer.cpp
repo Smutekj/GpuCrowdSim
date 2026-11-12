@@ -25,9 +25,9 @@ namespace render
 
     //! shadows
     float g_drop_shadow_offset = TILE_DIM * 0.5f;
-    float g_shadow_color_factor = 0.5f;
+    float g_shadow_color_factor = 0.0f;
     Color g_ground_color = {0.1, 0.1, 0.1};
-    Color g_wall_color = {0.2, 0.3, 0.2};
+    Color g_wall_color = {0.2, 0.2, 0.3};
     //! light stuff
     LightProperties s_light_properties;
     inline constexpr static int LIGHT_TILES_PER_CHUNK_TILE = 4;

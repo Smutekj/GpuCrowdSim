@@ -36,6 +36,11 @@ GameData importGameData(const nlohmann::json &data)
         }
     }
 
+
+    for (const nlohmann::json &event_data : data.value("events", nlohmann::json::array_t{}))
+    {
+        game.events.push_back(deserializeEvent(event_data));
+    }
     return game;
 }
 
@@ -51,10 +56,53 @@ nlohmann::json exportGameData(const GameData &game, std::string map_filename)
         if (slot.building_type == BuildingType::Spawner)
         {
             data["spawner_slots"].push_back(serialize(slot));
-        }else{
+        }
+        else
+        {
             data["building_slots"].push_back(serialize(slot));
         }
     }
+    for (const auto &event : game.events)
+    {
+        data["events"].push_back(serialize(event));
+    }
 
     return data;
+}
+
+nlohmann::json serialize(const GameplayEvent &event)
+{
+    nlohmann::json json_data;
+
+    std::size_t type_index = event.data.index();
+    json_data["type_index"] = type_index;
+    json_data["time_stamp"] = event.time_stamp;
+
+    auto event_visitor = [&](auto &&event_data)
+    {
+        using T = std::decay_t<decltype(event)>;
+        json_data[GAME_EVENT_NAMES[type_index]] = serialize(event_data);
+    };
+    std::visit(event_visitor, event.data);
+
+    return json_data;
+}
+
+GameplayEvent deserializeEvent(const nlohmann::json &json_data)
+{
+    GameplayEvent event;
+
+    int type_index = json_data.at("type_index");
+    event.time_stamp = json_data.at("time_stamp");
+
+    event.data = variantFromIndex<GameplayEventData>(type_index);
+
+    auto event_visitor = [&](auto &&event_data)
+    {
+        using T = std::decay_t<decltype(event_data)>;
+        event.data = deserialize<T>(json_data[GAME_EVENT_NAMES[type_index]]);
+    };
+    std::visit(event_visitor, event.data);
+
+    return event;
 }

@@ -416,6 +416,10 @@ namespace pathfinding
         s_shaders.refresh();
     }
 
+    void clearFlowfieldTargets(uint32_t flowfield_id)
+    {
+        s_flowfield_targets_count.at(flowfield_id) = 0u;
+    }
     void insertFlowfieldTarget(TileCoord target_coord, uint32_t flowfield_id)
     {
         uint32_t &targets_count = s_flowfield_targets_count.at(flowfield_id);

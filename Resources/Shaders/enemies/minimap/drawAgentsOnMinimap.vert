@@ -34,7 +34,7 @@ void main()
     vec2 radius_angle = getRadiusAngle(p);
     float radius = CONFIG_TILE_DIM; //radius_angle.x;
     float angle = radius_angle.y;
-    vec2 orient = vec2(cos(angle), sin(angle));
+    vec2 orient = vec2(1., 0);
     
     vec2 scaled_pos = radius * a_position;
     vec2 transformed_pos = vec2(orient.x * scaled_pos.x - orient.y * scaled_pos.y,

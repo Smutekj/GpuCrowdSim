@@ -358,21 +358,6 @@ static void drawArrow(Renderer &canvas, Vec2 pos, Vec2 dir, Vec2 size, float sha
     canvas.drawVertices(tri);
 }
 
-template <class Variant, std::size_t I = 0>
-Variant variantFromIndex(std::size_t index)
-{
-    if constexpr (I >= std::variant_size_v<Variant>)
-    {
-        throw std::runtime_error{"Variant index " + std::to_string(I + index) + " out of bounds"};
-    }
-    else
-    {
-        return index == 0
-                   ? Variant{std::in_place_index<I>}
-                   : variantFromIndex<Variant, I + 1>(index - 1);
-    }
-}
-
 void ShadersScreen::draw(Renderer &window)
 {
     window.m_view = window.getDefaultView();

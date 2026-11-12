@@ -110,6 +110,7 @@ void main() {
     if(pathfinding_grid[pf_grid_id].is_goal[agent_goal_id] != 0u) 
     {
         //!we have reached the goal 
+        agents[agent_index].health = 0.f;
         agent_deaths[agent_index].reason = LEFT_MAP_DEATH_REASON;
     }
 

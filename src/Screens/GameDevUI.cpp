@@ -179,6 +179,8 @@ namespace devui
         value_changed |= ImGui::InputFloat("Cave Size", &world_gen::g_world_gen_properties.cave_size);
         value_changed |= ImGui::InputFloat("Threshold", &world_gen::g_world_gen_properties.threshold);
         value_changed |= ImGui::InputFloat("Border Width", &m_game.m_border_width);
+        ImGui::SameLine();
+        value_changed |= ImGui::InputFloat("Border Width Shader", &m_game.m_border_width_shader);
         value_changed |= ImGui::InputFloat("Border Smooth Width", &m_game.m_border_smooth_width);
         value_changed |= ImGui::InputFloat("Border Corner Radius", &m_game.m_border_radius);
         value_changed |= ImGui::InputFloat4("Border Color 1", &m_game.m_border_color1.r);

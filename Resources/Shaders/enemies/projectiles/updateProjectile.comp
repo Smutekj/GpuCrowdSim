@@ -144,7 +144,7 @@ void onProjectileDeath(in Projectile projectile)
     new_projectile.lifetime  = 2.;
     new_projectile.hit_points = 1;
     setSplitCount(new_projectile, 0u);
-    uint split_count = getSplitCount(projectile);
+    uint split_count = 0*getSplitCount(projectile);
     for(uint new_proj_i = 0u; new_proj_i < split_count; ++new_proj_i)
     {
         float angle_spread = (2*int(new_proj_i) - int(split_count)/2)*30.f * 3.141592/180.;
@@ -312,7 +312,6 @@ void main() {
             vec2 target_dr = normalize(agents[target_id.id].pos - projectile.pos);
             projectile.vel = target_dr * length(projectile.vel);
         }
-
     }
     projectile.pos += projectile.vel * u_dt;
 

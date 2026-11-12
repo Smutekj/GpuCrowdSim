@@ -79,7 +79,7 @@ void main() {
     Agent agent = agents[agent_index];
     AgentDeath death_info = agent_deaths[agent_index];
     
-    if(agent.health <= 0.f)
+    if(agent.health <= 0.f || death_info.reason != ALIVE_DEATH_REASON)
     {
         eraseEntity(agent_entity_ids[agent_index]);
         eraseAgent(agent_index);

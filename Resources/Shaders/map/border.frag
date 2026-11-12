@@ -22,9 +22,9 @@ float horizontalLineRegion(vec2 uv, float center_height, float thickness, float 
 
 void main() {
 
-    vec3 wave_color =u_color.rgb;// v_color.rgb;
+    vec3 wave_color = u_color.rgb;// v_color.rgb;
 
     float region = horizontalLineRegion(v_tex_coord, -u_thickness/2., u_thickness*2., u_antialias);
 
-    FragColor = vec4(v_color.rgb * v_color.a * region, v_color.a * region);
+    FragColor = vec4(wave_color.rgb * v_color.a * region, v_color.a * region);
 }

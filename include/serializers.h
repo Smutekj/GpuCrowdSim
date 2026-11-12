@@ -114,7 +114,7 @@ EnumType stringToEnum(const std::string &name)
 }
 
 template <class DataType>
-nlohmann::json &toJson(const DataType &value, const std::string &key_name, nlohmann::json &data)
+nlohmann::json toJson(const DataType &value)
 {
     if constexpr (is_instantiation_of<std::vector, DataType>::value)
     {
@@ -125,89 +125,85 @@ nlohmann::json &toJson(const DataType &value, const std::string &key_name, nlohm
             toJson(el, "el", json_array_el);
             json_array.push_back(json_array_el["el"]);
         }
-        data[key_name] = json_array;
+        return json_array;
     }
     else if constexpr (std::is_arithmetic_v<DataType> || is_string<DataType>::value)
     {
-        data[key_name] = value;
+        return value;
     }
     else if constexpr (std::is_same_v<DataType, utils::Vector2f> || std::is_same_v<DataType, utils::Vector2i> || std::is_same_v<DataType, utils::Vector2u>)
     {
-        data[key_name] = {value.x, value.y};
+        return {value.x, value.y};
     }
     else if constexpr (std::is_same_v<DataType, Rectf> || std::is_same_v<DataType, Recti>)
     {
-        data[key_name] = {value.pos_x, value.pos_y, value.width, value.height};
+        return {value.pos_x, value.pos_y, value.width, value.height};
     }
     else if constexpr (std::is_enum_v<DataType>)
     {
         if constexpr (boost::describe::has_describe_enumerators<DataType>::value)
         {
-            data[key_name] = enumToString(value);
+            return enumToString(value);
         }
         else
         {
-            data[key_name] = static_cast<int>(value);
+            return static_cast<int>(value);
         }
     }
 
-    return data;
+    return {};
 }
 
-int getValue(const nlohmann::json &data, const char *key);
-float getValueF(const nlohmann::json &data, const char *key);
 float decodeValue(const std::string& code);
 
 template <class DataType>
-void fromJson(DataType &value, const std::string &key_name, const nlohmann::json &data)
+DataType fromJson(const nlohmann::json &data)
 {
-    if (!data.contains(key_name))
-    {
-        return;
-    }
-
+    DataType value;
+    
     if constexpr (std::is_arithmetic_v<DataType>)
     {
-        if (data.at(key_name).is_number() || data.at(key_name).is_boolean())
+        if (data.is_number() || data.is_boolean())
         {
-            value = data[key_name];
+            value = data;
         }
-        else if (data.at(key_name).is_string())
+        else if (data.is_string())
         {
-            value = decodeValue(data[key_name]);
+            value = decodeValue(data);
         }
     }
     else if constexpr (is_string<DataType>::value)
     {
-        value = data[key_name];
+        value = data;
     }
     else if constexpr (std::is_same_v<DataType, bool>)
     {
-        value = data[key_name];
+        value = data;
     }
-    else if constexpr (std::is_same_v<DataType, utils::Vector2f> || std::is_same_v<DataType, utils::Vector2i>)
+    else if constexpr (std::is_same_v<DataType, utils::Vector2f> || std::is_same_v<DataType, utils::Vector2i> || std::is_same_v<DataType, utils::Vector2u>)
     {
-        value = {data[key_name][0], data[key_name][1]};
+        value = {data[0], data[1]};
     }
     else if constexpr (boost::mp11::mp_similar<DataType, Rect<float>>::value)
     {
-        value = {data[key_name][0], data[key_name][1], data[key_name][2], data[key_name][3]};
+        value = {data[0], data[1], data[2], data[3]};
     }
     else if constexpr (boost::mp11::mp_similar<DataType, Color>::value)
     {
-        value = {data[key_name][0], data[key_name][1], data[key_name][2], data[key_name][3]};
+        value = {data[0], data[1], data[2], data[3]};
     }
     else if constexpr (std::is_enum_v<DataType>)
     {
         if constexpr (boost::describe::has_describe_enumerators<DataType>::value)
         {
-            value = stringToEnum<DataType>(data[key_name].get<std::string>());
+            value = stringToEnum<DataType>(data.get<std::string>());
         }
         else
         {
-            value = static_cast<DataType>(data.value<int>(key_name, 0));
+            value = static_cast<DataType>(data.get<int>());
         }
     }
+    return value;
 }
 
 template <class SpecType,
@@ -229,15 +225,22 @@ nlohmann::json serialize(const SpecType &spec)
                                                     for(auto& el : values)
                                                     {
                                                         nlohmann::json el_data = {};
-                                                        el_data = serialize(el);
+                                                        using ElMemberType = std::decay_t<decltype(el)>;
+                                                        if constexpr (boost::describe::has_describe_members<ElMemberType>::value)
+                                                        {
+                                                            el_data = serialize(el);
+                                                        }else{
+                                                            el_data = toJson(el);
+                                                        }
                                                         data[spec_member.name].push_back(el_data);
                                                     }
                                                 }
                                                 else{
-                                                    toJson(spec.*spec_member.pointer, spec_member.name, data); 
+                                                    data[spec_member.name] = toJson(spec.*spec_member.pointer); 
                                             } });
     return data;
 }
+
 
 template <class SpecType,
           class SpecMembersD = boost::describe::describe_members<SpecType, boost::describe::mod_any_access | boost::describe::mod_inherited>>
@@ -265,12 +268,17 @@ SpecType deserialize(const nlohmann::json &data)
                                                     std::vector<inner_type>& vector_values = spec.*spec_member.pointer;
                                                     for(auto& el_json : array_json)
                                                     {
-                                                        vector_values.emplace_back(deserialize<inner_type>(el_json));
+                                                        if constexpr (boost::describe::has_describe_members<inner_type>::value)
+                                                        {
+                                                            vector_values.emplace_back(deserialize<inner_type>(el_json));
+                                                        }else{
+                                                            vector_values.emplace_back(fromJson<inner_type>(el_json));
+                                                        }
                                                     }
                                                 }
                                                 else
                                                 {
-                                                    fromJson(spec.*spec_member.pointer, spec_member.name, data);                                                
+                                                    spec.*spec_member.pointer = fromJson<MemberType>(data[spec_member.name]);                                                
                                                 } });
     return spec;
 }
@@ -309,3 +317,18 @@ void registerDeSerializer()
         return comp_holder;
     };
 } */
+
+template <class Variant, std::size_t I = 0>
+inline Variant variantFromIndex(std::size_t index)
+{
+    if constexpr (I >= std::variant_size_v<Variant>)
+    {
+        throw std::runtime_error{"Variant index " + std::to_string(I + index) + " out of bounds"};
+    }
+    else
+    {
+        return index == 0
+                   ? Variant{std::in_place_index<I>}
+                   : variantFromIndex<Variant, I + 1>(index - 1);
+    }
+}

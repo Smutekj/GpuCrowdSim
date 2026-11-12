@@ -1,5 +1,7 @@
 #pragma once
 
+#include <unordered_set>
+
 #include "Screen.h"
 #include "DrawLayer.h"
 #include "Assets.h"
@@ -43,13 +45,16 @@ private:
     void handleMouseMotion(const SDL_MouseMotionEvent &motion);
     void handleKeyDownEvent(const SDL_KeyboardEvent &key);
     void handleKeyUpEvent(const SDL_KeyboardEvent &key);
-    void handleWheelEvent(const SDL_MouseWheelEvent& wheel);
-    
-    void drawWorld(Renderer& window);
-    
+    void handleWheelEvent(const SDL_MouseWheelEvent &wheel);
+
+    void drawWorld(Renderer &window);
+    void drawEventControlState(Renderer &window);
+    void drawMapControlState(Renderer &window);
+    void drawMapGrid(Renderer &window);
+
     void moveCamera(float dt);
     void clearMap();
-    
+
     std::size_t selectMapSlot(Vec2 mouse_pos);
 
 private:
@@ -62,34 +67,47 @@ private:
 
     Color m_background_color = {0, 0, 0, 1};
 
-
-    std::string m_map_filename  = "map0.dat";
+    std::string m_map_filename = "map0.dat";
     std::string m_game_savefile_name = "game0";
 
     uint32_t m_selected_map_slot_id = 0;
     uint32_t m_selected_map_unit_id = 0;
 
     int m_selected_flowfield_id = 0;
-    
+
+    enum class ControlState
+    {
+        Map,
+        Flowfield,
+        Event,
+    } m_control_state = ControlState::Map;
+
     //! editor stuff
     bool m_editing_map = false;
     MapEdit m_map_edit;
     BuildingType m_selected_building_type;
-    
+
     bool m_add_flowfield_target = false;
     bool m_draw_flowfield = false;
-    
+
     utils::Vector2u m_selected_map_size = {4, 4};
-    
+
     inline static constexpr std::size_t NULL_MAP_SLOT = std::numeric_limits<std::size_t>::max();
     std::size_t m_selected_mapslot_index = NULL_MAP_SLOT;
     int m_selected_spawner_id = 0;
     GameData data;
-    
+
+    inline static constexpr std::size_t NULL_EVENT_INDEX = std::numeric_limits<std::size_t>::max();
+    std::size_t m_selected_event_index = NULL_EVENT_INDEX;
+    std::size_t m_selected_gameplay_event_type_index = 0lu;
+    GameplayEvent m_new_event;
+
+    std::unordered_set<uint32_t> m_selected_tile_ids;
+
     Camera m_camera;
-    
+
     float m_light_dist_factor = 1.f;
-    glm::vec3 m_light_dir = {1,1,0};
-    
+    glm::vec3 m_light_dir = {1, 1, 0};
+
     ui::UI m_ui;
 };

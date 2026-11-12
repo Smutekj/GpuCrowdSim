@@ -138,15 +138,34 @@ void drawLaserTower(inout Tower tower, in Agent agent)
     uint new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
     
+    //! dropdown shadow
+    tower_va.pos += vec2(0., -agent_radius * 0.23);
+    tower_va.outline_color =  vec4(gun_color.rgb * 0.01, 1.);
+    tower_va.color = vec4(gun_color.rgb*(0.01), 1.);
+    tower_va.smooth_factor = agent_radius * (0.25f);
+    tower_va.depth = 1;
+    new_slot = atomicAdd(shapes_alive_in_count, 1u);
+    shapes_alive_in[new_slot] = tower_va;
+    
     tower_va.pos = pos + tower_va.scale.x * 0.6 * agent_orient;
     tower_va.scale = vec2(animated_scale*0.8, animated_scale*0.8);
     tower_va.scale2 = vec2(animated_scale*0.5, animated_scale * 0.2);
     tower_va.corner_radius = tower_va.scale2.x/4.f;
     tower_va.outline_width = agent_radius * (0.15f + x_offset * 0.4f);
+    tower_va.outline_color =  vec4(gun_color.rgb, 1.);
     tower_va.smooth_factor = agent_radius * (0.25f + x_offset * 0.4f);
     tower_va.depth = uint(round((agent.pos.y/(CONFIG_TILE_DIM*256.) * 100000.f)))-1u;
     new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
+    
+    tower_va.pos += vec2(0., -agent_radius * 0.23);
+    tower_va.outline_color =  vec4(gun_color.rgb * 0.01, 1.);
+    tower_va.color = vec4(gun_color.rgb*(0.01), 1.);
+    tower_va.smooth_factor = agent_radius * (0.05f);
+    tower_va.depth = 1;
+    new_slot = atomicAdd(shapes_alive_in_count, 1u);
+    shapes_alive_in[new_slot] = tower_va;
+
 }
 #endif
 
