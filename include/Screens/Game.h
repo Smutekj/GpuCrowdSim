@@ -464,7 +464,7 @@ public:
 
     std::function<void(EnemyType, Vec2)> m_on_swarm_enemy_death;
     uint32_t m_selected_team_id = 0u;
-    std::size_t m_money = 2000;
+    std::size_t m_money = 4000;
 
     DayNightCycle m_day_cycle;
 

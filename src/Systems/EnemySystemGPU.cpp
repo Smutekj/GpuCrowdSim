@@ -225,10 +225,11 @@ struct AgentsDataGPU
 };
 struct AgentDeathGPU
 {
+    alignas(8) Vec2 nav_pos;
     uint32_t reason;
     uint32_t killer_cpu_id;
     uint32_t killer_agent_id;
-    uint32_t padding1;
+    uint32_t base_motion_state;
 };
 using AgentDeathsBufferGPU = std::array<AgentDeathGPU, MAX_GPU_AGENTS_COUNT>;
 
@@ -1871,6 +1872,7 @@ namespace agents
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_swarm_agents_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
         s_combat_grid_ssbo.bind(COMBAT_GRID_BUFFER_BINDING);
+        s_agents_deaths_ssbo.bind(NEW_AGENTS_BUFFER_BINDING);
         s_shaders.getShader(index_of<"FindTarget">()).use();
         glDispatchComputeIndirect(SWARM_AGENTS_COMMAND_DISPATCH_BUFFER_OFFSET);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
@@ -2115,8 +2117,8 @@ namespace agents
     }
     void postupdateSpawners(float dt)
     {
-
         s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
+        s_agents_deaths_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
         s_sprite_comps_array_ssbo.bind(SPRITE_COMPS_ARRAY_BUFFER_BINDING);
         s_agent_entity_ids_ssbo.bind(NEW_AREA_EFFECTS_BUFFER_BINDING);
         s_sprite_comps_alive_out_ssbo.bind(SPRITES_ALIVE_OUT_BUFFER_BINDING);

@@ -919,7 +919,7 @@ void Game::update(float dt)
         switch ((uint32_t)type)
         {
         case AGENT_TYPE_EXPLODER_ENEMY:
-            m_money += 1;
+            // m_money += 1;
             break;
         case AGENT_TYPE_GUNNER_ENEMY:
             m_money += 3;
@@ -3002,7 +3002,7 @@ void Game::spawnEnemies(Vec2 pos)
     setMaxSpeed(a, m_new_enemy_speed);
     a.health = m_new_enemy_health;
     a.max_health = m_new_enemy_health;
-    a.status |= (1u << 24u);
+    setMotionState(a, AGENT_STATE_IDLE);
     float region_size = std::sqrt(m_new_enemies_count / m_new_enemies_insertion_density);
     for (int i = 0; i < m_new_enemies_count; ++i)
     {
@@ -3344,6 +3344,7 @@ void Game::performEvent(const SpawnEnemiesEvent &enemies_event)
             setMaxSpeed(agent, 8. * TILE_DIM);
             setType(agent, AGENT_TYPE_EXPLODER_ENEMY);
             setInvMass(agent, 1.f);
+            setMotionState(agent, AGENT_STATE_CHASING);
             agents::insertEnemy(agent);
         }
         return true;

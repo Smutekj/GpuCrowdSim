@@ -371,6 +371,10 @@ inline void setStatusBit(uint32_t &status, uint32_t bit_offset)
 {
     status = bitfieldInsert(status, 1u, bit_offset, 1u);
 }
+inline void setMotionState(AgentGPU &agent, uint32_t state_id)
+{
+    agent.status = bitfieldInsert(agent.status, state_id, MOTION_STATE_BIT_OFFSET, MOTION_STATE_BIT_COUNT);
+}
 
 template <uint32_t... Bits>
 constexpr uint32_t setStatusBits() noexcept

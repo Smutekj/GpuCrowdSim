@@ -37,6 +37,9 @@ void main() {
     uint agent_index = insertAgent(agent);
     uint old_count = atomicAdd(agents_count, 1u);
 
+    agent_deaths[agent_index].reason = ALIVE_DEATH_REASON;
+    agent_deaths[agent_index].nav_pos  = agent.pos;
+    agent_deaths[agent_index].base_motion_state  = getMotionState(agent.status);
     agent_entity_ids[agent_index] = encodeId(id);
 
     uint new_agent_slot = atomicAdd(agents_alive_out_count, 1u);

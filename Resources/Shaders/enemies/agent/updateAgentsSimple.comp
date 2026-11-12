@@ -32,6 +32,16 @@ uniform mat4 u_view_projection;
 
 #define MOD(x, base) x - (x / base)*base
 
+float rand(vec2 seed)
+{
+    return fract(sin(dot(seed, vec2(12.9898, 78.233))) * 43758.5453);
+}
+vec2 randDir(vec2 seed)
+{
+    float angle = 6.28 * rand(seed);
+    return vec2(cos(angle), sin(angle));
+}
+
 bool isInScreen(vec4 screen_pos)
 {
     return screen_pos.x >= -1. && screen_pos.x <= 1. && screen_pos.y >= -1. && screen_pos.y <= 1.; 
@@ -116,13 +126,35 @@ void main() {
 
     // if(agent_type == ENEMY_TYPE_EXPLODER)
     // {
-        agent_vel += nav_dir*(agent_speed * u_slow)*u_dt;
     // }else{
     //     agent_vel += nav_dir*((1. - is_fighting) * agent_speed * u_slow)*u_dt;
     // }
     // agent_vel += nav_dir*(agent_speed * u_slow)*u_dt;
-    
-    
+
+    bool is_idle = getMotionState(agent_status) == AGENT_STATE_IDLE;
+    if(is_idle)
+    {
+        vec2 nav_pos = agent_deaths[agent_index].nav_pos;
+        float nav_pos_distance = distance(nav_pos, agent_pos);
+        if(agent_action_time >= 2.*(rand(vec2(agent_index, 4.*agent_index)) + 2.))
+        {
+            vec2 new_dir = normalize(nav_pos - agent_pos);
+            float new_angle = 0.6*(2.*rand(agent_pos + agent_vel * 69.6969) - 1.);
+            mat2 rotate = mat2(cos(new_angle), sin(new_angle), -sin(new_angle), cos(new_angle));
+            agent_vel = rotate * new_dir;
+            agent_action_time = 0.;
+        }
+        agent_action_time += u_dt;
+        if(length(agent_vel) < 0.0000001)
+        {
+            agent_vel = randDir(agent_pos);
+        }
+        agent_speed = 0.06;
+        nav_dir = normalize(agent_vel);
+        agent_vel += nav_dir*(0.1)*u_dt;
+    }else{
+        agent_vel += nav_dir*(agent_speed * u_slow)*u_dt;
+    }
 
     //! do not navigate when fighting
     //! shoot projectile

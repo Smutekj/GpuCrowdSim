@@ -53,6 +53,7 @@ void main() {
     uint old_count = atomicAdd(agents_count, 1u);
     
     agent_entity_ids[agent_index] = encodeId(id);
+    agent_deaths[agent_index].reason = ALIVE_DEATH_REASON;
 
     EntityId agent_id;
     agent_id.id = agent_index;

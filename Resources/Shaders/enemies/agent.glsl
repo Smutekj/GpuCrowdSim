@@ -40,10 +40,11 @@ layout(std430, binding = binding_point) specifiers buffer AgentInfoBuffer       
 
 struct AgentDeath
 {
+    vec2 nav_pos;
     uint reason;
     uint killer_agent_id;
     uint killer_cpu_id;
-    uint padding;
+    uint base_motion_state;
 };
 
 #define MAKE_AGENT_DEATH_BUFFER(binding_point, specifiers)                          \

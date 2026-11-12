@@ -27,7 +27,7 @@ void main() {
     vec2 uv = 2.0 * v_uv - 1.0;
     // Calculate distance to edge.
     float non_empty_tile = float(v_tile != TILE_TYPE_NONE && v_tile != TILE_TYPE_BUILDING);
-    float alpha = mix(1., 0., float(v_tile == TILE_TYPE_NONE));
+    float alpha = mix(0., 1., non_empty_tile);
     vec3 tile_color = v_tile == TILE_TYPE_NONE ? vec3(0) : vec3(0.7, 0.7, 0.7);
     FragColor = vec4(tile_color * alpha, alpha);
 }

@@ -68,7 +68,7 @@ void updateGunUnit(in Unit unit, inout Agent agent, uint agent_id, uint target_a
     {
         //! shoot projectile
         agent.action_time += dt;
-        float attack_speed = 5.*getAttackSpeed(agent);
+        float attack_speed = getAttackSpeed(agent);
         float attack_cooldown = 1. / attack_speed;
         if(agent.action_time > attack_cooldown)
         {

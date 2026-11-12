@@ -12,7 +12,7 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, );
-MAKE_AGENT_DEATH_BUFFER(NEW_AREA_EFFECTS_BUFFER_BINDING, readonly);
+MAKE_AGENT_DEATH_BUFFER(NEW_AREA_EFFECTS_BUFFER_BINDING, );
 
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
@@ -44,6 +44,8 @@ void main() {
     agent_died_event.reason         = death.reason;
     agent_died_event.killer_cpu_id  = death.killer_cpu_id;
     pushEvent(agent_died_event);
+    
+    agent_deaths[agent_index].reason = ALIVE_DEATH_REASON;
 
 }
 

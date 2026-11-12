@@ -12,6 +12,7 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_AGENT_DEATH_BUFFER(NEW_AGENTS_BUFFER_BINDING, readonly);
 
 #include "combatGridHelpers.glsl"
 
@@ -19,6 +20,7 @@ MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
 uniform float u_dt = 0.016;
 uniform float u_vision_range = 0.625;
 
+#line 24 0
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     if(invocation_id >= agents_alive_in_count)
@@ -26,8 +28,8 @@ void main() {
         return;
     }
     
-    uint agent_id = decodeId(agents_alive_in[invocation_id]).id;
-    Agent agent = agents[agent_id];
+    uint agent_index = decodeId(agents_alive_in[invocation_id]).id;
+    Agent agent = agents[agent_index];
     uint agent_status = agent.status;
     uint agent_motion_state = getMotionState(agent_status);
     uint agent_target_id = agent.target_id;
@@ -42,7 +44,7 @@ void main() {
     {
         //! target does not exist or has died
         needs_new_target = true; 
-        agent_motion_state = AGENT_STATE_CHASING;
+        agent_motion_state = agent_deaths[agent_index].base_motion_state;
     }
     else
     {
@@ -66,7 +68,7 @@ void main() {
         if(!target_visible || !target_in_vision_range)
         {
             needs_new_target = true;
-            agent_motion_state = AGENT_STATE_CHASING;
+            agent_motion_state = agent_deaths[agent_index].base_motion_state;
             agent_status = unsetBit(agent_status, COMBAT_STATE_TARGET_VISIBLE);
         }
     }
@@ -81,14 +83,14 @@ void main() {
         {
             agent_motion_state = AGENT_STATE_FIGHTING;
         }else{
-            agent_motion_state = AGENT_STATE_CHASING;
+            agent_motion_state = agent_deaths[agent_index].base_motion_state;
         }
     }
     // if(needs_new_target)
     {
         // ! try finding new target
         bool see_through_wall = false;
-        uint new_target_id = findFirstEnemy(agent_id, 1 - getTeamId(agent), u_tile_dim * 5.f, see_through_wall);
+        uint new_target_id = findFirstEnemy(agent_index, 1 - getTeamId(agent), u_tile_dim * 5.f, see_through_wall);
         if(new_target_id != NULL_AGENT_ID)
         {
             target.entity_id = new_target_id;
@@ -102,12 +104,12 @@ void main() {
             // agent.target_id = NULL_AGENT_ID;
             //! no target found -
             agent_target_id = NULL_AGENT_ID;
-            agent_motion_state = AGENT_STATE_CHASING;
+            agent_motion_state = agent_deaths[agent_index].base_motion_state;
         }
     }
     
     agent_status = setMotionState(agent_status, agent_motion_state);
 
-    agents[agent_id].status = agent_status;
-    agents[agent_id].target_id = agent_target_id;
+    agents[agent_index].status = agent_status;
+    agents[agent_index].target_id = agent_target_id;
 }
