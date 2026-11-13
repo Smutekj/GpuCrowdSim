@@ -2366,6 +2366,7 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
     TowerGPU tower;
     tower.grid_pos = coords;
     tower.grid_size = {1u, 1u};
+    tower.type = TOWER_TYPE_MAIN_BUILDING;
     agent.health = 2000;
 
     uint32_t new_cpu_id = agents::insertTowerCPU(pos, TOWER_TYPE_SPAWNER, TILE_DIM / 2.f);

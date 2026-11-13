@@ -575,10 +575,10 @@ struct NewUnitGPU
 
 struct NewSpawnerAgentGPU
 {
-    alignas(16) AgentGPU agent;
-    alignas(16) TowerGPU tower;
-    alignas(16) uint32_t component_offset;
+    uint32_t component_offset;
     uint32_t cpu_id;
+    uint32_t padding1;
+    uint32_t padding2;
 };
 
 struct LightGPU

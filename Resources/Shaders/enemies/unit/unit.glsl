@@ -24,5 +24,11 @@ struct Unit{
     uint status;
 };
 
+#define MAKE_UNIT_TO_AGENTS_BUFFER(binding_slot, specifiers) \
+layout (std430, binding = binding_slot) specifiers buffer UnitToAgentIds \
+{ \
+    uint unit_to_agents_count; \
+    uint unit_to_agents[]; \
+};
 
 #endif //UNIT_H

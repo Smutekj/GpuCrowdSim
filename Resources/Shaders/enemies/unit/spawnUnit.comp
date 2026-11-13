@@ -29,11 +29,7 @@ MAKE_NEW_OBJECTS_BUFFER(unit, NewUnit, NEW_AGENTS_BUFFER_BINDING, readonly);
 MAKE_NEW_OBJECTS_BUFFER(light, Light, NEW_LIGHTS_BUFFER_BINDING, );
 MAKE_AGENT_ENTITY_IDS(NEW_AREA_EFFECTS_BUFFER_BINDING, writeonly);
 MAKE_AGENT_DEATH_BUFFER(SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
-layout (std430, binding =  LIGHTS_ARRAY_BUFFER_BINDING) buffer Cpu2GpuIds
-{
-    uint unit_to_agents_count;
-    uint unit_to_agents[];
-};
+MAKE_UNIT_TO_AGENTS_BUFFER(LIGHTS_ARRAY_BUFFER_BINDING, )
 
 #include "agentArray.glsl"
 

@@ -2119,12 +2119,10 @@ namespace agents
     {
         s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
         s_agents_deaths_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
-        s_sprite_comps_array_ssbo.bind(SPRITE_COMPS_ARRAY_BUFFER_BINDING);
         s_agent_entity_ids_ssbo.bind(NEW_AREA_EFFECTS_BUFFER_BINDING);
-        s_sprite_comps_alive_out_ssbo.bind(SPRITES_ALIVE_OUT_BUFFER_BINDING);
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
+        s_unit_to_agents_ssbo.bind(NEW_AGENTS_BUFFER_BINDING);
         s_new_spawners_ssbo.bind(NEW_SPAWNERS_BUFFER_BINDING);
-        s_towers_alive_out_ssbo.bind(NEW_AGENTS_BUFFER_BINDING);
         s_spawners_alive_out_ssbo.bind(ALIVE_OUT_BUFFER_BINDING);
         s_alive_out_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
 
@@ -2839,8 +2837,14 @@ namespace agents
     void insertSpawner(std::vector<SpawnerGPU> spawners, AgentGPU agent, TowerGPU tower, uint32_t cpu_id)
     {
         //! add agent + tower
-        s_new_spawners_agent_gpu_data[s_new_spawners_agent_gpu_data_count].agent = agent;
-        s_new_spawners_agent_gpu_data[s_new_spawners_agent_gpu_data_count].tower = tower;
+        tower.cpu_id = cpu_id;
+        s_new_towers_gpu_data.new_towers[s_new_towers_gpu_data.count] = {
+            .entity = agent,
+            .component = tower,
+            .cpu_id = cpu_id,
+        };
+        s_new_towers_gpu_data.count++;
+
         s_new_spawners_agent_gpu_data[s_new_spawners_agent_gpu_data_count].component_offset = s_new_spawners_components_gpu_data.count;
         s_new_spawners_agent_gpu_data[s_new_spawners_agent_gpu_data_count].cpu_id = cpu_id;
         s_new_spawners_agent_gpu_data_count++;
@@ -3131,7 +3135,6 @@ namespace agents
         glDispatchComputeIndirect(SIMULATION_AGENTS_COMMAND_DISPATCH_BUFFER_OFFSET);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
         swapBuffers(s_agents_simulation_in_ssbo, s_agents_simulation_out_ssbo);
-
 
         PUSH_DEBUG_LITERAL_GL(0, "Return Data")
         s_agents_simulation_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
