@@ -91,12 +91,17 @@ struct AgentBase
     float damage;
     float health;
     float armor;
+
     float range;
     float speed;
-    uint damage_armor_type;
-    uint logic_type; 
-};
+    float radius;
+    float inv_mass;
 
+    uint status;
+    uint damage_armor_type;
+    uint logic_type;
+    uint padding1;
+};
 //! all values are in fixed format because One agent can have multiple status effects 
 struct AgentModifiers
 {
@@ -280,6 +285,10 @@ void setInvMass(inout Agent agent, in float inv_mass)
 uint setBit(uint bit_field, uint bit_position)
 {
     return  bit_field | (1u << bit_position);
+}
+void setBitTo(inout uint bit_field, uint bit_position)
+{
+    bit_field |= (1u << bit_position);
 }
 uint unsetBit(uint bit_field, uint bit_position)
 {

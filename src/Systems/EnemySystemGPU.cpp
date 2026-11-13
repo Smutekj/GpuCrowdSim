@@ -50,14 +50,6 @@
         __VA_OPT__(FOR_EACH_AGAIN PARENS(macro, __VA_ARGS__))
 #define FOR_EACH_AGAIN() FOR_EACH_HELPER
 
-#ifdef DEBUG
-#define PUSH_DEBUG_LITERAL_GL(id, msg) glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, id, sizeof(msg), msg);
-#define POP_DEBUG_GL() glPopDebugGroup();
-#else
-#define PUSH_DEBUG_LITERAL_GL(id, msg)
-#define POP_DEBUG_GL()
-#endif
-
 #define STRINGIFY2(X) #X
 #define STRINGIFYA(X) STRINGIFY2(X)
 
@@ -449,7 +441,7 @@ namespace agents
         GlBuffer queue_ssbo;
         GLuint staging_buffer_ssbo;
         EventQueueGPU *mapped_data;
-        GLsync readback_fence;
+        GLsync readback_fence = nullptr;
     };
     std::array<EventQueueResources, EVENT_QUEUE_BUFFERS_COUNT> s_event_queue_resources;
 
@@ -511,6 +503,9 @@ namespace agents
     static GlBuffer s_new_area_effects_ssbo;
     static GlBuffer s_area_effects_alive_in_ssbo;
     static GlBuffer s_area_effects_alive_out_ssbo;
+    
+    static GlBuffer s_chains_alive_in_ssbo;
+    static GlBuffer s_chains_alive_out_ssbo;
 
     static GlBuffer s_beams_alive_in_ssbo;
     static GlBuffer s_beams_alive_out_ssbo;
@@ -622,8 +617,9 @@ namespace agents
 
     void init(Assets &assets, utils::Vector2u map_size)
     {
-        s_timings["Agents Solver"] = {};
-        s_timings["Agents Solver"].query.init();
+        // s_timings["Agents Solver"] = {};
+        // s_timings["Agents Solver"].query.init();
+        s_timings["Update GPU"].query.init();
 
         s_combat_grid_size = map_size / MAP_CELLS_PER_COMBAT_CELL;
         s_collision_grid_size = map_size * COLLISION_CELLS_PER_MAP_CELL;
@@ -686,7 +682,7 @@ namespace agents
             res.queue_ssbo.setData(8, &ZEROS, offsetof(EventQueueGPU, first));
             glCheckError();
 
-            GLbitfield flags = GL_MAP_READ_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
+            GLbitfield flags = GL_MAP_READ_BIT | GL_MAP_PERSISTENT_BIT;// | GL_MAP_COHERENT_BIT;
             glCreateBuffers(1, &res.staging_buffer_ssbo);
             glBindBuffer(GL_SHADER_STORAGE_BUFFER, res.staging_buffer_ssbo);
             glBufferStorage(GL_SHADER_STORAGE_BUFFER,
@@ -730,6 +726,9 @@ namespace agents
         s_new_area_effects_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_AREA_EFFECTS_COUNT * sizeof(AreaEffectGPU));
         s_area_effects_alive_in_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) + MAX_AREA_EFFECTS_COUNT * sizeof(uint32_t));
         s_area_effects_alive_out_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) + MAX_AREA_EFFECTS_COUNT * sizeof(uint32_t));
+        
+        s_chains_alive_in_ssbo.initialize(GlBufferType::SSBO, 4*sizeof(uint32_t) + MAX_AREA_EFFECTS_COUNT * sizeof(ChainLinkGPU));
+        s_chains_alive_out_ssbo.initialize(GlBufferType::SSBO, 4*sizeof(uint32_t) + MAX_AREA_EFFECTS_COUNT * sizeof(ChainLinkGPU));
 
         s_beams_alive_in_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_AREA_EFFECTS_COUNT * sizeof(BeamGPU));
         s_beams_alive_out_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_AREA_EFFECTS_COUNT * sizeof(BeamGPU));
@@ -1347,6 +1346,9 @@ namespace agents
         pipelines[index_of<"WriteCommandBeams">()] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"effects/writeCommandBeam.comp"}},
         };
+        pipelines[index_of<"UpdateChain">()] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"chains/updateChain.comp"}},
+        };
         pipelines[index_of<"UpdateBeam">()] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"effects/updateBeam.comp"}},
         };
@@ -1373,10 +1375,6 @@ namespace agents
                         throw std::runtime_error{"Path: " + (path).string() + " does not exist!"};
                     }
                 }
-            }
-            if (SHADER_IDS[shader_index] == "UpdateTowers")
-            {
-                std::cout << "PICA";
             }
             s_shaders.insertShader(SHADER_IDS[shader_index], pipeline);
         }
@@ -1406,6 +1404,10 @@ namespace agents
     static void preupdateStatusEffects(float dt);
     static void updateStatusEffects(float dt);
     static void postupdateStatusEffects(float dt);
+    
+    static void preupdateChains(float dt);
+    static void updateChains(float dt);
+    static void postupdateChains(float dt);
 
     static void preupdateAreaEffects(float dt);
     static void updateAreaEffects(float dt);
@@ -1425,6 +1427,7 @@ namespace agents
 
     void update(float dt, Vec2 grid_center, Vec2 mouse_pos)
     {
+        s_timings.at("Update GPU").query.begin();
         NVTX3_FUNC_RANGE();
 
         s_grid_center = grid_center;
@@ -1463,6 +1466,7 @@ namespace agents
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
 
         PREUPDATE_STAGE(Agents);
+        PREUPDATE_STAGE(Chains);
         PREUPDATE_STAGE(AreaEffects);
         PREUPDATE_STAGE(StatusEffects);
         PREUPDATE_STAGE(Towers);
@@ -1474,6 +1478,7 @@ namespace agents
         PREUPDATE_STAGE(Sprites);
 
         UPDATE_STAGE(StatusEffects);
+        UPDATE_STAGE(Chains);
         UPDATE_STAGE(AreaEffects);
         UPDATE_STAGE(Agents);
         UPDATE_STAGE(Towers);
@@ -1484,9 +1489,10 @@ namespace agents
         UPDATE_STAGE(Projectiles);
         UPDATE_STAGE(Sprites);
 
-        POSTUPDATE_STAGE(Agents);
         POSTUPDATE_STAGE(AreaEffects);
+        POSTUPDATE_STAGE(Chains);
         POSTUPDATE_STAGE(StatusEffects);
+        POSTUPDATE_STAGE(Agents);
         POSTUPDATE_STAGE(Towers);
         POSTUPDATE_STAGE(Units);
         POSTUPDATE_STAGE(Weapons);
@@ -1510,7 +1516,18 @@ namespace agents
         swapBuffers(s_units_alive_in_ssbo, s_units_alive_out_ssbo);
         swapBuffers(s_healers_alive_in_ssbo, s_healers_alive_out_ssbo);
         swapBuffers(s_beams_alive_in_ssbo, s_beams_alive_out_ssbo);
+        swapBuffers(s_chains_alive_in_ssbo, s_chains_alive_out_ssbo);
 
+        s_timings.at("Update GPU").query.end();
+        updateTimings();
+
+        if (queue_resources.readback_fence)
+        {
+            // Previous readback for this slot hasn't been consumed yet.
+            return;
+        }
+
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_BUFFER_UPDATE_BARRIER_BIT);
         //! copy data that will be sent to CPU into staging buffers
         glCopyNamedBufferSubData(queue_resources.queue_ssbo.getHandle(),
                                  queue_resources.staging_buffer_ssbo,
@@ -1533,8 +1550,6 @@ namespace agents
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, LIGHTS_ARRAY_BUFFER_BINDING, 0);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, NEW_LIGHTS_BUFFER_BINDING, 0);
         pathfinding::getPathfindingGridBuffer().unbind();
-
-        updateTimings();
     }
 
     void preupdateStatusEffects(float dt)
@@ -1627,7 +1642,6 @@ namespace agents
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
         glCheckError();
     }
-
     void postupdateAreaEffects(float dt)
     {
         glCopyNamedBufferSubData(
@@ -1717,6 +1731,37 @@ namespace agents
         s_filtered_new_status_effects_ssbo.bind(STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING);
         s_filtered_new_status_effects_ssbo.setData(4, &ZERO, 0);
         nvtx3::pop_range();
+    }
+    
+    void preupdateChains(float dt)
+    {
+        glCopyNamedBufferSubData(
+            s_chains_alive_in_ssbo.getHandle(),
+            s_indirect_dispatch_update_command_buffer.getHandle(),
+            0,
+            CHAINS_COMMAND_DISPATCH_BUFFER_OFFSET + offsetof(ComputeDispatchCommand, x),
+            4);
+        s_chains_alive_out_ssbo.bind();
+        s_chains_alive_out_ssbo.setData(4, &ZERO, 0);
+
+    }
+    void updateChains(float dt)
+    {
+        s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
+        s_agent_modifiers_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
+        s_new_area_effects_ssbo.bind(NEW_AREA_EFFECTS_BUFFER_BINDING);
+        s_new_status_effects_ssbo.bind(STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING);
+        s_chains_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
+        s_chains_alive_out_ssbo.bind(ALIVE_OUT_BUFFER_BINDING);
+        s_beam_instances_buffer.bind(NEW_AGENTS_BUFFER_BINDING);
+        s_shaders.getShader(index_of<"UpdateChain">()).setUniform("u_dt", dt);
+        s_shaders.getShader(index_of<"UpdateChain">()).use();
+        glDispatchComputeIndirect(CHAINS_COMMAND_DISPATCH_BUFFER_OFFSET);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        glCheckError();
+    }
+    void postupdateChains(float dt)
+    {
     }
 
     void preupdateSprites(float dt)
@@ -2096,9 +2141,9 @@ namespace agents
 
         //! Agents Update Step
         nvtx3::push_range("Update Spawners");
-        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
         s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
         s_agent_entity_ids_ssbo.bind(NEW_AREA_EFFECTS_BUFFER_BINDING);
+        s_agents_deaths_ssbo.bind(NEW_LIGHTS_BUFFER_BINDING);
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_spawners_array_ssbo.bind(SPAWNERS_ARRAY_BUFFER_BINDING);
         s_spawners_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
@@ -2107,7 +2152,6 @@ namespace agents
         s_simulated_agents_alive_out_ssbo.bind(NEW_AGENTS_BUFFER_BINDING);
         s_swarm_agents_alive_out_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
         s_alive_out_ssbo.bind(SPRITE_COMPS_ARRAY_BUFFER_BINDING);
-        s_combat_grid_ssbo.bind(COMBAT_GRID_BUFFER_BINDING);
         s_shaders.getShader(index_of<"UpdateSpawners">()).setUniform("u_dt", dt);
         s_shaders.getShader(index_of<"UpdateSpawners">()).use();
         glDispatchComputeIndirect(SPAWNERS_COMMAND_DISPATCH_BUFFER_OFFSET);
@@ -2176,6 +2220,7 @@ namespace agents
         PUSH_DEBUG_LITERAL_GL(0, "Update Towers");
         nvtx3::push_range("Update Towers");
         s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
+        s_chains_alive_out_ssbo.bind(SPRITES_ALIVE_OUT_BUFFER_BINDING);
         s_agent_entity_ids_ssbo.bind(NEW_LIGHTS_BUFFER_BINDING);
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_towers_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
@@ -2879,6 +2924,7 @@ namespace agents
             // Because we used GL_MAP_COHERENT_BIT, the data is automatically visible
             // to the CPU without needing to call an unmap or flush function.
             glDeleteSync(queue_resources.readback_fence);
+            queue_resources.readback_fence = nullptr;
         }
         else
         {
@@ -3098,7 +3144,7 @@ namespace agents
         {
 #define AGENTS_PHYSICS_ITERATIONS 3
 
-            s_timings.at("Agents Solver").query.begin();
+            // s_timings.at("Agents Solver").query.begin();
 
             PUSH_DEBUG_LITERAL_GL(0, "Agent Simulation")
             s_agents_simulation_in_ssbo.bind(0);
@@ -3124,7 +3170,7 @@ namespace agents
 
                 swapBuffers(s_agents_simulation_in_ssbo, s_agents_simulation_out_ssbo);
             }
-            s_timings.at("Agents Solver").query.end();
+            // s_timings.at("Agents Solver").query.end();
             POP_DEBUG_GL();
         }
         s_agents_simulation_in_ssbo.bind(0);
@@ -3479,4 +3525,4 @@ namespace agents
         return s_minimap_pixels->getHandle();
     }
 
-} //! namespace agents
+} //! namespace agentuint32_ts

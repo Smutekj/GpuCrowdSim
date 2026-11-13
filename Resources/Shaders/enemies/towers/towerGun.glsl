@@ -29,29 +29,6 @@ float cannonRecoil(float t,  float time_scale, float amplitude)
     return amplitude * (t < KICK_TIME ? kick : ret);
 }
 
-
-float scaleBump(float action_time, float anim_period)
-{
-    float agent_radius = 1.;
-    float t0 = anim_period * 0.0;
-    float t1 = anim_period * 0.2;
-    float t2 = anim_period * 0.7;
-    float t3 = anim_period * 1.0;
-    float time0 = clamp(action_time - t0, 0., t1 - t0) / (t1 - t0);
-    float time1 = clamp(action_time - t1, 0., t2 - t1) / (t2 - t1);
-    float time2 = clamp(action_time - t2, 0., t3 - t2) / (t3 - t2);
-    float max_radius = agent_radius * 1.15;
-    float min_radius = agent_radius * 0.9;
-    float animated_radius1 = mix(agent_radius, max_radius, exponentialIn(time0));
-    float animated_radius2 = mix(max_radius, min_radius, linearIn(time1));
-    float animated_radius3 = mix(min_radius, agent_radius, linearIn(time2));
-    float animated_radius = rect(action_time, t0, t1)  * animated_radius1 +
-                            rect(action_time, t1, t2)  * animated_radius2 +
-                            step(t2, action_time)  * animated_radius3 ;
-    return animated_radius;
-}
-
-
 TowerPose getGunTargetPose(uint state, float state_time, float action_time, float anim_period)
 {
     TowerPose p;
@@ -146,17 +123,18 @@ void updateGunTower(inout Tower tower, inout Agent agent, uint target_agent_inde
             new_projectile.pos            = agent.pos;
             new_projectile.vel            = target_dr * projectile_speed;
             new_projectile.target_id      = encodeId(target_agent_index, getGeneration(agents[target_agent_index]));
-            new_projectile.status         = 0;
+            new_projectile.status         = 0u;
             new_projectile.team_id        = getTeamId(agent);
             new_projectile.damage         = getDamage(agent);
             new_projectile.radius         = getRadius(agent)*0.08f;
-            new_projectile.hit_points     = 10;
+            new_projectile.hit_points     = 20;
             setSplitCount(new_projectile, 3u);
+            setStatus(new_projectile, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
+            setStatus(new_projectile, HAS_TARGET_AGENT_PROJECTILE_STATUS_BIT);
+            setStatus(new_projectile, STEERS_TO_TARGET_PROJECTILE_STATUS_BIT);
+            setStatus(new_projectile, PASSES_WALLS_PROJECTILE_STATUS_BIT);
             new_projectile.type           = BASIC_PROJECTILE_TYPE;
             new_projectile.lifetime       = getRange(agent) / projectile_speed;
-            
-            // new_projectile.status = setBit(new_projectile.status, TARGETED_PROJECTILE_STATUS_BIT);
-            new_projectile.status = setBit(new_projectile.status, PASSES_WALLS_PROJECTILE_STATUS_BIT);
             
             uint new_proj_id = atomicAdd(new_projectiles_count, 1u);
             new_projectiles[new_proj_id] = new_projectile;

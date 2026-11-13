@@ -346,6 +346,25 @@ void EditorScreen::handleKeyDownEvent(const SDL_KeyboardEvent &key)
     {
     }
 }
+
+static AgentTemplate makeDefaultAgent(uint32_t agent_type, uint32_t team_id)
+{
+    AgentTemplate agent_data;
+    agent_data.armor = agents::g_agent_bases.at(agent_type).armor;
+    agent_data.damage = agents::g_agent_bases.at(agent_type).damage;
+    agent_data.attack_speed = agents::g_agent_bases.at(agent_type).attack_speed;
+    agent_data.armor = agents::g_agent_bases.at(agent_type).armor;
+    agent_data.health = agents::g_agent_bases.at(agent_type).health;
+    agent_data.range = agents::g_agent_bases.at(agent_type).range;
+    agent_data.radius = agents::g_agent_bases.at(agent_type).radius;
+    agent_data.inv_mass = agents::g_agent_bases.at(agent_type).inv_mass;
+    agent_data.speed = agents::g_agent_bases.at(agent_type).speed;
+    agent_data.status = agents::g_agent_bases.at(agent_type).status;
+    agent_data.type = agent_type;
+    agent_data.team_id = team_id;
+    return agent_data;
+}
+
 void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
 {
     s_key_pushed.at(key.keysym.scancode) = false;
@@ -374,6 +393,7 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
         new_slot.grid_pos = brush_lower_left;
         new_slot.grid_size = agents::g_buildings_common.at(m_selected_building_type).grid_size;
         new_slot.building_type = m_selected_building_type;
+        new_slot.agent_data = makeDefaultAgent(agents::g_buildings_common.at(m_selected_building_type).agent_type, m_team_id_selected);
         m_selected_map_slot_id = data.map_slots.size();
         data.map_slots.push_back(new_slot);
     }
@@ -1071,6 +1091,41 @@ void EditorScreen::drawImGuiUI()
                         { clearMap(); }, [this]() {});
     };
 
+    auto drawBuildingUI = [this]()
+    {
+        ImGui::Text("Building");
+        bool team_changed = false;
+        if (ImGui::RadioButton("Player", m_team_id_selected == 0u))
+        {
+            m_team_id_selected = 0u;
+            team_changed = true;
+        }
+        ImGui::SameLine();
+        if (ImGui::RadioButton("AI 1", m_team_id_selected == 1u))
+        {
+            m_team_id_selected = 1u;
+            team_changed = true;
+        }
+        ImGui::SameLine();
+        if (ImGui::RadioButton("AI 2", m_team_id_selected == 2u))
+        {
+            m_team_id_selected = 2u;
+            team_changed = true;
+        }
+
+        bool value_changed = false;
+        if (m_selected_map_slot_id >= data.map_slots.size())
+        {
+            return;
+        }
+        
+        MapSlot &slot = data.map_slots.at(m_selected_map_slot_id);
+        value_changed |= drawUI(slot.agent_data);
+        if(team_changed)
+        {
+            slot.agent_data.team_id = m_team_id_selected;
+        }
+    };
     auto drawSpawnerUI = [this]()
     {
         ImGui::Text("Spawner");
@@ -1139,6 +1194,10 @@ void EditorScreen::drawImGuiUI()
         UIWindowState{
             .name = "Events",
             .draw = drawEventsUI,
+        },
+        UIWindowState{
+            .name = "Buildings",
+            .draw = drawBuildingUI,
         },
         UIWindowState{
             .name = "Spawner",

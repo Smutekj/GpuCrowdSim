@@ -53,7 +53,7 @@ namespace render
           ambient_light(Color{0., 0., 0., 0.1}),
           cutoff(0.0f),
           hardness(1.6f),
-          simulation_iterations(10),
+          simulation_iterations(2),
           shininess(0.1)
     {
     }
@@ -312,7 +312,7 @@ namespace render
                       const glm::mat4 &view_proj,
                       Assets &assets)
     {
-        glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, sizeof("Lights Render"), "Lights Render");
+        PUSH_DEBUG_LITERAL_GL(0, "Lights Render");
 
         RenderTarget *p_window_target = &canvas.getTarget();
         View old_view = canvas.m_view;
@@ -326,6 +326,8 @@ namespace render
 
         s_shaders.getShader(MapShaderId::LightEnvironment).setUniform("u_buffer_size", (float)(CHUNK_SIZE * LIGHT_CHUNK_COUNT));
 
+
+        PUSH_DEBUG_LITERAL_GL(0, "Lights Enviroment");
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, s_map_ssbo);
         glBindVertexArray(s_tile_vao);
         glBindBuffer(GL_ARRAY_BUFFER, s_tile_vbo);
@@ -347,14 +349,15 @@ namespace render
                 glDrawArraysInstanced(GL_TRIANGLES, 0, 6, chunk.tiles.size());
             }
         }
+        POP_DEBUG_GL();
 
         s_light_buffer1->bind();
         glBindBuffer(GL_ARRAY_BUFFER, 0);
         glBindVertexArray(0);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, 0);
-
         //! draw light sources
 
+        PUSH_DEBUG_LITERAL_GL(0, "Lights Simulate");
         //! simulate light evolution
         auto &light_sim_shader = s_shaders.getShader(MapShaderId::LightSimulation);
         light_sim_shader.setUniform("u_diffusivity", s_light_properties.diffusivity);
@@ -367,7 +370,9 @@ namespace render
             s_screen_sprite->draw(*s_light_buffer2, light_sim_shader, TextureArray{s_light_buffer1->getHandle(), s_environment_buffer->getHandle()});
             std::swap(s_light_buffer1, s_light_buffer2);
         }
+        POP_DEBUG_GL();
 
+        PUSH_DEBUG_LITERAL_GL(0, "Lights Combine");
         //! multiply scene in window by light values
         View light_view = getLightBufferView(map);
         Vec2 camera_ll = old_view.getCenter() - old_view.getSize() / 2.f;
@@ -382,6 +387,7 @@ namespace render
         blend = {BlendFactor::SrcAlpha, BlendFactor::SrcColor, BlendFactor::Zero, BlendFactor::Zero};
         setBlendParams(blend);
         s_screen_sprite->draw(*p_window_target, s_shaders.getShader(MapShaderId::LightAdd), s_light_buffer1->getTexture());
+        POP_DEBUG_GL();
 
         canvas.m_blend_factors = old_blend;
         canvas.setTarget(*p_window_target);
@@ -389,7 +395,7 @@ namespace render
         setBlendParams(old_blend);
         glCheckError();
 
-        glPopDebugGroup();
+        POP_DEBUG_GL();
     }
 
     void updateTileMapOnGpu(const Map &map)

@@ -42,8 +42,10 @@ enum class BuildingType
     Healer = TOWER_TYPE_HEALER,
     MainBuilding = TOWER_TYPE_MAIN_BUILDING,
     Light = TOWER_TYPE_LIGHT,
+    LightningTower = TOWER_TYPE_LIGHTNING,
     FreezeTower = TOWER_TYPE_FREEZE,
     Spawner = TOWER_TYPE_SPAWNER,
+    RocketTower = TOWER_TYPE_ROCKET,
     Count = TOWER_TYPES_COUNT
 };
 BOOST_DESCRIBE_ENUM(BuildingType,

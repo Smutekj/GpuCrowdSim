@@ -85,7 +85,10 @@ Game::Game(Renderer &window,
     std::filesystem::path savefile_dir = std::filesystem::path{RESOURCES_DIR} / "../WorldState/";
     nlohmann::json game_json_data = utils::loadJson(std::filesystem::path{savefile_dir / "game0.gamedat"}.c_str());
     m_scheduler.clear();
-    loadGame(importGameData(game_json_data));
+
+    m_game_data = importGameData(game_json_data);
+    g_map = m_game_data.map;
+    m_buildable_tiles.map_size = g_map.map_size;
 
     initializeLayers();
     registerSystems();
@@ -93,7 +96,6 @@ Game::Game(Renderer &window,
     initializeGameListeners();
     restartGame();
 
-    // createPlayer();
 
     for (int ix = -4; ix <= 4; ++ix)
     {
@@ -121,6 +123,8 @@ Game::Game(Renderer &window,
         g_map.changed_chunk_ids.push_back(chunk_id);
     }
     createBorders();
+    
+    loadGame(m_game_data);
 }
 
 void Game::initializeAgentData()
@@ -176,6 +180,18 @@ void Game::initializeAgentData()
         .agent_type = AGENT_TYPE_LIGHT_TOWER,
         .grid_size = {3, 3},
         .price = 50,
+    };
+    agents::g_buildings_common[(uint32_t)BuildingType::RocketTower] = {
+        .angle_spread = 2.f * std::numbers::pi_v<float>,
+        .agent_type = AGENT_TYPE_ROCKET_TOWER,
+        .grid_size = {2, 2},
+        .price = 300,
+    };
+    agents::g_buildings_common[(uint32_t)BuildingType::LightningTower] = {
+        .angle_spread = 2.f * std::numbers::pi_v<float>,
+        .agent_type = AGENT_TYPE_LIGHTNING_TOWER,
+        .grid_size = {2, 2},
+        .price = 300,
     };
 
     agents::g_agent_bases.at(AGENT_TYPE_WALL_TOWER) = {
@@ -250,6 +266,26 @@ void Game::initializeAgentData()
         .speed = 0.,
         .damage_armor_type = 0,
     };
+    agents::g_agent_bases.at(AGENT_TYPE_ROCKET_TOWER) = {
+        .attack_speed = 0.5,
+        .damage = 100.,
+        .health = 500,
+        .armor = 4,
+        .range = 10. * TILE_DIM,
+        .speed = 0,
+        .damage_armor_type = 0,
+        .logic_type = 0,
+    };
+    agents::g_agent_bases.at(AGENT_TYPE_LIGHTNING_TOWER) = {
+        .attack_speed = 0.5,
+        .damage = 1.,
+        .health = 600,
+        .armor = 4,
+        .range = 8. * TILE_DIM,
+        .speed = 0,
+        .damage_armor_type = 0,
+        .logic_type = 0,
+    };
     agents::g_agent_bases.at(AGENT_TYPE_GUN_UNIT) = {
         .attack_speed = 1.0,
         .damage = 50.,
@@ -280,7 +316,7 @@ void Game::initializeAgentData()
         .logic_type = 0,
     };
     agents::g_agent_bases.at(AGENT_TYPE_GUNNER_ENEMY) = {
-        .attack_speed = 1.0,
+        .attack_speed = 1.5,
         .damage = 10.,
         .health = 40,
         .armor = 0,
@@ -1308,6 +1344,8 @@ void Game::initializeUI()
         BuildingsUIData{800, BuildingType::FlameTower, Text{ui_font, "Flame"}, m_assets.atlases.getSpriteDrawable("PlayerShip3")},
         BuildingsUIData{800, BuildingType::LaserTower, Text{ui_font, "Laser"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
         BuildingsUIData{1000, BuildingType::FreezeTower, Text{ui_font, "Freeze"}, m_assets.atlases.getSpriteDrawable("PlayerShip1")},
+        BuildingsUIData{1000, BuildingType::RocketTower, Text{ui_font, "Rocket"}, m_assets.atlases.getSpriteDrawable("Station")},
+        BuildingsUIData{500, BuildingType::LightningTower, Text{ui_font, "Lightning"}, m_assets.atlases.getSpriteDrawable("Station")},
         BuildingsUIData{800, BuildingType::Healer, Text{ui_font, "Repair"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
         BuildingsUIData{800, BuildingType::MainBuilding, Text{ui_font, "Main"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
         BuildingsUIData{800, BuildingType::Light, Text{ui_font, "Light"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
@@ -2266,7 +2304,8 @@ uint32_t Game::createUnit(Vec2 pos, uint32_t type)
     setRadius(agent, TILE_DIM / 2.f);
     setTeamId(agent, 0u);
     setType(agent, AGENT_TYPE_GUN_UNIT);
-    agent.health = 2000;
+    agent.health = agents::g_agent_bases.at(AGENT_TYPE_GUN_UNIT).health;
+    agent.max_health = agent.health;
     WeaponGPU weapon;
     weapon.attack_rate = 2.;
     weapon.range = TILE_DIM * 8.;
@@ -2334,7 +2373,11 @@ EntityId Game::createTower(TileCoord grid_pos, BuildingType type, TeamId team_id
 EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
 {
     TileCoord coords = tileCoordAt(pos);
-
+    if (g_map.tileAt(coords).type != TileType::None)
+    {
+        return NULL_ENTITY;
+    }
+    g_map.setTileAt(coords, {TileType::Building, TileDir::Center});
     SoundSystem::play("Build");
 
     std::vector<SpawnerGPU> spawners;
@@ -2342,7 +2385,7 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
     spawner.spawn_rate = 15;
     spawner.lifetime = 100.f;
     spawner.timer = 0.f;
-    spawner.max_alive_count = 1000;
+    spawner.max_alive_count = 10;
     spawner.damage = 50.f;
     spawner.attack_speed = 1.f;
     spawner.enemy_type = AGENT_TYPE_EXPLODER_ENEMY;
@@ -2354,7 +2397,7 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
     spawner.radius = TILE_DIM / 6.f;
     spawners.push_back(spawner);
 
-    spawner.enemy_type = AGENT_TYPE_EXPLODER_ENEMY;
+    spawner.enemy_type = AGENT_TYPE_GUNNER_ENEMY;
     spawner.range = TILE_DIM * 3.f;
     spawner.spawn_rate = 1;
     spawners.push_back(spawner);
@@ -3197,9 +3240,6 @@ void Game::finishSelection(Vec2 selection_end_pos)
 
 void Game::loadGame(const GameData &data)
 {
-    g_map = data.map;
-    m_buildable_tiles.map_size = g_map.map_size;
-
     for (MapSlot slot : data.map_slots)
     {
         if (slot.building_type == BuildingType::Spawner)

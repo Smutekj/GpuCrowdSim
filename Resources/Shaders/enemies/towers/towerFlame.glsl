@@ -140,8 +140,9 @@ void updateFlameTower(inout Tower tower, inout Agent agent, uint target_agent_in
         new_projectile.radius         = 0.0010f;
         new_projectile.hit_points     = 1;
         new_projectile.lifetime       = 1.5*getRange(agent) / projectile_speed;
-        setSplitCount(new_projectile, 0u);
         new_projectile.type           = FIRE_PROJECTILE_TYPE;
+        setSplitCount(new_projectile, 0u);
+        setStatus(new_projectile, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
             
         uint new_proj_id = atomicAdd(new_projectiles_count, 1u);
         new_projectiles[new_proj_id] = new_projectile;
@@ -162,7 +163,7 @@ void drawFlameTower(in Tower tower, in Agent agent)
     vec4 gun_color = vec4(2., 2., 2.1, 2.);
     
     ShapeVertexAttributes tower_va;
-    tower_va.pos = agent.pos + vec2(0., -agent_radius*0.0f);
+    tower_va.pos = agent.pos;
     tower_va.scale = vec2(agent_radius);
     tower_va.scale2 = vec2(agent_radius, animated_scale);
     tower_va.corner_radius = tower_va.scale.x/8.f;
@@ -174,6 +175,34 @@ void drawFlameTower(in Tower tower, in Agent agent)
     tower_va.depth = uint(round((agent.pos.y/(CONFIG_TILE_DIM*256.) * 100000.f)));
     tower_va.shape_type = TRI_SHAPE_TYPE;
     uint new_slot = atomicAdd(shapes_alive_in_count, 1u);
+    shapes_alive_in[new_slot] = tower_va;
+    
+    tower_va.pos = agent.pos + vec2(0., -agent_radius*0.23f);
+    tower_va.outline_color = vec4(vec3(0.), 1.);
+    tower_va.color = vec4(vec3(0.), 1.);
+    tower_va.depth = 2u;
+    new_slot = atomicAdd(shapes_alive_in_count, 1u);
+    shapes_alive_in[new_slot] = tower_va;
+    
+    vec3 base_color = getTeamId(agent) == 0u ? vec3(0,1.5,0.5) : vec3(0.7,0.2,0);
+    tower_va.pos = agent.pos;
+    tower_va.scale = vec2(1.1*agent_radius);
+    tower_va.scale2 = vec2(0.9*agent_radius, 0.9*agent_radius);
+    tower_va.corner_radius = tower_va.scale.x/4.f;
+    tower_va.angle = 0.;
+    tower_va.outline_color = vec4(base_color, 1.);
+    tower_va.color = vec4(vec3(0.), 1.);
+    tower_va.outline_width = agent_radius * (0.25f);
+    tower_va.smooth_factor = agent_radius * (0.15f);
+    tower_va.depth = 1u; 
+    tower_va.shape_type = RECT_SHAPE_TYPE;
+    new_slot = atomicAdd(shapes_alive_in_count, 1u);
+    shapes_alive_in[new_slot] = tower_va;
+
+    tower_va.pos = agent.pos - vec2(0., CONFIG_TILE_DIM * 0.15);
+    tower_va.outline_color = vec4(vec3(0.), 1.);
+    tower_va.depth = 0u;
+    new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
     
 }

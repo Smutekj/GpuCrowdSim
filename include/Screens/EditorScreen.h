@@ -92,6 +92,7 @@ private:
 
     utils::Vector2u m_selected_map_size = {4, 4};
 
+    uint32_t m_team_id_selected = 0u;
     inline static constexpr std::size_t NULL_MAP_SLOT = std::numeric_limits<std::size_t>::max();
     std::size_t m_selected_mapslot_index = NULL_MAP_SLOT;
     int m_selected_spawner_id = 0;

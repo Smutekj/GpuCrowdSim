@@ -1,0 +1,32 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonBindings.h"
+#include "projectile.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ARRAY_BUFFER(projectile, Projectile, PROJECTILES_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IDS_OUT_BUFFER(projectile, Projectile, ALIVE_OUT_BUFFER_BINDING, );
+MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, readonly);
+
+#include "projectileArray.glsl"
+
+void main() {
+    uint agent_id = gl_GlobalInvocationID.x;
+
+    uint new_agent_id = atomicAdd(projectiles_alive_out_count, 1);
+    if(new_agent_id >= MAX_PROJECTILES_COUNT)
+    {
+        atomicAdd(projectiles_alive_out_count, -1u);
+        return;
+    }
+    
+    Projectile projectile = new_projectiles[agent_id];
+    projectile.last_hit_agent_index = NULL_AGENT_ID;
+    uint entity_id = insertProjectile(projectile);
+    
+    projectiles_alive_out[new_agent_id] = entity_id;
+}

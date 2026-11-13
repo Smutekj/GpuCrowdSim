@@ -22,12 +22,12 @@ MAKE_ALIVE_IDS_OUT_BUFFER(projectile, Projectile, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(area_effect, AreaEffect, NEW_AREA_EFFECTS_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, );
-// MAKE_DAMAGE_EVENTS_BUFFER(NEW_PROJECTILES_BUFFER_BINDING, writeonly);
 MAKE_AGENT_DEATH_BUFFER(SPRITE_COMPS_ARRAY_BUFFER_BINDING, writeonly);
+MAKE_AGENT_MODIFIERS(NEW_AGENTS_BUFFER_BINDING, );
 
 #include "projectileArray.glsl"
 
-#line 28 0
+#line 31 0
 //! simulation parameters
 uniform float u_dt = 0.016;
 
@@ -106,9 +106,9 @@ void makeExplosion(vec2 pos, float radius, float damage, uint team_id)
     area.time = 0.;
     area.lifetime = 0.;
     area.scale = vec2(radius);
-    area.type = 2u;
     area.status = 0;
     area.team_id = team_id;
+    area.type = DAMAGE_AREA_EFFECT_TYPE;
     
     uint slot = atomicAdd(new_area_effects_count, 1u);
     new_area_effects[slot] = area;
@@ -170,7 +170,7 @@ void onKillingBlow(in Projectile projectile, in Agent killed_agent)
     {
         float explosion_radius = getExplosionRadius(projectile);
         float explosion_damage = getExplosionDamage(projectile);
-        makeExplosion(projectile.pos, explosion_radius, explosion_damage, projectile.team_id);
+        makeExplosion(projectile.pos, explosion_radius, projectile.damage, projectile.team_id);
     }
     bool projectile_slows = getBit(projectile.status, SLOW_ON_KILL_PROJECTILE_STATUS_BIT);
     if(projectile_slows)
@@ -241,16 +241,8 @@ void onHit(in Projectile projectile, in Agent hit_agent)
 //     return float(damage_value) * factor;
 // }
 
-void main() {
-    uint invocation_id = gl_GlobalInvocationID.x;
-
-    if(invocation_id >= projectiles_alive_in_count)
-    {
-        return;
-    }
-    
-    uint entity_id = projectiles_alive_in[invocation_id];
-    Projectile projectile = projectiles[entity_id];
+void collideProjectile(inout Projectile projectile)
+{
     ivec2 grid_coord = combatGridCoord(projectile.pos);
 
     for(int diy = -1; diy <= 1 && projectile.hit_points > 0; ++ diy)
@@ -296,23 +288,67 @@ void main() {
             }
         }
     }
+
+}
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+
+    if(invocation_id >= projectiles_alive_in_count)
+    {
+        return;
+    }
     
+    uint entity_id = projectiles_alive_in[invocation_id];
+    Projectile projectile = projectiles[entity_id];
+
+    bool collides_with_enemies = getBit(projectile.status, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
+    if(collides_with_enemies)
+    {
+        collideProjectile(projectile);
+    }
     
     //! move the projectile
-    bool is_targeted = getBit(projectile.status, TARGETED_PROJECTILE_STATUS_BIT);
-    if(is_targeted)
+    bool has_target = getBit(projectile.status, HAS_TARGET_AGENT_PROJECTILE_STATUS_BIT);
+    if(has_target)
     {
         EntityId target_id = decodeId(projectile.target_id);
-        //! target has died before we hit him
         if(target_id.generation != getGeneration(agents[target_id.id]))
         {
-            projectile.status = unsetBit(projectile.status, TARGETED_PROJECTILE_STATUS_BIT);
-            projectile.hit_points = 0;
+            //! target has died before we hit him -> we just move forward
+            projectile.status = unsetBit(projectile.status, STEERS_TO_TARGET_PROJECTILE_STATUS_BIT);
+            projectile.status = unsetBit(projectile.status, HAS_TARGET_AGENT_PROJECTILE_STATUS_BIT);
+            projectile.status = setBit(projectile.status, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
+            has_target = false;
         }else{
-            vec2 target_dr = normalize(agents[target_id.id].pos - projectile.pos);
-            projectile.vel = target_dr * length(projectile.vel);
+            //! target exists
+            projectile.target_pos = agents[target_id.id].pos;
         }
     }
+
+    bool steers_to_target = getBit(projectile.status, STEERS_TO_TARGET_PROJECTILE_STATUS_BIT);
+    if(steers_to_target)
+    {
+        vec2 target_dr = projectile.target_pos - projectile.pos;
+        float speed = length(projectile.vel);
+        projectile.vel += normalize(target_dr) * u_dt * speed * 5.5;
+        projectile.vel *= speed / length(projectile.vel);
+    } 
+
+    bool dies_on_reaching_target = isStatusSet(projectile, DIES_ON_REACHING_TARGET_PROJECTILE_STATUS_BIT);
+    float target_distance = distance(projectile.target_pos, projectile.pos);
+    //! projectiles that do not collide with everyone die on reaching target pos
+    if(dies_on_reaching_target && target_distance < CONFIG_TILE_DIM * 0.3)
+    {
+        //! projectile reached target pos -> kill it and if it had target apply onHit 
+        projectile.hit_points = 0;
+        if(has_target)
+        {
+            EntityId target_id = decodeId(projectile.target_id);
+            onHit(projectile, agents[target_id.id]);
+        }
+    }
+    
     projectile.pos += projectile.vel * u_dt;
 
     //! apply map constraints 

@@ -21,7 +21,8 @@ void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     
     uint spawner_id = particle_spawners_alive_in[invocation_id];
-    ParticleSpawner spawner = particle_spawners[spawner_id];
+    uint spawner_index = decodeId(spawner_id).id;
+    ParticleSpawner spawner = particle_spawners[spawner_index];
     
     EntityId id = decodeId(spawner.entity_id);
     uint entity_index = id.id;

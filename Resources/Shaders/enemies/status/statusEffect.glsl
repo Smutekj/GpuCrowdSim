@@ -25,9 +25,12 @@ struct StatusEffect{
     uint next_list_item;    //! next status effect
 };
 
-MAKE_GETSET_UINT(StatusEffect, PrevChainStatusId, value3, 0, 32)
-MAKE_GETSET_UINT(StatusEffect, ChainDepth, value4, 0, 32)
 MAKE_GETSET_UINT(StatusEffect, Generation, generation, 0, 32)
 MAKE_GETSET_UINT(StatusEffect, Type, type, 0, 32)
+
+//! lightning status effect type stuff
+MAKE_GETSET(StatusEffect, LightningDamage, value3, 0, 16, 1000.f)
+MAKE_GETSET2(StatusEffect, LightningAttackSpeedFactor, value3, 0, 16, 0., 50.)
+MAKE_GETSET_UINT(StatusEffect, PrevLinkStatusId, value4, 0, 32)
 
 #endif //STATUS_EFFECT

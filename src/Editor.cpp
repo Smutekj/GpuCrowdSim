@@ -36,6 +36,10 @@ GameData importGameData(const nlohmann::json &data)
         }
     }
 
+    for (const nlohmann::json &building_data : data.value("building_slots", nlohmann::json::array_t{}))
+    {
+        game.map_slots.push_back(deserialize<MapSlot>(building_data));
+    }
 
     for (const nlohmann::json &event_data : data.value("events", nlohmann::json::array_t{}))
     {

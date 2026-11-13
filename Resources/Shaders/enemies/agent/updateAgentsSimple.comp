@@ -179,14 +179,15 @@ void main() {
             
             Projectile new_projectile;
             new_projectile.pos            = agent.pos;
-            new_projectile.vel            = target_dr * CONFIG_TILE_DIM * 2.;
+            new_projectile.vel            = target_dr * CONFIG_TILE_DIM * 6.;
             new_projectile.target_id      = NULL_AGENT_ID;
             new_projectile.status         = 0u;
             new_projectile.team_id        = getTeamId(agent);
             new_projectile.damage         = damage;
-            new_projectile.radius         = agent_radius*0.1f;
+            new_projectile.radius         = agent_radius*0.05f;
             new_projectile.hit_points     = 1;
             setSplitCount(new_projectile, 0u);
+            setStatus(new_projectile, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
             new_projectile.type           = ENEMY_PROJECTILE_TYPE;
             new_projectile.lifetime       = 5.f;
             
@@ -228,7 +229,7 @@ void main() {
             tri.radius = agent_radius;
             tri.angle = agent_angle;
             tri.scale = vec2(agent_radius/2.f, agent_radius/1.f);
-            tri.outline_color = vec4(2., 0., 0.1, 0.8);
+            tri.outline_color = vec4(2., 0., 2.1, 0.8);
             tri.color = vec4(0.2, 0.0, 0.01, 0.7);
             tri.outline_width = agent_radius * 5.90f;
             tri.status = agent_motion_state == AGENT_STATE_FIGHTING ? 1u : 0u;
@@ -237,7 +238,6 @@ void main() {
             uint new_tri_slot = atomicAdd(tris_alive_in_count, 1u);
             tris_alive_in[new_tri_slot] = tri;
         }
-        
     }
 
     //! turn towards it's nav position 

@@ -34,6 +34,8 @@ uint findTarget(inout Agent agent, uint agent_index, uint team_id, uint cpu_id, 
             RayCast cast_result = lineOfSight(agent.pos, cast_target);
             bool target_visible = cast_result.hit_tile_id == TILE_TYPE_NONE;
             needs_new_target = (!target_visible);
+        }else{
+            needs_new_target = true;
         }
     
         //! check if we are focused and target left focus

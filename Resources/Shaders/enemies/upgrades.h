@@ -116,6 +116,17 @@ struct HealingTowerUpgrade
     float attack_speed_increase;
     float damage_increase;
 };
+struct RocketTowerUpgrade
+{
+    float range;
+    float damage;
+    float attack_speed_increase;
+    uint target_count;
+    float damage_increase;
+    float burn_damage;
+    float slow_factor;
+    bool can_shoot_air;
+};
 
 #ifdef GLSL
 
@@ -134,6 +145,7 @@ layout(std140, binding = UPGRADES_UNIFORM_BINDING) uniform Upgrades
     FreezingTowerUpgrade u_freeze_upgrades;
     HealingTowerUpgrade u_heal_upgrades;
     ElectroTowerUpgrade u_electro_upgrades;
+    RocketTowerUpgrade u_rocket_upgrades;
 };
 #endif //1 GLSL
 

@@ -43,10 +43,10 @@ void main() {
         new_spawner.agent_id = unit_to_agents[cpu_id];
         new_spawner.timer = 0.;
         new_spawner.alive_count = 0u;
-        uint new_spawner_id = insertSpawner(new_spawner);
+        uint new_spawner_index = insertSpawner(new_spawner);
     
         uint new_slot  = atomicAdd(spawners_alive_out_count, 1u);
-        spawners_alive_out[new_slot] = decodeId(new_spawner_id).id;
+        spawners_alive_out[new_slot] = encodeId(new_spawner_index, spawners[new_spawner_index].generation);
     }
 
 }

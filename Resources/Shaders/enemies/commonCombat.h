@@ -7,6 +7,8 @@
 #define BUILDING_DESTROYED_EVENT_TYPE           1
 #define UNIT_DIED_EVENT_TYPE                    2
 #define GUN_PROJECTILE_SHOT_EVENT_TYPE          3
+#define ROCKET_PROJECTILE_SHOT_EVENT_TYPE       4
+#define LIGHTNING_SHOT_EVENT_TYPE               5
 
 //! combat state enum values
 #define AGENT_STATE_IDLE                        0
@@ -20,6 +22,7 @@
 #define FREEZE_STATUS_TYPE                      3
 #define BURN_STATUS_TYPE                        4
 #define ROOT_STATUS_TYPE                        5
+#define LIGHTNING_LINK_STATUS_TYPE              6
 
 #define STUN_STATUS_BIT_OFFSET                  0
 #define SLOW_STATUS_BIT_OFFSET                  1
@@ -69,8 +72,10 @@
 #define AGENT_TYPE_RAM_ENEMY            12
 #define AGENT_TYPE_SIEGE_ENEMY          13
 #define AGENT_TYPE_BOSS_ENEMY           14
-#define AGENT_TYPE_GUN_UNIT             15
-#define AGENT_TYPES_COUNT               16
+#define AGENT_TYPE_ROCKET_TOWER         15
+#define AGENT_TYPE_LIGHTNING_TOWER      16
+#define AGENT_TYPE_GUN_UNIT             17
+#define AGENT_TYPES_COUNT               18
 
 
 #define WEAPON_TYPE_GUN     0
@@ -88,7 +93,9 @@
 #define TOWER_TYPE_LIGHT 6
 #define TOWER_TYPE_FREEZE 7
 #define TOWER_TYPE_SPAWNER 8
-#define TOWER_TYPES_COUNT 9
+#define TOWER_TYPE_ROCKET 9 
+#define TOWER_TYPE_LIGHTNING 10
+#define TOWER_TYPES_COUNT 11
 
 #define TOWER_STATUS_TURNS_IDLE 0
 #define TOWER_STATUS_TURNS_TO_ENEMY 1
@@ -103,14 +110,14 @@
 #define FOCUSED_UNIT_STATUS_BIT_OFFSET 1 //! target will be searched inside focused region
                                          
 
-#define FREEZE_AREA_EFFECT_TYPE 0
-#define BURN_AREA_EFFECT_TYPE 1
-#define STUN_AREA_EFFECT_TYPE 2
-#define SLOW_AREA_EFFECT_TYPE 3
-#define ATTACK_SPEED_AREA_EFFECT_TYPE 4
-#define MOVE_SPEED_AREA_EFFECT_TYPE 5
-#define DAMAGE_AREA_EFFECT_TYPE 6
-#define HEALTH_AREA_EFFECT_TYPE 7
+#define FREEZE_AREA_EFFECT_TYPE             0
+#define BURN_AREA_EFFECT_TYPE               1
+#define STUN_AREA_EFFECT_TYPE               2
+#define SLOW_AREA_EFFECT_TYPE               3
+#define ATTACK_SPEED_AREA_EFFECT_TYPE       4
+#define MOVE_SPEED_AREA_EFFECT_TYPE         5
+#define DAMAGE_AREA_EFFECT_TYPE             6
+#define HEALTH_AREA_EFFECT_TYPE             7
 
 #define ALIVE_DEATH_REASON          0
 #define KILLED_DEATH_REASON         1

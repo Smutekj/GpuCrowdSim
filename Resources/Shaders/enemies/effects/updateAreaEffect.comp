@@ -25,7 +25,6 @@ MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
 
 uniform float u_dt;
 
-
 #line 28 0
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
@@ -71,6 +70,9 @@ void main() {
     
     effect.time += u_dt;
     
+    bool damage_not_applied = isStatusSet(effect, DAMAGE_APPLIED_AREA_STATUS_BIT);
+    setStatus(effect, DAMAGE_APPLIED_AREA_STATUS_BIT);
+
     // vec2 scale = unpackHalf2x16(effect.scale);
     vec2 scale = effect.scale;
     float max_distance = max(scale.x, scale.y);
@@ -95,6 +97,7 @@ void main() {
             {
                 if(isInEffect(agents[curr].pos, getRadius(agents[curr]), effect))
                 {
+                    atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(float(damage_not_applied) * effect.instant_damage));
                     atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(effect.damage * u_dt));
                     
                     EntityId enemy_id;

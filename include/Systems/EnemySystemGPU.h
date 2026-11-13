@@ -96,6 +96,8 @@ namespace agents
         "SpawnAreaEffect",
         "UpdateAreaEffect",
 
+        "UpdateChain",
+
         "WriteCommandBeams",
         "UpdateBeam",
 
@@ -611,9 +613,24 @@ struct BeamGPU
     uint32_t entity_id;
 };
 
+struct ChainLinkGPU{
+    alignas(16) Vec2 pos;
+    Vec2 prev_pos;
+
+    uint32_t agent_id;
+    uint32_t prev_agent_id;
+
+    uint32_t applier_agent_id;
+    uint32_t status_type_team_id;
+    
+    float lifetime;
+    float value1;
+    uint32_t value2;
+    uint32_t value3;
+};
+
 namespace agents
 {
-
     void init(Assets &assets, utils::Vector2u map_size);
 
     void update(float dt, Vec2 grid_center, Vec2 mouse_pos);

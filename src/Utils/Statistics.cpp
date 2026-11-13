@@ -19,7 +19,7 @@ void Statistics::addNumber(double num)
     avg = std::accumulate(data.begin(), data.end(), 0.) / data.size();
     m_hist.addNumber(num);
 
-    max = std::max(max, num);
+    max = *std::max_element(begin(data), end(data));
 }
 double Statistics::getAverage()
 {

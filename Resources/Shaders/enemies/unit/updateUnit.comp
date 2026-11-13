@@ -76,19 +76,20 @@ void updateGunUnit(in Unit unit, inout Agent agent, uint agent_id, uint target_a
 
             vec2 target_dr = normalize(agents[target_agent_index].pos - agent.pos);
             
-            float projectile_speed = 0.6;
+            float projectile_speed = 0.9;
             Projectile new_projectile;
             new_projectile.pos            = agent.pos;
             new_projectile.vel            = target_dr * projectile_speed;
-            new_projectile.target_id      = target_agent_index;
-            new_projectile.status         = 0;//1u  << TARGETED_PROJECTILE_STATUS_BIT;
+            new_projectile.target_id      = encodeId(target_agent_index, getGeneration(agents[target_agent_index]));
             new_projectile.team_id        = getTeamId(agent);
             new_projectile.damage         = getDamage(agent);
-            new_projectile.radius         = getRadius(agent)*0.08f;
-            new_projectile.hit_points     = 3;
+            new_projectile.radius         = getRadius(agent)*0.05f;
+            new_projectile.hit_points     = 1;
             new_projectile.type           = 0;
             setSplitCount(new_projectile, 0u);
             new_projectile.lifetime       = 2.*getRange(agent) / projectile_speed;
+            setStatus(new_projectile, STEERS_TO_TARGET_PROJECTILE_STATUS_BIT);
+            setStatus(new_projectile, HAS_TARGET_AGENT_PROJECTILE_STATUS_BIT);
             
             uint new_proj_id = atomicAdd(new_projectiles_count, 1);
             new_projectiles[new_proj_id] = new_projectile;

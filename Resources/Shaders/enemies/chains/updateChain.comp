@@ -1,0 +1,94 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonCombat.h"
+#include "commandBuffers.glsl"
+#include "agent.glsl"
+#include "combatGrid.glsl"
+#include "effects/areaEffect.glsl"
+#include "render/renderComp.glsl"
+#include "status/statusEffect.glsl"
+#include "bufferMacros.glsl"
+#include "chain.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IN_BUFFER(chain_link, ChainLink, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_OUT_BUFFER(chain_link, ChainLink, ALIVE_OUT_BUFFER_BINDING, );
+MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, );
+MAKE_NEW_OBJECTS_BUFFER(area_effect, AreaEffect, NEW_AREA_EFFECTS_BUFFER_BINDING, );
+MAKE_ALIVE_IN_BUFFER(beam, BeamVertexAttribute, NEW_AGENTS_BUFFER_BINDING, );
+MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
+
+#line 27 0
+//! simulation parameters
+uniform float u_dt = 0.016;
+
+
+bool agentDied(uint agent_id)
+{
+    //! id is null or the generation of the agent in agents array has changed
+    return agent_id == NULL_AGENT_ID || 
+            (decodeId(agent_id).generation != getGeneration(agents[decodeId(agent_id).id]));
+}
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= chain_links_alive_in_count)
+    {
+        return;
+    }
+    
+    ChainLink link = chain_links_alive_in[invocation_id];
+    
+    if(agentDied(link.applier_agent_id))// && isStatusSet(link, DIES_WITH_APPLIER_CHAIN_STATUS_BIT))
+    {
+        //! the owner of the chain has died -> kill the chain 
+        return; 
+    }
+    
+
+    if(link.lifetime < 0.f)
+    {
+        //! the lifetime has run out
+        return;
+    }
+    link.lifetime -= u_dt;
+
+    bool agent_is_alive = !agentDied(link.agent_id);
+    uint agent_index = decodeId(link.agent_id).id;
+    if(agent_is_alive)
+    {
+        //! do not proceed with update but keep the link alive?
+        link.pos = agents[agent_index].pos;    
+    }
+
+    uint prev_agent_index = decodeId(link.prev_agent_id).id;
+    if(!agentDied(link.prev_agent_id))
+    {
+        link.prev_pos = agents[prev_agent_index].pos;    
+    }
+
+    if(agent_is_alive)
+    {
+        atomicAdd(agent_modifiers[agent_index].damage_received, encodeDamage(link.value1));
+    }
+    
+    //! draw the link
+    BeamVertexAttribute beam;
+    beam.color = vec4(0.,1.,10.,0.8);;
+    beam.outline_color = vec4(0.,1.,30.,0.8);
+    beam.start_pos = link.prev_pos;
+    beam.end_pos = link.pos;
+    beam.width = CONFIG_TILE_DIM/2.;
+    beam.outline_width = CONFIG_TILE_DIM/4.f;
+    beam.time = 0.;
+    uint beam_slot = atomicAdd(beams_alive_in_count, 1u);
+    beams_alive_in[beam_slot] = beam;
+
+    uint new_link_slot = atomicAdd(chain_links_alive_out_count, 1u);
+    chain_links_alive_out[new_link_slot] = link;
+}

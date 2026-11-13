@@ -124,10 +124,16 @@ namespace agents
         float damage = 10;
         float health = 100;
         float armor = 0;
+
         float range = 0.;
         float speed = 0.;
+        float radius = TILE_DIM/2.f;
+        float inv_mass = 1.;
+
+        uint32_t status = 0u;
         uint32_t damage_armor_type = 0;
         uint32_t logic_type = 0;
+        uint32_t padding1;
     };
 
     extern utils::EnumeratedArray<UnitCommonData, BuildingType, (uint32_t)BuildingType::Count> g_buildings_common;

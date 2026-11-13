@@ -5,6 +5,7 @@
 
 #define DIES_WITH_OWNER_AREA_STATUS_BIT    0
 #define MOVES_WITH_OWNER_AREA_STATUS_BIT   1
+#define DAMAGE_APPLIED_AREA_STATUS_BIT     2
 
 struct AreaEffect
 {
@@ -63,17 +64,17 @@ struct Beam
 };
 
 
-AreaEffect setStatusBit(AreaEffect effect, uint position)
+AreaEffect setStatus(inout AreaEffect effect, uint position)
 {
     effect.status |= (1 << position);
     return effect;
 }
-AreaEffect unsetStatusBit(AreaEffect effect, uint position)
+AreaEffect unsetStatus(inout AreaEffect effect, uint position)
 {
     effect.status &= (~(1 << position));    
     return effect;
 }
-bool getStatusBit(AreaEffect effect, uint position)
+bool isStatusSet(AreaEffect effect, uint position)
 {
     return (effect.status & (1 << position)) != 0;    
 }

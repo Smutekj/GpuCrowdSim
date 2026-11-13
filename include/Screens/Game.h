@@ -350,10 +350,10 @@ public:
     utils::EnumeratedArray<uint32_t, TileType, (int)TileType::Count> m_materials;
 
     bool m_continous_flowfield_update = true;
-    int m_new_enemies_count = 5000;
-    float m_new_enemies_insertion_density = 150;
+    int m_new_enemies_count = 500;
+    float m_new_enemies_insertion_density = 250;
     float m_new_enemy_speed = TILE_DIM * 3.f;
-    float m_new_enemy_radius = TILE_DIM * 0.15f;
+    float m_new_enemy_radius = TILE_DIM * 0.25f;
     float m_new_enemy_damage = 10.;
     float m_new_enemy_attack_speed = 0.5;
     float m_new_enemy_health = 50;
@@ -477,5 +477,7 @@ public:
     MapT<BuildTile> m_buildable_tiles;
 
     std::unordered_set<uint32_t> m_buildable_tile_list;
+    
+    GameData m_game_data;
 };
 
