@@ -33,5 +33,6 @@ void main() {
     vec3 result = mix(vec3(1.,0.,0.), vec3(0., 1., 0.), 1.-step(v_health_fraction, v_uv.x));
     result = mix(result, vec3(0.1,0.3,0.3), outline);
 
-    FragColor = vec4(result * shape, shape);
+    float not_full_life = float(v_health_fraction < 0.98);
+    FragColor = not_full_life * vec4(result * shape, shape);
 }

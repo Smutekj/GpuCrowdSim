@@ -330,6 +330,7 @@ public:
     glm::vec3 m_light_dir = glm::normalize(glm::vec3(0.1f, 0.1f, -1.f));
     float m_light_dist_factor = 1.1f;
     BuildingType m_selected_building_type = BuildingType::Count;
+    uint32_t  m_selected_unit_type = AGENT_TYPE_GUN_UNIT;
 
     InventoryId m_player_inventory_id;
     InventoryId m_player_reaction_inventory_id;

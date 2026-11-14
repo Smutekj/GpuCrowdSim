@@ -24,6 +24,27 @@ struct Unit{
     uint status;
 };
 
+struct UnitGpu
+{
+    uint agent_id;
+    uint cpu_id;
+
+    uint anim_state;
+    float anim_blend_time;
+    float anim_state_time;
+    float anim_offset;
+
+    float anim_scale;
+    float anim_offset_at_change;
+    float anim_scale_at_change;
+
+    float action_time;
+    
+    uint target_mode;
+    uint status;
+};
+
+
 #define MAKE_UNIT_TO_AGENTS_BUFFER(binding_slot, specifiers) \
 layout (std430, binding = binding_slot) specifiers buffer UnitToAgentIds \
 { \

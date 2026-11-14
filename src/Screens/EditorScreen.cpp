@@ -204,7 +204,6 @@ EditorScreen::EditorScreen(Renderer &window,
     loadMap(data.map, "map0.dat");
     data.map = smoothWorld(data.map);
 
-    render::g_drop_shadow_offset = 0.f;
 
     m_camera.setSize(Vec2{data.map.dim().x / 2.f, data.map.dim().x / 2.f * window.getTarget().getAspect()});
     m_camera.setPostition(data.map.center());
@@ -516,6 +515,7 @@ void EditorScreen::moveCamera(float dt)
 
 void EditorScreen::update(float dt)
 {
+    render::g_drop_shadow_offset = 0.f;
     m_scheduler.update(dt);
     moveCamera(dt);
 

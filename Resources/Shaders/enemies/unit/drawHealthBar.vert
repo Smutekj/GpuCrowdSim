@@ -9,12 +9,8 @@ precision highp float;
 #include "bufferMacros.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
-MAKE_ALIVE_IDS_IN_BUFFER(unit, Unit, ALIVE_IN_BUFFER_BINDING, readonly);
-layout (std430, binding =  SPRITE_COMPS_ARRAY_BUFFER_BINDING) readonly buffer Cpu2GpuIds
-{
-    uint unit_to_agents_count;
-    uint unit_to_agents[];
-};
+MAKE_ALIVE_IN_BUFFER(unit, UnitGpu, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_UNIT_TO_AGENTS_BUFFER(SPRITE_COMPS_ARRAY_BUFFER_BINDING, readonly);
 
 layout(location = 0) in vec2 a_position; 
 layout(location = 1) in vec2 a_tex_pos; 
@@ -35,9 +31,9 @@ uniform mat4 u_view_projection;
 
 void main()                                   
 {                                     
-    uint unit_id = units_alive_in[gl_InstanceID];
+    uint agent_id = units_alive_in[gl_InstanceID].agent_id;
 
-    Agent p = agents[decodeId(unit_to_agents[unit_id]).id];
+    Agent p = agents[decodeId(agent_id).id];
 
     vec2 radius_angle = getRadiusAngle(p);
     float radius = radius_angle.x;

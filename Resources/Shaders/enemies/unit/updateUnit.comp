@@ -8,7 +8,9 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "entity.glsl"
 #include "agent.glsl"
 #include "map/rayCast.glsl"
+#include "effects/areaEffect.glsl"
 #include "projectiles/projectile.glsl"
+#include "chains/chain.glsl"
 #include "commandBuffers.glsl"
 #include "particles/particleSpawner.glsl"
 #include "unit.glsl"
@@ -17,95 +19,38 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, readonly);
-MAKE_ALIVE_IDS_IN_BUFFER(unit, Unit, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IN_BUFFER(unit, UnitGpu, ALIVE_IN_BUFFER_BINDING, );
 MAKE_ALIVE_OUT_BUFFER(draw_shape, ShapeVertexAttributes, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, );
-MAKE_AGENT_ENTITY_IDS(NEW_AGENTS_BUFFER_BINDING, readonly);
-layout (std430, binding = SPRITE_COMPS_ARRAY_BUFFER_BINDING) readonly buffer Cpu2GpuIds
-{
-    uint unit_to_agents_count;
-    uint unit_to_agents[];
-};
+MAKE_NEW_OBJECTS_BUFFER(area_effect, AreaEffect, NEW_AREA_EFFECTS_BUFFER_BINDING, );
+MAKE_ALIVE_OUT_BUFFER(chain_link, ChainLink, SPRITES_ALIVE_OUT_BUFFER_BINDING, );
+MAKE_ALIVE_OUT_BUFFER(beam, Beam, NEW_AGENTS_BUFFER_BINDING, );
+MAKE_AGENT_MODIFIERS(SPRITES_ALIVE_IN_BUFFER_BINDING, );
 
 uniform float u_dt;
+uniform float u_time;
 
+#define UPDATE 1
+#define GLSL 
+// #include "upgrades.h"
+#include "animUtils.glsl"
 #include "eventQueue.glsl"
 #include "target.glsl"
+#include "unitGun.glsl"
+#include "unitLaser.glsl"
 
-void spawnParticlesOnShootingGun(Agent agent)
-{
-    vec2 radius_angle = getRadiusAngle(agent);
-    float agent_radius = radius_angle.x;
-    float angle = radius_angle.y;
-    vec2 agent_orient = vec2(cos(angle), sin(angle));
-
-    ParticleSpawner spawner;
-    spawner.pos = agent.pos + agent_orient * agent_radius;
-    spawner.lifetime = 0.02;
-    spawner.particle_lifetime = 0.5;
-    spawner.particle_lifetime_spread = 0.0;
-    spawner.color1 = vec4(0,1.2,0.5,1);
-    spawner.color2 = vec4(0,0,1,1);
-    spawner.scale = vec2(agent_radius/6.f);
-    spawner.spawn_rate = 200;
-    spawner.angle_spread = 1.42f;
-    spawner.angle = atan(agent_orient.y, agent_orient.x);
-    spawner.vel = vec2(0.f);
-    spawner.speed = 0.015; 
-    spawner.speed_spread = 0.0085;
-    spawner.definition_index = 0;
-    spawner.timer = 0.;
-    spawner.entity_id = NULL_ENTITY_ID;
-
-    uint new_count = atomicAdd(new_particle_spawners_count, 1u);
-    new_particle_spawners[new_count] = spawner;
-}
-
-void updateGunUnit(in Unit unit, inout Agent agent, uint agent_id, uint target_agent_index, float dt)
-{
-    if(target_agent_index != NULL_AGENT_ID)
-    {
-        //! shoot projectile
-        agent.action_time += dt;
-        float attack_speed = getAttackSpeed(agent);
-        float attack_cooldown = 1. / attack_speed;
-        if(agent.action_time > attack_cooldown)
-        {
-            agent.action_time = 0.f;
-
-            vec2 target_dr = normalize(agents[target_agent_index].pos - agent.pos);
-            
-            float projectile_speed = 0.9;
-            Projectile new_projectile;
-            new_projectile.pos            = agent.pos;
-            new_projectile.vel            = target_dr * projectile_speed;
-            new_projectile.target_id      = encodeId(target_agent_index, getGeneration(agents[target_agent_index]));
-            new_projectile.team_id        = getTeamId(agent);
-            new_projectile.damage         = getDamage(agent);
-            new_projectile.radius         = getRadius(agent)*0.05f;
-            new_projectile.hit_points     = 1;
-            new_projectile.type           = 0;
-            setSplitCount(new_projectile, 0u);
-            new_projectile.lifetime       = 2.*getRange(agent) / projectile_speed;
-            setStatus(new_projectile, STEERS_TO_TARGET_PROJECTILE_STATUS_BIT);
-            setStatus(new_projectile, HAS_TARGET_AGENT_PROJECTILE_STATUS_BIT);
-            setStatus(new_projectile, DIES_ON_REACHING_TARGET_PROJECTILE_STATUS_BIT);
-            
-            uint new_proj_id = atomicAdd(new_projectiles_count, 1);
-            new_projectiles[new_proj_id] = new_projectile;
-            
-            spawnParticlesOnShootingGun(agent);
-        }
-    }
-}
-
-#line 100 0 
+#line 42 0
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= units_alive_in_count)
+    {
+        return;
+    }
     
-    uint unit_cpu_id =  units_alive_in[invocation_id];
-    uint agent_id = unit_to_agents[unit_cpu_id];
+    UnitGpu unit =  units_alive_in[invocation_id];
+    uint unit_cpu_id = unit.cpu_id;
+    uint agent_id = unit.agent_id;
     uint agent_index = decodeId(agent_id).id;
     uint agent_generation = decodeId(agent_id).generation;
 
@@ -116,14 +61,12 @@ void main() {
     agents[agent_index].pos = units[unit_cpu_id].pos;
     agents[agent_index].vel = units[unit_cpu_id].vel;
     setRadiusAngle(agents[agent_index], units[unit_cpu_id].radius, atan(units[unit_cpu_id].orient.y, units[unit_cpu_id].orient.x));
-
+    
     Agent agent = agents[agent_index];
     bool see_through_wall = false;
     uint target_agent_index = findTarget(agent, agent_index, 1 - getTeamId(agent), unit_cpu_id, see_through_wall);
+    
     agent.target_id = encodeId(target_agent_index, getGeneration(agents[target_agent_index]));
-    agent.status = setMotionState(agent.status, AGENT_STATE_FIGHTING);
-    updateGunUnit(units[unit_cpu_id], agent, agent_id, target_agent_index, u_dt);
-    agents[agent_index] = agent;
     
     if(agent_generation != getGeneration(agent))
     {
@@ -136,6 +79,7 @@ void main() {
         //! target has died -> set target to NULL_AGENT_ID
         agents[agent_index].target_id = NULL_AGENT_ID;
         target.entity_id = NULL_AGENT_ID;
+        target_agent_index = NULL_AGENT_ID;
     }
     float target_angle = agent_angle;
     if(target.entity_id != NULL_AGENT_ID)
@@ -144,38 +88,64 @@ void main() {
         target_angle = atan(target_dr.y, target_dr.x);
     }  
 
+    bool has_target = target_agent_index != NULL_AGENT_ID;
+    bool is_moving = getBit(units[unit_cpu_id].status, UNIT_MOVING_STATUS_BIT_OFFSET);
+    bool is_fighting = (!is_moving && has_target);
+    agent.status = setMotionState(agent.status, is_fighting ?  AGENT_STATE_FIGHTING : AGENT_STATE_CHASING);
+    if(is_moving)
+    {
+        agent.action_time = 0.f;
+        unit.action_time = 0.f;        
+    }
 
-    ShapeVertexAttributes unit_va;
-    unit_va.pos = agent.pos;
-    unit_va.scale = vec2(agent_radius);
-    unit_va.scale2 = vec2(agent_radius, agent_radius * 0.7);
-    unit_va.outline_color = vec4(0.3,0.8,1.9, 1.);
-    unit_va.color = vec4(0.0,0.5,1.0, 1.);
-    unit_va.outline_width = agent_radius * 0.3f;
-    unit_va.smooth_factor = agent_radius * 0.15f;
-    unit_va.angle = agent_angle;
-    unit_va.shape_type = TRI_SHAPE_TYPE;
-    unit_va.corner_radius = agent_radius * 0.2f;
-    unit_va.depth = uint(round((agent.pos.y + agent.pos.x)/(CONFIG_TILE_DIM*256.) * 100000.f));
+    uint requested_anim_state = is_fighting ? ANIM_STATE_FIGHTING : ANIM_STATE_IDLE;
+    switch(getType(agent))
+    {
+       case AGENT_TYPE_GUN_UNIT:
+        {
+            updateGunUnitAnim(unit, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
+            updateGunUnit(unit, agent, agent_id, target_agent_index, u_dt);
+            break;
+        } 
+       case AGENT_TYPE_LASER_UNIT:
+        {
+            updateLaserUnitAnim(unit, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
+            updateLaserUnit(unit, agent, agent_id, target_agent_index, u_dt);
+            break;
+        } 
+    }
     
-    uint new_slot = atomicAdd(draw_shapes_alive_out_count, 1u);
-    draw_shapes_alive_out[new_slot] = unit_va;
+    agents[agent_index] = agent;
+    units_alive_in[invocation_id] = unit;
+
+    // ShapeVertexAttributes unit_va;
+    // unit_va.pos = agent.pos;
+    // unit_va.scale = vec2(agent_radius);
+    // unit_va.scale2 = vec2(agent_radius, agent_radius * 0.7);
+    // unit_va.outline_color = vec4(0.3,0.8,1.9, 1.);
+    // unit_va.color = vec4(0.0,0.5,1.0, 1.);
+    // unit_va.outline_width = agent_radius * 0.3f;
+    // unit_va.smooth_factor = agent_radius * 0.15f;
+    // unit_va.angle = agent_angle;
+    // unit_va.shape_type = TRI_SHAPE_TYPE;
+    // unit_va.corner_radius = agent_radius * 0.2f;
+    // unit_va.depth = uint(round((agent.pos.y + agent.pos.x)/(CONFIG_TILE_DIM*256.) * 100000.f));
     
-    unit_va.pos = agent.pos;
-    unit_va.scale = vec2(agent_radius);
-    unit_va.scale2 = vec2(agent_radius);
-    unit_va.outline_color = vec4(0.3,0.8,0.9, 1.);
-    unit_va.color = vec4(0.0,0.5,1.0, 0.7);
-    unit_va.outline_width = agent_radius * 0.3f;
-    unit_va.smooth_factor = agent_radius * 0.15f;
-    unit_va.angle = agent_angle;
-    unit_va.shape_type = RECT_SHAPE_TYPE;
-    unit_va.corner_radius = agent_radius;
-    unit_va.depth = uint(round((agent.pos.y + agent.pos.x)/(CONFIG_TILE_DIM*256.) * 100000.f)) - 1u;
+    // uint new_slot = atomicAdd(draw_shapes_alive_out_count, 1u);
+    // draw_shapes_alive_out[new_slot] = unit_va;
     
-    new_slot = atomicAdd(draw_shapes_alive_out_count, 1u);
-    draw_shapes_alive_out[new_slot] = unit_va;
+    // unit_va.pos = agent.pos;
+    // unit_va.scale = vec2(agent_radius);
+    // unit_va.scale2 = vec2(agent_radius);
+    // unit_va.outline_color = vec4(0.3,0.8,0.9, 1.);
+    // unit_va.color = vec4(0.0,0.5,1.0, 0.7);
+    // unit_va.outline_width = agent_radius * 0.3f;
+    // unit_va.smooth_factor = agent_radius * 0.15f;
+    // unit_va.angle = agent_angle;
+    // unit_va.shape_type = RECT_SHAPE_TYPE;
+    // unit_va.corner_radius = agent_radius;
+    // unit_va.depth = uint(round((agent.pos.y + agent.pos.x)/(CONFIG_TILE_DIM*256.) * 100000.f)) - 1u;
     
-    uint entity_index = decodeId(agent_entity_ids[agent_index]).id;
-    entities[entity_index].pos = agent_pos;
+    // new_slot = atomicAdd(draw_shapes_alive_out_count, 1u);
+    // draw_shapes_alive_out[new_slot] = unit_va;
 }

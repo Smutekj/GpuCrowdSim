@@ -118,6 +118,7 @@ namespace agents
 
         "WriteCommandUnits",
         "UpdateUnits",
+        "DrawUnits",
         "KillUnits",
         "SpawnUnits",
         "DrawSelectedUnit",
@@ -373,6 +374,10 @@ inline void setStatusBit(uint32_t &status, uint32_t bit_offset)
 {
     status = bitfieldInsert(status, 1u, bit_offset, 1u);
 }
+inline void unsetStatusBit(uint32_t &status, uint32_t bit_offset)
+{
+    status &= (~(1u << bit_offset));
+}
 inline void setMotionState(AgentGPU &agent, uint32_t state_id)
 {
     agent.status = bitfieldInsert(agent.status, state_id, MOTION_STATE_BIT_OFFSET, MOTION_STATE_BIT_COUNT);
@@ -571,7 +576,7 @@ struct HealerGPU
 struct NewUnitGPU
 {
     AgentGPU agent;
-    WeaponGPU weapon;
+    UnitGpu unit;
     uint32_t cpu_id;
 };
 
@@ -662,7 +667,7 @@ namespace agents
     void insertEnemy(AgentGPU agent);
     AgentId insertTower(TowerGPU tower, AgentGPU agent);
     AgentId insertTower(TowerGPU tower, AgentGPU agent);
-    AgentId insertUnit(AgentGPU agent, WeaponGPU weapon);
+    AgentId insertUnit(AgentGPU agent, UnitGpu unit = {});
     void eraseUnits(std::vector<AgentId> cpu_ids);
     void insertSpawner(std::vector<SpawnerGPU> spawners, AgentGPU agent, TowerGPU tower, uint32_t cpu_id);
 

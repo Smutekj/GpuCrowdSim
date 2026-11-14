@@ -12,7 +12,7 @@
 #include "../Resources/Shaders/enemies/upgrades.h"
 #endif // CPP
 
-struct UnitGPU
+struct UnitCpu
 {
     alignas(8) Vec2 focus_center;
     alignas(8) Vec2 focus_dir;
@@ -29,6 +29,25 @@ struct UnitGPU
     float movement_speed;
     float max_health;
 
+    uint32_t target_mode = CLOSEST_TARGET_SEARCH_MODE;
+    uint32_t status = 0;
+};
+
+struct UnitGpu
+{
+    alignas(16) uint32_t agent_id;
+    uint32_t cpu_id = 0u;
+
+    uint32_t anim_state = 0;
+    float anim_blend_time = 0.;
+    float anim_state_time = 0.;
+    float anim_offset = 0.;
+    float anim_scale = 0.;
+    float anim_offset_at_change;
+    float anim_scale_at_change;
+
+    float action_time;
+    
     uint32_t target_mode = CLOSEST_TARGET_SEARCH_MODE;
     uint32_t status = 0;
 };

@@ -1,0 +1,61 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "../commonBindings.h"
+#include "agent.glsl"
+#include "particles/particleSpawner.glsl"
+#include "unit.glsl"
+#include "render/renderComp.glsl"
+#include "bufferMacros.glsl"
+#include "lygia/animation/easing.glsl"
+#include "getSetMacros.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IN_BUFFER(unit, UnitGpu, ALIVE_IN_BUFFER_BINDING, );
+MAKE_ALIVE_IN_BUFFER(beam, BeamVertexAttribute, NEW_AGENTS_BUFFER_BINDING, );
+MAKE_ALIVE_IN_BUFFER(shape, ShapeVertexAttributes, NEW_AREA_EFFECTS_BUFFER_BINDING, );
+MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, );
+
+uniform float u_dt;
+uniform float u_time;
+uniform float u_turn_speed = 3.f;
+
+#define DRAW 1
+#define GLSL
+// #include "upgrades.h"
+#include "animUtils.glsl"
+#include "unitGun.glsl"
+// #include "unitFlame.glsl"
+// #include "unitRocket.glsl"
+#include "unitLaser.glsl"
+// #include "unitLight.glsl"
+// #include "unitLightning.glsl"
+// #include "unitFreeze.glsl"
+// #include "unitRepair.glsl"
+
+#line 45 0
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    
+    UnitGpu unit =  units_alive_in[invocation_id];
+    EntityId id = decodeId(unit.agent_id);
+    uint agent_index = id.id;
+    Agent agent = agents[agent_index];
+
+    switch(getType(agent))
+    {
+        case AGENT_TYPE_GUN_UNIT: 
+            drawGunUnit(unit, agent);
+            break;
+        case AGENT_TYPE_LASER_UNIT: 
+            drawLaserUnit(unit, agent);
+            break;
+    }
+}
+
+

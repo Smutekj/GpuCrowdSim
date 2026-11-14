@@ -16,15 +16,11 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, );
-MAKE_ALIVE_IDS_IN_BUFFER(unit, Unit, ALIVE_IN_BUFFER_BINDING, readonly);
-MAKE_ALIVE_IDS_OUT_BUFFER(unit, Unit, ALIVE_OUT_BUFFER_BINDING, );
+MAKE_ALIVE_IN_BUFFER(unit, UnitGpu, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_OUT_BUFFER(unit, UnitGpu, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, );
 MAKE_AGENT_DEATH_BUFFER(NEW_AREA_EFFECTS_BUFFER_BINDING, readonly);
-layout (std430, binding =  SPRITE_COMPS_ARRAY_BUFFER_BINDING) readonly buffer Cpu2GpuIds
-{
-    uint unit_to_agents_count;
-    uint unit_to_agents[];
-};
+MAKE_UNIT_TO_AGENTS_BUFFER(SPRITE_COMPS_ARRAY_BUFFER_BINDING, readonly);
 
 #include "eventQueue.glsl"
 #include "agentArray.glsl"
@@ -34,8 +30,9 @@ uniform float u_dt;
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     
-    uint unit_cpu_id =  units_alive_in[invocation_id];
-    uint agent_id = unit_to_agents[unit_cpu_id];
+    UnitGpu unit =  units_alive_in[invocation_id];
+    uint unit_cpu_id =  unit.cpu_id;
+    uint agent_id    =  unit.agent_id;
     uint agent_index = decodeId(agent_id).id;
     uint agent_generation = decodeId(agent_id).generation;
     Agent agent = agents[agent_index];
@@ -46,8 +43,8 @@ void main() {
         // unit_to_agents[unit_cpu_id] = NULL_AGENT_ID;
 
         // add to alive units
-        uint new_unit_id = atomicAdd(units_alive_out_count, 1);
-        units_alive_out[new_unit_id] = unit_cpu_id;
+        uint new_unit_id = atomicAdd(units_alive_out_count, 1u);
+        units_alive_out[new_unit_id] = unit;
         return; 
     }
 

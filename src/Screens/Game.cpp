@@ -115,7 +115,6 @@ Game::Game(Renderer &window,
         g_map.setTileAt(TileCoord{0, iy}, Tile{TileType::Rock, TileDir::Center});
         g_map.setTileAt(TileCoord{g_map.map_size.x - 1, iy}, Tile{TileType::Rock, TileDir::Center});
     }
-    smoothWorld();
     createTower(g_map.centerTileCoord(), BuildingType::MainBuilding, PLAYER_TEAM_ID);
     for (ChunkId chunk_id = 0; chunk_id < CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT; ++chunk_id)
     {
@@ -291,6 +290,16 @@ void Game::initializeAgentData()
         .health = 500,
         .armor = 0,
         .range = 6 * TILE_DIM,
+        .speed = TILE_DIM * 3,
+        .damage_armor_type = 0,
+        .logic_type = 1,
+    };
+    agents::g_agent_bases.at(AGENT_TYPE_LASER_UNIT) = {
+        .attack_speed = 0.5,
+        .damage = 100.,
+        .health = 500,
+        .armor = 0,
+        .range = 10 * TILE_DIM,
         .speed = TILE_DIM * 3,
         .damage_armor_type = 0,
         .logic_type = 1,
@@ -670,9 +679,11 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         if (key_sym == SDLK_s)
         {
             std::span units = agents::g_units.units;
+            std::span units_gpu = agents::g_units.gpu;
             for (AgentId cpu_id : m_selection)
             {
                 units[cpu_id].motion_state = UnitMotionState::Standing;
+                unsetStatusBit(units_gpu[cpu_id].status, UNIT_MOVING_STATUS_BIT_OFFSET);
             }
             for (AgentId cpu_id : m_selected_buildings)
             {
@@ -728,7 +739,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
     {
         if (key_sym == SDLK_u)
         {
-            createUnit(mouse_pos, 0);
+            createUnit(mouse_pos, m_selected_unit_type);
         }
         if (key_sym == SDLK_t)
         {
@@ -1305,15 +1316,13 @@ void Game::initializeUI()
     };
     auto draw_text = [this](const ui::UIElement &el, ui::DrawParams &params)
     {
-        auto data = *(BuildingsUIData *)el.content;
-        Text text = data.name;
+        auto text = *(Text *)el.content;
         text.centerAround(el.getCenter());
         params.canvas.drawText2(text);
     };
     auto draw_icon = [this](const ui::UIElement &el, ui::DrawParams &params)
     {
-        auto data = *(BuildingsUIData *)el.content;
-        SpriteDrawable icon = data.sprite;
+        auto icon = *(SpriteDrawable *)el.content;
         icon.trans = el.getCenter();
         icon.scale = el.getContentSize() / 2.f;
         icon.depth = params.depth;
@@ -1397,11 +1406,92 @@ void Game::initializeUI()
         icon.size_strategy_x = ui::ParentWidthRatio{1.f};
         icon.size_strategy_y = ui::ParentHeightRatio{0.8f};
         icon.draw = draw_icon;
-        icon.content = &data;
+        icon.content = &data.sprite;
 
         label.size_strategy_x = ui::ParentWidthRatio{1.f};
         label.size_strategy_y = ui::ParentHeightRatio{0.2f};
-        label.content = &data;
+        label.content = &data.name;
+        label.draw = draw_text;
+    }
+
+    struct UnitUIData
+    {
+        uint32_t price;
+        uint32_t type_id;
+        Text name;
+        SpriteDrawable sprite;
+    };
+
+    auto draw_unit_icon_border = [this](const ui::UIElement &el, ui::DrawParams &params)
+    {
+        auto index = *(uint32_t *)el.content;
+        BlurredRect rect;
+        rect.pos = el.getCenter();
+        rect.scale = el.size / 2.f;
+        rect.depth = params.depth + 2.f;
+        rect.fill_color = Color{0.f};
+        rect.outline_color = Color{1., 0., 1., 1.f};
+        rect.outline_width = index == m_selected_unit_type ? el.getContentHeight() / 8.f : 0.f;
+        params.canvas.drawBatched(rect);
+    };
+
+    static std::array s_units_ui_data = {
+        UnitUIData{100, AGENT_TYPE_GUN_UNIT, Text{ui_font, "Gun"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
+        UnitUIData{300, AGENT_TYPE_LASER_UNIT, Text{ui_font, "Laser"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+    };
+
+    auto [units_bar, units_bar_id] = m_ui.addElementToBack2(0);
+    units_bar.layout.direction = ui::LayoutDirection::Column;
+    units_bar.layout.arrangement = ui::Arrangement::Back;
+    units_bar.layout.alignment = ui::Alignment::Center;
+    units_bar.size_strategy_x = 150.f;
+    units_bar.size_strategy_y = ui::ParentHeightRatio{0.2f};
+    units_bar.position = ui::ParentAnchor{ui::AnchorPosition::CenterLeft};
+    units_bar.padding = {20, 20};
+
+    ui_id = 0;
+    for (UnitUIData &data : s_units_ui_data)
+    {
+        uint col = ui_id % COLS_COUNT;
+        uint row = ui_id / COLS_COUNT;
+        ui_id++;
+        if (col == 0)
+        {
+            row_id = m_ui.addElementToBack(units_bar_id);
+            ui::UIElement &row = m_ui.get(row_id);
+            row.layout.direction = ui::LayoutDirection::Row;
+            row.layout.arrangement = ui::Arrangement::Center;
+            row.size_strategy_x = ui::ParentWidthRatio{1.0f};
+            row.size_strategy_y = ui::ParentWidthRatio{0.45f};
+            row.layout.margin = {0.f};
+        }
+
+        auto [holder, holder_id] = m_ui.addElementToBack2(row_id);
+        holder.layout.direction = ui::LayoutDirection::Column;
+        holder.layout.arrangement = ui::Arrangement::Front;
+        holder.layout.margin = 10.f;
+        holder.size_strategy_x = ui::ForceAspect{1.f};
+        holder.size_strategy_y = ui::ParentHeightRatio{0.98f};
+        holder.content = &data.type_id;
+        holder.draw = draw_unit_icon_border;
+        holder.padding = {10.f};
+        auto on_tower_ui_clicked = [this, &data](Vec2 click_pos)
+        {
+            m_selected_unit_type = data.type_id;
+        };
+        m_ui.addClickCallback(holder_id, on_tower_ui_clicked);
+
+        // auto [price, price_id] = m_ui.addElementToBack2(holder_id);
+        auto [icon, icon_id] = m_ui.addElementToBack2(holder_id);
+        auto [label, label_id] = m_ui.addElementToBack2(holder_id);
+        icon.size_strategy_x = ui::ParentWidthRatio{1.f};
+        icon.size_strategy_y = ui::ParentHeightRatio{0.8f};
+        icon.draw = draw_icon;
+        icon.content = &data.sprite;
+
+        label.size_strategy_x = ui::ParentWidthRatio{1.f};
+        label.size_strategy_y = ui::ParentHeightRatio{0.2f};
+        label.content = &data.name;
         label.draw = draw_text;
     }
 
@@ -2297,16 +2387,12 @@ uint32_t Game::createUnit(Vec2 pos, uint32_t type)
 {
     AgentGPU agent;
     agent.pos = pos;
-    setRadius(agent, TILE_DIM / 2.f);
+    setRadius(agent, TILE_DIM * 0.4f);
     setTeamId(agent, 0u);
-    setType(agent, AGENT_TYPE_GUN_UNIT);
-    agent.health = agents::g_agent_bases.at(AGENT_TYPE_GUN_UNIT).health;
+    setType(agent, type);
+    agent.health = agents::g_agent_bases.at(type).health;
     agent.max_health = agent.health;
-    WeaponGPU weapon;
-    weapon.attack_rate = 2.;
-    weapon.range = TILE_DIM * 8.;
-    weapon.damage = 10.f;
-    uint32_t cpu_id = agents::insertUnit(agent, weapon);
+    uint32_t cpu_id = agents::insertUnit(agent, UnitGpu{});
 
     agents::g_units.units.at(cpu_id).radius = getRadius(agent);
     return cpu_id;
@@ -2512,6 +2598,7 @@ void Game::updateAgents(float dt)
     auto update_nav_job = [&, this](NavJob &job, uint32_t nav_job_id)
     {
         auto &units = agents::g_units.units;
+        auto &units_gpu = agents::g_units.gpu;
         std::vector<AgentId> to_erase;
         for (AgentId cpu_id : job.group_unit_ids)
         {
@@ -2543,6 +2630,7 @@ void Game::updateAgents(float dt)
                 else
                 {
                     units[cpu_id].motion_state = UnitMotionState::Standing;
+                    unsetStatusBit(units_gpu[cpu_id].status, UNIT_MOVING_STATUS_BIT_OFFSET);
                     units[cpu_id].needs_next_path = false;
                 }
             }
@@ -2882,7 +2970,14 @@ void Game::updateAgents(float dt)
         agents::g_units.gpu[cpu_id].pos = unit.pos;
         agents::g_units.gpu[cpu_id].vel = unit.vel;
         agents::g_units.gpu[cpu_id].orient = unit.orient;
-        agents::g_units.gpu[cpu_id].status = (uint32_t)unit.motion_state;
+        if (unit.motion_state == UnitMotionState::Navigating)
+        {
+            setStatusBit(agents::g_units.gpu[cpu_id].status, UNIT_MOVING_STATUS_BIT_OFFSET);
+        }
+        else
+        {
+            unsetStatusBit(agents::g_units.gpu[cpu_id].status, UNIT_MOVING_STATUS_BIT_OFFSET);
+        }
     }
 }
 

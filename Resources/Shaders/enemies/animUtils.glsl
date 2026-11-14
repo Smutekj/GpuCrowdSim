@@ -60,4 +60,10 @@ struct TowerPose
     float offset;
 };
 
+struct UnitPose
+{
+    float scale;
+    float offset;
+};
+
 #endif //ANIM_UTILS_H

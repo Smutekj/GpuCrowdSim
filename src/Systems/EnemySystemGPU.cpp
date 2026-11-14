@@ -749,10 +749,10 @@ namespace agents
         s_towers_alive_in_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_TOWERS_COUNT * sizeof(TowerGPU));
         s_towers_alive_out_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_TOWERS_COUNT * sizeof(TowerGPU));
 
-        s_units_array_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_UNITS_COUNT * sizeof(UnitGPU));
+        s_units_array_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_UNITS_COUNT * sizeof(UnitCpu));
         s_unit_to_agents_ssbo.initialize(GlBufferType::SSBO, 4 + MAX_UNITS_COUNT * sizeof(uint32_t));
-        s_units_alive_in_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) + MAX_UNITS_COUNT * sizeof(uint32_t));
-        s_units_alive_out_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) + MAX_UNITS_COUNT * sizeof(uint32_t));
+        s_units_alive_in_ssbo.initialize(GlBufferType::SSBO, 4*sizeof(uint32_t) + MAX_UNITS_COUNT * sizeof(UnitGpu));
+        s_units_alive_out_ssbo.initialize(GlBufferType::SSBO, 4*sizeof(uint32_t) + MAX_UNITS_COUNT * sizeof(UnitGpu));
         s_new_units_ssbo.initialize(GlBufferType::SSBO, sizeof(NewUnitsGPU));
         s_selected_units_ssbo.initialize(GlBufferType::SSBO, 4 + MAX_UNITS_COUNT * sizeof(uint32_t));
 
@@ -1145,6 +1145,9 @@ namespace agents
         };
         pipelines[index_of<"UpdateUnits">()] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"unit/updateUnit.comp"}},
+        };
+        pipelines[index_of<"DrawUnits">()] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"unit/drawUnit.comp"}},
         };
         pipelines[index_of<"SpawnUnits">()] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"unit/spawnUnit.comp"}},
@@ -2326,7 +2329,7 @@ namespace agents
         //! stream data from CPU to GPU
         // +1 in max_count is because 0 index is reserved as NULL;
         s_units_array_ssbo.bind(UNITS_ARRAY_BUFFER_BINDING);
-        s_units_array_ssbo.setData(sizeof(UnitGPU) * (g_units.max_count + 1u), g_units.gpu.data(), 16);
+        s_units_array_ssbo.setData(sizeof(UnitCpu) * (g_units.max_count + 1u), g_units.gpu.data(), 16);
 
         //! bind the command dispatch buffer containing alive agents count
         glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_indirect_dispatch_update_command_buffer.getHandle());
@@ -2340,16 +2343,34 @@ namespace agents
         //! Agents Update Step
         nvtx3::push_range("Update Units");
         s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
-        s_agent_entity_ids_ssbo.bind(NEW_AGENTS_BUFFER_BINDING);
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
-        s_unit_to_agents_ssbo.bind(SPRITE_COMPS_ARRAY_BUFFER_BINDING);
         s_units_array_ssbo.bind(UNITS_ARRAY_BUFFER_BINDING);
+        s_draw_shape_instances_buffer.bind(ALIVE_OUT_BUFFER_BINDING);
+        s_chains_alive_out_ssbo.bind(SPRITES_ALIVE_OUT_BUFFER_BINDING);
         s_units_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
         s_new_projectiles_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
-        s_draw_shape_instances_buffer.bind(ALIVE_OUT_BUFFER_BINDING);
+        s_beams_alive_out_ssbo.bind(NEW_AGENTS_BUFFER_BINDING);
+        s_new_area_effects_ssbo.bind(NEW_AREA_EFFECTS_BUFFER_BINDING);
         particles::s_new_particle_spawners.bind(PARTICLE_SPAWNERS_IN_BUFFER_BINDING);
+        s_shaders.getShader(index_of<"UpdateUnits">()).setUniform("u_time", (float)g_time);
         s_shaders.getShader(index_of<"UpdateUnits">()).setUniform("u_dt", dt);
         s_shaders.getShader(index_of<"UpdateUnits">()).use();
+        glDispatchComputeIndirect(UNITS_COMMAND_DISPATCH_BUFFER_OFFSET);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        glCheckError();
+        nvtx3::pop_range();
+        
+        nvtx3::push_range("Draw Units");
+        s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
+        s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
+        s_units_array_ssbo.bind(UNITS_ARRAY_BUFFER_BINDING);
+        s_units_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
+        s_draw_shape_instances_buffer.bind(NEW_AREA_EFFECTS_BUFFER_BINDING);
+        s_beam_instances_buffer.bind(NEW_AGENTS_BUFFER_BINDING);
+        particles::s_new_particle_spawners.bind(PARTICLE_SPAWNERS_IN_BUFFER_BINDING);
+        s_shaders.getShader(index_of<"DrawUnits">()).setUniform("u_time", (float)g_time);
+        s_shaders.getShader(index_of<"DrawUnits">()).setUniform("u_dt", dt);
+        s_shaders.getShader(index_of<"DrawUnits">()).use();
         glDispatchComputeIndirect(UNITS_COMMAND_DISPATCH_BUFFER_OFFSET);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
         glCheckError();
@@ -2864,14 +2885,13 @@ namespace agents
         glCheckError();
     }
 
-    AgentId insertUnit(AgentGPU agent, WeaponGPU weapon)
+    AgentId insertUnit(AgentGPU agent, UnitGpu unit)
     {
         uint32_t cpu_id = insertUnitCPU(agent.pos, 0, getRadius(agent));
-        weapon.cpu_id = cpu_id;
 
         s_new_units_gpu_data.new_units[s_new_units_gpu_data.count] = {
             .agent = agent,
-            .weapon = weapon,
+            .unit = unit,
             .cpu_id = cpu_id,
         };
         s_new_units_gpu_data.count++;

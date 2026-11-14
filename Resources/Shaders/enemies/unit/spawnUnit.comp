@@ -7,7 +7,6 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "../commonBindings.h"
 #include "agent.glsl"
 #include "unit.glsl"
-#include "weapon/weapon.glsl"
 #include "lights/light.glsl"
 #include "render/renderComp.glsl"
 #include "commandBuffers.glsl"
@@ -17,12 +16,12 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 struct NewUnit
 {
     Agent agent;
-    Weapon weapon;
+    UnitGpu unit;
     uint cpu_id;
 };
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
-MAKE_ALIVE_IDS_OUT_BUFFER(unit, Unit, ALIVE_OUT_BUFFER_BINDING, );
+MAKE_ALIVE_OUT_BUFFER(unit, UnitGpu, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_OUT_BUFFER(simulated_agent, SimulatedAgent, ALIVE_IN_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, NEW_PROJECTILES_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(unit, NewUnit, NEW_AGENTS_BUFFER_BINDING, readonly);
@@ -33,7 +32,7 @@ MAKE_UNIT_TO_AGENTS_BUFFER(LIGHTS_ARRAY_BUFFER_BINDING, )
 
 #include "agentArray.glsl"
 
-#line 43 0
+#line 36 0
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     
@@ -63,6 +62,9 @@ void main() {
     uint new_light_index = atomicAdd(new_lights_count, 1u);
     new_lights[new_light_index] = light;
     
+    UnitGpu new_unit_gpu = new_data.unit;
+    new_unit_gpu.cpu_id = cpu_id;
+    new_unit_gpu.agent_id = encodeId(agent_id);
     
     //!########### WRITE THE CPU-GPU MAPPING ###########
     atomicAdd(unit_to_agents_count, 1u);
@@ -70,7 +72,7 @@ void main() {
     //!########### WRITE THE CPU-GPU MAPPING ###########
     
     uint new_unit_slot = atomicAdd(units_alive_out_count, 1u);
-    units_alive_out[new_unit_slot] = cpu_id;
+    units_alive_out[new_unit_slot] = new_unit_gpu;
     
     uint new_agent_slot = atomicAdd(simulated_agents_alive_out_count, 1u);
     simulated_agents_alive_out[new_agent_slot] = encodeId(agent_id);

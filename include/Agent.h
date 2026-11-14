@@ -105,7 +105,7 @@ namespace agents
         uint32_t max_count;
         static inline constexpr uint32_t MAX_UNITS_COUNT_GPU = MAX_UNITS_COUNT;
         std::array<UnitCPU, MAX_UNITS_COUNT_GPU + 1> units;
-        std::array<UnitGPU, MAX_UNITS_COUNT_GPU + 1> gpu;
+        std::array<UnitCpu, MAX_UNITS_COUNT_GPU + 1> gpu;
         std::array<BuildingCPU, MAX_UNITS_COUNT_GPU + 1> buildings;
         std::array<SpawnerCPU, MAX_UNITS_COUNT_GPU + 1> spawners;
 

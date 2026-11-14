@@ -75,7 +75,11 @@
 #define AGENT_TYPE_ROCKET_TOWER         15
 #define AGENT_TYPE_LIGHTNING_TOWER      16
 #define AGENT_TYPE_GUN_UNIT             17
-#define AGENT_TYPES_COUNT               18
+#define AGENT_TYPE_FLAME_UNIT           18
+#define AGENT_TYPE_ROCKET_UNIT          19
+#define AGENT_TYPE_LASER_UNIT           20
+#define AGENT_TYPE_LIGHTNING_UNIT       21
+#define AGENT_TYPES_COUNT               22
 
 
 #define WEAPON_TYPE_GUN     0
@@ -106,8 +110,9 @@
 #define MOST_HP_TARGET_SEARCH_MODE 2
 #define LEAST_HP_TARGET_SEARCH_MODE 3
 
-#define SELECTED_UNIT_STATUS_BIT_OFFSET 0
-#define FOCUSED_UNIT_STATUS_BIT_OFFSET 1 //! target will be searched inside focused region
+#define SELECTED_UNIT_STATUS_BIT_OFFSET     0
+#define FOCUSED_UNIT_STATUS_BIT_OFFSET      1 //! target will be searched inside focused region
+#define UNIT_MOVING_STATUS_BIT_OFFSET       2 //! t
                                          
 
 #define FREEZE_AREA_EFFECT_TYPE             0
