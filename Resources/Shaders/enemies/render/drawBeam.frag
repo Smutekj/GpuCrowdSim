@@ -14,11 +14,20 @@ in float v_outline_width;
 out vec4 FragColor;
 
 void main() {
-    vec2 uv = vec2(v_uv.x, (v_uv.y - 0.5f) * 2.f);
-    float edges = smoothstep(1.0, -1.6, abs(uv.y));
-    float center = 1.  - smoothstep(0.0, 0.1, abs(uv.y));
-    
+    vec2 beam_scale = v_resolution * 0.5f;
+    vec2 uv_world = beam_scale * (v_uv * 2.0 - 1.0);   
+
+    float width = beam_scale.y;                  // glow falloff extent
+    float core_radius = 0.0;                     
+
+    float cap_x = beam_scale.x - width - core_radius;
+    vec2 q = vec2(max(uv_world.x - cap_x, 0.0), uv_world.y);
+    float sdf = length(q) - core_radius;
+
+    float edges  = smoothstep(width, -1.6 * width, sdf);
+    float center = 1.0 - smoothstep(0.0, 0.1 * width, sdf);
+
     vec4 color = edges * v_outline_color;
-    color = mix(color, vec4((v_fill_color.rgb), color.a), center);
-    FragColor = vec4(color.rgb * color.a, color.a);
+    color = mix(color, vec4(v_fill_color.rgb, color.a), center);
+    FragColor = vec4(color.rgb * color.a, color.a);;
 }

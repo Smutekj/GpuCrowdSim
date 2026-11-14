@@ -8,6 +8,7 @@
 #include "Chunk.h"
 #include "EnemySystemGPU.h"
 #include "../Resources/Shaders/enemies/commonBindings.h"
+#include "Agent.h"
 
 struct AgentTemplate
 {
@@ -27,6 +28,23 @@ BOOST_DESCRIBE_STRUCT(AgentTemplate, (), (damage, attack_speed, armor, health, r
 inline AgentGPU makeAgent(AgentTemplate agent_data)
 {
     return AgentGPU{};
+}
+inline AgentTemplate makeDefaultAgent(uint32_t agent_type, uint32_t team_id)
+{
+    AgentTemplate agent_data;
+    agent_data.armor = agents::g_agent_bases.at(agent_type).armor;
+    agent_data.damage = agents::g_agent_bases.at(agent_type).damage;
+    agent_data.attack_speed = agents::g_agent_bases.at(agent_type).attack_speed;
+    agent_data.armor = agents::g_agent_bases.at(agent_type).armor;
+    agent_data.health = agents::g_agent_bases.at(agent_type).health;
+    agent_data.range = agents::g_agent_bases.at(agent_type).range;
+    agent_data.radius = agents::g_agent_bases.at(agent_type).radius;
+    agent_data.inv_mass = agents::g_agent_bases.at(agent_type).inv_mass;
+    agent_data.speed = agents::g_agent_bases.at(agent_type).speed;
+    agent_data.status = agents::g_agent_bases.at(agent_type).status;
+    agent_data.type = agent_type;
+    agent_data.team_id = team_id;
+    return agent_data;
 }
 
 struct SpawnerTemplate
@@ -180,7 +198,7 @@ struct GameplayEvent
 };
 
 nlohmann::json serialize(const GameplayEvent &event);
-GameplayEvent deserializeEvent(const nlohmann::json& event_data);
+GameplayEvent deserializeEvent(const nlohmann::json &event_data);
 
 struct GameData
 {

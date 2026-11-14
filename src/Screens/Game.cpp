@@ -96,7 +96,6 @@ Game::Game(Renderer &window,
     initializeGameListeners();
     restartGame();
 
-
     for (int ix = -4; ix <= 4; ++ix)
     {
         for (int iy = -4; iy <= 4; ++iy)
@@ -123,7 +122,7 @@ Game::Game(Renderer &window,
         g_map.changed_chunk_ids.push_back(chunk_id);
     }
     createBorders();
-    
+
     loadGame(m_game_data);
 }
 
@@ -841,9 +840,6 @@ void Game::update(float dt)
         }
         utils::Vector2f camera_min_pos = cam_scale - 10. * Vec2{TILE_DIM};
         utils::Vector2f camera_max_pos = g_map.dim() - cam_scale + 10. * Vec2{TILE_DIM};
-        new_pos = {
-            std::clamp(new_pos.x, camera_min_pos.x, camera_max_pos.y),
-            std::clamp(new_pos.y, camera_min_pos.y, camera_max_pos.y)};
         m_camera.setPostition(new_pos);
     }
     m_camera3d.target = glm::vec3{m_camera.getPostition().x, m_camera.getPostition().y, 0.};

@@ -127,7 +127,7 @@ namespace agents
 
         float range = 0.;
         float speed = 0.;
-        float radius = TILE_DIM/2.f;
+        float radius = TILE_DIM / 2.f;
         float inv_mass = 1.;
 
         uint32_t status = 0u;

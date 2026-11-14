@@ -14,6 +14,11 @@
 #include "Camera.h"
 #include "Layout.h"
 
+enum class FixedAxis
+{
+
+};
+
 struct MapEdit
 {
     utils::Vector2u rect_size = {2};
@@ -22,6 +27,9 @@ struct MapEdit
     bool brush_on = false;
     bool draw_brush = true;
     bool draw_grid = true;
+    bool fixed_movement = false;
+    utils::Vector2f fixed_movement_dir;
+    utils::Vector2f fixed_movement_start_pos;
 };
 
 class EditorScreen : public Screen
@@ -56,6 +64,8 @@ private:
     void clearMap();
 
     std::size_t selectMapSlot(Vec2 mouse_pos);
+    
+    Vec2 getMousePos()const;
 
 private:
     PostOffice &m_messenger;

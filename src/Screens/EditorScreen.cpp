@@ -46,15 +46,16 @@ static std::string registerKey(const std::string &ui_key)
 template <class Fn1, class Fn2>
 static void drawAlertButton(std::string button_text, const std::string &alert_text, Fn1 on_success, Fn2 on_failure)
 {
+    std::string header_text = registerKey("Alert");
     if (ImGui::Button(button_text.c_str()))
     {
-        ImGui::OpenPopup("Alert");
+        ImGui::OpenPopup(header_text.c_str());
     }
 
     ImVec2 center = ImGui::GetMainViewport()->GetCenter();
     ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 
-    if (ImGui::BeginPopupModal("Alert", NULL, ImGuiWindowFlags_AlwaysAutoResize))
+    if (ImGui::BeginPopupModal(header_text.c_str(), NULL, ImGuiWindowFlags_AlwaysAutoResize))
     {
         ImGui::Text("%s", alert_text.c_str());
         ImGui::Separator();
@@ -202,6 +203,8 @@ EditorScreen::EditorScreen(Renderer &window,
 
     loadMap(data.map, "map0.dat");
     data.map = smoothWorld(data.map);
+    
+    render::g_drop_shadow_offset = 0.f;
 
     m_camera.setSize(Vec2{data.map.dim().x / 2.f, data.map.dim().x / 2.f * window.getTarget().getAspect()});
     m_camera.setPostition(data.map.center());
@@ -209,17 +212,40 @@ EditorScreen::EditorScreen(Renderer &window,
     makeUI();
 }
 
+void clampCameraScale(Camera &camera, float max_size_x)
+{
+    Vec2 cam_size = camera.getView().getSize();
+    float max_size_y = cam_size.y / cam_size.x * max_size_x;
+    if (cam_size.x > max_size_x)
+    {
+        camera.setSize({max_size_x, max_size_y});
+    }
+}
+
+void clampCameraPosInRect(Camera &camera, Rectf rect)
+{
+    Vec2 cam_scale = camera.getView().getScale();
+    Vec2 cam_pos = camera.getView().getCenter();
+    utils::Vector2f camera_min_pos = Vec2{rect.pos_x, rect.pos_y} + cam_scale;
+    utils::Vector2f camera_max_pos = Vec2{rect.pos_x + rect.width, rect.pos_y + rect.height} - cam_scale;
+
+    camera.setPostition(
+        {std::clamp(cam_pos.x, camera_min_pos.x, camera_max_pos.y),
+         std::clamp(cam_pos.y, camera_min_pos.y, camera_max_pos.y)});
+}
+
 void EditorScreen::handleWheelEvent(const SDL_MouseWheelEvent &wheel)
 {
     Map &map = data.map;
     float aspect = m_window.getTarget().getAspect();
-    Vec2 max_camera_size = {map.map_size.x * TILE_DIM, aspect * map.map_size.x * TILE_DIM};
-    Vec2 min_camera_size = {32 * TILE_DIM, aspect * 32 * TILE_DIM};
+
+    Vec2 min_camera_size = {TILE_DIM, TILE_DIM * aspect};
+    Vec2 max_camera_size = {map.map_size.x * TILE_DIM, map.map_size.y * TILE_DIM * aspect};
     if (wheel.y > 0)
     {
         m_camera.zoom(0.9f);
         Vec2 size = m_camera.getView().getSize();
-        m_camera.setSize({std::max(min_camera_size.x, size.x), std::max(min_camera_size.y, size.y)});
+        m_camera.setSize(size);
     }
     else if (wheel.y < 0)
     {
@@ -227,6 +253,10 @@ void EditorScreen::handleWheelEvent(const SDL_MouseWheelEvent &wheel)
         Vec2 size = m_camera.getView().getSize();
         m_camera.setSize({std::min(max_camera_size.x, size.x), std::min(max_camera_size.y, size.y)});
     }
+
+    float threshold = 16. * TILE_DIM;
+    clampCameraPosInRect(m_camera, Rectf{-threshold, -threshold,
+                                    map.dim().x + 2.f * threshold, map.dim().y + 2.f * threshold});
 }
 
 void EditorScreen::handleEvent(const SDL_Event &event)
@@ -341,28 +371,42 @@ void EditorScreen::handleMouseDownEvent(const SDL_MouseButtonEvent &mouse)
 }
 void EditorScreen::handleKeyDownEvent(const SDL_KeyboardEvent &key)
 {
+    Vec2 mouse_pos = m_window.getMouseInWorld();
     s_key_pushed.at(key.keysym.scancode) = true;
-    if (key.keysym.sym == SDLK_ESCAPE)
+
+    auto key_sym = key.keysym.sym;
+    if (key_sym == SDLK_ESCAPE)
     {
     }
-}
 
-static AgentTemplate makeDefaultAgent(uint32_t agent_type, uint32_t team_id)
-{
-    AgentTemplate agent_data;
-    agent_data.armor = agents::g_agent_bases.at(agent_type).armor;
-    agent_data.damage = agents::g_agent_bases.at(agent_type).damage;
-    agent_data.attack_speed = agents::g_agent_bases.at(agent_type).attack_speed;
-    agent_data.armor = agents::g_agent_bases.at(agent_type).armor;
-    agent_data.health = agents::g_agent_bases.at(agent_type).health;
-    agent_data.range = agents::g_agent_bases.at(agent_type).range;
-    agent_data.radius = agents::g_agent_bases.at(agent_type).radius;
-    agent_data.inv_mass = agents::g_agent_bases.at(agent_type).inv_mass;
-    agent_data.speed = agents::g_agent_bases.at(agent_type).speed;
-    agent_data.status = agents::g_agent_bases.at(agent_type).status;
-    agent_data.type = agent_type;
-    agent_data.team_id = team_id;
-    return agent_data;
+    if (!m_map_edit.fixed_movement)
+    {
+
+        if (key_sym == SDLK_x && (key.keysym.mod & KMOD_LSHIFT) == 0u)
+        {
+            m_map_edit.fixed_movement = true;
+            m_map_edit.fixed_movement_dir = {1, 0};
+            m_map_edit.fixed_movement_start_pos = snapToGrid(mouse_pos) + Vec2{TILE_DIM / 2.f};
+        }
+        if (key_sym == SDLK_x && (key.keysym.mod & KMOD_LSHIFT) != 0u)
+        {
+            m_map_edit.fixed_movement = true;
+            m_map_edit.fixed_movement_dir = {1, 1};
+            m_map_edit.fixed_movement_start_pos = snapToGrid(mouse_pos) + Vec2{TILE_DIM / 2.f};
+        }
+        if (key_sym == SDLK_y && (key.keysym.mod & KMOD_LSHIFT) == 0u)
+        {
+            m_map_edit.fixed_movement = true;
+            m_map_edit.fixed_movement_dir = {0, 1};
+            m_map_edit.fixed_movement_start_pos = snapToGrid(mouse_pos) + Vec2{TILE_DIM / 2.f};
+        }
+        if (key_sym == SDLK_y && (key.keysym.mod & KMOD_LSHIFT) != 0u)
+        {
+            m_map_edit.fixed_movement = true;
+            m_map_edit.fixed_movement_dir = {-1, 1};
+            m_map_edit.fixed_movement_start_pos = snapToGrid(mouse_pos) + Vec2{TILE_DIM / 2.f};
+        }
+    }
 }
 
 void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
@@ -376,6 +420,10 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
     {
         m_draw_flowfield = !m_draw_flowfield;
     }
+    if (key_sym == SDLK_y || key_sym == SDLK_x)
+    {
+        m_map_edit.fixed_movement = false;
+    }
 
     if (key_sym == SDLK_b)
     {
@@ -383,7 +431,7 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
         {
             return;
         }
-        Vec2 mouse_pos = m_window.getMouseInWorld();
+        Vec2 mouse_pos = getMousePos();
         TileCoord mouse_coord = tileCoordAt(mouse_pos);
         TileCoord brush_lower_left = {
             std::clamp(mouse_coord.x - m_map_edit.rect_size.x / 2, 0u, data.map.map_size.x - 1u),
@@ -458,11 +506,11 @@ void EditorScreen::moveCamera(float dt)
         {
             new_pos = old_cam_pos + Vec2{0.f, -camera_displacement.y};
         }
-        new_pos = {
-            std::clamp(new_pos.x, cam_scale.x, data.map.dim().x - cam_scale.x),
-            std::clamp(new_pos.y, cam_scale.y, data.map.dim().y - cam_scale.y)};
         m_camera.setPostition(new_pos);
     }
+    float threshold = 16. * TILE_DIM;
+    clampCameraPosInRect(m_camera, Rectf{-threshold, -threshold,
+                                    data.map.dim().x + 2.f * threshold, data.map.dim().y + 2.f * threshold});
 }
 
 void EditorScreen::update(float dt)
@@ -472,7 +520,7 @@ void EditorScreen::update(float dt)
 
     m_ui.applyLayout(dt);
 
-    Vec2 mouse_pos = m_window.getMouseInWorld();
+    Vec2 mouse_pos = getMousePos();
     TileCoord mouse_coord = tileCoordAt(mouse_pos);
 
     Map &map = data.map;
@@ -545,7 +593,6 @@ void EditorScreen::update(float dt)
     m_map_edit.brush_on = s_key_pushed[SDL_Scancode::SDL_SCANCODE_W];
     if (m_map_edit.brush_on)
     {
-
         auto erase_tile = [=, this](Map &map, TileCoord coord)
         {
             map.setTileAt(coord, Tile{TileType::Rock, TileDir::Center});
@@ -601,29 +648,39 @@ static void drawArrow(Renderer &canvas, Vec2 pos, Vec2 dir, Vec2 size, float sha
 void EditorScreen::drawMapGrid(Renderer &window)
 {
     Map &map = data.map;
+    //! draw map edge
+
     //! draw grid
     RectangleSimple line;
     line.m_color = Color{0.7, 0.7, 0.7, 0.5};
     //! horizontal lines
     for (int ix = 0; ix <= map.map_size.x; ++ix)
     {
+        bool is_edge = ix == 0 || ix == map.map_size.x;
+        float width = is_edge ? TILE_DIM / 10.f : TILE_DIM / 40.f;
+
+        line.m_color = is_edge ? Color{1, 1, 1, 1} : Color{0.7, 0.7, 0.7, 0.5};
         line.setPosition(ix * TILE_DIM, map.map_size.y * TILE_DIM / 2.f);
-        line.setScale(TILE_DIM / 40.f, map.map_size.y * TILE_DIM / 2.f);
+        line.setScale(width, map.map_size.y * TILE_DIM / 2.f);
         window.drawBatched(line, TextureArray{}, &m_assets.shaders.getShader(ShaderId::SmoothLine));
     }
     //! vertical lines
     line.setRotation(std::numbers::pi_v<float> / 2.f);
     for (int iy = 0; iy <= map.map_size.y; ++iy)
     {
+        bool is_edge = iy == 0 || iy == map.map_size.y;
+        float width = is_edge ? TILE_DIM / 10.f : TILE_DIM / 40.f;
+
+        line.m_color = is_edge ? Color{1, 1, 1, 1} : Color{0.7, 0.7, 0.7, 0.5};
         line.setPosition(map.map_size.x * TILE_DIM / 2.f, iy * TILE_DIM);
-        line.setScale(TILE_DIM / 40.f, map.map_size.x * TILE_DIM / 2.f);
+        line.setScale(width, map.map_size.x * TILE_DIM / 2.f);
         window.drawBatched(line, TextureArray{}, &m_assets.shaders.getShader(ShaderId::SmoothLine));
     }
 }
 
 void EditorScreen::drawMapControlState(Renderer &window)
 {
-    Vec2 mouse_pos = window.getMouseInWorld();
+    Vec2 mouse_pos = getMousePos();
     TileCoord mouse_coord = tileCoordAt(mouse_pos);
     //! draw brush
     auto draw_tile = [&, this](const Map &map, TileCoord coord)
@@ -648,7 +705,7 @@ void EditorScreen::drawEventControlState(Renderer &window)
         return;
     }
 
-    Vec2 mouse_pos = window.getMouseInWorld();
+    Vec2 mouse_pos = getMousePos();
     TileCoord mouse_coord = tileCoordAt(mouse_pos);
 
     //! draw mouse cursor grid tile
@@ -679,7 +736,7 @@ void EditorScreen::drawEventControlState(Renderer &window)
 
 void EditorScreen::drawWorld(Renderer &window)
 {
-    Vec2 mouse_pos = window.getMouseInWorld();
+    Vec2 mouse_pos = getMousePos();
     TileCoord mouse_coord = tileCoordAt(mouse_pos);
 
     const Map &map = data.map;
@@ -1075,10 +1132,33 @@ void EditorScreen::drawImGuiUI()
         value_changed |= ImGui::Checkbox("Show Flowfield", &m_draw_flowfield);
         value_changed |= ImGui::SliderInt("Flowfield Id", &m_selected_flowfield_id, 0, MAX_FLOWFIELDS_COUNT - 1);
         ImGui::NewLine();
-        value_changed |= ImGui::InputFloat("Cave Size", &world_gen::g_world_gen_properties.cave_size);
-        value_changed |= ImGui::InputFloat("Threshold", &world_gen::g_world_gen_properties.threshold);
-        value_changed |= ImGui::InputFloat("Shadow Offset", &render::g_drop_shadow_offset);
-        value_changed |= ImGui::InputFloat("Shadow Color Factor", &render::g_shadow_color_factor);
+
+        static bool s_generating_rangom_map = false;
+        if (ImGui::Button("New Random Map"))
+        {
+            s_generating_rangom_map = true;
+        }
+        if (s_generating_rangom_map)
+        {
+            value_changed |= ImGui::InputFloat("Cave Size", &world_gen::g_world_gen_properties.cave_size);
+            value_changed |= ImGui::InputFloat("Threshold", &world_gen::g_world_gen_properties.threshold);
+            value_changed |= ImGui::InputFloat("Shadow Offset", &render::g_drop_shadow_offset);
+            value_changed |= ImGui::InputFloat("Shadow Color Factor", &render::g_shadow_color_factor);
+            if (ImGui::Button("Generate"))
+            {
+                data.map = generateNewMap(data.map.map_size);
+            }
+        }
+
+        ImGui::Text("Brush");
+        ImGui::InputInt2("Brush Size", (int *)&m_map_edit.rect_size.x);
+        if (ImGui::Checkbox("Fixed Movement", &m_map_edit.fixed_movement))
+        {
+        }
+        if (m_map_edit.fixed_movement)
+        {
+            ImGui::InputFloat2("Fixed Dir", &m_map_edit.fixed_movement_dir.x);
+        }
 
         if (ImGui::InputInt2("Map Size", (int *)&m_selected_map_size.x))
         {
@@ -1118,10 +1198,10 @@ void EditorScreen::drawImGuiUI()
         {
             return;
         }
-        
+
         MapSlot &slot = data.map_slots.at(m_selected_map_slot_id);
         value_changed |= drawUI(slot.agent_data);
-        if(team_changed)
+        if (team_changed)
         {
             slot.agent_data.team_id = m_team_id_selected;
         }
@@ -1283,4 +1363,17 @@ void EditorScreen::clearMap()
 {
     std::for_each(begin(data.map.chunks), end(data.map.chunks), [](MapChunk &chunk)
                   { chunk.tiles.fill({TileType::None, TileDir::Center}); });
+}
+
+Vec2 EditorScreen::getMousePos() const
+{
+    Vec2 mouse_pos = m_window.getMouseInWorld();
+    if (m_map_edit.fixed_movement)
+    {
+        //! project mouse pos on fixed axis?
+        Vec2 dir = m_map_edit.fixed_movement_dir;
+        Vec2 start_pos = m_map_edit.fixed_movement_start_pos;
+        mouse_pos = start_pos + utils::dot(dir, mouse_pos - start_pos) * dir / utils::dot(dir, dir);
+    }
+    return mouse_pos;
 }

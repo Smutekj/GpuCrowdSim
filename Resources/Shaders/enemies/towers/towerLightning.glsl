@@ -122,8 +122,8 @@ void updateLightningTower(inout Tower tower, inout Agent agent, in uint agent_id
         {
             //! shoot lightning chain
             SearchQuery query;
-            query.center_pos = agent.pos;
-            query.focus_pos = agent.pos;
+            query.center_pos = agents[target_agent_index].pos;
+            query.focus_pos = query.center_pos;
             query.max_radius = getRange(agent);
             query.focus_radius = getRange(agent);
             query.team_id = 1u - getTeamId(agent);
