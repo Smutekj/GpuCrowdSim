@@ -203,7 +203,7 @@ EditorScreen::EditorScreen(Renderer &window,
 
     loadMap(data.map, "map0.dat");
     data.map = smoothWorld(data.map);
-    
+
     render::g_drop_shadow_offset = 0.f;
 
     m_camera.setSize(Vec2{data.map.dim().x / 2.f, data.map.dim().x / 2.f * window.getTarget().getAspect()});
@@ -256,7 +256,7 @@ void EditorScreen::handleWheelEvent(const SDL_MouseWheelEvent &wheel)
 
     float threshold = 16. * TILE_DIM;
     clampCameraPosInRect(m_camera, Rectf{-threshold, -threshold,
-                                    map.dim().x + 2.f * threshold, map.dim().y + 2.f * threshold});
+                                         map.dim().x + 2.f * threshold, map.dim().y + 2.f * threshold});
 }
 
 void EditorScreen::handleEvent(const SDL_Event &event)
@@ -434,8 +434,9 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
         Vec2 mouse_pos = getMousePos();
         TileCoord mouse_coord = tileCoordAt(mouse_pos);
         TileCoord brush_lower_left = {
-            std::clamp(mouse_coord.x - m_map_edit.rect_size.x / 2, 0u, data.map.map_size.x - 1u),
-            std::clamp(mouse_coord.y - m_map_edit.rect_size.y / 2, 0u, data.map.map_size.y - 1u)};
+            std::clamp(mouse_coord.x, m_map_edit.rect_size.x / 2u, data.map.map_size.x - m_map_edit.rect_size.x),
+            std::clamp(mouse_coord.y, m_map_edit.rect_size.y / 2u, data.map.map_size.y - m_map_edit.rect_size.y)};
+        brush_lower_left -= m_map_edit.rect_size / 2u;
 
         MapSlot new_slot;
         new_slot.grid_pos = brush_lower_left;
@@ -510,7 +511,7 @@ void EditorScreen::moveCamera(float dt)
     }
     float threshold = 16. * TILE_DIM;
     clampCameraPosInRect(m_camera, Rectf{-threshold, -threshold,
-                                    data.map.dim().x + 2.f * threshold, data.map.dim().y + 2.f * threshold});
+                                         data.map.dim().x + 2.f * threshold, data.map.dim().y + 2.f * threshold});
 }
 
 void EditorScreen::update(float dt)
@@ -566,8 +567,9 @@ void EditorScreen::update(float dt)
     }
 
     TileCoord brush_lower_left = {
-        std::clamp(mouse_coord.x - m_map_edit.rect_size.x / 2, 0u, data.map.map_size.x - 1u),
-        std::clamp(mouse_coord.y - m_map_edit.rect_size.y / 2, 0u, data.map.map_size.y - 1u)};
+        std::clamp(mouse_coord.x, m_map_edit.rect_size.x / 2u, data.map.map_size.x - m_map_edit.rect_size.x),
+        std::clamp(mouse_coord.y, m_map_edit.rect_size.y / 2u, data.map.map_size.y - m_map_edit.rect_size.y)};
+    brush_lower_left -= m_map_edit.rect_size / 2u;
     //! erase
     if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_D])
     {
@@ -575,6 +577,10 @@ void EditorScreen::update(float dt)
         std::vector<AgentId> to_erase;
         auto erase_building = [&, this](Map &map, TileCoord coord)
         {
+            if (!map.contains(coord))
+            {
+                return;
+            }
             uint32_t building_id = agents::g_units.findBuildingAt(coord);
             if (building_id != NULL_AGENT_ID)
             {
@@ -585,6 +591,10 @@ void EditorScreen::update(float dt)
 
         auto erase_tile = [=, this](Map &map, TileCoord coord)
         {
+            if (!map.contains(coord))
+            {
+                return;
+            }
             map.setTileAt(coord, Tile{TileType::None, TileDir::Center});
         };
         forEachInRect(data.map, brush_lower_left, m_map_edit.rect_size, erase_tile);
@@ -693,8 +703,10 @@ void EditorScreen::drawMapControlState(Renderer &window)
         rect.fill_color = {0, 0.5, 0., 0.3};
         window.drawBatched(rect);
     };
-    TileCoord brush_lower_left = TileCoord{mouse_coord.x - m_map_edit.rect_size.x / 2,
-                                           mouse_coord.y - m_map_edit.rect_size.y / 2};
+    TileCoord brush_lower_left = {
+        std::clamp(mouse_coord.x, m_map_edit.rect_size.x / 2u, data.map.map_size.x - m_map_edit.rect_size.x),
+        std::clamp(mouse_coord.y, m_map_edit.rect_size.y / 2u, data.map.map_size.y - m_map_edit.rect_size.y)};
+    brush_lower_left -= m_map_edit.rect_size / 2u;
     forEachInRect(data.map, brush_lower_left, m_map_edit.rect_size, draw_tile);
 }
 

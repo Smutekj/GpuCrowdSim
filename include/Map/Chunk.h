@@ -277,8 +277,8 @@ struct MapT
 
 constexpr TileCoord tileCoordAt(const utils::Vector2f &pos)
 {
-    return TileCoord{(int)std::floor((pos.x) / TILE_DIM),
-                     (int)std::floor((pos.y) / TILE_DIM)};
+    return TileCoord{(int)std::floor(std::max(pos.x, 0.f) / TILE_DIM),
+                     (int)std::floor(std::max(pos.y, 0.f) / TILE_DIM)};
 }
 constexpr ChunkCoord chunkCoordAt(const utils::Vector2f &pos)
 {

@@ -1,0 +1,915 @@
+{
+  "building_slots": [
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 0,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [3, 21],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 0,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [4, 21],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 0,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [5, 21],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 0,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [8, 21],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 0,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [9, 21],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 0,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [10, 21],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 2,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 10000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 0,
+        "type": 5
+      },
+      "building_type": "MainBuilding",
+      "grid_pos": [5, 25],
+      "grid_size": [4, 4],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 2,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 10000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 5
+      },
+      "building_type": "MainBuilding",
+      "grid_pos": [19, 56],
+      "grid_size": [4, 4],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [32, 12],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [32, 11],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [33, 11],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [34, 11],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [35, 11],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [36, 11],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [37, 11],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [38, 11],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [39, 10],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [39, 10],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [40, 11],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [38, 11],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [40, 11],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [40, 11],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [40, 11],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 5,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 3000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 0
+      },
+      "building_type": "Wall",
+      "grid_pos": [41, 11],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 2,
+        "attack_speed": 1,
+        "damage": 50,
+        "health": 500,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0.375,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 1
+      },
+      "building_type": "GunTower",
+      "grid_pos": [32, 8],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 2,
+        "attack_speed": 1,
+        "damage": 50,
+        "health": 500,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0.375,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 1
+      },
+      "building_type": "GunTower",
+      "grid_pos": [34, 8],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 2,
+        "attack_speed": 1,
+        "damage": 50,
+        "health": 500,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0.375,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 1
+      },
+      "building_type": "GunTower",
+      "grid_pos": [36, 8],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 2,
+        "attack_speed": 1,
+        "damage": 50,
+        "health": 500,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0.375,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 1
+      },
+      "building_type": "GunTower",
+      "grid_pos": [38, 8],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 2,
+        "attack_speed": 1,
+        "damage": 50,
+        "health": 500,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0.375,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 1
+      },
+      "building_type": "GunTower",
+      "grid_pos": [40, 8],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 2,
+        "attack_speed": 1,
+        "damage": 100,
+        "health": 500,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0.625,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 3
+      },
+      "building_type": "LaserTower",
+      "grid_pos": [32, 6],
+      "grid_size": [2, 2],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 2,
+        "attack_speed": 1,
+        "damage": 100,
+        "health": 500,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0.625,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 3
+      },
+      "building_type": "LaserTower",
+      "grid_pos": [35, 6],
+      "grid_size": [2, 2],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 2,
+        "attack_speed": 1,
+        "damage": 100,
+        "health": 500,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0.625,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 3
+      },
+      "building_type": "LaserTower",
+      "grid_pos": [38, 6],
+      "grid_size": [2, 2],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 2,
+        "attack_speed": 120,
+        "damage": 2,
+        "health": 1000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0.375,
+        "speed": 0,
+        "status": 0,
+        "team_id": 1,
+        "type": 2
+      },
+      "building_type": "FlameTower",
+      "grid_pos": [35, 10],
+      "grid_size": [2, 2],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    }
+  ],
+  "events": [
+    {
+      "Spawn Wave": {
+        "count": 1500,
+        "enemy_radius": 0.01875000074505806,
+        "goal_id": 1,
+        "health": 100,
+        "init_vel": [1, 0],
+        "spawn_rate": 150,
+        "team_id": 1,
+        "tile_coords": [
+          [62, 45],
+          [62, 44],
+          [62, 43],
+          [62, 42],
+          [62, 41],
+          [62, 40],
+          [62, 39],
+          [62, 38],
+          [62, 37],
+          [62, 36],
+          [62, 35],
+          [62, 34],
+          [63, 34],
+          [63, 35],
+          [63, 36],
+          [63, 37],
+          [63, 38],
+          [63, 39],
+          [63, 40],
+          [63, 41],
+          [63, 42],
+          [63, 43],
+          [63, 44],
+          [63, 45],
+          [63, 46],
+          [62, 46],
+          [62, 33],
+          [63, 33]
+        ],
+        "type": 0
+      },
+      "time_stamp": 60,
+      "type_index": 2
+    },
+    {
+      "Change Flowfield": {
+        "flowfield_id": 1,
+        "flowfield_target_coords": [
+          [0, 29],
+          [0, 28],
+          [0, 27],
+          [0, 26],
+          [0, 25],
+          [0, 24],
+          [0, 34],
+          [0, 33],
+          [0, 32],
+          [0, 31],
+          [0, 30],
+          [0, 23],
+          [1, 24],
+          [1, 27],
+          [1, 26],
+          [1, 28],
+          [1, 29],
+          [1, 31],
+          [1, 32],
+          [1, 34]
+        ]
+      },
+      "time_stamp": 59,
+      "type_index": 1
+    },
+    {
+      "Spawn Wave": {
+        "count": 50,
+        "enemy_radius": 0.01875000074505806,
+        "goal_id": 2,
+        "health": 100,
+        "init_vel": [1, 0],
+        "spawn_rate": 50,
+        "team_id": 1,
+        "tile_coords": [
+          [63, 51],
+          [63, 52],
+          [63, 53],
+          [63, 54],
+          [63, 55],
+          [63, 56],
+          [63, 57],
+          [63, 58],
+          [63, 59],
+          [62, 59],
+          [62, 60],
+          [62, 61],
+          [62, 62],
+          [62, 63],
+          [63, 63],
+          [63, 62],
+          [63, 61],
+          [63, 60],
+          [62, 58],
+          [62, 57],
+          [62, 56],
+          [62, 55],
+          [62, 54],
+          [62, 53],
+          [62, 52],
+          [62, 51]
+        ],
+        "type": 0
+      },
+      "time_stamp": 120,
+      "type_index": 2
+    },
+    {
+      "Change Flowfield": {
+        "flowfield_id": 2,
+        "flowfield_target_coords": [
+          [0, 52],
+          [0, 50],
+          [0, 51],
+          [0, 49],
+          [0, 48],
+          [0, 47],
+          [0, 46],
+          [0, 45],
+          [0, 44],
+          [1, 47],
+          [1, 48],
+          [1, 49],
+          [1, 50],
+          [1, 51],
+          [1, 52],
+          [0, 53],
+          [0, 54],
+          [0, 55],
+          [1, 55],
+          [1, 54],
+          [1, 53],
+          [1, 46],
+          [1, 45],
+          [1, 44],
+          [33, 12]
+        ]
+      },
+      "time_stamp": 110,
+      "type_index": 1
+    }
+  ],
+  "map_filename": "map0.dat"
+}
