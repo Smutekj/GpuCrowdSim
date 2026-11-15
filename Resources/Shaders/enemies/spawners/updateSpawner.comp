@@ -64,6 +64,10 @@ uniform uint u_day_period = 0u;
 void main()
 {
     uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= spawners_alive_in_count)
+    {
+        return;
+    }
     
     uint spawner_id =  spawners_alive_in[invocation_id];
     uint spawner_index = decodeId(spawner_id).id;
@@ -81,8 +85,12 @@ void main()
         return; 
     }
     
+    bool is_active              = isStatusSet(spawner, IS_ACTIVE_SPAWNER_BIT_OFFSET);
+    bool resurrect_killed       = isStatusSet(spawner, REBUILD_KILLED_AGENTS_BIT_OFFSET);
+    bool die_after_spawning     = isStatusSet(spawner, DIE_AFTER_SPAWNING_AGENTS_BIT_OFFSET);
+
     //! spawn enemies
-    spawner.timer += u_dt;
+    spawner.timer += float(is_active) * u_dt;
     float spawner_cooldown = 1. / spawner.spawn_rate;
     if(spawner.timer > spawner_cooldown && spawner.alive_count < spawner.max_alive_count)
     {
@@ -109,14 +117,21 @@ void main()
             new_agent_slot = atomicAdd(swarm_agents_alive_out_count, 1u);
             swarm_agents_alive_out[new_agent_slot] = new_agent_id;
 
-            //! update count and create a link
             spawner.alive_count++;
-            SpawnerAgentLink link;
-            link.agent_id = new_agent_id;
-            link.spawner_id  = spawner_id;
-            uint link_slot = atomicAdd(spawner_agent_links_alive_out_count, 1u);
-            spawner_agent_links_alive_out[link_slot] = link;
+            if(resurrect_killed)
+            {
+                //! update count and create a link
+                SpawnerAgentLink link;
+                link.agent_id = new_agent_id;
+                link.spawner_id  = spawner_id;
+                uint link_slot = atomicAdd(spawner_agent_links_alive_out_count, 1u);
+                spawner_agent_links_alive_out[link_slot] = link;
+            }
         }
+    }
+    if(die_after_spawning && spawner.alive_count >= spawner.max_alive_count)
+    {
+        agents[agent_index].health = 0.f; 
     }
     
     vec2 radius_angle = getRadiusAngle(agent);
@@ -126,7 +141,7 @@ void main()
     
 
     // add to alive spawners
-    spawners[spawner_id] = spawner;
+    spawners[spawner_index] = spawner;
     uint new_spawner_id = atomicAdd(spawners_alive_out_count, 1);
     spawners_alive_out[new_spawner_id] = spawner_id;
 }

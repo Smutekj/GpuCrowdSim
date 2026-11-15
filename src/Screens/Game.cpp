@@ -1222,12 +1222,12 @@ void Game::draw(Renderer &window)
             }
             uint32_t time_to_go_secs = (uint32_t)((float)event.time_stamp - m_time);
             uint32_t mins = time_to_go_secs / 60u;
-            uint32_t secs_digit_1 = (time_to_go_secs % 60u)/10u;
-            uint32_t secs_digit_2 = (time_to_go_secs % 60u)%10u;
+            uint32_t secs_digit_1 = (time_to_go_secs % 60u) / 10u;
+            uint32_t secs_digit_2 = (time_to_go_secs % 60u) % 10u;
             std::string time_string = {std::to_string(mins) + ":" + std::to_string(secs_digit_1) + std::to_string(secs_digit_2)};
             Text time_text = {m_assets.fonts.at("Moonhouse").get(), time_string};
             Rectf bb = time_text.getBoundingBox();
-            time_text.setScale(Vec2{icon_rect.scale.x*1.7 / bb.width, icon_rect.scale.x*1.7 / bb.width});
+            time_text.setScale(Vec2{icon_rect.scale.x * 1.7 / bb.width, icon_rect.scale.x * 1.7 / bb.width});
             time_text.centerAround(icon_rect.pos);
             time_text.m_depth = 0.f;
             m_window.drawText2(time_text);
@@ -2517,6 +2517,9 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
     spawner.inv_mass = 1.f;
     spawner.flowfield_id = 0u;
     spawner.radius = TILE_DIM / 6.f;
+    // setStatusBit(spawner.type, ACTIVATE_ON_APPROACH_SPAWNER_BIT_OFFSET);
+    setStatusBit(spawner.type, ACTIVATE_ON_DAMAGE_SPAWNER_BIT_OFFSET);
+    setStatusBit(spawner.type, DIE_AFTER_SPAWNING_AGENTS_BIT_OFFSET);
     spawners.push_back(spawner);
 
     spawner.enemy_type = AGENT_TYPE_GUNNER_ENEMY;
@@ -2534,8 +2537,11 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
     tower.grid_size = {1u, 1u};
     tower.type = TOWER_TYPE_MAIN_BUILDING;
     agent.health = 2000;
+    agent.max_health = 2000;
 
     uint32_t new_cpu_id = agents::insertTowerCPU(pos, TOWER_TYPE_SPAWNER, TILE_DIM / 2.f);
+    agents::g_units.buildings.at(new_cpu_id).grid_pos = tower.grid_pos;
+    agents::g_units.buildings.at(new_cpu_id).grid_size = tower.grid_size;
     agents::insertSpawner(spawners, agent, tower, new_cpu_id);
 
     return new_cpu_id;
@@ -3391,6 +3397,8 @@ void Game::loadGame(GameData &data)
             tower.type = TOWER_TYPE_SPAWNER;
 
             uint32_t new_cpu_id = agents::insertTowerCPU(agent.pos, TOWER_TYPE_SPAWNER, TILE_DIM / 2.f);
+            agents::g_units.buildings.at(new_cpu_id).grid_pos = tower.grid_pos;
+            agents::g_units.buildings.at(new_cpu_id).grid_size = tower.grid_size;
             agents::insertSpawner(spawners, agent, tower, new_cpu_id);
             // };
 

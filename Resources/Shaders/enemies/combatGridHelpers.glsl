@@ -7,6 +7,18 @@
 
 #define MAX_SEARCH_COUNT 16
 
+struct SearchQuery
+{
+    vec2 center_pos;
+    vec2 focus_pos;
+    float max_radius;
+    float focus_radius;
+    uint exception_agent_index;
+    uint team_id;
+    uint count;
+    bool see_through_walls;
+};
+
 void pushToCombatCellList(uint entity_id, uint cell_id, uint team_id)
 {
     while(true)
@@ -248,17 +260,51 @@ uint findFirstAgentInFocus(uint entity_id, uint team_id, vec2 focus_center, floa
     return best_agent_index;
 }
 
-struct SearchQuery
+uint findFirstAgentInFocus(in SearchQuery query)
 {
-    vec2 center_pos;
-    vec2 focus_pos;
-    float max_radius;
-    float focus_radius;
-    uint exception_agent_index;
-    uint team_id;
-    uint count;
-    bool see_through_walls;
-};
+    vec2 center_pos = query.center_pos;
+    vec2 focus_center = query.focus_pos;
+    float max_distance = query.max_radius;
+    float focus_radius = query.focus_radius;
+    bool see_through_walls = query.see_through_walls;
+    uint exception_agent_index = query.exception_agent_index;
+    uint team_id = query.team_id;
+
+    if(!isInCombatGrid(focus_center))
+    {
+        return NULL_AGENT_ID;
+    }
+
+    uint best_agent_index = NULL_AGENT_ID;
+    ivec2 grid_cell_coord = combatGridCoord(focus_center);
+    int max_delta_ind = int(ceil((focus_radius)/combat_grid_dim));
+
+    // search from focus center in layers 
+    for (int level = 0; level <= max_delta_ind; ++level)
+    {
+        for (int dy = -level; dy <= level; ++dy)
+        {
+            // Top/bottom rows: visit every cell. Middle rows: only the two edge cells.
+            int step_i = (abs(dy) == level) ? 1 : max(2 * level, 1);
+
+            for (int dx = -level; dx <= level; dx += step_i)
+            {
+                ivec2 neighbour_cell_coord = ivec2(grid_cell_coord.x + dx, grid_cell_coord.y + dy);                      
+
+                best_agent_index = findFirstAgentInCell(
+                    neighbour_cell_coord, exception_agent_index, team_id,
+                    center_pos, focus_center,  focus_radius, max_distance, see_through_walls);
+
+                if (best_agent_index != NULL_AGENT_ID)
+                {
+                    return best_agent_index;
+                }
+            }
+        }
+    }
+    return best_agent_index;
+}
+
 
  uint findFirstNAgentsInFocusSpread(
         in SearchQuery query,

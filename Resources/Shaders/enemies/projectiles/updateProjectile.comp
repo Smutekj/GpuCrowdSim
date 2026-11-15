@@ -298,9 +298,10 @@ void main() {
     {
         return;
     }
-    
-    uint entity_id = projectiles_alive_in[invocation_id];
-    Projectile projectile = projectiles[entity_id];
+
+    uint projectile_id = projectiles_alive_in[invocation_id];
+    uint projectile_index = decodeId(projectile_id).id;
+    Projectile projectile = projectiles[projectile_index];
 
     bool collides_with_enemies = getBit(projectile.status, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
     if(collides_with_enemies)
@@ -345,7 +346,11 @@ void main() {
         if(has_target)
         {
             EntityId target_id = decodeId(projectile.target_id);
-            onHit(projectile, agents[target_id.id]);
+            if(projectile.last_hit_agent_index != target_id.id)
+            {
+                onHit(projectile, agents[target_id.id]);
+                projectile.last_hit_agent_index = target_id.id;
+            }
         }
     }
     
@@ -376,12 +381,12 @@ void main() {
     {
         onProjectileDeath(projectile);
 
-        pushProjectileFreelist(entity_id);
+        pushProjectileFreelist(projectile_index);
         atomicAdd(projectiles_count, -1u);
         return;
     }
     
     uint new_id = atomicAdd(projectiles_alive_out_count, 1);
-    projectiles_alive_out[new_id] = entity_id;
-    projectiles[entity_id] = projectile;
+    projectiles_alive_out[new_id] = projectile_id;
+    projectiles[projectile_index] = projectile;
 }

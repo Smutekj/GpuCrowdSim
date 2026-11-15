@@ -110,5 +110,5 @@ struct SpawnerGPU
     uint32_t enemy_type;
 
     uint32_t generation;
-    uint32_t type;
+    uint32_t type = 0u;
 };

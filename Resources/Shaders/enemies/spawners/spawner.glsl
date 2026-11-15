@@ -1,6 +1,7 @@
 #ifndef SPAWNER_H
 #define SPAWNER_H
 
+#include "getSetMacros.glsl"
 
 struct Spawner
 {
@@ -13,8 +14,8 @@ struct Spawner
     float lifetime;
     
     float spawn_rate;
-    float day_spawn_rate_factor;
-    float night_spawn_rate_factor;
+    uint spawn_rate_factors;
+    float last_agent_health; //! 
     
     uint flowfield_id;
     
@@ -32,5 +33,7 @@ struct Spawner
     uint type;
 };
 
+
+MAKE_STATUS_GETSET(Spawner, type)
 
 #endif //SPAWNER_H

@@ -106,6 +106,7 @@ namespace agents
         "WriteCommandSpawners",
         "UpdateSpawnerAgentLinks",
         "UpdateSpawners",
+        "ActivateSpawners",
         "SpawnSpawners",
 
         "WriteCommandSprites",

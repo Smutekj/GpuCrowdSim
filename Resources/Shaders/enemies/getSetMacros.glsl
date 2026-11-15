@@ -30,4 +30,19 @@ float get##Name(in Type entry)                                                  
 #define MAKE_GETSET(Type, Name, value_name, bit_offset, bit_count, scale) \
     MAKE_GETSET2(Type, Name, value_name, bit_offset, bit_count, 0., scale)
 
+
+#define MAKE_STATUS_GETSET(Type, status_field) \
+void setStatus(inout Type var, uint bit_position) \
+{ \
+    var.status_field |= (1u << bit_position);  \
+} \
+void unsetStatus(inout Type var, uint bit_position) \
+{ \
+    var.status_field &= (~(1u << bit_position));  \
+}\
+bool isStatusSet(in Type var, uint bit_position) \
+{ \
+    return (var.status_field & (1u << bit_position)) != 0u; \
+}
+
 #endif //GET_SET_MACROS_H

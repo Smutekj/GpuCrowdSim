@@ -64,6 +64,7 @@ private:
     void clearMap();
 
     std::size_t selectMapSlot(Vec2 mouse_pos);
+    bool eventSelected();
     
     Vec2 getMousePos()const;
 

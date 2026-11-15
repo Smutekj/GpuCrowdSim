@@ -1,0 +1,78 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "../commonBindings.h"
+#include "commonCombat.h"
+#include "agent.glsl"
+#include "spawner.glsl"
+#include "bufferMacros.glsl"
+#include "combatGrid.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(spawner, Spawner, SPAWNERS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IDS_IN_BUFFER(spawner, Spawner, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_AGENT_DEATH_BUFFER(NEW_LIGHTS_BUFFER_BINDING, writeonly);
+
+#include "combatGridHelpers.glsl"
+
+#line 21 0
+
+#define DAWN_DAY_PERIOD     0u
+#define DAY_DAY_PERIOD      1u
+#define DUSK_DAY_PERIOD     2u
+#define NIGHT_DAY_PERIOD    3u
+
+uniform float u_dt;
+uniform uint u_day_period = 0u;
+
+void main()
+{
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= spawners_alive_in_count)
+    {
+        return;
+    }
+    
+    uint spawner_id =  spawners_alive_in[invocation_id];
+    uint spawner_index = decodeId(spawner_id).id;
+    Spawner spawner =  spawners[spawner_index];
+    EntityId id = decodeId(spawner.agent_id);
+    uint agent_index = id.id; 
+    uint agent_generation = id.generation; 
+    Agent agent = agents[agent_index];
+    
+    bool activates_on_damage    = isStatusSet(spawner, ACTIVATE_ON_DAMAGE_SPAWNER_BIT_OFFSET);
+    bool activates_on_approach  = isStatusSet(spawner, ACTIVATE_ON_APPROACH_SPAWNER_BIT_OFFSET);
+    bool is_active              = isStatusSet(spawner, IS_ACTIVE_SPAWNER_BIT_OFFSET);
+
+    if(activates_on_damage && agent.health < spawner.last_agent_health)
+    {
+        setStatus(spawner, IS_ACTIVE_SPAWNER_BIT_OFFSET);
+    }
+    spawner.last_agent_health = agent.health;
+
+    if(!is_active && activates_on_approach)
+    {
+        float approach_distance = 10. * CONFIG_TILE_DIM; 
+        
+        SearchQuery query;
+        query.center_pos = agent.pos;
+        query.focus_pos = agent.pos;
+        query.max_radius = approach_distance;
+        query.focus_radius = approach_distance;
+        query.exception_agent_index = NULL_AGENT_ID;
+        query.team_id = 1 - getTeamId(agent);
+        query.see_through_walls = false;
+        uint target_agent_index = findFirstAgentInFocus(query);
+        if(target_agent_index != NULL_AGENT_ID)
+        {
+            setStatus(spawner, IS_ACTIVE_SPAWNER_BIT_OFFSET);
+        }
+    }
+
+    // add to alive spawners
+    spawners[spawner_index] = spawner;
+}

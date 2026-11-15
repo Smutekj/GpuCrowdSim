@@ -1143,6 +1143,9 @@ namespace agents
         pipelines[index_of<"UpdateSpawners">()] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"spawners/updateSpawner.comp"}},
         };
+        pipelines[index_of<"ActivateSpawners">()] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"spawners/activateSpawner.comp"}},
+        };
         pipelines[index_of<"UpdateSpawnerAgentLinks">()] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"spawners/updateSpawnerAgentLink.comp"}},
         };
@@ -2096,6 +2099,15 @@ namespace agents
         s_spawner_agent_links_alive_out_ssbo.bind(ALIVE_OUT_BUFFER_BINDING);
         s_shaders.getShader(index_of<"UpdateSpawnerAgentLinks">()).use();
         glDispatchComputeIndirect(SPAWNER_AGENT_LINKS_COMMAND_DISPATCH_BUFFER_OFFSET);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        
+        s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
+        s_spawners_array_ssbo.bind(SPAWNERS_ARRAY_BUFFER_BINDING);
+        s_spawners_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
+        s_combat_grid_ssbo.bind(COMBAT_GRID_BUFFER_BINDING);
+        s_shaders.getShader(index_of<"ActivateSpawners">()).setUniform("u_dt", dt);
+        s_shaders.getShader(index_of<"ActivateSpawners">()).use();
+        glDispatchComputeIndirect(SPAWNERS_COMMAND_DISPATCH_BUFFER_OFFSET);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
 
         //! Agents Update Step

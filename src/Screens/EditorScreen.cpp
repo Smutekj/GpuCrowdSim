@@ -1103,6 +1103,15 @@ void EditorScreen::drawImGuiUI()
             s_selecting_event = true;
             m_control_state = ControlState::Event;
         }
+        if (eventSelected())
+        {
+            ImGui::SameLine();
+            if (ImGui::Button("Delete"))
+            {
+                data.events.erase(begin(data.events) + m_selected_event_index);
+            }
+        }
+
         if (s_selecting_event && ImGui::BeginListBox("Event Type"))
         {
             for (std::size_t i = 0; i < std::variant_size_v<GameplayEventData>; i++)
@@ -1113,6 +1122,7 @@ void EditorScreen::drawImGuiUI()
                     m_selected_gameplay_event_type_index = i;
                     GameplayEvent new_event;
                     new_event.data = variantFromIndex<GameplayEventData>(i);
+                    m_selected_event_index = data.events.size();
                     data.events.push_back(new_event);
                 }
                 else
@@ -1126,7 +1136,6 @@ void EditorScreen::drawImGuiUI()
         {
             std::array<std::size_t, std::variant_size_v<GameplayEventData>> event_counts;
             event_counts.fill(0lu);
-
             for (std::size_t i = 0; i < data.events.size(); i++)
             {
                 GameplayEvent &event = data.events.at(i);
@@ -1174,7 +1183,7 @@ void EditorScreen::drawImGuiUI()
             }
             drawUI(event_data);
         };
-        if (m_selected_event_index != NULL_EVENT_INDEX)
+        if (eventSelected())
         {
             ImGui::InputInt("Time Stamp", (int *)&data.events.at(m_selected_event_index).time_stamp);
             std::visit(event_visitor, data.events.at(m_selected_event_index).data);
@@ -1433,4 +1442,9 @@ Vec2 EditorScreen::getMousePos() const
         mouse_pos = start_pos + utils::dot(dir, mouse_pos - start_pos) * dir / utils::dot(dir, dir);
     }
     return mouse_pos;
+}
+
+bool EditorScreen::eventSelected()
+{
+    return m_selected_event_index < data.events.size();
 }
