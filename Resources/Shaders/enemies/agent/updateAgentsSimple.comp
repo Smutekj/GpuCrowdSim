@@ -131,6 +131,7 @@ void main() {
     // }
     // agent_vel += nav_dir*(agent_speed * u_slow)*u_dt;
 
+    agent_status = setMotionState(agent_status, AGENT_STATE_CHASING);
     bool is_idle = getMotionState(agent_status) == AGENT_STATE_IDLE;
     if(is_idle)
     {
@@ -141,20 +142,22 @@ void main() {
             vec2 new_dir = normalize(nav_pos - agent_pos);
             float new_angle = 0.6*(2.*rand(agent_pos + agent_vel * 69.6969) - 1.);
             mat2 rotate = mat2(cos(new_angle), sin(new_angle), -sin(new_angle), cos(new_angle));
-            agent_vel = rotate * new_dir;
+            nav_dir = rotate * new_dir;
             agent_action_time = 0.;
+        }else{
+            if(length(agent_vel) < 0.0000001)
+            {
+                agent_vel = 0.2*agent_max_speed * randDir(agent_pos);
+            }
+            nav_dir = normalize(agent_vel);
         }
         agent_action_time += u_dt;
-        if(length(agent_vel) < 0.0000001)
-        {
-            agent_vel = randDir(agent_pos);
-        }
         agent_speed = 0.06;
-        nav_dir = normalize(agent_vel);
-        agent_vel += nav_dir*(0.1)*u_dt;
+        agent_vel += nav_dir*(agent_speed * 0.2)*u_dt;
     }else{
         agent_vel += nav_dir*(agent_speed * u_slow)*u_dt;
     }
+    agent_vel -= agent_vel*(u_slow)*u_dt;
 
     //! do not navigate when fighting
     //! shoot projectile

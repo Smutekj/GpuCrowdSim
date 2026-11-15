@@ -67,13 +67,12 @@ uint findFirstEnemy(uint entity_id, uint team_id, float max_distance, bool see_t
         for(int dix = -max_delta_ind; dix <= max_delta_ind; ++dix) 
         {
             ivec2 neighbour_cell_coord = ivec2(grid_cell_coord.x + dix, grid_cell_coord.y + diy);                      
-            uint neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
-            
             if(!isInCombatGrid(neighbour_cell_coord))
             {
                 continue;
             }
             
+            uint neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
             uint curr = combat_grid[neighbour_cell_id].heads[team_id];
             while(curr != NULL_AGENT_ID)
             {

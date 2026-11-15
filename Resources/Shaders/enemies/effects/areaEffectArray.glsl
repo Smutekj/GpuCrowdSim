@@ -38,13 +38,10 @@ uint insertAreaEffect(AreaEffect new_value)
     uint new_id = popAreaEffectFreelist();
     if (new_id == 0)
     {
-        new_id = atomicAdd(area_effects_max_count, 1) + 1;
+        new_id = atomicAdd(area_effects_max_count, 1u) + 1u;
     }
     area_effects[new_id] = new_value;
-    atomicAdd(area_effects_count, 1);
-
-    uint new_count = atomicAdd(area_effects_alive_out_count, 1);
-    area_effects_alive_out[new_count] = new_id;
+    atomicAdd(area_effects_count, 1u);
     
     return new_id;
 }

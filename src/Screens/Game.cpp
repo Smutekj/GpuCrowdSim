@@ -277,7 +277,7 @@ void Game::initializeAgentData()
     };
     agents::g_agent_bases.at(AGENT_TYPE_GUN_UNIT) = {
         .attack_speed = 1.0,
-        .damage = 50.,
+        .damage = 25.,
         .health = 500,
         .armor = 0,
         .range = 6 * TILE_DIM,
@@ -307,7 +307,7 @@ void Game::initializeAgentData()
     agents::g_agent_bases.at(AGENT_TYPE_EXPLODER_ENEMY) = {
         .attack_speed = 1.0,
         .damage = 50.,
-        .health = 5,
+        .health = 100,
         .armor = 0,
         .range = 0.5 * TILE_DIM,
         .speed = TILE_DIM * 4,
@@ -317,7 +317,7 @@ void Game::initializeAgentData()
     agents::g_agent_bases.at(AGENT_TYPE_GUNNER_ENEMY) = {
         .attack_speed = 1.5,
         .damage = 10.,
-        .health = 40,
+        .health = 200,
         .armor = 0,
         .range = 0.5 * TILE_DIM,
         .speed = TILE_DIM * 3,
@@ -640,8 +640,8 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             effect.lifetime = 0.f;
             effect.time = 0.f;
             effect.damage = 0.f;
-            effect.instant_damage = 10.f;
-            effect.type = SLOW_AREA_EFFECT_TYPE;
+            effect.instant_damage = 50.f;
+            effect.type = DAMAGE_AREA_EFFECT_TYPE;
             effect.status_effect_duration = 5.f;
             effect.status_effect_value1 = 0.5f;
             effect.status_effect_value2 = 0.f;

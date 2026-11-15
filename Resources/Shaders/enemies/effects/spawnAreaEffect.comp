@@ -8,20 +8,16 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "areaEffect.glsl"
 #include "agent.glsl"
 #include "status/statusEffect.glsl"
-#include "entity.glsl"
 #include "bufferMacros.glsl"
 #include "combatGrid.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
-MAKE_ARRAY_BUFFER(area_effect, AreaEffect, AREA_EFFECTS_ARRAY_BUFFER_BINDING, );
-MAKE_ALIVE_IDS_OUT_BUFFER(area_effect, AreaEffect, ALIVE_OUT_BUFFER_BINDING, );
+MAKE_ALIVE_OUT_BUFFER(area_effect, AreaEffect, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(area_effect, AreaEffect,  NEW_AREA_EFFECTS_BUFFER_BINDING, readonly);
 MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, NEW_AGENTS_BUFFER_BINDING, );
 MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
 
-#include "areaEffectArray.glsl"
-
-#line 25 0
+#line 21 0
 void main()
 {
     uint invocation_id = gl_GlobalInvocationID.x;
@@ -32,47 +28,41 @@ void main()
     
     
     AreaEffect new_effect = new_area_effects[invocation_id];
-    EntityId entity_id = insertEntity();
-    new_effect.entity_id = encodeId(entity_id);
-    uint entity_index = entity_id.id;
-    
+
     vec2 radius_angle = new_effect.radius_angle;
     float radius = radius_angle.x;
     float angle = radius_angle.y;
-    
-    entities[entity_index].pos = new_effect.pos;
-    entities[entity_index].scale = new_effect.scale;
-    entities[entity_index].orient = vec2(cos(angle), sin(angle));
     
     //! apply instant damage
     uint team_id = 1 - new_effect.team_id;
     //! apply the effect to all agents of the opposing team on the grid 
     ivec2 grid_cell_coord = combatGridCoord(new_effect.pos);
     int max_delta_ind = int(ceil(radius/combat_grid_dim));
-    for(int diy = -max_delta_ind; diy <= max_delta_ind; ++diy) 
-    {
-        for(int dix = -max_delta_ind; dix <= max_delta_ind; ++dix) 
-        {
-            ivec2 neighbour_cell_coord = ivec2(grid_cell_coord.x + dix, grid_cell_coord.y + diy);                      
+    // for(int diy = -max_delta_ind; diy <= max_delta_ind; ++diy) 
+    // {
+    //     for(int dix = -max_delta_ind; dix <= max_delta_ind; ++dix) 
+    //     {
+    //         ivec2 neighbour_cell_coord = ivec2(grid_cell_coord.x + dix, grid_cell_coord.y + diy);                      
             
-            if(!isInCombatGrid(neighbour_cell_coord))
-            {
-                continue;
-            }
+    //         if(!isInCombatGrid(neighbour_cell_coord))
+    //         {
+    //             continue;
+    //         }
 
-            uint neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
-            uint curr = combat_grid[neighbour_cell_id].heads[team_id];
-            while(curr != NULL_AGENT_ID)
-            {
-                if(isInEffect(agents[curr].pos, getRadius(agents[curr]), new_effect))
-                {
-                    atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(new_effect.instant_damage));
-                }
-                curr = agents[curr].next_list_item;
-            }
-        }
-    }
+    //         uint neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
+    //         uint curr = combat_grid[neighbour_cell_id].heads[team_id];
+    //         while(curr != NULL_AGENT_ID)
+    //         {
+    //             if(isInEffect(agents[curr].pos, getRadius(agents[curr]), new_effect))
+    //             {
+    //                 atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(new_effect.instant_damage));
+    //             }
+    //             curr = agents[curr].next_list_item;
+    //         }
+    //     }
+    // }
 
     new_effect.time = 0.;
-    insertAreaEffect(new_effect);
+    uint new_slot  = atomicAdd(area_effects_alive_out_count, 1);
+    area_effects_alive_out[new_slot] = new_effect;
 }

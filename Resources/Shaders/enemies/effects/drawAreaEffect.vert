@@ -5,8 +5,7 @@ precision highp float;
 #include "areaEffect.glsl"
 #include "bufferMacros.glsl"
 
-MAKE_ARRAY_BUFFER(area_effect, AreaEffect, AREA_EFFECTS_ARRAY_BUFFER_BINDING, );
-MAKE_ALIVE_IDS_IN_BUFFER(area_effect, AreaEffect, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IN_BUFFER(area_effect, AreaEffect, ALIVE_IN_BUFFER_BINDING, readonly);
 
 layout(location = 0) in vec2 a_position; 
 layout(location = 1) in vec2 a_tex_pos; 
@@ -26,8 +25,7 @@ uniform mat4 u_view_projection;
 
 void main()                                   
 {                                     
-    uint comp_id = area_effects_alive_in[gl_InstanceID];
-    AreaEffect comp = area_effects[comp_id];
+    AreaEffect comp = area_effects_alive_in[gl_InstanceID];
     
     vec2 radius_angle = comp.radius_angle;
     vec2 orient = vec2(cos(radius_angle.y), sin(radius_angle.y)) ;

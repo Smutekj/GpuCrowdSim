@@ -455,7 +455,6 @@ namespace agents
     static GlBuffer s_status_effects_alive_in_ssbo;
     static GlBuffer s_status_effects_alive_out_ssbo;
 
-    static GlBuffer s_area_effects_array_ssbo;
     static GlBuffer s_new_area_effects_ssbo;
     static GlBuffer s_area_effects_alive_in_ssbo;
     static GlBuffer s_area_effects_alive_out_ssbo;
@@ -637,7 +636,7 @@ namespace agents
             res.queue_ssbo.setData(8, &ZEROS, offsetof(EventQueueGPU, first));
             glCheckError();
 
-            GLbitfield flags = GL_MAP_READ_BIT | GL_MAP_PERSISTENT_BIT;// | GL_MAP_COHERENT_BIT;
+            GLbitfield flags = GL_MAP_READ_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
             glCreateBuffers(1, &res.staging_buffer_ssbo);
             glBindBuffer(GL_SHADER_STORAGE_BUFFER, res.staging_buffer_ssbo);
             glBufferStorage(GL_SHADER_STORAGE_BUFFER,
@@ -677,10 +676,9 @@ namespace agents
         s_status_effects_alive_in_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) + MAX_STATUS_EFFECTS_COUNT * sizeof(uint32_t));
         s_status_effects_alive_out_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) + MAX_STATUS_EFFECTS_COUNT * sizeof(uint32_t));
 
-        s_area_effects_array_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_AREA_EFFECTS_COUNT * sizeof(AreaEffectGPU));
         s_new_area_effects_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_AREA_EFFECTS_COUNT * sizeof(AreaEffectGPU));
-        s_area_effects_alive_in_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) + MAX_AREA_EFFECTS_COUNT * sizeof(uint32_t));
-        s_area_effects_alive_out_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) + MAX_AREA_EFFECTS_COUNT * sizeof(uint32_t));
+        s_area_effects_alive_in_ssbo.initialize(GlBufferType::SSBO, 4*sizeof(uint32_t) + MAX_AREA_EFFECTS_COUNT * sizeof(AreaEffectGPU));
+        s_area_effects_alive_out_ssbo.initialize(GlBufferType::SSBO,4* sizeof(uint32_t) + MAX_AREA_EFFECTS_COUNT * sizeof(AreaEffectGPU));
         
         s_chains_alive_in_ssbo.initialize(GlBufferType::SSBO, 4*sizeof(uint32_t) + MAX_AREA_EFFECTS_COUNT * sizeof(ChainLinkGPU));
         s_chains_alive_out_ssbo.initialize(GlBufferType::SSBO, 4*sizeof(uint32_t) + MAX_AREA_EFFECTS_COUNT * sizeof(ChainLinkGPU));
@@ -841,13 +839,11 @@ namespace agents
         // s_projectiles_array_ssbo.setData(sizeof(init_data), &init_data, 0);
         // s_entity_array_ssbo.setData(sizeof(init_data), &init_data, 0);
         // s_status_effects_array_ssbo.setData(sizeof(init_data), &init_data, 0);
-        // s_area_effects_array_ssbo.setData(sizeof(init_data), &init_data, 0);
         GLubyte zero = 0u;
         glClearNamedBufferData(s_entity_array_ssbo.getHandle(), GL_R8UI, GL_RED_INTEGER, GL_UNSIGNED_BYTE, &zero);
         glClearNamedBufferData(s_agents_array_ssbo.getHandle(), GL_R8UI, GL_RED_INTEGER, GL_UNSIGNED_BYTE, &zero);
         glClearNamedBufferData(s_projectiles_array_ssbo.getHandle(), GL_R8UI, GL_RED_INTEGER, GL_UNSIGNED_BYTE, &zero);
         glClearNamedBufferData(s_sprite_comps_array_ssbo.getHandle(), GL_R8UI, GL_RED_INTEGER, GL_UNSIGNED_BYTE, &zero);
-        glClearNamedBufferData(s_area_effects_array_ssbo.getHandle(), GL_R8UI, GL_RED_INTEGER, GL_UNSIGNED_BYTE, &zero);
         glClearNamedBufferData(s_status_effects_array_ssbo.getHandle(), GL_R8UI, GL_RED_INTEGER, GL_UNSIGNED_BYTE, &zero);
         glClearNamedBufferData(s_lights_array_ssbo.getHandle(), GL_R8UI, GL_RED_INTEGER, GL_UNSIGNED_BYTE, &zero);
         glCheckError();
@@ -907,7 +903,6 @@ namespace agents
         LABEL_BUFFER(s_filtered_new_status_effects_ssbo);
         LABEL_BUFFER(s_status_effects_alive_in_ssbo);
         LABEL_BUFFER(s_status_effects_alive_out_ssbo);
-        LABEL_BUFFER(s_area_effects_array_ssbo);
         LABEL_BUFFER(s_new_area_effects_ssbo);
         LABEL_BUFFER(s_area_effects_alive_in_ssbo);
         LABEL_BUFFER(s_area_effects_alive_out_ssbo);
@@ -1576,7 +1571,6 @@ namespace agents
         s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_agents_deaths_ssbo.bind(NEW_AGENTS_BUFFER_BINDING);
-        s_area_effects_array_ssbo.bind(AREA_EFFECTS_ARRAY_BUFFER_BINDING);
         s_area_effects_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
         s_area_effects_alive_out_ssbo.bind(ALIVE_OUT_BUFFER_BINDING);
         s_new_status_effects_ssbo.bind(STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING);
@@ -1617,7 +1611,6 @@ namespace agents
         s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_agent_modifiers_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
-        s_area_effects_array_ssbo.bind(AREA_EFFECTS_ARRAY_BUFFER_BINDING);
         s_area_effects_alive_out_ssbo.bind(ALIVE_OUT_BUFFER_BINDING);
         s_new_area_effects_ssbo.bind(NEW_AREA_EFFECTS_BUFFER_BINDING);
         s_new_status_effects_ssbo.bind(NEW_AGENTS_BUFFER_BINDING);
@@ -2668,7 +2661,6 @@ namespace agents
             0,
             AREA_EFFECTS_DRAW_DISPATCH_BUFFER_OFFSET + offsetof(DrawDispatchCommand, instance_count),
             4);
-        s_area_effects_array_ssbo.bind(AREA_EFFECTS_ARRAY_BUFFER_BINDING);
         s_area_effects_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
         s_shaders.getShader(index_of<"DrawAreaEffect">()).setUniform("u_view_projection", view_mat);
         s_shaders.getShader(index_of<"DrawAreaEffect">()).use();

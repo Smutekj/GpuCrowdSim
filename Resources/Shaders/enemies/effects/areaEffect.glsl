@@ -10,27 +10,26 @@
 struct AreaEffect
 {
     vec2 pos;
-
     vec2 scale;
     vec2 radius_angle;
     
     float time;
     float lifetime;
-    
     float damage;
     float instant_damage;
 
     uint status;
     uint type;
-
     uint team_id;
     uint entity_id;
     
     uint applier_agent_id;
-    
     float status_effect_duration;
     float status_effect_value1;
     float status_effect_value2;
+    
+    uint padding1;
+    uint padding2;
 };
 
 #define BEAM_STATUS_PASSES_WALLS_BIT_OFFSET 0

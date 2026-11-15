@@ -40,10 +40,10 @@ layout (std430, binding = 3) readonly buffer AgentsCollisionGrid{
 };
 
 uniform float u_dt;
-uniform float u_beta       = 0.5;    // fraction of penetration fixed per step (0.1–0.3)
-uniform float u_slop      = 0.001;   // allowed overlap, in world units
-uniform float u_max_push   = 5.0;    // max separation speed, avoids "explosions"
-uniform float u_relax      = 0.9;    // Jacobi under-relaxation
+uniform float u_beta       = 0.3;    // fraction of penetration fixed per step (0.1–0.3)
+uniform float u_slop      = 0.003;   // allowed overlap, in world units
+uniform float u_max_push   = 3.0;    // max separation speed, avoids "explosions"
+uniform float u_relax      = 0.8;    // Jacobi under-relaxation
 uniform float WALL_BETA     = 0.9;   
 uniform float WALL_SLOP     = 0.00001;   
 uniform float WALL_RELAX    = 0.2;   

@@ -469,28 +469,27 @@ struct AreaEffectGPU
 {
     AreaEffectGPU();
 
-    alignas(8) Vec2 pos;
-
-    alignas(8) Vec2 scale;
-    alignas(8) Vec2 radius_angle;
+    alignas(16) Vec2 pos;
+    Vec2 scale;
+    Vec2 radius_angle;
 
     float time;
     float lifetime;
-
     float damage;
     float instant_damage;
 
     uint32_t status;
     uint32_t type;
-
     uint32_t team_id;
     uint32_t entity_id;
 
     uint32_t applier_agent_id; //! who applied the effect
-
     float status_effect_duration;
     float status_effect_value1;
     float status_effect_value2;
+
+    uint32_t padding1;
+    uint32_t padding2;
 };
 
 struct ProjectileGPU
@@ -700,5 +699,5 @@ namespace agents
     extern glm::vec3 g_sun_pos;
 
 } //! namespace enemies
-    
+
 extern std::unordered_map<std::string, Timings> s_timings;

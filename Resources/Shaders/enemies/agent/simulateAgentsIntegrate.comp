@@ -51,7 +51,7 @@ void main() {
     float speed = length(vel);
     if(speed > agent.speed)
     {
-        vel *= agent.speed / speed;
+        vel -= u_slow * vel * u_dt;
     }
     agent.pos_vel = vec4(pos+vel * u_dt, vel);
     simulation_agents_out[invocation_id] = agent;

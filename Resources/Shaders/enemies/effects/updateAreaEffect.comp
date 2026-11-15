@@ -14,27 +14,26 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "bufferMacros.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
-MAKE_ARRAY_BUFFER(area_effect, AreaEffect, AREA_EFFECTS_ARRAY_BUFFER_BINDING, );
-MAKE_ALIVE_IDS_IN_BUFFER(area_effect, AreaEffect, ALIVE_IN_BUFFER_BINDING, readonly);
-MAKE_ALIVE_IDS_OUT_BUFFER(area_effect, AreaEffect, ALIVE_OUT_BUFFER_BINDING, );
+MAKE_ALIVE_IN_BUFFER(area_effect, AreaEffect, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_OUT_BUFFER(area_effect, AreaEffect, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, );
 MAKE_AGENT_DEATH_BUFFER(NEW_AGENTS_BUFFER_BINDING, writeonly);
 MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
 
-#include "areaEffectArray.glsl"
 
 uniform float u_dt;
 
 #line 28 0
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= area_effects_alive_in_count)
+    {
+        return;
+    }
     
-    uint effect_id = area_effects_alive_in[invocation_id];
-    AreaEffect effect = area_effects[effect_id];
-    EntityId entity_id  = decodeId(effect.entity_id);
+    AreaEffect effect = area_effects_alive_in[invocation_id];
     EntityId owner_agent_id  = decodeId(effect.applier_agent_id);
     uint owner_agent_index = owner_agent_id.id;
-    Entity entity = entities[entity_id.id];
 
     bool dies_with_owner = getBit(effect.status, DIES_WITH_OWNER_AREA_STATUS_BIT);
     if( owner_agent_index != NULL_AGENT_ID &&
@@ -42,22 +41,16 @@ void main() {
         owner_agent_id.generation != getGeneration(agents[owner_agent_index]))
     {
         //! owner containing this component is dead or has been reused
-        eraseEntity(effect.entity_id);
-        pushAreaEffectFreelist(effect_id);
         return; 
     }
 
     if(effect.lifetime >= 0.f && effect.time > effect.lifetime)
     {
-        eraseEntity(effect.entity_id);
-        pushAreaEffectFreelist(effect_id);
         return; 
     }
 
     if(!isInCombatGrid(effect.pos))
     {
-        eraseEntity(effect.entity_id);
-        pushAreaEffectFreelist(effect_id);
         return;
     }
     
@@ -70,7 +63,7 @@ void main() {
     
     effect.time += u_dt;
     
-    bool damage_not_applied = isStatusSet(effect, DAMAGE_APPLIED_AREA_STATUS_BIT);
+    bool damage_not_applied = !isStatusSet(effect, DAMAGE_APPLIED_AREA_STATUS_BIT);
     setStatus(effect, DAMAGE_APPLIED_AREA_STATUS_BIT);
 
     // vec2 scale = unpackHalf2x16(effect.scale);
@@ -97,7 +90,7 @@ void main() {
             {
                 if(isInEffect(agents[curr].pos, getRadius(agents[curr]), effect))
                 {
-                    atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(float(damage_not_applied) * effect.instant_damage));
+                    // atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(float(damage_not_applied) * effect.instant_damage));
                     atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(effect.damage * u_dt));
                     
                     EntityId enemy_id;
@@ -129,6 +122,9 @@ void main() {
                             // status_effect.type = SLOW_STATUS_TYPE;
                             break;
                         case DAMAGE_AREA_EFFECT_TYPE:
+                            float center_distance = distance(agents[curr].pos , effect.pos) + CONFIG_TILE_DIM;
+                            agents[curr].vel += 10.12 * (agents[curr].pos - effect.pos);
+                            atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(2.625/center_distance));
                             break;
                         case HEALTH_AREA_EFFECT_TYPE:
                             break;
@@ -149,8 +145,7 @@ void main() {
         }
     }
 
-    area_effects[effect_id] = effect;
     // add to alive indices 
     uint new_id = atomicAdd(area_effects_alive_out_count, 1);
-    area_effects_alive_out[new_id] = effect_id;
+    area_effects_alive_out[new_id] = effect;
 }
