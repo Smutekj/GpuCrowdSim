@@ -195,6 +195,14 @@ struct GameplayEvent
 {
     GameplayEventData data;
     uint32_t time_stamp = 0u;
+
+    bool is_active = false;
+    float event_duration = 20.f;
+    bool show_icon = false;
+    SpriteDrawable icon_sprite;
+    std::string ui_text;
+    utils::Vector2f icon_position;
+    uint32_t finish_scheduler_id = 0u;
 };
 
 nlohmann::json serialize(const GameplayEvent &event);

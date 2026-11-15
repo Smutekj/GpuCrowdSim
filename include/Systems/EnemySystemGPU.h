@@ -8,6 +8,7 @@
 #include <Vector2.h>
 #include <Color.h>
 #include <Buffer.h>
+#include <Utils/TimerQuery.h>
 
 #include "../Resources/Shaders/enemies/commonBindings.h"
 #include "../Resources/Shaders/enemies/commonCombat.h"
@@ -16,6 +17,7 @@
 #include "Camera3D.h"
 #include "Agent.h"
 #include "GPUBridge.h"
+#include "Utils/Statistics.h"
 
 class GameWorld;
 class Renderer;
@@ -618,7 +620,8 @@ struct BeamGPU
     uint32_t entity_id;
 };
 
-struct ChainLinkGPU{
+struct ChainLinkGPU
+{
     alignas(16) Vec2 pos;
     Vec2 prev_pos;
 
@@ -627,11 +630,17 @@ struct ChainLinkGPU{
 
     uint32_t applier_agent_id;
     uint32_t status_type_team_id;
-    
+
     float lifetime;
     float value1;
     uint32_t value2;
     uint32_t value3;
+};
+
+struct Timings
+{
+    Statistics stats;
+    TimerQuery query;
 };
 
 namespace agents
@@ -688,4 +697,7 @@ namespace agents
     extern glm::vec3 g_ambient_color;
     extern glm::vec3 g_sun_color;
     extern glm::vec3 g_sun_pos;
+
 } //! namespace enemies
+    
+extern std::unordered_map<std::string, Timings> s_timings;

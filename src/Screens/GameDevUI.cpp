@@ -142,32 +142,17 @@ namespace devui
         ImGui::Checkbox("Draw Background", &m_game.m_draw_background);
         ImGui::InputFloat("Background Size Factor", &m_game.m_background_size_factor);
     }
-    static void drawPlayerUI(Game &m_game)
+    static void drawTimersUI(Game &m_game)
     {
-        ImGui::Text("Player Motion");
+        ImGui::Text("Timers");
 
-        bool tentacles_changed = false;
-        static float tentacles_freq = 2.5f;
-        static float tentacles_damp = 1.3f;
-        static float tentacles_r_factor = 0.8f;
-        static float tentacles_wiggle_freq = 1.f;
-        static float tentacles_wiggle_amp = TILE_DIM;
-
-        ImGui::InputFloat("Turn Speed", (float *)&m_game.turn_speed_factor);
-        ImGui::InputFloat("Turn Reactivity", (float *)&m_game.turn_responsivity_factor);
-        ImGui::InputFloat("Mining Time", (float *)&m_game.m_mining_time);
-        ImGui::InputFloat("Attack Speed", (float *)&m_game.m_player_attack_speed);
-        ImGui::InputFloat("Attack Damage", (float *)&m_game.m_player_damage);
-        ImGui::InputFloat("Projectile Speed", (float *)&m_game.m_player_projectile_speed);
-        static float mining_anim_amplitude = 0.05;
-        static float mining_anim_speed = 10.f;
-        if (ImGui::InputFloat("Mining Anim Amplitude", &mining_anim_amplitude))
+        for (auto &[name, timings] : s_timings)
         {
-            render::getShader(render::MapShaderId::Tiles).setUniform("u_mining_displacement_amplitude", mining_anim_amplitude);
-        }
-        if (ImGui::InputFloat("Mining Anim Speed", &mining_anim_speed))
-        {
-            render::getShader(render::MapShaderId::Tiles).setUniform("u_mining_displacement_speed", mining_anim_speed);
+            ImGui::Text("%s", name.c_str());
+            ImGui::SameLine();
+            ImGui::Text("Avg: %.1f",  timings.stats.getAverage());
+            ImGui::SameLine();
+            ImGui::Text("Max: %.1f",  timings.stats.getMax());
         }
     }
     static void drawMapGenerationUI(Game &m_game)
@@ -371,12 +356,7 @@ namespace devui
             UIWindowState{
                 .name = "Background",
                 .draw = drawGraphicsUI,
-            },
-            UIWindowState{
-                .name = "2D",
-                .on_click = [](Game &game)
-                { game.m_is_2d = !game.m_is_2d; }},
-        };
+            }};
 
         constexpr int NAV_BAR_HEIGHT = 20;
         ImVec2 window_pos = {0, 0};
@@ -406,7 +386,20 @@ namespace devui
             static_cast<Window &>(m_game.m_window.getTarget()).setFullscreen();
         }
         int height = ImGui::GetWindowHeight();
+        int width = ImGui::GetWindowWidth();
         ImGui::End();
+
+        //! timers window
+        ImGuiIO &io = ImGui::GetIO();
+        // Anchor the window's top-right corner to the top-right corner of the screen
+        ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x, height), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
+        ImGui::SetNextWindowSize(ImVec2(300.0f, 0.0f)); // width 200, height auto
+        if (ImGui::Begin("Timers", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            drawTimersUI(m_game);
+        }
+        ImGui::End();
+
         window_pos.y = height;
 
         for (UIWindowState &window_state : s_windows)
@@ -425,6 +418,7 @@ namespace devui
                 window_pos.y += height;
             }
         }
+
 
         ImGui::Render();
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());

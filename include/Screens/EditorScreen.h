@@ -80,8 +80,8 @@ private:
     std::string m_map_filename = "map0.dat";
     std::string m_game_savefile_name = "game0";
 
-    uint32_t m_selected_map_slot_id = 0;
-    uint32_t m_selected_map_unit_id = 0;
+    std::size_t m_selected_map_slot_id = 0;
+    std::size_t m_selected_map_unit_id = 0;
 
     int m_selected_flowfield_id = 0;
 
@@ -112,6 +112,7 @@ private:
     std::size_t m_selected_event_index = NULL_EVENT_INDEX;
     std::size_t m_selected_gameplay_event_type_index = 0lu;
     GameplayEvent m_new_event;
+    bool m_event_pos_selecting = false;
 
     std::unordered_set<uint32_t> m_selected_tile_ids;
 

@@ -201,9 +201,9 @@ EditorScreen::EditorScreen(Renderer &window,
     m_layers.getCanvas("Window").registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
     m_layers.getCanvas("Window").registerDrawable<AnimatedSpritex>(m_assets.shaders.getShader(ShaderId::ElectroWall));
 
-    loadMap(data.map, "map0.dat");
-    data.map = smoothWorld(data.map);
-
+    std::filesystem::path savefile_dir = std::filesystem::path{RESOURCES_DIR} / "../WorldState/";
+    nlohmann::json game_json_data = utils::loadJson(std::filesystem::path{savefile_dir / "game0.gamedat"}.c_str());
+    data = importGameData(game_json_data);
 
     m_camera.setSize(Vec2{data.map.dim().x / 2.f, data.map.dim().x / 2.f * window.getTarget().getAspect()});
     m_camera.setPostition(data.map.center());
@@ -366,6 +366,16 @@ void EditorScreen::handleMouseDownEvent(const SDL_MouseButtonEvent &mouse)
     if (mouse.button == SDL_BUTTON_RIGHT)
     {
         s_right_button_held = true;
+
+        //! if clicking on selected slot create some UI?
+        if (m_selected_map_slot_id < data.map_slots.size())
+        {
+            m_selected_map_slot_id = NULL_MAP_SLOT;
+        }
+        else
+        {
+            m_selected_map_slot_id = NULL_MAP_SLOT;
+        }
     }
 }
 void EditorScreen::handleKeyDownEvent(const SDL_KeyboardEvent &key)
@@ -376,6 +386,14 @@ void EditorScreen::handleKeyDownEvent(const SDL_KeyboardEvent &key)
     auto key_sym = key.keysym.sym;
     if (key_sym == SDLK_ESCAPE)
     {
+        m_event_pos_selecting = false;
+        m_selected_map_slot_id = NULL_MAP_SLOT;
+    }
+
+    if (key_sym == SDLK_d && m_selected_map_slot_id < data.map_slots.size())
+    {
+        data.map_slots.erase(begin(data.map_slots) + m_selected_map_slot_id);
+        m_selected_map_slot_id = NULL_MAP_SLOT;
     }
 
     if (!m_map_edit.fixed_movement)
@@ -524,6 +542,11 @@ void EditorScreen::update(float dt)
     Vec2 mouse_pos = getMousePos();
     TileCoord mouse_coord = tileCoordAt(mouse_pos);
 
+    if (m_event_pos_selecting && m_selected_event_index != NULL_EVENT_INDEX && s_left_button_held)
+    {
+        data.events.at(m_selected_event_index).icon_position = mouse_pos;
+    }
+
     Map &map = data.map;
 
     if ((m_add_flowfield_target || s_key_pushed[SDL_SCANCODE_T]) && s_right_button_held)
@@ -542,9 +565,13 @@ void EditorScreen::update(float dt)
                 std::vector<TileCoord> &event_tile_coords = event_data.tile_coords;
                 auto it = std::find_if(begin(event_tile_coords), end(event_tile_coords), [=](TileCoord coord)
                                        { return coord == mouse_coord; });
-                if (it == end(event_tile_coords))
+                if (it == end(event_tile_coords) && s_left_button_held)
                 {
                     event_tile_coords.push_back(mouse_coord);
+                }
+                if (it != end(event_tile_coords) && s_right_button_held)
+                {
+                    event_tile_coords.erase(it);
                 }
             }
             if constexpr (std::is_same_v<T, ChangeFlowfieldTargetsEvent>)
@@ -554,16 +581,17 @@ void EditorScreen::update(float dt)
                 std::vector<TileCoord> &event_tile_coords = event_data.flowfield_target_coords;
                 auto it = std::find_if(begin(event_tile_coords), end(event_tile_coords), [=](TileCoord coord)
                                        { return coord == mouse_coord; });
-                if (it == end(event_tile_coords))
+                if (it == end(event_tile_coords) && s_left_button_held)
                 {
                     event_tile_coords.push_back(mouse_coord);
                 }
+                if (it != end(event_tile_coords) && s_right_button_held)
+                {
+                    event_tile_coords.erase(it);
+                }
             }
         };
-        if (s_right_button_held)
-        {
-            std::visit(event_visitor, data.events.at(m_selected_event_index).data);
-        }
+        std::visit(event_visitor, data.events.at(m_selected_event_index).data);
     }
 
     TileCoord brush_lower_left = {
@@ -608,6 +636,18 @@ void EditorScreen::update(float dt)
             map.setTileAt(coord, Tile{TileType::Rock, TileDir::Center});
         };
         forEachInRect(data.map, brush_lower_left, m_map_edit.rect_size, erase_tile);
+    }
+
+    //! move map slot if holding left mouse
+    if (m_selected_map_slot_id < data.map_slots.size() && s_left_button_held)
+    {
+        MapSlot &slot = data.map_slots.at(m_selected_map_slot_id);
+        TileCoord slot_size = slot.grid_size;
+        TileCoord slot_lower_left = {
+            std::clamp(mouse_coord.x, slot_size.x / 2u, data.map.map_size.x - slot_size.x),
+            std::clamp(mouse_coord.y, slot_size.y / 2u, data.map.map_size.y - slot_size.y)};
+        slot_lower_left -= slot_size / 2u;
+        slot.grid_pos = slot_lower_left;
     }
 
     pathfinding::update();
@@ -1107,6 +1147,11 @@ void EditorScreen::drawImGuiUI()
                 }
             }
             ImGui::EndListBox();
+        }
+
+        if (ImGui::Button("Select Icon Pos"))
+        {
+            m_event_pos_selecting = true;
         }
 
         auto event_visitor = [&](auto &&event_data)

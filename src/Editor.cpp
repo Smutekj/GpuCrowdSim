@@ -1,5 +1,7 @@
 #include "Editor.h"
 
+#include <algorithm>
+
 namespace fs = std::filesystem;
 
 std::vector<fs::path> readFilesFromDirectory(const fs::path &directory, const std::string &extension)
@@ -41,10 +43,28 @@ GameData importGameData(const nlohmann::json &data)
         game.map_slots.push_back(deserialize<MapSlot>(building_data));
     }
 
+    //! load and sort the events
     for (const nlohmann::json &event_data : data.value("events", nlohmann::json::array_t{}))
     {
-        game.events.push_back(deserializeEvent(event_data));
+        GameplayEvent event = deserializeEvent(event_data);
+        if(std::holds_alternative<SpawnEnemiesEvent>(event.data))
+        {
+            event.show_icon = true; 
+            const std::vector<TileCoord>& tile_coords = std::get<SpawnEnemiesEvent>(event.data).tile_coords;
+            auto sum_tile_pos = [](Vec2 sum, const TileCoord& coord)->Vec2
+            {
+                return sum + centerPos(coord);
+            };
+            Vec2 avg_pos = std::accumulate(begin(tile_coords), end(tile_coords), Vec2{0.f}, sum_tile_pos);
+            event.icon_position = avg_pos / tile_coords.size();
+        }
+        game.events.push_back(event);
     }
+    std::sort(begin(game.events), end(game.events),
+              [](const GameplayEvent &event1, const GameplayEvent &event2)
+              {
+                  return event1.time_stamp < event2.time_stamp;
+              });
     return game;
 }
 

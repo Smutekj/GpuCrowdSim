@@ -1,0 +1,281 @@
+{
+  "building_slots": [
+    {
+      "agent_data": {
+        "armor": null,
+        "attack_speed": 1.6639999151229858,
+        "damage": -0.000002944946118077496,
+        "health": 4.591634678053128e-41,
+        "inv_mass": null,
+        "radius": 2.802596928649634e-45,
+        "range": 6.866362475191604e-44,
+        "speed": 4.591634678053128e-41,
+        "status": 4294422632,
+        "team_id": 1886201560,
+        "type": 21845
+      },
+      "building_type": "GunTower",
+      "grid_pos": [1, 48],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": null,
+        "attack_speed": 1.6639999151229858,
+        "damage": -0.000002944946118077496,
+        "health": 4.591634678053128e-41,
+        "inv_mass": null,
+        "radius": 2.802596928649634e-45,
+        "range": 6.866362475191604e-44,
+        "speed": 4.591634678053128e-41,
+        "status": 4294422632,
+        "team_id": 1886201560,
+        "type": 21845
+      },
+      "building_type": "GunTower",
+      "grid_pos": [2, 49],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": null,
+        "attack_speed": 1.6639999151229858,
+        "damage": -0.000002944946118077496,
+        "health": 4.591634678053128e-41,
+        "inv_mass": null,
+        "radius": 2.802596928649634e-45,
+        "range": 6.866362475191604e-44,
+        "speed": 4.591634678053128e-41,
+        "status": 4294422632,
+        "team_id": 1886201560,
+        "type": 21845
+      },
+      "building_type": "GunTower",
+      "grid_pos": [3, 50],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": null,
+        "attack_speed": 1.6639999151229858,
+        "damage": -0.000002944946118077496,
+        "health": 4.591634678053128e-41,
+        "inv_mass": null,
+        "radius": 2.802596928649634e-45,
+        "range": 6.866362475191604e-44,
+        "speed": 4.591634678053128e-41,
+        "status": 4294422632,
+        "team_id": 1886201560,
+        "type": 21845
+      },
+      "building_type": "GunTower",
+      "grid_pos": [4, 51],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": null,
+        "attack_speed": 1.6639999151229858,
+        "damage": -0.000002944946118077496,
+        "health": 4.591634678053128e-41,
+        "inv_mass": null,
+        "radius": 2.802596928649634e-45,
+        "range": 6.866362475191604e-44,
+        "speed": 4.591634678053128e-41,
+        "status": 4294422632,
+        "team_id": 1886201560,
+        "type": 21845
+      },
+      "building_type": "GunTower",
+      "grid_pos": [5, 52],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": null,
+        "attack_speed": 1.6639999151229858,
+        "damage": -0.000002944946118077496,
+        "health": 4.591634678053128e-41,
+        "inv_mass": null,
+        "radius": 2.802596928649634e-45,
+        "range": 6.866362475191604e-44,
+        "speed": 4.591634678053128e-41,
+        "status": 4294422632,
+        "team_id": 1886201560,
+        "type": 21845
+      },
+      "building_type": "GunTower",
+      "grid_pos": [6, 52],
+      "grid_size": [1, 1],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": null,
+        "attack_speed": 3.061136495317563e-41,
+        "damage": 2.8367399022539038e+29,
+        "health": 4.591634678053128e-41,
+        "inv_mass": 16940703678464,
+        "radius": 4.591634678053128e-41,
+        "range": null,
+        "speed": 3.061136495317563e-41,
+        "status": 4294422632,
+        "team_id": 2,
+        "type": 52
+      },
+      "building_type": "LaserTower",
+      "grid_pos": [1, 51],
+      "grid_size": [2, 2],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": null,
+        "attack_speed": 3.061136495317563e-41,
+        "damage": 2.8367399022539038e+29,
+        "health": 4.591634678053128e-41,
+        "inv_mass": 16940703678464,
+        "radius": 4.591634678053128e-41,
+        "range": null,
+        "speed": 3.061136495317563e-41,
+        "status": 4294422632,
+        "team_id": 2,
+        "type": 52
+      },
+      "building_type": "LaserTower",
+      "grid_pos": [4, 53],
+      "grid_size": [2, 2],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    }
+  ],
+  "events": [
+    {
+      "Spawn Wave": {
+        "count": 1500,
+        "enemy_radius": 0.01875000074505806,
+        "goal_id": 1,
+        "health": 100,
+        "init_vel": [1, 1],
+        "spawn_rate": 600,
+        "team_id": 1,
+        "tile_coords": [
+          [1, 4],
+          [1, 3],
+          [1, 2],
+          [1, 1],
+          [1, 1],
+          [1, 1],
+          [2, 1],
+          [3, 1],
+          [4, 1]
+        ],
+        "type": 0
+      },
+      "time_stamp": 60,
+      "type_index": 2
+    },
+    {
+      "Change Flowfield": {
+        "flowfield_id": 1,
+        "flowfield_target_coords": [
+          [9, 62],
+          [10, 62],
+          [11, 62],
+          [12, 62],
+          [13, 62],
+          [14, 62]
+        ]
+      },
+      "time_stamp": 50,
+      "type_index": 1
+    },
+    {
+      "Change Flowfield": {
+        "flowfield_id": 2,
+        "flowfield_target_coords": [
+          [28, 1],
+          [29, 1],
+          [30, 1],
+          [31, 1],
+          [32, 1],
+          [37, 1],
+          [33, 1],
+          [34, 1],
+          [35, 1],
+          [36, 1],
+          [38, 1],
+          [40, 1],
+          [41, 1],
+          [42, 1],
+          [39, 1]
+        ]
+      },
+      "time_stamp": 14,
+      "type_index": 1
+    },
+    {
+      "Spawn Wave": {
+        "count": 2500,
+        "enemy_radius": 0.012000000104308128,
+        "goal_id": 2,
+        "health": 100,
+        "init_vel": [1, 0],
+        "spawn_rate": 50,
+        "team_id": 1,
+        "tile_coords": [
+          [37, 62],
+          [38, 62],
+          [39, 62],
+          [40, 62],
+          [41, 62],
+          [62, 62],
+          [62, 61],
+          [62, 60],
+          [62, 59],
+          [62, 58]
+        ],
+        "type": 0
+      },
+      "time_stamp": 15,
+      "type_index": 2
+    }
+  ],
+  "map_filename": "map0.dat"
+}

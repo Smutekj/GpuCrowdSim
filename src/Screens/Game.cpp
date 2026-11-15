@@ -82,10 +82,10 @@ Game::Game(Renderer &window,
     utils::seed(seed);
 
     // loadMap(g_map, "map0.dat");
-    std::filesystem::path savefile_dir = std::filesystem::path{RESOURCES_DIR} / "../WorldState/";
-    nlohmann::json game_json_data = utils::loadJson(std::filesystem::path{savefile_dir / "game0.gamedat"}.c_str());
     m_scheduler.clear();
 
+    std::filesystem::path savefile_dir = std::filesystem::path{RESOURCES_DIR} / "../WorldState/";
+    nlohmann::json game_json_data = utils::loadJson(std::filesystem::path{savefile_dir / "game0.gamedat"}.c_str());
     m_game_data = importGameData(game_json_data);
     g_map = m_game_data.map;
     m_buildable_tiles.map_size = g_map.map_size;
@@ -96,15 +96,7 @@ Game::Game(Renderer &window,
     initializeGameListeners();
     restartGame();
 
-    for (int ix = -4; ix <= 4; ++ix)
-    {
-        for (int iy = -4; iy <= 4; ++iy)
-        {
-            TileCoord center_tile = g_map.centerTileCoord();
-            g_map.setTileAt(TileCoord{center_tile.x + ix, center_tile.y + iy}, Tile{TileType::None, TileDir::Center});
-        }
-    }
-    //! add solid edge around the border of the map
+    // ! add solid edge around the border of the map
     for (int ix = 0; ix < g_map.map_size.x; ++ix)
     {
         g_map.setTileAt(TileCoord{ix, 0}, Tile{TileType::Rock, TileDir::Center});
@@ -115,7 +107,6 @@ Game::Game(Renderer &window,
         g_map.setTileAt(TileCoord{0, iy}, Tile{TileType::Rock, TileDir::Center});
         g_map.setTileAt(TileCoord{g_map.map_size.x - 1, iy}, Tile{TileType::Rock, TileDir::Center});
     }
-    createTower(g_map.centerTileCoord(), BuildingType::MainBuilding, PLAYER_TEAM_ID);
     for (ChunkId chunk_id = 0; chunk_id < CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT; ++chunk_id)
     {
         g_map.changed_chunk_ids.push_back(chunk_id);
@@ -998,6 +989,21 @@ void Game::update(float dt)
     s_update_time = utils::getDt(utils::timeNow(), tic);
 }
 
+static Vec2 projectToView(Vec2 pos, const View &view, float padding)
+{
+    Vec2 projected_pos = pos;
+    if (view.contains(projected_pos))
+    {
+        return projected_pos;
+    }
+    Vec2 view_center = view.getCenter();
+    Vec2 view_scale = view.getScale() - Vec2{padding / 2.f};
+
+    projected_pos.x = std::clamp(pos.x, view_center.x - view_scale.x, view_center.x + view_scale.x);
+    projected_pos.y = std::clamp(pos.y, view_center.y - view_scale.y, view_center.y + view_scale.y);
+
+    return projected_pos;
+};
 void Game::draw(Renderer &window)
 {
 
@@ -1195,6 +1201,40 @@ void Game::draw(Renderer &window)
     }
     g_map.changed_chunk_ids.clear();
 
+    //! draw events
+    for (GameplayEvent &event : m_game_data.events)
+    {
+        if (event.show_icon)
+        {
+            BlurredRect icon_rect;
+            icon_rect.scale = TILE_DIM * 2.f;
+            icon_rect.pos = projectToView(event.icon_position, m_camera.getView(), icon_rect.scale.x * 2.f);
+            icon_rect.corner_radius = 0.5f;
+            icon_rect.outline_color = Color{1, 0, 0, 1};
+            icon_rect.fill_color = Color{1, 0, 1, 0.6};
+            icon_rect.outline_width = icon_rect.scale.x / 4.f;
+            m_window.drawBatched(icon_rect);
+
+            //! draw time for non-active events
+            if (event.is_active)
+            {
+                continue;
+            }
+            uint32_t time_to_go_secs = (uint32_t)((float)event.time_stamp - m_time);
+            uint32_t mins = time_to_go_secs / 60u;
+            uint32_t secs_digit_1 = (time_to_go_secs % 60u)/10u;
+            uint32_t secs_digit_2 = (time_to_go_secs % 60u)%10u;
+            std::string time_string = {std::to_string(mins) + ":" + std::to_string(secs_digit_1) + std::to_string(secs_digit_2)};
+            Text time_text = {m_assets.fonts.at("Moonhouse").get(), time_string};
+            Rectf bb = time_text.getBoundingBox();
+            time_text.setScale(Vec2{icon_rect.scale.x*1.7 / bb.width, icon_rect.scale.x*1.7 / bb.width});
+            time_text.centerAround(icon_rect.pos);
+            time_text.m_depth = 0.f;
+            m_window.drawText2(time_text);
+        }
+    }
+    m_window.drawAll();
+
     devui::draw(m_window.getTargetSize(), *this);
 
     auto tic_ui = utils::timeNow();
@@ -1242,10 +1282,10 @@ void Game::drawUI()
     fps.setText("Entity Count: " + std::to_string(agents::g_entity_count));
     m_window.drawText2(fps);
     fps.setPosition(fps.getPosition().x, fps.getPosition().y - line_height);
-    fps.setText("Draw: " + std::to_string(s_draw_time) + " ms");
+    fps.setText("Draw Cpu: " + std::to_string(s_draw_time) + " ms");
     m_window.drawText2(fps);
     fps.setPosition(fps.getPosition().x, fps.getPosition().y - line_height);
-    fps.setText("Update: " + std::to_string(s_update_time) + " ms");
+    fps.setText("Update Cpu: " + std::to_string(s_update_time) + " ms");
     m_window.drawText2(fps);
 
     m_window.drawAll();
@@ -2467,11 +2507,11 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
     spawner.spawn_rate = 15;
     spawner.lifetime = 100.f;
     spawner.timer = 0.f;
-    spawner.max_alive_count = 10;
+    spawner.max_alive_count = 100;
     spawner.damage = 50.f;
     spawner.attack_speed = 1.f;
     spawner.enemy_type = AGENT_TYPE_EXPLODER_ENEMY;
-    spawner.health = 100.f;
+    spawner.health = 500.f;
     spawner.range = TILE_DIM / 4.f;
     spawner.speed = TILE_DIM * 8.f;
     spawner.inv_mass = 1.f;
@@ -2481,6 +2521,7 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
 
     spawner.enemy_type = AGENT_TYPE_GUNNER_ENEMY;
     spawner.range = TILE_DIM * 3.f;
+    spawner.max_alive_count = 10;
     spawner.spawn_rate = 1;
     spawners.push_back(spawner);
 
@@ -3329,7 +3370,7 @@ void Game::finishSelection(Vec2 selection_end_pos)
     }
 }
 
-void Game::loadGame(const GameData &data)
+void Game::loadGame(GameData &data)
 {
     for (MapSlot slot : data.map_slots)
     {
@@ -3361,19 +3402,26 @@ void Game::loadGame(const GameData &data)
         }
     }
 
-    auto run_event_visitor = [this](auto &&event_data)
+    for (GameplayEvent &event : data.events)
     {
-        using T = std::decay_t<decltype(event_data)>;
-        performEvent(event_data);
-    };
-
-    for (const GameplayEvent &event : data.events)
-    {
-        auto run_event = [=, this]()
+        auto run_event = [&, this]()
         {
+            auto run_event_visitor = [this](auto &&event_data)
+            {
+                using T = std::decay_t<decltype(event_data)>;
+                performEvent(event_data);
+            };
             std::visit(run_event_visitor, event.data);
+            event.is_active = true;
         };
         m_scheduler.runDelayed(run_event, (float)event.time_stamp);
+
+        auto finish_event = [&, this]()
+        {
+            event.is_active = false;
+            event.show_icon = false;
+        };
+        event.finish_scheduler_id = m_scheduler.runDelayed(finish_event, (float)event.time_stamp + event.event_duration).getId();
     }
 }
 

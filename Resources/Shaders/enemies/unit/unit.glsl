@@ -39,10 +39,27 @@ struct UnitGpu
     float anim_scale_at_change;
 
     float action_time;
+    float angle;
+    float turn_speed;
     
-    uint target_mode;
     uint status;
+    uint padding1;
+    uint padding2;
+    uint padding3;
 };
+
+void setStatus(inout UnitGpu unit, uint bit_position)
+{
+    unit.status |= (1u << bit_position); 
+}
+void unsetStatus(inout UnitGpu unit, uint bit_position)
+{
+    unit.status &= (~(1u << bit_position)); 
+}
+bool isStatusSet(UnitGpu unit, uint bit_position)
+{
+    return (unit.status & (1u << bit_position)) != 0u;
+}
 
 
 #define MAKE_UNIT_TO_AGENTS_BUFFER(binding_slot, specifiers) \

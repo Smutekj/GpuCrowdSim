@@ -213,7 +213,7 @@ public:
     ui::UIElementId makeInventoryUIRect(ui::UI &ui, ui::UIElementId parent_id, InventoryId inventory_id);
     ui::UIElementId makeAbilityUIRect(ui::UI &ui, ui::UIElementId parent_id, ItemLocationId &content);
 
-    void loadGame(const GameData &data);
+    void loadGame(GameData &data);
     void saveGame();
 
     void performEvent(const SpawnEnemiesEvent &enemy_wave);
@@ -476,9 +476,12 @@ public:
         Empty,
     };
     MapT<BuildTile> m_buildable_tiles;
-
     std::unordered_set<uint32_t> m_buildable_tile_list;
     
     GameData m_game_data;
+    std::unordered_set<std::size_t> m_active_ui_event_ids;     
+    
+
+    
 };
 

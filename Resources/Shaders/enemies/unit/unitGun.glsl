@@ -174,8 +174,8 @@ void drawGunUnit(in UnitGpu unit, in Agent agent)
     unit_va.pos = agent.pos + vec2(0., -agent_radius*0.23f);
     unit_va.pos += recoil * agent_orient;
     unit_va.scale = vec2(animated_radius);
-    unit_va.scale2 = vec2(animated_radius*0.7f, animated_radius*0.9);
-    unit_va.corner_radius = unit_va.scale.x/2.f;;
+    unit_va.scale2 = vec2(animated_radius*0.8f, animated_radius*0.8);
+    unit_va.corner_radius = unit_va.scale2.x;
     unit_va.angle = agent_angle;
     unit_va.outline_color = vec4(gun_colors.rgb*0.3, 1.);
     unit_va.color = vec4(gun_colors.rgb*0.03, 1.);
@@ -196,9 +196,10 @@ void drawGunUnit(in UnitGpu unit, in Agent agent)
     shapes_alive_in[new_slot] = unit_va;
 
     //! gun 
+    vec2 gun_orient = vec2(cos(unit.angle), sin(unit.angle));
     ShapeVertexAttributes gun_va = unit_va;
     gun_va.depth -= 1u;
-    gun_va.pos = agent.pos + agent_orient * unit_va.scale.x*0.4f + agent_orient * recoil;
+    gun_va.pos = agent.pos + gun_orient * unit_va.scale.x*0.4f + gun_orient * recoil;
     gun_va.scale = vec2(agent_radius);
     gun_va.scale2 = vec2(agent_radius*0.8f, agent_radius * 0.2f);
     gun_va.outline_width = agent_radius*0.2f;

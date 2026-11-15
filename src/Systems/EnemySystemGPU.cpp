@@ -16,7 +16,6 @@
 #include <DrawLayer.h>
 
 #include "Utils/Time.h"
-#include "Utils/Statistics.h"
 #include "Camera3D.h"
 #include "GameWorld.h"
 #include "Assets.h"
@@ -96,54 +95,11 @@
     instance_name##s_layout.instance_size = sizeof(TypeName);                                                            \
     s_##instance_name##s_vertex_array.init(instance_name##s_layout, 0, s_particles_vbo, 16, s_##instance_name##_instances_buffer.getHandle());
 
-static inline constexpr int QUERY_FRAMES_COUNT = 5;
-struct TimerQuery
-{
-    void init()
-    {
-        glGenQueries(QUERY_FRAMES_COUNT, handles.data());
-    }
 
-    void begin()
-    {
-        glBeginQuery(GL_TIME_ELAPSED, handles.at(current_frame_id));
-    }
 
-    void end()
-    {
-        glEndQuery(GL_TIME_ELAPSED);
-    }
-
-    bool queryResult(double &result_ms)
-    {
-        std::size_t query_frame_id = (current_frame_id + (QUERY_FRAMES_COUNT) - (QUERY_FRAMES_COUNT - 1)) % QUERY_FRAMES_COUNT;
-        current_frame_id = (current_frame_id + 1) % (QUERY_FRAMES_COUNT);
-        glGetQueryObjectiv(handles.at(query_frame_id), GL_QUERY_RESULT_AVAILABLE, &available.at(query_frame_id));
-        if (available.at(query_frame_id))
-        {
-            glGetQueryObjectui64v(handles.at(query_frame_id), GL_QUERY_RESULT, &results.at(query_frame_id));
-            result_ms = (double)results.at(query_frame_id) / 1e6;
-            return true;
-        }
-        return false;
-    }
-
-    std::size_t current_frame_id = 0;
-    std::array<GLuint, QUERY_FRAMES_COUNT> handles;
-    std::array<GLuint64, QUERY_FRAMES_COUNT> results;
-    std::array<GLint, QUERY_FRAMES_COUNT> available;
-};
-
-struct Timings
-{
-    Statistics stats;
-    TimerQuery query;
-};
-
-static std::unordered_map<std::string, Timings> s_timings;
+std::unordered_map<std::string, Timings> s_timings;
 static std::size_t s_current_frame_id = 0;
 static std::size_t s_timings_report_frame_period = 60;
-
 static void updateTimings()
 {
     for (auto &[name, timing] : s_timings)
@@ -617,9 +573,8 @@ namespace agents
 
     void init(Assets &assets, utils::Vector2u map_size)
     {
-        // s_timings["Agents Solver"] = {};
-        // s_timings["Agents Solver"].query.init();
-        s_timings["Update GPU"].query.init();
+        s_timings["Agents"].query.init();
+        s_timings["Draw"].query.init();
 
         s_combat_grid_size = map_size / MAP_CELLS_PER_COMBAT_CELL;
         s_collision_grid_size = map_size * COLLISION_CELLS_PER_MAP_CELL;
@@ -1430,7 +1385,7 @@ namespace agents
 
     void update(float dt, Vec2 grid_center, Vec2 mouse_pos)
     {
-        s_timings.at("Update GPU").query.begin();
+        auto tic = utils::timeNow();
         NVTX3_FUNC_RANGE();
 
         s_grid_center = grid_center;
@@ -1483,7 +1438,9 @@ namespace agents
         UPDATE_STAGE(StatusEffects);
         UPDATE_STAGE(Chains);
         UPDATE_STAGE(AreaEffects);
+        s_timings.at("Agents").query.begin();
         UPDATE_STAGE(Agents);
+        s_timings.at("Agents").query.end();
         UPDATE_STAGE(Towers);
         UPDATE_STAGE(Units);
         UPDATE_STAGE(Weapons);
@@ -1521,7 +1478,6 @@ namespace agents
         swapBuffers(s_beams_alive_in_ssbo, s_beams_alive_out_ssbo);
         swapBuffers(s_chains_alive_in_ssbo, s_chains_alive_out_ssbo);
 
-        s_timings.at("Update GPU").query.end();
         updateTimings();
 
         if (queue_resources.readback_fence)
@@ -2542,6 +2498,7 @@ namespace agents
 
     void draw(Renderer &window, LayersHolder &layers, Assets &assets, const glm::mat4 &view_mat)
     {
+        s_timings.at("Draw").query.begin();
         glCheckError();
         PUSH_DEBUG_LITERAL_GL(0, "Draw Enemy System");
 
@@ -2773,6 +2730,8 @@ namespace agents
         s_shaders.getShader(index_of<"DrawViewOnMinimap">()).use();
         glBindVertexArray(s_particles_vao);
         glDrawArrays(GL_TRIANGLES, 0, 6);
+        
+        s_timings.at("Draw").query.end();
     }
 
     void drawLights(const glm::mat4 &view_mat)
@@ -3190,7 +3149,6 @@ namespace agents
 
                 swapBuffers(s_agents_simulation_in_ssbo, s_agents_simulation_out_ssbo);
             }
-            // s_timings.at("Agents Solver").query.end();
             POP_DEBUG_GL();
         }
         s_agents_simulation_in_ssbo.bind(0);

@@ -47,9 +47,13 @@ struct UnitGpu
     float anim_scale_at_change;
 
     float action_time;
+    float angle = 0.f;
+    float turn_speed = 3.14;
     
-    uint32_t target_mode = CLOSEST_TARGET_SEARCH_MODE;
     uint32_t status = 0;
+    uint32_t padding1;
+    uint32_t padding2;
+    uint32_t padding3;
 };
 
 enum class BuildingType

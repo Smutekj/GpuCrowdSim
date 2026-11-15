@@ -60,7 +60,7 @@ void updateLaserUnit(inout UnitGpu unit, inout Agent agent, uint agent_id, uint 
     vec2 radius_angle = getRadiusAngle(agent);
     float agent_radius = radius_angle.x;
     float agent_angle = radius_angle.y;
-    vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
+    vec2 agent_orient = vec2(cos(unit.angle), sin(unit.angle));
 
     uint unit_status = units[unit.cpu_id].status;
     bool is_focused = getBit(unit_status, FOCUSED_UNIT_STATUS_BIT_OFFSET);

@@ -278,7 +278,6 @@ Neighbors neighborsOf(const Map &map, TileCoord p)
         u.type == TileType::None};
 }
 
-// Writes type/dir and reports whether anything actually changed.
 bool setTile(Tile &t, TileType type, TileDir dir)
 {
     if (t.type == type && t.dir == dir)
@@ -290,9 +289,8 @@ bool setTile(Tile &t, TileType type, TileDir dir)
     return true;
 }
 
-static void removePointyCorners()
+static void removePointyCorners(const Map& old_map, Map& new_map)
 {
-    const Map old_map = g_map;
     forEachTile([&](TileCoord pos)
                 {
         if (!inInterior(pos))
@@ -300,7 +298,7 @@ static void removePointyCorners()
             return;
         }
  
-        Tile &c = g_map.tileAt(pos);
+        Tile &c = new_map.tileAt(pos);
         const Neighbors n = neighborsOf(old_map, pos);
  
         bool open_ok = true;
@@ -309,24 +307,23 @@ static void removePointyCorners()
         {
         case TileDir::UpRight:
             open_ok = n.u_none && n.r_none;
-            // support_ok = n.l.dir == TileDir::Center && n.d.dir == TileDir::Center;
+            support_ok = (!n.l_none && n.l.dir == TileDir::Center) && (!n.d_none && n.d.dir == TileDir::Center);
             break;
         case TileDir::UpLeft:
             open_ok = n.u_none && n.l_none;
-            // support_ok = n.r.dir == TileDir::Center && n.d.dir == TileDir::Center;
+            support_ok = (!n.r_none && n.r.dir == TileDir::Center) && (!n.d_none && n.d.dir == TileDir::Center);
             break;
         case TileDir::DownLeft:
             open_ok = n.d_none && n.l_none;
-            // support_ok = n.r.dir == TileDir::Center && n.u.dir == TileDir::Center;
+            support_ok = (!n.r_none && n.r.dir == TileDir::Center) && (!n.u_none && n.u.dir == TileDir::Center);
             break;
         case TileDir::DownRight:
             open_ok = n.d_none && n.r_none;
-            // support_ok = n.l.dir == TileDir::Center && n.u.dir == TileDir::Center;
+            support_ok = (!n.l_none && n.l.dir == TileDir::Center) && (!n.u_none && n.u.dir == TileDir::Center);
             break;
         default:
             return;
         }
- 
         if (!open_ok)
         {
             setTile(c, TileType::Rock, TileDir::Center);
@@ -335,55 +332,12 @@ static void removePointyCorners()
         {
             setTile(c, TileType::None, TileDir::Center);
         } });
-
-    forEachTile([&](TileCoord pos)
-                {
-        if (!inInterior(pos))
-        {
-            return;
-        }
- 
-        auto is_full = [](Tile t)
-        {
-            return t.dir == TileDir::Center && t.type != TileType::None;
-        };
-        Tile &c = g_map.tileAt(pos);
-        const Neighbors n = neighborsOf(old_map, pos);
- 
-        bool is_supported = true;
-        switch (c.dir)
-        {
-        case TileDir::UpRight:
-            is_supported = is_full(n.l) && is_full(n.d);
-            break;
-        case TileDir::UpLeft:
-            is_supported = is_full(n.r) && is_full(n.d);
-            break;
-        case TileDir::DownRight:
-            is_supported = is_full(n.l) && is_full(n.u);
-            break;
-        case TileDir::DownLeft:
-            is_supported = is_full(n.r) && is_full(n.u);
-            break;
-        default:
-            return;
-        }
-        if(c.dir == TileDir::UpLeft && n.d.type != TileType::Rock)
-        {
-            setTile(c, TileType::None, TileDir::Center);
-        }
- 
-        if (!is_supported)
-        {
-            setTile(c, TileType::None, TileDir::Center);
-        } });
 }
 
 // Removes one-tile-thick walls and fills one-tile-wide gaps.
 // Returns true if any tile changed.
-bool removeTightHalls()
+static bool removeTightHalls(const Map& old_map, Map& new_map)
 {
-    const Map old_map = g_map;
     bool changed = false;
 
     forEachTile([&](TileCoord pos)
@@ -393,7 +347,7 @@ bool removeTightHalls()
             return;
         }
  
-        Tile &c = g_map.tileAt(pos);
+        Tile &c = new_map.tileAt(pos);
         const Neighbors n = neighborsOf(old_map, pos);
  
         const bool thin = (n.u_none && n.d_none) || (n.l_none && n.r_none);
@@ -416,15 +370,78 @@ bool removeTightHalls()
     return changed;
 }
 
-Map smoothWorld(const Map& old_map)
+static bool removeSingles(const Map& old_map, Map& new_map)
 {
-    Map map = old_map;
+    bool changed = false;
 
-    for (ChunkId chunk_id = 0; chunk_id < map.chunks.size(); ++chunk_id)
+    forEachTile([&](TileCoord pos)
+                {
+        if (!inInterior(pos))
+        {
+            return;
+        }
+ 
+        Tile &c = new_map.tileAt(pos);
+        const Neighbors n = neighborsOf(old_map, pos);
+        int count = (int)n.d_none + (int)n.u_none + (int)n.l_none + (int)n.r_none;
+ 
+        if (c.type != TileType::None && count >= 3)
+        {
+                changed |= setTile(c, TileType::None, TileDir::Center);
+        } });
+
+    return changed;
+}
+
+static bool removeTwoSizeWalls(const Map& old_map, Map& new_map)
+{
+    bool changed = false;
+
+    forEachTile([&](TileCoord pos)
+                {
+        if (!inInterior(pos))
+        {
+            return;
+        }
+ 
+        Tile &c = new_map.tileAt(pos);
+        const Neighbors n = neighborsOf(old_map, pos);
+ 
+        const bool thin = (n.u_none && n.d_none) || (n.l_none && n.r_none);
+        const bool pinched = (!n.u_none && !n.d_none) || (!n.l_none && !n.r_none);
+ 
+        if (c.type != TileType::None)
+        {
+            // If the tile is both thin and pinched, clearing it would just get
+            // it refilled, so leave it (and its original type/dir) alone.
+            if (thin && !pinched)
+            {
+                changed |= setTile(c, TileType::None, TileDir::Center);
+            }
+        }
+        else if (pinched)
+        {
+            changed |= setTile(c, TileType::Rock, TileDir::Center);
+        } });
+
+    return changed;
+}
+
+Map smoothWorld(const Map &input_map)
+{
+    Map old_map = input_map;
+    Map new_map = input_map;
+
+    removeTightHalls(old_map, new_map);
+
+    old_map = new_map;
+    removeSingles(old_map, new_map);
+
+    old_map = new_map;
+    for (ChunkId chunk_id = 0; chunk_id < new_map.chunks.size(); ++chunk_id)
     {
-        MapChunk &old_chunk = map.chunks.at(chunk_id);
-        MapChunk &chunk = map.chunks.at(chunk_id);
-        ChunkCoord chunk_coord = map.chunkCoord(chunk_id);
+        MapChunk &chunk = new_map.chunks.at(chunk_id);
+        ChunkCoord chunk_coord = new_map.chunkCoord(chunk_id);
         for (int yi = 0; yi < CHUNK_SIZE; ++yi)
         {
             for (int xi = 0; xi < CHUNK_SIZE; ++xi)
@@ -443,7 +460,7 @@ Map smoothWorld(const Map& old_map)
                     continue;
                 }
 
-                Tile &c = map.tileAt(center_pos);
+                Tile &c = new_map.tileAt(center_pos);
                 const Tile &l = old_map.tileAt(left_pos);
                 const Tile &r = old_map.tileAt(right_pos);
                 const Tile &d = old_map.tileAt(down_pos);
@@ -479,19 +496,18 @@ Map smoothWorld(const Map& old_map)
         }
     }
 
-    removeTightHalls();
-    removePointyCorners();
+    old_map = new_map;
+    removePointyCorners(old_map, new_map);
 
-    map.updateOnGpu();
-    
-    return map;
+    new_map.updateOnGpu();
+
+    return new_map;
 }
 
 void smoothWorld()
 {
     g_map = smoothWorld(g_map);
 }
-
 
 Map generateNewMap(utils::Vector2u map_size)
 {
@@ -537,7 +553,7 @@ void generateMap(utils::Vector2u map_size)
     g_map = generateNewMap(map_size);
 }
 
-std::vector<TileCoord> getAllInSameComponent(const Map& map, TileCoord seed)
+std::vector<TileCoord> getAllInSameComponent(const Map &map, TileCoord seed)
 {
     TileType component_type = g_map.tileAt(seed).type;
     std::vector<TileCoord> coords;

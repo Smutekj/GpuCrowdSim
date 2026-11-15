@@ -40,7 +40,83 @@ uniform float u_time;
 #include "unitGun.glsl"
 #include "unitLaser.glsl"
 
-#line 42 0
+#line 44 0
+
+void turnWeapon(inout UnitGpu tower, inout Agent agent,
+              in uint target_agent_index,  vec2 agent_pos, inout vec2 agent_orient, inout uint agent_status)
+{
+    Unit unit = units[tower.cpu_id];
+    bool is_focused = getBit(unit.status, FOCUSED_UNIT_STATUS_BIT_OFFSET);
+    
+    //! do nothing if we are being built
+    if(isStatusSet(tower, TOWER_STATUS_BUILDING))
+    {
+        return;  
+    }
+    
+    if(is_focused)
+    {
+        //! always turn toward focus center
+        vec2 target_dir = normalize(unit.focus_center - agent_pos);
+        float sin_target_orient = target_dir.y * agent_orient.x - target_dir.x * agent_orient.y;
+        float cos_target_orient = dot(target_dir, agent_orient); 
+        float angle_diff = -atan(sin_target_orient, cos_target_orient);
+        if(abs(angle_diff) < 2.f*tower.turn_speed * u_dt)
+        {
+            agent_orient = target_dir;
+            if(target_agent_index != NULL_AGENT_ID &&  getMotionState(agent_status) != AGENT_STATE_FIGHTING)
+            {
+                agent_status = setMotionState(agent_status, AGENT_STATE_FIGHTING);
+                agent.action_time = 0.;
+                tower.action_time = 0.;
+            }
+        }
+        else 
+        {
+            float angle_change = -1.*sign(angle_diff) * tower.turn_speed * u_dt;
+            mat2 rotation = mat2( cos(angle_change), sin(angle_change),
+                             -sin(angle_change), cos(angle_change));
+            agent_orient = normalize(rotation * agent_orient);
+            agent_status = setMotionState(agent_status, AGENT_STATE_TURNING);
+        }
+        return; 
+    }
+    
+    //! no turning while fighting
+    if(getMotionState(agent_status) == AGENT_STATE_FIGHTING)
+    {
+        return;        
+    }
+    if(target_agent_index != NULL_AGENT_ID)
+    {
+        vec2 target_pos =  agents[target_agent_index].pos; 
+        vec2 target_dir = normalize(target_pos - agent_pos);
+        //! turn tower towards it's target
+        float sin_target_orient = target_dir.y * agent_orient.x - target_dir.x * agent_orient.y;
+        float cos_target_orient = dot(target_dir, agent_orient); 
+        float angle_diff = -atan(sin_target_orient, cos_target_orient);
+        if(abs(angle_diff) < 2.f*tower.turn_speed * u_dt)
+        {
+            agent_orient = target_dir;
+            if(getMotionState(agent_status) != AGENT_STATE_FIGHTING)
+            {
+                agent_status = setMotionState(agent_status, AGENT_STATE_FIGHTING);
+                agent.action_time = 0.;
+                tower.action_time = 0.;
+            }
+        }
+        else 
+        {
+            float angle_change = -1.*sign(angle_diff) * tower.turn_speed * u_dt;
+            mat2 rotation = mat2( cos(angle_change), sin(angle_change),
+                             -sin(angle_change), cos(angle_change));
+            agent_orient = normalize(rotation * agent_orient);
+            agent_status = setMotionState(agent_status, AGENT_STATE_TURNING);
+        }
+    }
+}
+
+
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     if(invocation_id >= units_alive_in_count)
@@ -73,29 +149,33 @@ void main() {
         return;
     }
     
-    Target target = getTarget(agent.target_id);
-    if(target.entity_id != NULL_AGENT_ID && target.generation != getGeneration(agents[target.entity_id]))
-    {
-        //! target has died -> set target to NULL_AGENT_ID
-        agents[agent_index].target_id = NULL_AGENT_ID;
-        target.entity_id = NULL_AGENT_ID;
-        target_agent_index = NULL_AGENT_ID;
-    }
-    float target_angle = agent_angle;
-    if(target.entity_id != NULL_AGENT_ID)
-    {
-        vec2 target_dr = agents[target.entity_id].pos - agent_pos;
-        target_angle = atan(target_dr.y, target_dr.x);
-    }  
+    // Target target = getTarget(agent.target_id);
+    // if(target.entity_id != NULL_AGENT_ID && target.generation != getGeneration(agents[target.entity_id]))
+    // {
+    //     //! target has died -> set target to NULL_AGENT_ID
+    //     agents[agent_index].target_id = NULL_AGENT_ID;
+    //     target.entity_id = NULL_AGENT_ID;
+    //     target_agent_index = NULL_AGENT_ID;
+    // }
+    // float target_angle = agent_angle;
+    // if(target.entity_id != NULL_AGENT_ID)
+    // {
+    //     vec2 target_dr = agents[target.entity_id].pos - agent_pos;
+    //     target_angle = atan(target_dr.y, target_dr.x);
+    // }  
+
+    vec2 weapon_orient = vec2(cos(unit.angle), sin(unit.angle));
+    turnWeapon(unit, agent, target_agent_index, agent_pos, weapon_orient, agent.status);
+    unit.angle = atan(weapon_orient.y, weapon_orient.x);
 
     bool has_target = target_agent_index != NULL_AGENT_ID;
     bool is_moving = getBit(units[unit_cpu_id].status, UNIT_MOVING_STATUS_BIT_OFFSET);
     bool is_fighting = (!is_moving && has_target);
-    agent.status = setMotionState(agent.status, is_fighting ?  AGENT_STATE_FIGHTING : AGENT_STATE_CHASING);
     if(is_moving)
     {
         agent.action_time = 0.f;
         unit.action_time = 0.f;        
+        agent.status = setMotionState(agent.status, AGENT_STATE_CHASING);
     }
 
     uint requested_anim_state = is_fighting ? ANIM_STATE_FIGHTING : ANIM_STATE_IDLE;
