@@ -95,8 +95,6 @@
     instance_name##s_layout.instance_size = sizeof(TypeName);                                                            \
     s_##instance_name##s_vertex_array.init(instance_name##s_layout, 0, s_particles_vbo, 16, s_##instance_name##_instances_buffer.getHandle());
 
-
-
 std::unordered_map<std::string, Timings> s_timings;
 static std::size_t s_current_frame_id = 0;
 static std::size_t s_timings_report_frame_period = 60;
@@ -108,19 +106,6 @@ static void updateTimings()
         if (timing.query.queryResult(result))
         {
             timing.stats.addNumber(result);
-        }
-    }
-
-    //! report timings
-    s_current_frame_id++;
-    if (s_current_frame_id >= s_timings_report_frame_period)
-    {
-        s_current_frame_id = 0;
-
-        for (auto &[name, timing] : s_timings)
-        {
-            LOGI("%s Avg Time Elapsed: %f", name.c_str(), timing.stats.getAverage());
-            LOGI("%s Max Time Elapsed: %f", name.c_str(), timing.stats.getMax());
         }
     }
 }
@@ -458,7 +443,7 @@ namespace agents
     static GlBuffer s_new_area_effects_ssbo;
     static GlBuffer s_area_effects_alive_in_ssbo;
     static GlBuffer s_area_effects_alive_out_ssbo;
-    
+
     static GlBuffer s_chains_alive_in_ssbo;
     static GlBuffer s_chains_alive_out_ssbo;
 
@@ -572,9 +557,6 @@ namespace agents
 
     void init(Assets &assets, utils::Vector2u map_size)
     {
-        s_timings["Agents"].query.init();
-        s_timings["Draw"].query.init();
-
         s_combat_grid_size = map_size / MAP_CELLS_PER_COMBAT_CELL;
         s_collision_grid_size = map_size * COLLISION_CELLS_PER_MAP_CELL;
 
@@ -636,7 +618,7 @@ namespace agents
             res.queue_ssbo.setData(8, &ZEROS, offsetof(EventQueueGPU, first));
             glCheckError();
 
-            GLbitfield flags = GL_MAP_READ_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
+            GLbitfield flags = GL_MAP_READ_BIT | GL_MAP_PERSISTENT_BIT; // | GL_MAP_COHERENT_BIT;
             glCreateBuffers(1, &res.staging_buffer_ssbo);
             glBindBuffer(GL_SHADER_STORAGE_BUFFER, res.staging_buffer_ssbo);
             glBufferStorage(GL_SHADER_STORAGE_BUFFER,
@@ -677,11 +659,11 @@ namespace agents
         s_status_effects_alive_out_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) + MAX_STATUS_EFFECTS_COUNT * sizeof(uint32_t));
 
         s_new_area_effects_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_AREA_EFFECTS_COUNT * sizeof(AreaEffectGPU));
-        s_area_effects_alive_in_ssbo.initialize(GlBufferType::SSBO, 4*sizeof(uint32_t) + MAX_AREA_EFFECTS_COUNT * sizeof(AreaEffectGPU));
-        s_area_effects_alive_out_ssbo.initialize(GlBufferType::SSBO,4* sizeof(uint32_t) + MAX_AREA_EFFECTS_COUNT * sizeof(AreaEffectGPU));
-        
-        s_chains_alive_in_ssbo.initialize(GlBufferType::SSBO, 4*sizeof(uint32_t) + MAX_AREA_EFFECTS_COUNT * sizeof(ChainLinkGPU));
-        s_chains_alive_out_ssbo.initialize(GlBufferType::SSBO, 4*sizeof(uint32_t) + MAX_AREA_EFFECTS_COUNT * sizeof(ChainLinkGPU));
+        s_area_effects_alive_in_ssbo.initialize(GlBufferType::SSBO, 4 * sizeof(uint32_t) + MAX_AREA_EFFECTS_COUNT * sizeof(AreaEffectGPU));
+        s_area_effects_alive_out_ssbo.initialize(GlBufferType::SSBO, 4 * sizeof(uint32_t) + MAX_AREA_EFFECTS_COUNT * sizeof(AreaEffectGPU));
+
+        s_chains_alive_in_ssbo.initialize(GlBufferType::SSBO, 4 * sizeof(uint32_t) + MAX_AREA_EFFECTS_COUNT * sizeof(ChainLinkGPU));
+        s_chains_alive_out_ssbo.initialize(GlBufferType::SSBO, 4 * sizeof(uint32_t) + MAX_AREA_EFFECTS_COUNT * sizeof(ChainLinkGPU));
 
         s_beams_alive_in_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_AREA_EFFECTS_COUNT * sizeof(BeamGPU));
         s_beams_alive_out_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_AREA_EFFECTS_COUNT * sizeof(BeamGPU));
@@ -704,8 +686,8 @@ namespace agents
 
         s_units_array_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_UNITS_COUNT * sizeof(UnitCpu));
         s_unit_to_agents_ssbo.initialize(GlBufferType::SSBO, 4 + MAX_UNITS_COUNT * sizeof(uint32_t));
-        s_units_alive_in_ssbo.initialize(GlBufferType::SSBO, 4*sizeof(uint32_t) + MAX_UNITS_COUNT * sizeof(UnitGpu));
-        s_units_alive_out_ssbo.initialize(GlBufferType::SSBO, 4*sizeof(uint32_t) + MAX_UNITS_COUNT * sizeof(UnitGpu));
+        s_units_alive_in_ssbo.initialize(GlBufferType::SSBO, 4 * sizeof(uint32_t) + MAX_UNITS_COUNT * sizeof(UnitGpu));
+        s_units_alive_out_ssbo.initialize(GlBufferType::SSBO, 4 * sizeof(uint32_t) + MAX_UNITS_COUNT * sizeof(UnitGpu));
         s_new_units_ssbo.initialize(GlBufferType::SSBO, sizeof(NewUnitsGPU));
         s_selected_units_ssbo.initialize(GlBufferType::SSBO, 4 + MAX_UNITS_COUNT * sizeof(uint32_t));
 
@@ -1360,7 +1342,7 @@ namespace agents
     static void preupdateStatusEffects(float dt);
     static void updateStatusEffects(float dt);
     static void postupdateStatusEffects(float dt);
-    
+
     static void preupdateChains(float dt);
     static void updateChains(float dt);
     static void postupdateChains(float dt);
@@ -1436,9 +1418,7 @@ namespace agents
         UPDATE_STAGE(StatusEffects);
         UPDATE_STAGE(Chains);
         UPDATE_STAGE(AreaEffects);
-        s_timings.at("Agents").query.begin();
         UPDATE_STAGE(Agents);
-        s_timings.at("Agents").query.end();
         UPDATE_STAGE(Towers);
         UPDATE_STAGE(Units);
         UPDATE_STAGE(Weapons);
@@ -1483,8 +1463,7 @@ namespace agents
             // Previous readback for this slot hasn't been consumed yet.
             return;
         }
-
-        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_BUFFER_UPDATE_BARRIER_BIT);
+        glMemoryBarrier(GL_CLIENT_MAPPED_BUFFER_BARRIER_BIT);
         //! copy data that will be sent to CPU into staging buffers
         glCopyNamedBufferSubData(queue_resources.queue_ssbo.getHandle(),
                                  queue_resources.staging_buffer_ssbo,
@@ -1687,7 +1666,7 @@ namespace agents
         s_filtered_new_status_effects_ssbo.setData(4, &ZERO, 0);
         nvtx3::pop_range();
     }
-    
+
     void preupdateChains(float dt)
     {
         glCopyNamedBufferSubData(
@@ -1698,7 +1677,6 @@ namespace agents
             4);
         s_chains_alive_out_ssbo.bind();
         s_chains_alive_out_ssbo.setData(4, &ZERO, 0);
-
     }
     void updateChains(float dt)
     {
@@ -2093,7 +2071,7 @@ namespace agents
         s_shaders.getShader(index_of<"UpdateSpawnerAgentLinks">()).use();
         glDispatchComputeIndirect(SPAWNER_AGENT_LINKS_COMMAND_DISPATCH_BUFFER_OFFSET);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
-        
+
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_spawners_array_ssbo.bind(SPAWNERS_ARRAY_BUFFER_BINDING);
         s_spawners_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
@@ -2320,7 +2298,7 @@ namespace agents
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
         glCheckError();
         nvtx3::pop_range();
-        
+
         nvtx3::push_range("Draw Units");
         s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
@@ -2503,7 +2481,6 @@ namespace agents
 
     void draw(Renderer &window, LayersHolder &layers, Assets &assets, const glm::mat4 &view_mat)
     {
-        s_timings.at("Draw").query.begin();
         glCheckError();
         PUSH_DEBUG_LITERAL_GL(0, "Draw Enemy System");
 
@@ -2516,10 +2493,6 @@ namespace agents
         };
         setBlendParams(bp);
         window.getTarget().bind();
-        glViewport(0,
-                   0,
-                   window.getTargetSize().x,
-                   window.getTargetSize().y);
 
         glBindVertexArray(s_particles_vao);
         s_indirect_draw_command_buffer.bind();
@@ -2734,8 +2707,6 @@ namespace agents
         s_shaders.getShader(index_of<"DrawViewOnMinimap">()).use();
         glBindVertexArray(s_particles_vao);
         glDrawArrays(GL_TRIANGLES, 0, 6);
-        
-        s_timings.at("Draw").query.end();
     }
 
     void drawLights(const glm::mat4 &view_mat)
@@ -3121,40 +3092,32 @@ namespace agents
         glCheckError();
         POP_DEBUG_GL();
 
-        static int frame_id = 0;
-        frame_id = (frame_id + 1) % 2;
-        if (frame_id == 1)
-        {
 #define AGENTS_PHYSICS_ITERATIONS 3
+        PUSH_DEBUG_LITERAL_GL(0, "Agent Simulation")
+        s_agents_simulation_in_ssbo.bind(0);
+        s_agents_simulation_out_ssbo.bind(1);
+        s_agents_collision_grid_ssbo.bind(3);
+        s_shaders.getShader(index_of<"SimulateAgentsForce">()).setUniform("u_dt", dt);
+        s_shaders.getShader(index_of<"SimulateAgentsForce">()).setUniform("u_force_factor", s_simulation_properties.m_agent_repulsion_factor);
+        s_shaders.getShader(index_of<"SimulateAgentsForce">()).use();
+        glDispatchComputeIndirect(SIMULATION_AGENTS_COMMAND_DISPATCH_BUFFER_OFFSET);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        swapBuffers(s_agents_simulation_in_ssbo, s_agents_simulation_out_ssbo);
 
-            // s_timings.at("Agents Solver").query.begin();
-
-            PUSH_DEBUG_LITERAL_GL(0, "Agent Simulation")
+        s_shaders.getShader(index_of<"SimulateAgentsSolver">()).setUniform("u_dt", dt);
+        for (int i = 0; i < AGENTS_PHYSICS_ITERATIONS; ++i)
+        {
             s_agents_simulation_in_ssbo.bind(0);
             s_agents_simulation_out_ssbo.bind(1);
+            glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
             s_agents_collision_grid_ssbo.bind(3);
-            s_shaders.getShader(index_of<"SimulateAgentsForce">()).setUniform("u_dt", dt);
-            s_shaders.getShader(index_of<"SimulateAgentsForce">()).setUniform("u_force_factor", s_simulation_properties.m_agent_repulsion_factor);
-            s_shaders.getShader(index_of<"SimulateAgentsForce">()).use();
+            s_shaders.getShader(index_of<"SimulateAgentsSolver">()).use();
             glDispatchComputeIndirect(SIMULATION_AGENTS_COMMAND_DISPATCH_BUFFER_OFFSET);
             glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+
             swapBuffers(s_agents_simulation_in_ssbo, s_agents_simulation_out_ssbo);
-
-            s_shaders.getShader(index_of<"SimulateAgentsSolver">()).setUniform("u_dt", dt);
-            for (int i = 0; i < AGENTS_PHYSICS_ITERATIONS; ++i)
-            {
-                s_agents_simulation_in_ssbo.bind(0);
-                s_agents_simulation_out_ssbo.bind(1);
-                glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
-                s_agents_collision_grid_ssbo.bind(3);
-                s_shaders.getShader(index_of<"SimulateAgentsSolver">()).use();
-                glDispatchComputeIndirect(SIMULATION_AGENTS_COMMAND_DISPATCH_BUFFER_OFFSET);
-                glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
-
-                swapBuffers(s_agents_simulation_in_ssbo, s_agents_simulation_out_ssbo);
-            }
-            POP_DEBUG_GL();
         }
+        POP_DEBUG_GL();
         s_agents_simulation_in_ssbo.bind(0);
         s_agents_simulation_out_ssbo.bind(1);
         s_shaders.getShader(index_of<"SimulateAgentsIntegrate">()).setUniform("u_slow", s_simulation_properties.m_slow);

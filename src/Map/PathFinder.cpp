@@ -7,6 +7,7 @@
 #include <execution>
 #include <queue>
 
+#include "Utils/Statistics.h"
 #include "Chunk.h"
 #include "Assets.h"
 #include "Utils/Time.h"
@@ -172,6 +173,7 @@ std::deque<utils::Vector2f> findNewPath(utils::Vector2f start_pos, utils::Vector
         current_id = next_id;
     }
     path.push_back(end_pos);
+    
     return path;
 }
 

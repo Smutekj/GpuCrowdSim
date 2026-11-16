@@ -334,6 +334,19 @@ void Game::initializeLayers()
 
     utils::Vector2u map_size = g_map.map_size;
 
+    s_timings["Draw Ground"].query.init();
+    s_timings["Draw Map1"].query.init();
+    s_timings["Draw Lights"].query.init();
+    s_timings["Pathfinding"].query.init();
+    s_timings["Draw UI"].query.init();
+    s_timings["Draw Bloom"].query.init();
+    s_timings["Update Particles"].query.init();
+    s_timings["Draw Particles"].query.init();
+    s_timings["Update Agents"].query.init();
+    s_timings["Update Cpu"]; //.query.init();
+    s_timings["Agents Cpu"]; //.query.init();
+    s_timings["Draw Cpu"];   //.query.init();
+    s_timings["Frame Total"];  //.query.init();
     render::init(m_assets, width, height);
     agents::init(m_assets, map_size);
     particles::init(m_assets);
@@ -387,9 +400,9 @@ void Game::initializeLayers()
     bloom_layer.m_canvas.addShader("roundedRect", "general/blurredRect.vert", "general/roundedRect.frag");
     if (g_game_settings.bloom_on)
     {
-        BloomParams bloom_params;
-        bloom_params.mip_count = 2;
-        bloom_layer.addEffect(std::make_unique<BloomPhysical>(width, height, bloom_tex_options));
+        // BloomParams bloom_params;
+        // bloom_params.mip_count = 2;
+        // bloom_layer.addEffect(std::make_unique<BloomPhysical>(width, height, bloom_tex_options));
     }
 
     auto &unittop_layer = m_layers.addLayer("UnitTop", 9, text_options, width, height);
@@ -915,12 +928,19 @@ void Game::update(float dt)
     };
     std::apply(update_system, m_systems);
 
+    s_timings.at("Update Particles").query.begin();
     m_particles_manager.update(dt, m_world.getEntities());
+    s_timings.at("Update Particles").query.end();
+
+    s_timings.at("Update Agents").query.begin();
     agents::update(dt, m_player.pos, mouse_pos);
+    s_timings.at("Update Agents").query.end();
     static bool first = true;
     if (first || m_continous_flowfield_update)
     {
+        s_timings.at("Pathfinding").query.begin();
         pathfinding::update();
+        s_timings.at("Pathfinding").query.end();
         first = false;
     }
     SoundSystem::setMaxDistance(m_camera.getView().getScale().y * 2.f);
@@ -987,6 +1007,7 @@ void Game::update(float dt)
     m_ui.applyLayout(dt);
 
     s_update_time = utils::getDt(utils::timeNow(), tic);
+    s_timings.at("Update Cpu").stats.addNumber(s_update_time);
 }
 
 static Vec2 projectToView(Vec2 pos, const View &view, float padding)
@@ -1006,7 +1027,6 @@ static Vec2 projectToView(Vec2 pos, const View &view, float padding)
 };
 void Game::draw(Renderer &window)
 {
-
     auto tic = utils::timeNow();
     auto old_view = m_camera.getView();
     m_window.m_view = m_camera.getView();
@@ -1042,15 +1062,19 @@ void Game::draw(Renderer &window)
     glm::mat4 light_view = glm::lookAt(m_light_pos, light_target, glm::vec3(0.f, 0.f, 1.f));
     glm::mat4 light_vp = light_proj * light_view;
     // render::renderMapShadow(g_map, m_window, m_assets, light_vp);
+    
+    m_layers.clearAllLayers();
 
+    s_timings.at("Draw Ground").query.begin();
     render::renderMap(g_map,
                       Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x, m_camera.getPostition().y - m_camera.getView().getScale().y, m_camera.getView().getSize().x, m_camera.getView().getSize().y},
                       m_window,
                       m_assets,
                       view_proj,
                       light_vp);
+    s_timings.at("Draw Ground").query.end();
 
-    m_layers.clearAllLayers();
+    m_layers.setView(m_camera.getView());
 
     auto draw_particles = [this](ParticleEffectData &data)
     {
@@ -1058,30 +1082,7 @@ void Game::draw(Renderer &window)
     };
     m_particles.forEach(draw_particles);
 
-    m_mining_particles.draw(m_layers.getCanvas("UnitTop"));
-    if (m_player_mining && m_player_holds_left)
-    {
-        Vec2 mining_dir = getMousePos() - m_player.pos;
-        RayCastResultTile cast = rayCastMap(g_map, m_player.pos, mining_dir, 1.f);
-        BlurredRect laser;
-        if (cast.tile != TileType::None)
-        {
-            laser.pos = (cast.pos + m_player.pos) / 2.f;
-            laser.scale = {cast.distance / 2.f, TILE_DIM * 0.38f};
-            laser.angle = utils::dir2angle(mining_dir);
-            laser.fill_color = {4, 6, 0.5, 0.5};
-            laser.outline_color = {10, 5, 0, 1.};
-            laser.outline_width = TILE_DIM * 0.4f;
-            laser.corner_radius = 0.2f;
-            m_layers.getCanvas("UnitTop").drawBatched(laser, {}, &m_assets.shaders.getShader(ShaderId::MiningLaser));
-        }
-    }
-
-    m_layers.setView(m_camera.getView());
-    m_player.draw(m_layers, m_assets);
-
     Vec2 mouse_pos = getMousePos();
-
     if (m_control_state == ControlState::Building && m_selected_building_type != BuildingType::Count)
     {
         TileCoord grid_size = agents::g_buildings_common[(uint32_t)m_selected_building_type].grid_size;
@@ -1112,7 +1113,7 @@ void Game::draw(Renderer &window)
         }
     }
     TileCoord mouse_tile_coord = tileCoordAt(mouse_pos);
-    if (g_map.isInside(mouse_tile_coord) && g_map.tileAt(mouse_tile_coord).type != TileType::None)
+    /* if (g_map.isInside(mouse_tile_coord) && g_map.tileAt(mouse_tile_coord).type != TileType::None)
     {
         Vec2 tile_center = {
             (std::floor(mouse_pos.x / TILE_DIM) + 0.5f) * TILE_DIM,
@@ -1123,7 +1124,7 @@ void Game::draw(Renderer &window)
         r.setScale(TILE_DIM, TILE_DIM);
         r.m_color = {0, 0.5, 0, 0.4};
         m_layers.getCanvas("UnitTop").drawRectangle(r);
-    }
+    } */
 
     //! draw selection
     if (m_selecting)
@@ -1141,17 +1142,34 @@ void Game::draw(Renderer &window)
 
     m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
     agents::setView(view_proj);
+    s_timings.at("Update Agents").query.begin();
     agents::draw(m_window, m_layers, m_assets, view_proj);
     agents::drawSelection(m_selection, m_window, view_proj);
+    s_timings.at("Update Agents").query.end();
+
+    s_timings.at("Draw Map1").query.begin();
     render::drawTiles(g_map,
                       Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x, m_camera.getPostition().y - m_camera.getView().getScale().y, m_camera.getView().getSize().x, m_camera.getView().getSize().y},
                       m_window,
                       m_assets,
                       view_proj,
                       light_vp);
-    drawPlayerUI();
-    agents::drawLights(view_proj);
+    s_timings.at("Draw Map1").query.end();
 
+    drawPlayerUI();
+
+    // if (s_code_blocks.at("Draw Lights").active)
+    {
+        s_timings.at("Draw Lights").query.begin();
+        agents::drawLights(view_proj);
+        s_timings.at("Draw Lights").query.end();
+    }
+
+    s_timings.at("Draw Particles").query.begin();
+    m_particles_manager.draw(m_window, m_assets, view_proj);
+    s_timings.at("Draw Particles").query.end();
+
+    s_timings.at("Draw Bloom").query.begin();
     m_layers.getCanvas("Bloom").getTarget().bind();
     // m_window.getTarget().bind();
     if (s_border_vertices_vao.getHandle() != 0)
@@ -1165,8 +1183,8 @@ void Game::draw(Renderer &window)
         s_border_vertices_vao.bind();
         glDrawArrays(GL_TRIANGLES, 0, s_border_vertices_vbo.size() / sizeof(Vertex));
     }
-    m_particles_manager.draw(m_window, m_assets, view_proj);
     m_layers.drawInto(m_window, view_proj);
+    s_timings.at("Draw Bloom").query.end();
 
     if (m_show_flowfield)
     {
@@ -1176,8 +1194,8 @@ void Game::draw(Renderer &window)
     {
         for (std::size_t i = 1; i < m_path.size(); ++i)
         {
-            m_window.drawLineBatched(m_path.at(i), m_path.at(i - 1), TILE_DIM / 15.f, Color{0, 1, 1, 0.6});
-            m_window.drawCricleBatched(m_path.at(i), TILE_DIM / 8.f, Color{0, 1, 1, 0.6});
+            // m_window.drawLineBatched(m_path.at(i), m_path.at(i - 1), TILE_DIM / 15.f, Color{0, 1, 1, 0.6});
+            // m_window.drawCricleBatched(m_path.at(i), TILE_DIM / 8.f, Color{0, 1, 1, 0.6});
         }
     }
 
@@ -1185,6 +1203,7 @@ void Game::draw(Renderer &window)
 
     render::s_light_properties.hardness = m_day_cycle.getHardness(m_time);
     render::s_light_properties.ambient_light = m_day_cycle.getColor(m_time);
+    s_timings.at("Draw Lights").query.begin();
     if (m_render_lights)
     {
         RectangleSimple r;
@@ -1199,8 +1218,10 @@ void Game::draw(Renderer &window)
                              view_proj,
                              m_assets);
     }
+    s_timings.at("Draw Lights").query.end();
     g_map.changed_chunk_ids.clear();
 
+    s_timings.at("Draw UI").query.begin();
     //! draw events
     for (GameplayEvent &event : m_game_data.events)
     {
@@ -1242,6 +1263,7 @@ void Game::draw(Renderer &window)
     m_window.m_view = old_view;
 
     drawGameUI();
+    s_timings.at("Draw UI").query.end();
 
     s_frame_id++;
     if (s_frame_id % 300 == 0)
@@ -1251,6 +1273,7 @@ void Game::draw(Renderer &window)
     }
     s_draw_time = utils::getDt(utils::timeNow(), tic);
     s_max_frame_time = std::max(s_draw_time, s_max_frame_time);
+    s_timings.at("Draw Cpu").stats.addNumber(s_draw_time);
 }
 
 void Game::registerSystems()
@@ -1270,12 +1293,13 @@ void Game::drawUI()
 
     m_window.m_view = m_window.getDefaultView();
 
+    s_timings.at("Frame Total").stats.addNumber(s_frame_time);
     Text fps("Frame: " + std::to_string(s_frame_time));
     fps.setScale(0.5, 0.5);
     fps.setFont(m_assets.fonts.at("Arial").get());
     fps.m_color = {255, 255, 255, 255};
     fps.m_edge_color = {0, 0, 255, 255};
-    fps.setPosition(window_size.x * 4.f / 5.f, window_size.y * 4.f / 5.f);
+    fps.setPosition(window_size.x * 1.f / 20.f, window_size.y * 4.f / 5.f);
     float line_height = fps.getFont()->getLineHeight() * 0.6;
     m_window.drawText2(fps);
     fps.setPosition(fps.getPosition().x, fps.getPosition().y - line_height);
@@ -2640,6 +2664,8 @@ void Game::forEachClosePair(const std::vector<CollisionAgentData> &collision_dat
 
 void Game::updateAgents(float dt)
 {
+    auto tic = utils::timeNow();
+
     //! Navigation
     std::vector<uint32_t> nav_jobs_to_delete;
     auto update_nav_job = [&, this](NavJob &job, uint32_t nav_job_id)
@@ -3026,6 +3052,8 @@ void Game::updateAgents(float dt)
             unsetStatusBit(agents::g_units.gpu[cpu_id].status, UNIT_MOVING_STATUS_BIT_OFFSET);
         }
     }
+    
+    s_timings.at("Agents Cpu").stats.addNumber(utils::getDt(utils::timeNow(), tic));
 }
 
 void Game::updateSpawners(float dt)

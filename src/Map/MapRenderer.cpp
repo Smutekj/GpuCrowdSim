@@ -244,7 +244,7 @@ namespace render
 
         glPopDebugGroup();
     }
-    
+
     void drawTiles(const Map &map,
                    Rectf bounds,
                    Renderer &canvas,
@@ -252,7 +252,7 @@ namespace render
                    const glm::mat4 &view_proj,
                    const glm::mat4 &light_view)
     {
-        
+
         s_shaders.getShader(MapShaderId::Tiles).setUniform("u_view_projection", view_proj);
         s_shaders.getShader(MapShaderId::Tiles).setUniform("u_light_view", light_view);
         canvas.getTarget().bind();
@@ -326,29 +326,25 @@ namespace render
 
         s_shaders.getShader(MapShaderId::LightEnvironment).setUniform("u_buffer_size", (float)(CHUNK_SIZE * LIGHT_CHUNK_COUNT));
 
-
         PUSH_DEBUG_LITERAL_GL(0, "Lights Enviroment");
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, s_map_ssbo);
         glBindVertexArray(s_tile_vao);
         glBindBuffer(GL_ARRAY_BUFFER, s_tile_vbo);
         glCheckError();
-        s_environment_buffer->clear({0, 0, 0, 0});
+        
         s_environment_buffer->bind();
-        for (std::size_t diy = 0; diy < LIGHT_CHUNK_COUNT; ++diy)
+        for (ChunkId chunk_id : map.changed_chunk_ids)
         {
-            for (std::size_t dix = 0; dix < LIGHT_CHUNK_COUNT; ++dix)
-            {
-                ChunkCoord coord = {s_ll_lightgrid_chunk_coord.x + dix, s_ll_lightgrid_chunk_coord.y + diy};
-                ChunkId chunk_id = coord.x + coord.y * CHUNKS_IN_MAP_COUNT;
-                const MapChunk &chunk = map.chunks.at(chunk_id);
+            const MapChunk &chunk = map.chunks.at(chunk_id);
+            ChunkCoord coord = map.chunkCoord(chunk_id);
 
-                s_shaders.getShader(MapShaderId::LightEnvironment).setUniform("u_chunk_coord", Vec2i{dix, diy});
-                s_shaders.getShader(MapShaderId::LightEnvironment).setUniform("u_chunk_id", (int)chunk_id);
-                s_shaders.getShader(MapShaderId::LightEnvironment).use();
+            s_shaders.getShader(MapShaderId::LightEnvironment).setUniform("u_chunk_coord", Vec2i{coord.x, coord.y});
+            s_shaders.getShader(MapShaderId::LightEnvironment).setUniform("u_chunk_id", (int)chunk_id);
+            s_shaders.getShader(MapShaderId::LightEnvironment).use();
 
-                glDrawArraysInstanced(GL_TRIANGLES, 0, 6, chunk.tiles.size());
-            }
+            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, chunk.tiles.size());
         }
+
         POP_DEBUG_GL();
 
         s_light_buffer1->bind();
@@ -593,7 +589,7 @@ namespace render
         return *s_light_buffer1;
     }
 
-    View getLightBufferView(const Map& map)
+    View getLightBufferView(const Map &map)
     {
         Vec2 buffer_size = LIGHT_GRID_TILE_DIM * s_light_buffer1->getSize();
         ChunkCoord coord = {s_ll_lightgrid_chunk_coord.x, s_ll_lightgrid_chunk_coord.y};

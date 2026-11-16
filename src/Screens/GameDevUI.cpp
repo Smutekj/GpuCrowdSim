@@ -146,14 +146,36 @@ namespace devui
     {
         ImGui::Text("Timers");
 
-        for (auto &[name, timings] : s_timings)
-        {
-            ImGui::Text("%s", name.c_str());
-            ImGui::SameLine();
-            ImGui::Text("Avg: %.1f",  timings.stats.getAverage());
-            ImGui::SameLine();
-            ImGui::Text("Max: %.1f",  timings.stats.getMax());
-        }
+if (ImGui::BeginTable("timers", 3, ImGuiTableFlags_SizingStretchProp))
+{
+    ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn("Avg",  ImGuiTableColumnFlags_WidthFixed, 80.0f);
+    ImGui::TableSetupColumn("Max",  ImGuiTableColumnFlags_WidthFixed, 80.0f);
+
+    for (auto &[name, timings] : s_timings)
+    {
+        ImGui::TableNextRow();
+
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(name.c_str());
+
+        // Right-align within the column
+        ImGui::TableNextColumn();
+        char buf[32];
+        snprintf(buf, sizeof(buf), "Avg: %.1f", timings.stats.getAverage());
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetColumnWidth()
+                             - ImGui::CalcTextSize(buf).x - ImGui::GetStyle().CellPadding.x);
+        ImGui::TextUnformatted(buf);
+
+        ImGui::TableNextColumn();
+        snprintf(buf, sizeof(buf), "Max: %.1f", timings.stats.getMax());
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetColumnWidth()
+                             - ImGui::CalcTextSize(buf).x - ImGui::GetStyle().CellPadding.x);
+        ImGui::TextUnformatted(buf);
+    }
+
+    ImGui::EndTable();
+}
     }
     static void drawMapGenerationUI(Game &m_game)
     {
