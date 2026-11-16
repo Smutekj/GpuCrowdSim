@@ -106,7 +106,7 @@ void updateGunUnit(inout UnitGpu unit, inout Agent agent, uint agent_id, uint ta
 {
     bool is_fighting = getMotionState(agent.status) == AGENT_STATE_FIGHTING;
 
-    float attack_speed = 10.*getAttackSpeed(agent);
+    float attack_speed = 0.5*getAttackSpeed(agent);
     if(is_fighting)
     {
         if(agent.action_time < dt/2.)
@@ -122,15 +122,15 @@ void updateGunUnit(inout UnitGpu unit, inout Agent agent, uint agent_id, uint ta
             new_projectile.status         = 0u;
             new_projectile.team_id        = getTeamId(agent);
             new_projectile.damage         = getDamage(agent);
-            new_projectile.radius         = getRadius(agent)*0.08f;
-            new_projectile.hit_points     = 1;
+            new_projectile.radius         = 0.5*getRadius(agent);
+            setHitPoints(new_projectile, 1u);
             setSplitCount(new_projectile, 3u);
             setStatus(new_projectile, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
-            setStatus(new_projectile, HAS_TARGET_AGENT_PROJECTILE_STATUS_BIT);
-            setStatus(new_projectile, STEERS_TO_TARGET_PROJECTILE_STATUS_BIT);
             setStatus(new_projectile, PASSES_WALLS_PROJECTILE_STATUS_BIT);
+            setStatus(new_projectile, NO_HITPOINT_LOSS_ON_HIT_PROJECTILE_STATUS_BIT);
+            setPushForce(new_projectile, 5000.f*CONFIG_TILE_DIM);
             new_projectile.type           = BASIC_PROJECTILE_TYPE;
-            new_projectile.lifetime       = 10.*getRange(agent) / projectile_speed;
+            new_projectile.lifetime       = 5.*getRange(agent) / projectile_speed;
             
             uint new_proj_id = atomicAdd(new_projectiles_count, 1u);
             new_projectiles[new_proj_id] = new_projectile;

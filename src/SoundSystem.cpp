@@ -51,18 +51,43 @@ SoundSystem::~SoundSystem()
     delete p_instance;
 }
 
+static constexpr int HARD_CHANNELS_COUNT = 40;  // actually allocated
+static constexpr int MAX_VOICES_COUNT    = 32;  // soft limit: steal above this
+static constexpr int STEAL_FADE_MS_DURATION  = 8;     // 
+
 void SoundSystem::play(const std::string &id, float distance)
 {
-    assert(SoundSystem::get().m_chunks.contains(id));
-    distance = std::max(distance, 0.f);
+    auto &sys = get();
+    auto it = sys.m_chunks.find(id);
+    if (it == sys.m_chunks.end() || !it->second)
+    {
+        return;
+    }
 
-    float max_distance = SoundSystem::get().m_max_distance;
-    distance = std::min(max_distance, distance); //! truncate the distance
-    auto max_dist_i = std::numeric_limits<uint8_t>::max();
-    uint8_t dist_i = ((distance / max_distance) * max_dist_i);
+    // rate-limit identical sounds (add: std::unordered_map<std::string, Uint32> m_last_played;)
+    Uint32 now = SDL_GetTicks();
+    Uint32 &last = sys.m_last_played[id];
+    // if (now - last < 40)
+    // {
+    //     return;
+    // }
+    // last = now;
 
-    int channel_id = Mix_PlayChannel(-1, SoundSystem::get().m_chunks.at(id), 0);
-    Mix_SetDistance(channel_id, dist_i);
+    int ch = Mix_GroupAvailable(-1); // free channel, or -1
+    if (Mix_Playing(-1) >= MAX_VOICES_COUNT)
+    {
+        int oldest = Mix_GroupOldest(-1);
+        if (oldest >= 0 && Mix_FadingChannel(oldest) != MIX_FADING_OUT)
+        {
+            Mix_FadeOutChannel(oldest, STEAL_FADE_MS_DURATION);
+        }
+    }
+
+    distance = std::clamp(distance, 0.f, sys.m_max_distance);
+    Uint8 dist_i = static_cast<Uint8>((distance / sys.m_max_distance) * 255.f);
+
+    Mix_SetDistance(ch, dist_i); // set up BEFORE playing
+    Mix_PlayChannel(ch, it->second, 0);
 }
 
 void SoundSystem::playMusic(const std::string &id)

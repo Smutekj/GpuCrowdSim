@@ -34,7 +34,6 @@ namespace particles
          {std::filesystem::path{RESOURCES_DIR} / "Shaders/general/"},
          {std::filesystem::path{RESOURCES_DIR} / "Shaders/lygia/"}}};
 
-    GlBuffer s_particle_spawners_array;
     GlBuffer s_particle_spawners_in;
     GlBuffer s_particle_spawners_out;
     GlBuffer s_new_particle_spawners;
@@ -111,12 +110,10 @@ namespace particles
         loadShaders();
 
         //! create buffers
-        s_particle_spawners_array.initialize(GlBufferType::SSBO, 16 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(GPUParticleEmitter));
-        s_particle_spawners_in.initialize(GlBufferType::SSBO, 4 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(uint32_t));
-        s_particle_spawners_out.initialize(GlBufferType::SSBO, 4 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(uint32_t));
+        s_particle_spawners_in.initialize(GlBufferType::SSBO, 16 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(GPUParticleEmitter));
+        s_particle_spawners_out.initialize(GlBufferType::SSBO, 16 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(GPUParticleEmitter));
         s_new_particle_spawners.initialize(GlBufferType::SSBO, 16 + MAX_PARTICLE_SPAWNERS_COUNT * sizeof(GPUParticleEmitter));
 
-        LABEL_BUFFER(s_particle_spawners_array);
         LABEL_BUFFER(s_particle_spawners_in);
         LABEL_BUFFER(s_particle_spawners_out);
         LABEL_BUFFER(s_new_particle_spawners);
@@ -325,9 +322,7 @@ void GPUParticlesManager::update(float dt, EntityArray &entities)
     //! update spawners
     glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, sizeof("Update Particle Spawners"), "Update Particle Spawners");
     glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, m_indirect_dispatch_update_command_buffer);
-    agents::s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
-    agents::s_agent_entity_ids_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
-    particles::s_particle_spawners_array.bind(PARTICLE_SPAWNERS_ARRAY_BUFFER_BINDING);
+    agents::s_agents_array_ssbo.bind(0);
     particles::s_particle_spawners_in.bind(PARTICLE_SPAWNERS_IN_BUFFER_BINDING);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PARTICLES_OUT_BUFFER_BINDING, m_particles_out_ssbo);
     particles::s_shaders.getShader(ParticlesShaderId::SpawnParticles).setUniform("u_dt", dt);
@@ -339,8 +334,7 @@ void GPUParticlesManager::update(float dt, EntityArray &entities)
 
     //! kill spawners
     glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, sizeof("Kill Particle Spawners"), "Kill Particle Spawners");
-    agents::s_entity_array_ssbo.bind(ENTITY_ARRAY_BUFFER_BINDING);
-    particles::s_particle_spawners_array.bind(PARTICLE_SPAWNERS_ARRAY_BUFFER_BINDING);
+    agents::s_agents_array_ssbo.bind(0);
     particles::s_particle_spawners_in.bind(PARTICLE_SPAWNERS_IN_BUFFER_BINDING);
     particles::s_particle_spawners_out.bind(PARTICLE_SPAWNERS_OUT_BUFFER_BINDING);
     particles::s_shaders.getShader(ParticlesShaderId::KillSpawner).use();
@@ -395,7 +389,6 @@ void GPUParticlesManager::postUpdate(float dt, EntityArray &entities)
 
     particles::s_new_particle_spawners.bind(PARTICLE_SPAWNERS_IN_BUFFER_BINDING);
     particles::s_particle_spawners_out.bind(PARTICLE_SPAWNERS_OUT_BUFFER_BINDING);
-    particles::s_particle_spawners_array.bind(PARTICLE_SPAWNERS_ARRAY_BUFFER_BINDING);
     particles::s_shaders.getShader(ParticlesShaderId::SpawnParticleSpawners).use();
     glDispatchComputeIndirect(12 * NEW_PARTICLE_SPAWNERS_COMMAND_DISPATCH_BUFFER_ID);
     glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);

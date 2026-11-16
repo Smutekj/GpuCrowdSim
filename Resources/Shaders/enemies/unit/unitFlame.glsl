@@ -138,7 +138,7 @@ void updateFlameTower(inout Tower tower, inout Agent agent, uint target_agent_in
         new_projectile.team_id        = getTeamId(agent);
         new_projectile.damage         = getDamage(agent);
         new_projectile.radius         = 0.0010f;
-        new_projectile.hit_points     = 1;
+        setHitPoints(new_projectile, 1u);
         new_projectile.lifetime       = 1.5*getRange(agent) / projectile_speed;
         new_projectile.type           = FIRE_PROJECTILE_TYPE;
         setSplitCount(new_projectile, 0u);

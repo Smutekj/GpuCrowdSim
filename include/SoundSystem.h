@@ -75,6 +75,7 @@ private:
     std::size_t m_played_song_id = 0;
     std::unordered_map<std::string, Mix_Music *> m_songs;
     std::unordered_map<std::string, std::vector<unsigned char>> m_song_buffers;
+    std::unordered_map<std::string, Uint32> m_last_played;
 
     std::vector<unsigned char> m_music_buffer;
 

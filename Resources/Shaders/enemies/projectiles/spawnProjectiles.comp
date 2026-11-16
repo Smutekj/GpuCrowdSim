@@ -7,26 +7,65 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "commonBindings.h"
 #include "projectile.glsl"
 #include "bufferMacros.glsl"
+#include "effects/areaEffect.glsl"
+#include "agent.glsl"
 
-MAKE_ARRAY_BUFFER(projectile, Projectile, PROJECTILES_ARRAY_BUFFER_BINDING, );
-MAKE_ALIVE_IDS_OUT_BUFFER(projectile, Projectile, ALIVE_OUT_BUFFER_BINDING, );
+MAKE_ALIVE_OUT_BUFFER(projectile, Projectile, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, readonly);
+MAKE_ALIVE_OUT_BUFFER(area_effect,  AreaEffect, ALIVE_IN_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_FREE_IDS_BUFFER(agent, Agent, NEW_AGENTS_BUFFER_BINDING, );
 
-#include "projectileArray.glsl"
+#include "agentArray.glsl"
 
 void main() {
-    uint agent_id = gl_GlobalInvocationID.x;
+    uint invocation_id = gl_GlobalInvocationID.x;
 
-    uint new_agent_id = atomicAdd(projectiles_alive_out_count, 1);
-    if(new_agent_id >= MAX_PROJECTILES_COUNT)
+    uint new_projectile_slot = atomicAdd(projectiles_alive_out_count, 1);
+    if(new_projectile_slot >= MAX_PROJECTILES_COUNT)
     {
         atomicAdd(projectiles_alive_out_count, -1u);
         return;
     }
     
-    Projectile projectile = new_projectiles[agent_id];
-    projectile.last_hit_agent_index = NULL_AGENT_ID;
-    uint projectile_index = insertProjectile(projectile);
+    Projectile new_projectile = new_projectiles[invocation_id];
     
-    projectiles_alive_out[new_agent_id] = encodeId(projectile_index, 0u);
+    if(new_projectile.type == BASIC_PROJECTILE_TYPE)
+    {
+        float push_force = getPushForce(new_projectile);
+        
+        Agent dummy_agent;
+        dummy_agent.pos = new_projectile.pos;
+        uint agent_index = insertAgent(dummy_agent);
+        uint agent_gen = getGeneration(agents[agent_index]);
+        uint agent_id = encodeId(agent_index, agent_gen);
+        
+        vec2 dir = normalize(new_projectile.vel);
+        AreaEffect force_field; 
+        force_field.pos = new_projectile.pos;
+        force_field.scale = vec2(new_projectile.radius);
+        force_field.radius_angle = vec2(new_projectile.radius, 0.f);
+        force_field.type = FORCE_FIELD_AREA_EFFECT_TYPE;
+        force_field.lifetime = new_projectile.lifetime;
+        force_field.time = 0.;
+        force_field.team_id = new_projectile.team_id;
+        force_field.instant_damage = 0.f;
+        force_field.damage = 0.f;
+        force_field.status_effect_value1 = push_force * dir.x;
+        force_field.status_effect_value2 = push_force * dir.y;
+        force_field.owner_agent_id = agent_id;
+        force_field.status = 0u;
+        force_field = setStatus(force_field, DIES_WITH_OWNER_AREA_STATUS_BIT);
+        force_field = setStatus(force_field, MOVES_WITH_OWNER_AREA_STATUS_BIT);
+
+        uint new_area_effect_slot  = atomicAdd(area_effects_alive_out_count, 1u);
+        area_effects_alive_out[new_area_effect_slot] = force_field;
+        
+        new_projectile.entity_id = agent_id;
+    }else{
+        new_projectile.entity_id = NULL_AGENT_ID;
+    }
+    
+    new_projectile.last_hit_agent_index = NULL_AGENT_ID;
+    projectiles_alive_out[new_projectile_slot] = new_projectile;
 }

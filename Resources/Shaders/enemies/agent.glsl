@@ -10,6 +10,13 @@
 
 #define DIE_ON_FINISH_GOAL_STATUS_BIT 0 
 
+#ifndef NULL_AGENT_ID
+#define NULL_AGENT_ID 0
+#endif
+#ifndef NULL_ENTITY_ID
+#define NULL_ENTITY_ID 0
+#endif
+
 struct AgentGoal
 {
     uint flowfield_index;

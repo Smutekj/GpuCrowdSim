@@ -26,7 +26,6 @@ void main()
         return;
     }
     
-    
     AreaEffect new_effect = new_area_effects[invocation_id];
 
     vec2 radius_angle = new_effect.radius_angle;

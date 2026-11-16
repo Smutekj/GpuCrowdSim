@@ -123,6 +123,7 @@
 #define MOVE_SPEED_AREA_EFFECT_TYPE         5
 #define DAMAGE_AREA_EFFECT_TYPE             6
 #define HEALTH_AREA_EFFECT_TYPE             7
+#define FORCE_FIELD_AREA_EFFECT_TYPE        8
 
 #define ALIVE_DEATH_REASON          0
 #define KILLED_DEATH_REASON         1

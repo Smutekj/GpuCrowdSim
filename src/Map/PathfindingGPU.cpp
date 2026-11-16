@@ -424,8 +424,8 @@ namespace pathfinding
     {
         uint32_t &targets_count = s_flowfield_targets_count.at(flowfield_id);
         std::span targets = {begin(s_flowfield_targets.at(flowfield_id)),
-                             end(s_flowfield_targets.at(flowfield_id))};
-        if (targets_count >= targets.size())
+                             begin(s_flowfield_targets.at(flowfield_id)) + targets_count};
+        if (targets_count >= s_flowfield_targets.at(flowfield_id).size())
         {
             LOGW("Too many flowfield targets! In flowfield id: %d", flowfield_id);
             return;

@@ -9,7 +9,6 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "map/mapTiles.glsl"
 #include "tower.glsl"
 #include "unit/unit.glsl"
-#include "weapon/weapon.glsl"
 #include "lights/light.glsl"
 #include "render/renderComp.glsl"
 #include "commandBuffers.glsl"
@@ -23,28 +22,19 @@ struct NewTower
 };
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
-MAKE_ARRAY_BUFFER(sprite_comp, SpriteComp, SPRITE_COMPS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_OUT_BUFFER(tower, Tower, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, NEW_PROJECTILES_BUFFER_BINDING, );
-MAKE_ALIVE_IDS_OUT_BUFFER(sprite_comp, SpriteComp, SPRITES_ALIVE_OUT_BUFFER_BINDING, );
-MAKE_ALIVE_OUT_BUFFER(healer, HealingWeapon, ALIVE_IN_BUFFER_BINDING, );
+MAKE_FREE_IDS_BUFFER(agent, Agent, PROJECTILES_ARRAY_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(tower, NewTower, NEW_AGENTS_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(light, Light, NEW_LIGHTS_BUFFER_BINDING, );
-MAKE_AGENT_ENTITY_IDS(NEW_AREA_EFFECTS_BUFFER_BINDING, writeonly);
 MAKE_AGENT_DEATH_BUFFER(SPRITES_ALIVE_IN_BUFFER_BINDING, writeonly);
 layout (std430, binding =  UNITS_ARRAY_BUFFER_BINDING) buffer Cpu2GpuIds
 {
     uint unit_to_agents_count;
     uint unit_to_agents[];
 };
-// layout (std430, binding =  ALIVE_OUT_BUFFER_BINDING) writeonly buffer Towers
-// {
-//     uint towers_alive_out_counts[TOWER_TYPES_COUNT];
-//     Tower towers_alive_out[];
-// };
 
 #include "agentArray.glsl"
-#include "render/renderCompArray.glsl"
 
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
@@ -67,15 +57,12 @@ void main() {
 
     vec2 pos = new_data.agent.pos;
 
-    EntityId entity_id = insertEntity();
-    
     new_data.agent.target_id = NULL_AGENT_ID;
     uint agent_index = insertAgent(new_data.agent);
     EntityId agent_id;
     agent_id.id = agent_index;
     agent_id.generation = getGeneration(agents[agent_index]);
 
-    agent_entity_ids[agent_index] = encodeId(entity_id);
     agent_deaths[agent_index].reason = ALIVE_DEATH_REASON;
 
     Tower new_tower = new_data.tower;
@@ -83,13 +70,16 @@ void main() {
     new_tower.cpu_id = cpu_id;
     setStatus(new_tower, TOWER_STATUS_BUILDING);
     
-    Light light;
-    light.pos = new_data.agent.pos;
-    light.radius = 0.1f;
-    light.color = vec4(20000.,10000., 10000., 1.);
-    light.entity_id = encodeId(entity_id);
-    uint new_light_index = atomicAdd(new_lights_count, 1u);
-    new_lights[new_light_index] = light;
+    if(getTeamId(new_data.agent) == 0u)
+    {
+        Light light;
+        light.pos = new_data.agent.pos;
+        light.radius = 0.1f;
+        light.color = vec4(20000.,10000., 10000., 1.);
+        light.entity_id = encodeId(agent_id);
+        uint new_light_index = atomicAdd(new_lights_count, 1u);
+        new_lights[new_light_index] = light;
+    }
 
     //!########### WRITE THE CPU-GPU MAPPING ###########
     atomicAdd(unit_to_agents_count, 1u);

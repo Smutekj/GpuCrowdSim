@@ -129,7 +129,7 @@ void updateRocketTower(inout Tower tower, inout Agent agent, in uint agent_id, u
             new_projectile.team_id        = getTeamId(agent);
             new_projectile.damage         = getDamage(agent);
             new_projectile.radius         = getRadius(agent)*0.08f;
-            new_projectile.hit_points     = 1;
+            setHitPoints(new_projectile, 1u);
             setSplitCount(new_projectile, 0u);
             setStatus(new_projectile, EXPLODE_ON_DEATH_PROJECTILE_STATUS_BIT);
             setStatus(new_projectile, STEERS_TO_TARGET_PROJECTILE_STATUS_BIT);

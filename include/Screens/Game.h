@@ -67,7 +67,7 @@ struct DayNightCycle
     float night_duration = 60; // seconds
     float dusk_duration = 15;
     float dawn_duration = 15;
-    float day_light_hardness = 5.;
+    float day_light_hardness = 50.;
     float night_light_hardness = 0.5;
     Color day_ambient_color = {0.4, 0.4, 0.2, 1.};
     Color night_ambient_color = {0.0, 0., 0., 1.};

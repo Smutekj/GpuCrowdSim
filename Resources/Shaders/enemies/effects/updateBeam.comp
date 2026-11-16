@@ -121,7 +121,7 @@ void main()
     
     Beam beam = beams_alive_in[invocation_id];
     EntityId id  = decodeId(beam.entity_id);
-    // Entity entity = entities[id.id];
+    // Agent entity = agents[id.id];
 
     // if(id.generation != entity.generation)
     // {

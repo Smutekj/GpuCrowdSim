@@ -15,7 +15,6 @@ MAKE_ARRAY_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ARRAY_BUFFER_BINDI
 MAKE_ALIVE_IDS_OUT_BUFFER(status_effect, StatusEffect, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, );
-MAKE_AGENT_ENTITY_IDS(NEW_AGENTS_BUFFER_BINDING, readonly);
 MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
 
 #include "statusEffectArray.glsl"
@@ -72,7 +71,7 @@ void main() {
         spawner.speed_spread = 0.015;
         spawner.definition_index = 0;
         spawner.timer = 0.;
-        spawner.entity_id = agent_entity_ids[agent_index];
+        spawner.entity_id = new_effect.entity_id;
 
         uint new_count = atomicAdd(new_particle_spawners_count, 1u);
         new_particle_spawners[new_count] = spawner;

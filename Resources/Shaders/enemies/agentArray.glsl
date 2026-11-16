@@ -6,33 +6,39 @@
 
 uint popAgentFreelist()
 {
-    uint old_head = atomicAdd(agents_freelist_head, 0u); // atomic read
-    while (old_head != NULL_AGENT_ID)
-    {
-        uint next_head = agents[old_head].next_list_item;
-        uint prev = atomicCompSwap(agents_freelist_head, old_head, next_head);
-        if (prev == old_head)
-        {
-            return old_head; // success, we own this slot
-        }
-        old_head = prev; // someone else won, retry with the new head
-    }
-    return NULL_AGENT_ID;
+    uint new_slot = atomicAdd(agents_free_count, 1u);
+    return agents_free[new_slot];
+
+    // uint old_head = atomicAdd(agents_freelist_head, 0u); // atomic read
+    // while (old_head != NULL_AGENT_ID)
+    // {
+    //     uint next_head = agents[old_head].next_list_item;
+    //     uint prev = atomicCompSwap(agents_freelist_head, old_head, next_head);
+    //     if (prev == old_head)
+    //     {
+    //         return old_head; // success, we own this slot
+    //     }
+    //     old_head = prev; // someone else won, retry with the new head
+    // }
+    // return NULL_AGENT_ID;
 }
 
 void pushAgentFreelist(uint id)
 {
-    while (true)
-    {
-        uint old_head = atomicAdd(agents_freelist_head, 0u);
-        agents[id].next_list_item = old_head;
-        uint prev = atomicCompSwap(agents_freelist_head, old_head, id);
-        if (prev == old_head)
-        {
-            return;
-        }
-        old_head = prev;
-    }
+    uint new_slot = atomicAdd(agents_free_count, -1u);
+    agents_free[new_slot - 1u] = id;
+    return;
+    // while (true)
+    // {
+    //     uint old_head = atomicAdd(agents_freelist_head, 0u);
+    //     agents[id].next_list_item = old_head;
+    //     uint prev = atomicCompSwap(agents_freelist_head, old_head, id);
+    //     if (prev == old_head)
+    //     {
+    //         return;
+    //     }
+    //     old_head = prev;
+    // }
 }
 
 uint insertAgent(Agent new_agent)

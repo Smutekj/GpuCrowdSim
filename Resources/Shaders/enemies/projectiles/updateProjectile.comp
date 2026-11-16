@@ -15,17 +15,17 @@ layout(local_size_x = PROJECTILES_LOCAL_SIZE_X, local_size_y = 1, local_size_z =
 #include "status/statusEffect.glsl"
 #include "bufferMacros.glsl"
 
-MAKE_ARRAY_BUFFER(projectile, Projectile, PROJECTILES_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
-MAKE_ALIVE_IDS_IN_BUFFER(projectile, Projectile, ALIVE_IN_BUFFER_BINDING, readonly);
-MAKE_ALIVE_IDS_OUT_BUFFER(projectile, Projectile, ALIVE_OUT_BUFFER_BINDING, );
+MAKE_ALIVE_IN_BUFFER(projectile, Projectile, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_OUT_BUFFER(projectile, Projectile, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(area_effect, AreaEffect, NEW_AREA_EFFECTS_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, );
 MAKE_AGENT_DEATH_BUFFER(SPRITE_COMPS_ARRAY_BUFFER_BINDING, writeonly);
 MAKE_AGENT_MODIFIERS(NEW_AGENTS_BUFFER_BINDING, );
+MAKE_FREE_IDS_BUFFER(agent, Agent, SPRITES_ALIVE_IN_BUFFER_BINDING, );
 
-#include "projectileArray.glsl"
+#include "agentArray.glsl"
 
 #line 31 0
 //! simulation parameters
@@ -142,7 +142,7 @@ void onProjectileDeath(in Projectile projectile)
     
     Projectile new_projectile = projectile;
     new_projectile.lifetime  = 2.;
-    new_projectile.hit_points = 1;
+    setHitPoints(new_projectile, 1u);
     setSplitCount(new_projectile, 0u);
     uint split_count = 0*getSplitCount(projectile);
     for(uint new_proj_i = 0u; new_proj_i < split_count; ++new_proj_i)
@@ -245,9 +245,14 @@ void collideProjectile(inout Projectile projectile)
 {
     ivec2 grid_coord = combatGridCoord(projectile.pos);
 
-    for(int diy = -1; diy <= 1 && projectile.hit_points > 0; ++ diy)
+    bool loses_hit_points = !isStatusSet(projectile, NO_HITPOINT_LOSS_ON_HIT_PROJECTILE_STATUS_BIT);
+    bool pushes_enemies = isStatusSet(projectile, PUSHES_ENEMIES_PROJECTILE_STATUS_BIT);
+    float push_force = getPushForce(projectile);
+    uint hit_points = getHitPoints(projectile);
+
+    for(int diy = -1; diy <= 1 ; ++ diy)
     {
-        for(int dix = -1; dix <= 1 && projectile.hit_points > 0; ++ dix)
+        for(int dix = -1; dix <= 1; ++ dix)
         {
             ivec2 neighbour_grid_coord = ivec2(grid_coord.x + dix, grid_coord.y + diy);
             uint neighbour_grid_id = combatGridCoordToId(neighbour_grid_coord);
@@ -255,7 +260,7 @@ void collideProjectile(inout Projectile projectile)
             
             //! collide with enemies of the opposing team
             uint curr = combat_grid[neighbour_grid_id].heads[1u - projectile.team_id];
-            while(curr != NULL_AGENT_ID && projectile.hit_points > 0)
+            while(curr != NULL_AGENT_ID)
             {
                 Agent neighbour = agents[curr];
                 
@@ -266,15 +271,14 @@ void collideProjectile(inout Projectile projectile)
                     projectile.team_id != getTeamId(neighbour) &&
                     projectile.last_hit_agent_index != curr)
                 {
-                    projectile.hit_points -= 1;
+                    
+                    hit_points -= uint(loses_hit_points);
 
-                    // DamageEvent event;
-                    // event.damage            = projectile.damage;
-                    // event.dealer_agent_id   = shooter_agent_id;
-                    // event.receiver_agent_id = curr;
                     
                     onHit(projectile, agents[curr]);
                     agents[curr].health  -= projectile.damage; 
+                    agents[curr].vel  += float(pushes_enemies) * dr/ (normalize(dr) + 0.01*CONFIG_TILE_DIM) * push_force; 
+
                     if(agents[curr].health <= 0.f)
                     {
                         onKillingBlow(projectile, agents[curr]);
@@ -284,11 +288,17 @@ void collideProjectile(inout Projectile projectile)
 
                     projectile.last_hit_agent_index = curr;
                 }
+                if(hit_points == 0u)
+                {
+                    setHitPoints(projectile, hit_points);
+                    return;
+                }
                 curr = neighbour.next_list_item;
             }
         }
     }
-
+                    
+    setHitPoints(projectile, hit_points);
 }
 
 void main() {
@@ -299,9 +309,7 @@ void main() {
         return;
     }
 
-    uint projectile_id = projectiles_alive_in[invocation_id];
-    uint projectile_index = decodeId(projectile_id).id;
-    Projectile projectile = projectiles[projectile_index];
+    Projectile projectile = projectiles_alive_in[invocation_id];
 
     bool collides_with_enemies = getBit(projectile.status, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
     if(collides_with_enemies)
@@ -342,7 +350,7 @@ void main() {
     if(dies_on_reaching_target && target_distance < CONFIG_TILE_DIM * 0.3)
     {
         //! projectile reached target pos -> kill it and if it had target apply onHit 
-        projectile.hit_points = 0;
+        setHitPoints(projectile, 0u);
         if(has_target)
         {
             EntityId target_id = decodeId(projectile.target_id);
@@ -355,6 +363,10 @@ void main() {
     }
     
     projectile.pos += projectile.vel * u_dt;
+    if(projectile.entity_id != NULL_AGENT_ID)
+    {
+        agents[decodeId(projectile.entity_id).id].pos = projectile.pos;
+    }
 
     //! apply map constraints 
     ivec2 particle_tile_coord = tileCoordAt(projectile.pos);
@@ -371,22 +383,29 @@ void main() {
                     );
                 Tile tile = mapTileAtCoord(tile_coord);
                 bool hits_wall = collidesWithTile(tile_coord, tile, projectile.pos, projectile.radius);
-                projectile.hit_points = projectile.hit_points * (1 - int(hits_wall));            
+                if(hits_wall)
+                {
+                    setHitPoints(projectile, 0u);            
+                }
             }
         }
     }
 
-    projectile.lifetime -= u_dt;
-    if(projectile.hit_points <= 0 || projectile.lifetime <= 0.f)
-    {
-        onProjectileDeath(projectile);
 
-        pushProjectileFreelist(projectile_index);
-        atomicAdd(projectiles_count, -1u);
+    projectile.lifetime -= u_dt;
+    if(getHitPoints(projectile) == 0u || projectile.lifetime <= 0.f)
+    {
+        //! projectile died
+        onProjectileDeath(projectile);
+        
+        if(projectile.entity_id != NULL_AGENT_ID) 
+        {
+            eraseAgent(projectile.entity_id);
+        }
+
         return;
     }
     
-    uint new_id = atomicAdd(projectiles_alive_out_count, 1);
-    projectiles_alive_out[new_id] = projectile_id;
-    projectiles[projectile_index] = projectile;
+    uint new_slot= atomicAdd(projectiles_alive_out_count, 1);
+    projectiles_alive_out[new_slot] = projectile;
 }

@@ -244,18 +244,18 @@ void EditorScreen::handleWheelEvent(const SDL_MouseWheelEvent &wheel)
     {
         m_camera.zoom(0.9f);
         Vec2 size = m_camera.getView().getSize();
-        m_camera.setSize(size);
+        // m_camera.setSize(size);
     }
     else if (wheel.y < 0)
     {
         m_camera.zoom(1. / 0.9f);
         Vec2 size = m_camera.getView().getSize();
-        m_camera.setSize({std::min(max_camera_size.x, size.x), std::min(max_camera_size.y, size.y)});
+        // m_camera.setSize({std::min(max_camera_size.x, size.x), std::min(max_camera_size.y, size.y)});
     }
 
     float threshold = 16. * TILE_DIM;
-    clampCameraPosInRect(m_camera, Rectf{-threshold, -threshold,
-                                         map.dim().x + 2.f * threshold, map.dim().y + 2.f * threshold});
+    // clampCameraPosInRect(m_camera, Rectf{-threshold, -threshold,
+    //                                      map.dim().x + 2.f * threshold, map.dim().y + 2.f * threshold});
 }
 
 void EditorScreen::handleEvent(const SDL_Event &event)
@@ -451,8 +451,8 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
         Vec2 mouse_pos = getMousePos();
         TileCoord mouse_coord = tileCoordAt(mouse_pos);
         TileCoord brush_lower_left = {
-            std::clamp(mouse_coord.x, m_map_edit.rect_size.x / 2u, data.map.map_size.x - m_map_edit.rect_size.x),
-            std::clamp(mouse_coord.y, m_map_edit.rect_size.y / 2u, data.map.map_size.y - m_map_edit.rect_size.y)};
+            std::clamp(mouse_coord.x, m_map_edit.rect_size.x / 2u, data.map.map_size.x),
+            std::clamp(mouse_coord.y, m_map_edit.rect_size.y / 2u, data.map.map_size.y)};
         brush_lower_left -= m_map_edit.rect_size / 2u;
 
         MapSlot new_slot;
@@ -554,7 +554,7 @@ void EditorScreen::update(float dt)
         pathfinding::insertFlowfieldTarget(mouse_coord, m_selected_flowfield_id);
     }
 
-    if (m_control_state == ControlState::Event && m_selected_event_index != NULL_EVENT_INDEX)
+    if (m_selected_event_index != NULL_EVENT_INDEX)
     {
         //! add tiles to event if the type is suitable
         auto event_visitor = [=, this](auto &&event_data)
@@ -578,16 +578,27 @@ void EditorScreen::update(float dt)
             {
                 m_selected_flowfield_id = event_data.flowfield_id;
 
+                bool changed = false;
                 std::vector<TileCoord> &event_tile_coords = event_data.flowfield_target_coords;
                 auto it = std::find_if(begin(event_tile_coords), end(event_tile_coords), [=](TileCoord coord)
                                        { return coord == mouse_coord; });
                 if (it == end(event_tile_coords) && s_left_button_held)
                 {
                     event_tile_coords.push_back(mouse_coord);
+                    changed = true;
                 }
                 if (it != end(event_tile_coords) && s_right_button_held)
                 {
                     event_tile_coords.erase(it);
+                    changed = true;
+                }
+                if(changed)
+                {
+                    pathfinding::clearFlowfieldTargets(event_data.flowfield_id);
+                    for(TileCoord c : event_data.flowfield_target_coords)
+                    {
+                        pathfinding::insertFlowfieldTarget(c, event_data.flowfield_id);
+                    }
                 }
             }
         };
@@ -595,8 +606,8 @@ void EditorScreen::update(float dt)
     }
 
     TileCoord brush_lower_left = {
-        std::clamp(mouse_coord.x, m_map_edit.rect_size.x / 2u, data.map.map_size.x - m_map_edit.rect_size.x),
-        std::clamp(mouse_coord.y, m_map_edit.rect_size.y / 2u, data.map.map_size.y - m_map_edit.rect_size.y)};
+        std::clamp(mouse_coord.x, m_map_edit.rect_size.x / 2u, data.map.map_size.x),
+        std::clamp(mouse_coord.y, m_map_edit.rect_size.y / 2u, data.map.map_size.y)};
     brush_lower_left -= m_map_edit.rect_size / 2u;
     //! erase
     if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_D])
@@ -744,8 +755,8 @@ void EditorScreen::drawMapControlState(Renderer &window)
         window.drawBatched(rect);
     };
     TileCoord brush_lower_left = {
-        std::clamp(mouse_coord.x, m_map_edit.rect_size.x / 2u, data.map.map_size.x - m_map_edit.rect_size.x),
-        std::clamp(mouse_coord.y, m_map_edit.rect_size.y / 2u, data.map.map_size.y - m_map_edit.rect_size.y)};
+        std::clamp(mouse_coord.x, m_map_edit.rect_size.x / 2u, data.map.map_size.x),
+        std::clamp(mouse_coord.y, m_map_edit.rect_size.y / 2u, data.map.map_size.y)};
     brush_lower_left -= m_map_edit.rect_size / 2u;
     forEachInRect(data.map, brush_lower_left, m_map_edit.rect_size, draw_tile);
 }
@@ -774,6 +785,20 @@ void EditorScreen::drawEventControlState(Renderer &window)
     {
         const SpawnEnemiesEvent &enemies_event = std::get<SpawnEnemiesEvent>(event.data);
         for (TileCoord coord : enemies_event.tile_coords)
+        {
+            Vec2 rect_tile_pos = Vec2{coord.x, coord.y};
+            BlurredRect rect;
+            rect.pos = TILE_DIM * rect_tile_pos + Vec2{TILE_DIM / 2.f};
+            rect.scale = TILE_DIM / 2.f;
+            rect.corner_radius = 0.f;
+            rect.fill_color = {0.3, 0.5, 0.1, 0.3};
+            window.drawBatched(rect);
+        }
+    }
+    if (std::holds_alternative<ChangeFlowfieldTargetsEvent>(event.data))
+    {
+        const auto &enemies_event = std::get<ChangeFlowfieldTargetsEvent>(event.data);
+        for (TileCoord coord : enemies_event.flowfield_target_coords)
         {
             Vec2 rect_tile_pos = Vec2{coord.x, coord.y};
             BlurredRect rect;
@@ -1132,6 +1157,7 @@ void EditorScreen::drawImGuiUI()
             }
             ImGui::EndListBox();
         }
+        bool event_clicked = false;
         if (ImGui::BeginListBox("Selected Event"))
         {
             std::array<std::size_t, std::variant_size_v<GameplayEventData>> event_counts;
@@ -1149,6 +1175,7 @@ void EditorScreen::drawImGuiUI()
                 if (ImGui::Selectable(name.c_str(), &is_selected))
                 {
                     m_selected_event_index = i;
+                    event_clicked = true;
                 }
                 else
                 {
@@ -1168,6 +1195,10 @@ void EditorScreen::drawImGuiUI()
             using T = std::decay_t<decltype(event_data)>;
             if constexpr (std::is_same_v<T, SpawnEnemiesEvent>)
             {
+                if(event_clicked)
+                {
+                    m_control_state = ControlState::Event;
+                }
                 if (m_control_state == ControlState::Event)
                 {
                     ImGui::Text("Click on Map to add spawn tiles");
@@ -1179,6 +1210,18 @@ void EditorScreen::drawImGuiUI()
                 if (m_control_state == ControlState::Event && ImGui::Button("Clear Selected Tiles"))
                 {
                     m_selected_tile_ids.clear();
+                }
+            }
+            if constexpr (std::is_same_v<T, ChangeFlowfieldTargetsEvent>)
+            {
+                if(event_clicked)
+                {
+                    m_control_state = ControlState::Event;
+                    pathfinding::clearFlowfieldTargets(event_data.flowfield_id);
+                    for(TileCoord c : event_data.flowfield_target_coords)
+                    {
+                        pathfinding::insertFlowfieldTarget(c, event_data.flowfield_id);
+                    }
                 }
             }
             drawUI(event_data);

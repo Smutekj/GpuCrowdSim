@@ -90,6 +90,9 @@ void main() {
         case TOWER_TYPE_HEALER:
             drawRepairTower(tower, agent);
             break;
+        case TOWER_TYPE_SPAWNER:
+            drawMainTower(tower, agent);
+            break;
     }
     towers_alive_in[invocation_id] = tower;
 }

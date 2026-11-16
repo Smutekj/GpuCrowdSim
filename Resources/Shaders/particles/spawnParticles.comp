@@ -6,11 +6,11 @@ precision highp float;
 
 #include "particle.glsl"
 #include "particleSpawner.glsl"
-#include "entity.glsl"
+#include "enemies/agent.glsl"
 #include "bufferMacros.glsl"
 
-MAKE_ALIVE_IDS_IN_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, readonly);
-MAKE_ARRAY_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_ARRAY_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(agent, Agent, 0, readonly);
+MAKE_ALIVE_IN_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, );
 
 
 layout(std430, binding = PARTICLES_OUT_BUFFER_BINDING) buffer ParticlesOut {
@@ -69,18 +69,18 @@ Particle spawnParticle(ParticleSpawner spawner, vec2 orient, uint index)
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     
-    uint spawner_id = particle_spawners_alive_in[invocation_id];
-    ParticleSpawner spawner = particle_spawners[spawner_id];
+    ParticleSpawner spawner = particle_spawners_alive_in[invocation_id];
     
     EntityId id = decodeId(spawner.entity_id);
     uint entity_index = id.id;
     vec2 orient = vec2(1.,0.);
-    if( entity_index != NULL_ENTITY_ID && 
-        id.generation == entities[entity_index].generation)
+    if( entity_index != NULL_AGENT_ID && 
+        id.generation == getGeneration(agents[entity_index]))
     {
-        spawner.pos = entities[entity_index].pos;
-        spawner.vel = entities[entity_index].vel;
-        orient = entities[entity_index].orient;    
+        float angle = getRadiusAngle(agents[entity_index]).y;
+        spawner.pos = agents[entity_index].pos;
+        spawner.vel = agents[entity_index].vel;
+        orient = vec2(cos(angle), sin(angle));    
     }
     
     //! spawn particles and update timer
@@ -99,5 +99,5 @@ void main() {
     }
     spawner.spawned_count += curr_count - last_count;
     
-    particle_spawners[spawner_id] = spawner;
+    particle_spawners_alive_in[invocation_id] = spawner;
 }

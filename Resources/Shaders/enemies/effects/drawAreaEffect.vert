@@ -28,7 +28,8 @@ void main()
     AreaEffect comp = area_effects_alive_in[gl_InstanceID];
     
     vec2 radius_angle = comp.radius_angle;
-    vec2 orient = vec2(cos(radius_angle.y), sin(radius_angle.y)) ;
+    float angle = radius_angle.y;
+    vec2 orient = vec2(cos(angle), sin(angle)) ;
     vec2 scaled_pos = comp.scale * a_position;
     vec2 transformed_pos = vec2(orient.x * scaled_pos.x - orient.y * scaled_pos.y,
                                 orient.y * scaled_pos.x + orient.x * scaled_pos.y);

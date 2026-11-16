@@ -75,6 +75,7 @@ namespace agents
         "KillSimulatedAgents",
         "KillAllEnemies",
         "SpawnAgents",
+        "InitFreelist",
 
         "WriteCommandLights",
         "UpdateLights",
@@ -91,8 +92,6 @@ namespace agents
         "SpawnTowers",
 
         "WriteCommandWeapons",
-        "UpdateWeapons",
-        "UpdateHealers",
 
         "WriteCommandAreaEffects",
         "SpawnAreaEffect",
@@ -505,7 +504,7 @@ struct ProjectileGPU
 
     float damage = 10.f;
     float radius;
-    int hit_points = 1;
+    uint32_t entity_id = NULL_AGENT_ID;
     float lifetime = 3.f;
 
     uint32_t type;
@@ -685,8 +684,6 @@ namespace agents
     extern bool s_show_targets;
     extern bool g_draw_collision_grid;
     extern GlBuffer s_alive_in_ssbo;
-    extern GlBuffer s_entity_array_ssbo;
-    extern GlBuffer s_agent_entity_ids_ssbo;
     extern GlBuffer s_agents_array_ssbo;
     extern GlBuffer s_towers_alive_in_ssbo;
     extern GlBuffer s_indirect_dispatch_update_command_buffer;

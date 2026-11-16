@@ -8,8 +8,7 @@ precision highp float;
 layout(location = 0) in vec2 a_position; 
 layout(location = 1) in vec2 a_tex_pos; 
 
-MAKE_ARRAY_BUFFER(projectile, Projectile, PROJECTILES_ARRAY_BUFFER_BINDING, readonly);
-MAKE_ALIVE_IDS_IN_BUFFER(projectile, Projectile, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IN_BUFFER(projectile, Projectile, ALIVE_IN_BUFFER_BINDING, readonly);
 
 
 out vec2 v_resolution;
@@ -24,8 +23,7 @@ uniform float u_outline_width = 0.f;
 
 void main()                                   
 {                                     
-    uint entity_id = projectiles_alive_in[gl_InstanceID];
-    Projectile p = projectiles[entity_id];
+    Projectile p = projectiles_alive_in[gl_InstanceID];
     
     vec2 orient = normalize(p.vel);
     vec2 scaled_pos = 3.*p.radius * a_position;

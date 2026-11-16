@@ -32,7 +32,7 @@ void main() {
     }
     
     AreaEffect effect = area_effects_alive_in[invocation_id];
-    EntityId owner_agent_id  = decodeId(effect.applier_agent_id);
+    EntityId owner_agent_id  = decodeId(effect.owner_agent_id);
     uint owner_agent_index = owner_agent_id.id;
 
     bool dies_with_owner = getBit(effect.status, DIES_WITH_OWNER_AREA_STATUS_BIT);
@@ -55,8 +55,7 @@ void main() {
     }
     
     bool moves_with_owner = getBit(effect.status, MOVES_WITH_OWNER_AREA_STATUS_BIT);
-    if( owner_agent_index != NULL_AGENT_ID &&
-        moves_with_owner)
+    if( owner_agent_index != NULL_AGENT_ID && moves_with_owner)
     {
         effect.pos = agents[owner_agent_index].pos;
     }
@@ -90,7 +89,7 @@ void main() {
             {
                 if(isInEffect(agents[curr].pos, getRadius(agents[curr]), effect))
                 {
-                    // atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(float(damage_not_applied) * effect.instant_damage));
+                    atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(float(damage_not_applied) * effect.instant_damage));
                     atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(effect.damage * u_dt));
                     
                     EntityId enemy_id;
@@ -101,6 +100,7 @@ void main() {
                     status_effect.total_duration = effect.status_effect_duration;
                     status_effect.value1 = effect.status_effect_value1;
                     status_effect.value2 = effect.status_effect_value2;
+                    bool applies_status_effect = true;
                     switch(effect.type)
                     {
                         case FREEZE_AREA_EFFECT_TYPE:
@@ -116,23 +116,31 @@ void main() {
                             status_effect.type = SLOW_STATUS_TYPE;
                             break;
                         case ATTACK_SPEED_AREA_EFFECT_TYPE:
-                            // status_effect.type = SLOW_STATUS_TYPE;
+                            applies_status_effect = false;
                             break;
                         case MOVE_SPEED_AREA_EFFECT_TYPE:
-                            // status_effect.type = SLOW_STATUS_TYPE;
+                            applies_status_effect = false;
                             break;
                         case DAMAGE_AREA_EFFECT_TYPE:
                             float center_distance = distance(agents[curr].pos , effect.pos) + CONFIG_TILE_DIM;
                             agents[curr].vel += 10.12 * (agents[curr].pos - effect.pos);
                             atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(2.625/center_distance));
+                            applies_status_effect = false;
                             break;
                         case HEALTH_AREA_EFFECT_TYPE:
+                            applies_status_effect = false;
+                            break;
+                        case FORCE_FIELD_AREA_EFFECT_TYPE:
+                            agents[curr].vel += vec2(effect.status_effect_value1, effect.status_effect_value2) * u_dt;
+                            applies_status_effect = false;
                             break;
                     }
 
-                
-                    uint new_slot= atomicAdd(new_status_effects_count, 1u);
-                    new_status_effects[new_slot] = status_effect;
+                    if(applies_status_effect)
+                    {
+                        uint new_slot = atomicAdd(new_status_effects_count, 1u);
+                        new_status_effects[new_slot] = status_effect;
+                    }
                 }
 
                 if(agents[curr].health <= 0.f)

@@ -320,7 +320,7 @@ void Game::initializeAgentData()
         .health = 200,
         .armor = 0,
         .range = 0.5 * TILE_DIM,
-        .speed = TILE_DIM * 3,
+        .speed = TILE_DIM * 4,
         .damage_armor_type = 0,
         .logic_type = 1,
     };
@@ -343,10 +343,10 @@ void Game::initializeLayers()
     s_timings["Update Particles"].query.init();
     s_timings["Draw Particles"].query.init();
     s_timings["Update Agents"].query.init();
-    s_timings["Update Cpu"]; //.query.init();
-    s_timings["Agents Cpu"]; //.query.init();
-    s_timings["Draw Cpu"];   //.query.init();
-    s_timings["Frame Total"];  //.query.init();
+    s_timings["Update Cpu"];  //.query.init();
+    s_timings["Agents Cpu"];  //.query.init();
+    s_timings["Draw Cpu"];    //.query.init();
+    s_timings["Frame Total"]; //.query.init();
     render::init(m_assets, width, height);
     agents::init(m_assets, map_size);
     particles::init(m_assets);
@@ -646,18 +646,20 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
     {
         if (!key_down)
         {
+            float angle = -M_PI/4.f;
+            float push_force = 50*TILE_DIM;
             AreaEffectGPU effect;
             effect.pos = mouse_pos;
-            effect.scale = {2. * TILE_DIM, 2. * TILE_DIM};
-            effect.radius_angle = {2.f * TILE_DIM, 0.f};
-            effect.lifetime = 0.f;
+            effect.scale = {4. * TILE_DIM, 1. * TILE_DIM};
+            effect.radius_angle = {0.f, angle};
+            effect.lifetime = 0.1f;
             effect.time = 0.f;
             effect.damage = 0.f;
             effect.instant_damage = 50.f;
-            effect.type = DAMAGE_AREA_EFFECT_TYPE;
-            effect.status_effect_duration = 5.f;
-            effect.status_effect_value1 = 0.5f;
-            effect.status_effect_value2 = 0.f;
+            effect.type = FORCE_FIELD_AREA_EFFECT_TYPE;
+            effect.status_effect_duration = 0.f;
+            effect.status_effect_value1 = push_force * std::cos(angle);
+            effect.status_effect_value2 = push_force * std::sin(angle);
             agents::insertAreaEffect(effect);
         }
         m_player.m_strafing_left = key_down;
@@ -932,8 +934,8 @@ void Game::update(float dt)
     m_particles_manager.update(dt, m_world.getEntities());
     s_timings.at("Update Particles").query.end();
 
-    s_timings.at("Update Agents").query.begin();
     agents::update(dt, m_player.pos, mouse_pos);
+    s_timings.at("Update Agents").query.begin();
     s_timings.at("Update Agents").query.end();
     static bool first = true;
     if (first || m_continous_flowfield_update)
@@ -967,8 +969,9 @@ void Game::update(float dt)
     m_on_swarm_enemy_death = [this](EnemyType type, Vec2 pos)
     {
         Vec2 view_center = m_camera.getView().getCenter();
-        // std::string sound_id = utils::randomValue(std::vector<std::string>{"Pop0", "Pop1", "Pop2"});
-        // SoundSystem::play(sound_id, utils::dist(pos, view_center));
+
+        std::string sound_id = utils::randomValue(std::vector<std::string>{"Death1", "Death2"});
+        SoundSystem::play(sound_id, utils::dist(pos, view_center));
 
         switch ((uint32_t)type)
         {
@@ -1062,7 +1065,7 @@ void Game::draw(Renderer &window)
     glm::mat4 light_view = glm::lookAt(m_light_pos, light_target, glm::vec3(0.f, 0.f, 1.f));
     glm::mat4 light_vp = light_proj * light_view;
     // render::renderMapShadow(g_map, m_window, m_assets, light_vp);
-    
+
     m_layers.clearAllLayers();
 
     s_timings.at("Draw Ground").query.begin();
@@ -1337,8 +1340,6 @@ void Game::initializeUI()
     };
     auto draw_resource_amount = [this](const ui::UIElement &el, ui::DrawParams &params)
     {
-        TileType type = *(TileType *)el.content;
-
         uint32_t amount = m_money;
 
         std::string amount_string = std::to_string(amount);
@@ -1347,21 +1348,10 @@ void Game::initializeUI()
         params.canvas.drawText2(amount_text);
     };
 
-    static std::array resources_types = {
-        TileType::Gold,
-    };
-
     auto [gold, gold_id] = m_ui.addElementToBack2(resources_bar_id);
     gold.size_strategy_x = 200.f;
     gold.size_strategy_y = 50.f;
-    gold.content = &resources_types[0];
     gold.draw = draw_resource_amount;
-
-    auto [gold_text, gold_text_id] = m_ui.addElementToBack2(resources_bar_id);
-    gold_text.size_strategy_x = 200.f;
-    gold_text.size_strategy_y = 50.f;
-    gold_text.content = &resources_types[1];
-    gold_text.draw = draw_resource_amount;
 
     struct BuildingsUIData
     {
@@ -3052,7 +3042,7 @@ void Game::updateAgents(float dt)
             unsetStatusBit(agents::g_units.gpu[cpu_id].status, UNIT_MOVING_STATUS_BIT_OFFSET);
         }
     }
-    
+
     s_timings.at("Agents Cpu").stats.addNumber(utils::getDt(utils::timeNow(), tic));
 }
 
@@ -3417,6 +3407,8 @@ void Game::loadGame(GameData &data)
             // {
             AgentGPU agent = makeAgent(slot.agent_data);
             agent.pos = Vec2{slot.grid_pos} * TILE_DIM + Vec2{TILE_DIM / 2.f};
+            agent.health = 1000.f;
+            agent.max_health = 1000.f;
             setRadius(agent, TILE_DIM / 2.f);
             setTeamId(agent, slot.agent_data.team_id);
             TowerGPU tower;
@@ -3427,6 +3419,30 @@ void Game::loadGame(GameData &data)
             uint32_t new_cpu_id = agents::insertTowerCPU(agent.pos, TOWER_TYPE_SPAWNER, TILE_DIM / 2.f);
             agents::g_units.buildings.at(new_cpu_id).grid_pos = tower.grid_pos;
             agents::g_units.buildings.at(new_cpu_id).grid_size = tower.grid_size;
+            SpawnerGPU spawner;
+            spawner.spawn_rate = 15;
+            spawner.lifetime = 100.f;
+            spawner.timer = 0.f;
+            spawner.alive_count = 0;
+            spawner.max_alive_count = 20;
+            spawner.damage = 50.f;
+            spawner.attack_speed = 1.f;
+            spawner.enemy_type = AGENT_TYPE_EXPLODER_ENEMY;
+            spawner.health = 500.f;
+            spawner.range = TILE_DIM / 4.f;
+            spawner.speed = TILE_DIM * 8.f;
+            spawner.inv_mass = 1.f;
+            spawner.flowfield_id = 0u;
+            spawner.radius = TILE_DIM / 6.f;
+            setStatusBit(spawner.type, ACTIVATE_ON_APPROACH_SPAWNER_BIT_OFFSET);
+            // setStatusBit(spawner.type, ACTIVATE_ON_DAMAGE_SPAWNER_BIT_OFFSET);
+            spawners.push_back(spawner);
+
+            spawner.enemy_type = AGENT_TYPE_GUNNER_ENEMY;
+            spawner.range = TILE_DIM * 3.f;
+            spawner.max_alive_count = 5;
+            spawner.spawn_rate = 1;
+            spawners.push_back(spawner);
             agents::insertSpawner(spawners, agent, tower, new_cpu_id);
             // };
 
@@ -3548,6 +3564,10 @@ void Game::performEvent(const SpawnEnemiesEvent &enemies_event)
         int spawn_count = std::floor((t + m_dt) * enemies_event.spawn_rate) - std::floor(t * enemies_event.spawn_rate);
         for (int i = 0; i < spawn_count; ++i)
         {
+            if(enemies_event.tile_coords.empty())
+            {
+                continue;
+            }
             TileCoord spawn_coord = utils::randomValue(enemies_event.tile_coords);
             AgentGPU agent;
             agent.pos = cornerPos(spawn_coord) + utils::randomPosInBox({0, 0}, {TILE_DIM, TILE_DIM});

@@ -23,7 +23,6 @@ MAKE_AGENT_DEATH_BUFFER(NEW_AREA_EFFECTS_BUFFER_BINDING, readonly);
 MAKE_UNIT_TO_AGENTS_BUFFER(SPRITE_COMPS_ARRAY_BUFFER_BINDING, readonly);
 
 #include "eventQueue.glsl"
-#include "agentArray.glsl"
 
 uniform float u_dt;
 

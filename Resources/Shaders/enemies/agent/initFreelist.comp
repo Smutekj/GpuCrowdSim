@@ -1,0 +1,15 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "bufferMacros.glsl"
+
+MAKE_FREE_IDS_BUFFER(agent, Agent, 0, );
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+
+    agents_free[invocation_id] = invocation_id + 1u; //! + 1u because zero index is reserved for NULL_ID
+}

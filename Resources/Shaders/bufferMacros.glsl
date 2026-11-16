@@ -25,6 +25,13 @@ layout(std430, binding = binding_point) specifiers buffer Type##AliveOut        
     uint name##s_alive_out[];                                                            \
 };
 
+#define MAKE_FREE_IDS_BUFFER(name, Type, binding_point, specifiers)                          \
+layout(std430, binding = binding_point) specifiers buffer Type##Free                 \
+{                                                                                       \
+    uint name##s_free_count;                                                        \
+    uint name##s_free[];                                                            \
+};
+
 #define MAKE_ALIVE_IN_BUFFER(name, Type, binding_point, specifiers)                          \
 layout(std430, binding = binding_point) specifiers buffer Type##AliveIn                 \
 {                                                                                       \

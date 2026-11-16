@@ -6,6 +6,7 @@
 #define DIES_WITH_OWNER_AREA_STATUS_BIT    0
 #define MOVES_WITH_OWNER_AREA_STATUS_BIT   1
 #define DAMAGE_APPLIED_AREA_STATUS_BIT     2
+#define OWNER_IS_PROJECTILE_AREA_STATUS_BIT 3
 
 struct AreaEffect
 {
@@ -21,7 +22,7 @@ struct AreaEffect
     uint status;
     uint type;
     uint team_id;
-    uint entity_id;
+    uint owner_agent_id;
     
     uint applier_agent_id;
     float status_effect_duration;
@@ -91,7 +92,7 @@ bool isInEffect(vec2 pos, float radius, AreaEffect effect)
     vec2 effect_scale = effect.scale;
 
     vec2 dr = pos - effect.pos; 
-    vec2 effect_rotation = vec2(cos(-effect_angle), sin(-effect_angle));
+    vec2 effect_rotation = vec2(cos(+effect_angle), sin(+effect_angle));
     dr = vec2(
         +dr.x * effect_rotation.x + dr.y * effect_rotation.y, 
         -dr.x * effect_rotation.y + dr.y * effect_rotation.x

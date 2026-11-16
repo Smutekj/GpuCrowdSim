@@ -22,6 +22,8 @@
 #define COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT      14
 #define HAS_TARGET_AGENT_PROJECTILE_STATUS_BIT          15
 #define DIES_ON_REACHING_TARGET_PROJECTILE_STATUS_BIT   16
+#define NO_HITPOINT_LOSS_ON_HIT_PROJECTILE_STATUS_BIT   17
+#define PUSHES_ENEMIES_PROJECTILE_STATUS_BIT            18
 
 #define BASIC_PROJECTILE_TYPE 0
 #define FIRE_PROJECTILE_TYPE 1
@@ -43,7 +45,7 @@ struct Projectile{
     
     float damage;
     float radius;
-    int hit_points;
+    uint entity_id; //! id of a dummy agent used to synchronize position with other stuff
     float lifetime;
 
     uint type;
@@ -78,7 +80,10 @@ MAKE_GETSET(Projectile, StunDuration, value2, 16, 16, 10.)
 MAKE_GETSET(Projectile, ExplosionRadius, value3, 0, 16, CONFIG_TILE_DIM*20.f)
 MAKE_GETSET(Projectile, ExplosionDamage, value3, 16, 16, 1000.f)
 
+
 MAKE_GETSET_UINT(Projectile, SplitCount, value4, 0, 8)
+MAKE_GETSET_UINT(Projectile, HitPoints, value4, 8, 16)
+MAKE_GETSET(Projectile, PushForce, value4, 16, 16, 100.f)
 
 
 #endif //PROJECTILE_H

@@ -14,8 +14,8 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, );
+MAKE_FREE_IDS_BUFFER(agent, Agent, PROJECTILES_ARRAY_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, );
-MAKE_AGENT_ENTITY_IDS(NEW_PROJECTILES_BUFFER_BINDING, readonly);
 MAKE_AGENT_DEATH_BUFFER(NEW_AREA_EFFECTS_BUFFER_BINDING, );
 
 #include "agentArray.glsl"
@@ -56,7 +56,7 @@ ParticleSpawner makeFireExplosion(in Agent agent)
     spawner.color1 = vec4(0.6,0.2,0.1,0.8);
     spawner.color2 = vec4(1,0,1,1);
     spawner.scale = vec2(getRadius(agent)*1.f);
-    spawner.spawn_rate = 1000;
+    spawner.spawn_rate = 200;
     spawner.angle_spread = 3.45f;
     spawner.angle = 0.0f;
     spawner.vel = vec2(0.f);
@@ -81,30 +81,21 @@ void main() {
     
     if(agent.health <= 0.f || death_info.reason != ALIVE_DEATH_REASON)
     {
-        eraseEntity(agent_entity_ids[agent_index]);
         eraseAgent(agent_index);
  
         ParticleSpawner spawner;
         if(getStatusBit(agent, LIVING_STATUS_BIT_OFFSET))
         {
             // spawner = makeBloodExplosion(agent);
-            spawner = makeFireExplosion(agent) ;
+            spawner = makeFireExplosion(agent);
         }else{
-            spawner = makeFireExplosion(agent) ;
+            spawner = makeFireExplosion(agent);
         }
         uint new_count = atomicAdd(new_particle_spawners_count, 1u);
         new_particle_spawners[new_count] = spawner;
         
         return;
     }
-    
-    float agent_angle = getAngle(agent);
-    float agent_radius = getRadius(agent);
-    uint entity_index = decodeId(agent_entity_ids[agent_index]).id;
-    entities[entity_index].pos = agent.pos;
-    entities[entity_index].scale = vec2(agent_radius);
-    entities[entity_index].orient = vec2(cos(agent_angle), sin(agent_angle));
-    
     
     vec2 radius_angle = getRadiusAngle(agent);
     float radius = radius_angle.x;

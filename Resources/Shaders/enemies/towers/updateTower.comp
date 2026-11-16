@@ -26,12 +26,10 @@ MAKE_NEW_OBJECTS_BUFFER(area_effect, AreaEffect, NEW_AREA_EFFECTS_BUFFER_BINDING
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, );
 MAKE_ALIVE_OUT_BUFFER(chain_link, ChainLink, SPRITES_ALIVE_OUT_BUFFER_BINDING, );
 MAKE_ALIVE_OUT_BUFFER(beam, Beam, NEW_AGENTS_BUFFER_BINDING, );
-MAKE_AGENT_ENTITY_IDS(NEW_LIGHTS_BUFFER_BINDING, readonly);
 MAKE_AGENT_MODIFIERS(SPRITES_ALIVE_IN_BUFFER_BINDING, );
 
 
 #include "combatGridHelpers.glsl"
-#include "agentArray.glsl"
 
 uniform float u_dt;
 uniform float u_time;
@@ -168,13 +166,6 @@ void main() {
     float agent_radius = radius_angle.x;
     float agent_angle = radius_angle.y;
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
-    
-    uint entity_index = decodeId(agent_entity_ids[agent_index]).id;
-    entities[entity_index].pos = agent_pos;
-    entities[entity_index].scale = vec2(agent_radius);
-    entities[entity_index].orient = agent_orient;
-
-
     
     uint old_target_id = agent.target_id;
     uint target_agent_index = decodeId(old_target_id).id;

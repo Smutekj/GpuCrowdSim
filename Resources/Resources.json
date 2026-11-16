@@ -133,6 +133,14 @@
       "volume": 100,
       "path": "Sounds/pop_1.wav"
     },
+    "Death1": {
+      "volume": 100,
+      "path": "Sounds/EnemyDeath1.wav"
+    },
+    "Death2": {
+      "volume": 100,
+      "path": "Sounds/EnemyDeath2.wav"
+    },
     "MineRock": {
       "volume": 100,
       "path": "Sounds/concrete_scrape.wav"

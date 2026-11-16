@@ -16,13 +16,13 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(spawner, Spawner, SPAWNERS_ARRAY_BUFFER_BINDING, );
+MAKE_FREE_IDS_BUFFER(agent, Agent, PROJECTILES_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_IN_BUFFER(spawner, Spawner, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IDS_OUT_BUFFER(spawner, Spawner, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_ALIVE_OUT_BUFFER(spawner_agent_link, SpawnerAgentLink, SPRITES_ALIVE_IN_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, SPRITE_COMPS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_OUT_BUFFER(swarm_agent, SwarmAgent, NEW_PROJECTILES_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_OUT_BUFFER(simulated_agent, SimulatedAgent, NEW_AGENTS_BUFFER_BINDING, );
-MAKE_AGENT_ENTITY_IDS(NEW_AREA_EFFECTS_BUFFER_BINDING, readonly);
 MAKE_AGENT_DEATH_BUFFER(NEW_LIGHTS_BUFFER_BINDING, writeonly);
 
 #include "agentArray.glsl"
@@ -76,7 +76,6 @@ void main()
     uint agent_index = id.id; 
     uint agent_generation = id.generation; 
     Agent agent = agents[agent_index];
-    uint entity_index = decodeId(agent_entity_ids[agent_index]).id;
 
     if(agent_generation != getGeneration(agent))
     {
@@ -134,12 +133,6 @@ void main()
         agents[agent_index].health = 0.f; 
     }
     
-    vec2 radius_angle = getRadiusAngle(agent);
-    entities[entity_index].pos = agent.pos;
-    entities[entity_index].scale = vec2(radius_angle.x);
-    entities[entity_index].orient = vec2(cos(radius_angle.y), sin(radius_angle.y));
-    
-
     // add to alive spawners
     spawners[spawner_index] = spawner;
     uint new_spawner_id = atomicAdd(spawners_alive_out_count, 1);

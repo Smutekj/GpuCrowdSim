@@ -26,8 +26,8 @@ void main() {
     vec2 size_world = v_resolution / 2.f;
     
     float sdf = sdRoundedBox(uv_world, v_resolution/2.f, v_radius);
-    float shape = 1. - smoothstep(-v_resolution.x/10., 0., sdf);
-    float width = v_resolution.x/20.;
+    float shape = 1. - smoothstep(-v_resolution.x/20., 0., sdf);
+    float width = v_resolution.x/40.;
     float smooth_width = width/4.f;
     float outline = smoothstep(-width, -width + smooth_width/2., sdf) - smoothstep(-smooth_width/2.,0., sdf);
 

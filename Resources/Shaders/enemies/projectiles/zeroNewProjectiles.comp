@@ -17,7 +17,10 @@ layout(std430, binding = NEW_PROJECTILES_BUFFER_BINDING )buffer NewProjectiles{
 
 layout(std430, binding = ALIVE_OUT_BUFFER_BINDING)buffer AliveOut{
     uint alive_out_count;
-    uint alive_out_entity_ids[];
+    uint alive_in_padding1;
+    uint alive_in_padding2;
+    uint alive_in_padding3;
+    Projectile alive_out_entity_ids[];
 };
 
 void main() {
