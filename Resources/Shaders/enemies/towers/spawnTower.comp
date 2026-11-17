@@ -51,7 +51,20 @@ void main() {
     {
         for(uint ix = new_data.tower.grid_pos.x;  ix < new_data.tower.grid_pos.x + new_data.tower.grid_size.x; ++ix)
         {
-            setTileTypeAt(uvec2(ix, iy), TILE_TYPE_BUILDING);
+            if(mapTypeAtCoord(ivec2(ix, iy)) == TILE_TYPE_ROCK)
+            {
+                is_rock = true;             
+            }
+        }
+    }
+    if(!is_rock)
+    {
+        for(uint iy = new_data.tower.grid_pos.y;  iy < new_data.tower.grid_pos.y + new_data.tower.grid_size.y; ++iy)
+        {
+            for(uint ix = new_data.tower.grid_pos.x;  ix < new_data.tower.grid_pos.x + new_data.tower.grid_size.x; ++ix)
+            {
+                setTileTypeAt(uvec2(ix, iy), TILE_TYPE_BUILDING);
+            }
         }
     }
 

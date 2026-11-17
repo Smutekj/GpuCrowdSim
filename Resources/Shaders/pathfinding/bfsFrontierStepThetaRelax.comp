@@ -40,20 +40,28 @@ bool lineOfSight(ivec2 start_grid_coords, ivec2 end_grid_coords)
 
         if(abs(step_x) < abs(step_y))
         {
+            if(!canWalkBetween(tile_id, tile_id+dx))
+            {
+                return false; 
+            }
             delta_coords.x += dx;
             tile_id += dx;
         }
         else if(abs(step_y) < abs(step_x))
         {
+            if(!canWalkBetween(tile_id, tile_id + dy * int(u_pathfinding_grid_size)))
+            {
+               return false; 
+            }
             delta_coords.y += dy;
             tile_id += dy * int(u_pathfinding_grid_size);
         }
         else if(abs(step_x) == abs(step_y))
         {
             //! corner crossing --> at least one cell needs to be open 
-            int tile_id_1 = tile_id + dx;
-            int tile_id_2 = tile_id + dy * int(u_pathfinding_grid_size);
-            if(bfs_grid[tile_id_1].blocked == UINT_MAX && bfs_grid[tile_id_2].blocked == UINT_MAX)
+            int tile_id1 = tile_id + dx;
+            int tile_id2 = tile_id + dy * int(u_pathfinding_grid_size);
+            if(!canWalkBetween(tile_id, tile_id1) && !canWalkBetween(tile_id, tile_id2))
             {
                 return false;
             }
@@ -63,7 +71,7 @@ bool lineOfSight(ivec2 start_grid_coords, ivec2 end_grid_coords)
             step_id += 1;
         }
         
-        if(bfs_grid[tile_id].blocked != 0)
+        if(!isNavigable(bfs_grid[tile_id]))
         {
             return false; 
         }
@@ -84,7 +92,7 @@ void main() {
     int grid_id = int(frontier.grid_id); 
     ivec2 grid_coords = pathfindingGridIdToCoord(grid_id);
     
-    if(bfs_grid[grid_id].blocked == UINT_MAX)
+    if(!isNavigable(bfs_grid[grid_id]))
     {
         //! cell is blocked
         return;

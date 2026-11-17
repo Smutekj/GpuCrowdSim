@@ -108,7 +108,7 @@ vec2 contactImpulse(uint id, vec2 pos, vec2 vel, float inv_mass, float radius, f
 
 bool isSolid(Tile tile) 
 {
-    return tile.id != TILE_TYPE_NONE;
+    return getType(tile) != TILE_TYPE_NONE;
 }
 
 bool tileContact(vec2 tile_center, Tile tile, vec2 pos, float radius,
@@ -129,12 +129,13 @@ bool tileContact(vec2 tile_center, Tile tile, vec2 pos, float radius,
         {vec2(-1., -1.), vec2(+1., +1.), vec2(-1./SQRT2_F, +1./SQRT2_F)},
     };
 
-    if (tile.dir != TILE_DIR_CENTER)
+    uint tile_dir = getDir(tile);
+    if (tile_dir != TILE_DIR_CENTER)
     {
         // Diagonal tile: hypotenuse segment with a fixed normal
-        vec2 v1 = diag_points_norm[tile.dir][0];
-        vec2 v2 = diag_points_norm[tile.dir][1];
-        n       = diag_points_norm[tile.dir][2];
+        vec2 v1 = diag_points_norm[tile_dir][0];
+        vec2 v2 = diag_points_norm[tile_dir][1];
+        n       = diag_points_norm[tile_dir][2];
 
         vec2 cp = closestPointOnSegment(pos - tile_center,
                                         0.5 * u_tile_dim * v1,
@@ -172,7 +173,7 @@ vec2 solveWalls(vec2 pos, vec2 vel, float radius, float margin)
 
         // Seam rejection, boxes only: if the normal points toward a solid
         // neighbour, this is an internal edge or corner and would give ghost bumps.
-        // if (tile.dir == TILE_DIR_CENTER)
+        // if (tile_dir == TILE_DIR_CENTER)
         // {
         //     if (abs(n.x) > 0.01 && isSolid(mapTileAtCoord(tc + ivec2(int(sign(n.x)), 0)))) continue;
         //     if (abs(n.y) > 0.01 && isSolid(mapTileAtCoord(tc + ivec2(0, int(sign(n.y)))))) continue;

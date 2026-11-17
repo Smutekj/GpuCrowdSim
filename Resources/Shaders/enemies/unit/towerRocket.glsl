@@ -111,6 +111,9 @@ void updateRocketTower(inout Tower tower, inout Agent agent, in uint agent_id, u
 {
     bool is_building = isStatusSet(tower, TOWER_STATUS_BUILDING);
     bool is_fighting = !is_building && getMotionState(agent.status) == AGENT_STATE_FIGHTING;
+    
+    float angle = getRadiusAngle(agent).y;
+    vec2 agent_orient = vec2(cos(angle), sin(angle));
 
     float attack_speed = getAttackSpeed(agent);
     if(is_fighting)
@@ -122,7 +125,7 @@ void updateRocketTower(inout Tower tower, inout Agent agent, in uint agent_id, u
             float projectile_speed = 0.6;
             Projectile new_projectile;
             new_projectile.pos            = agent.pos;
-            new_projectile.vel            = vec2(1,0)* projectile_speed;
+            new_projectile.vel            = agent_orient * projectile_speed;
             new_projectile.target_id      = encodeId(target_agent_index, getGeneration(agents[target_agent_index]));
             new_projectile.target_pos     = agents[target_agent_index].pos;
             new_projectile.status         = 0u;

@@ -49,7 +49,7 @@ vec2 closestPointOnSegment(vec2 pos, vec2 v1, vec2 v2)
 }
 
 //! map collision
-vec4 collideWithTile(vec2 tile_center, int tile_type, int tile_dir, float tile_dim, vec2 pos, vec2 vel, float radius)
+vec4 collideWithTile(vec2 tile_center, uint tile_type, uint tile_dir, float tile_dim, vec2 pos, vec2 vel, float radius)
 {
     vec4 pos_vel = vec4(pos, vel);
 

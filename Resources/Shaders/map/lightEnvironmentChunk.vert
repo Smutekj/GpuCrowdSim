@@ -28,7 +28,7 @@ void main() {
     
     int tiles_in_chunk_count = u_chunk_size * u_chunk_size ;
     int tile_id = u_chunk_id * tiles_in_chunk_count + gl_InstanceID;
-    int tile_set_id = chunks[tile_id].id;
+    int tile_set_id = int(getType(chunks[tile_id]));
     v_tile = tile_set_id;
     v_uv = a_position;
 }

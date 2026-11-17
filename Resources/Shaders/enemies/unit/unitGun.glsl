@@ -122,13 +122,10 @@ void updateGunUnit(inout UnitGpu unit, inout Agent agent, uint agent_id, uint ta
             new_projectile.status         = 0u;
             new_projectile.team_id        = getTeamId(agent);
             new_projectile.damage         = getDamage(agent);
-            new_projectile.radius         = 0.5*getRadius(agent);
+            new_projectile.radius         = 0.05*getRadius(agent);
             setHitPoints(new_projectile, 1u);
             setSplitCount(new_projectile, 3u);
-            setStatus(new_projectile, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
             setStatus(new_projectile, PASSES_WALLS_PROJECTILE_STATUS_BIT);
-            setStatus(new_projectile, NO_HITPOINT_LOSS_ON_HIT_PROJECTILE_STATUS_BIT);
-            setPushForce(new_projectile, 5000.f*CONFIG_TILE_DIM);
             new_projectile.type           = BASIC_PROJECTILE_TYPE;
             new_projectile.lifetime       = 5.*getRange(agent) / projectile_speed;
             

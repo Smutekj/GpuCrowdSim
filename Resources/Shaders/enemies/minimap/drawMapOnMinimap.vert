@@ -67,9 +67,9 @@ void main() {
     gl_Position = u_view_projection * vec4(pos, 0.0, 1.0);
     
     int id = int(tileIdAt(tile_coord));
-    int tile_set_id = chunks[id].id;
+    int tile_set_id = int(getType(chunks[id]));
     v_tile = tile_set_id;
-    v_tile_dir = chunks[id].dir;
+    v_tile_dir = int(getDir(chunks[id]));
     
     vec2 tex_rect_pos = tile_atlas[tile_set_id].pos;
     vec2 tex_rect_size = tile_atlas[tile_set_id].size;

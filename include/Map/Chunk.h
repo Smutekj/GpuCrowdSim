@@ -24,7 +24,7 @@ inline constexpr uint32_t WORLD_SIZE = CHUNKS_IN_MAP_COUNT * CHUNK_SIZE;
 using ChunkCoord = utils::Vector2u;
 using TileCoord = utils::Vector2u;
 
-enum class TileDir : int
+enum class TileDir : uint8_t
 {
     Center = 0,
     UpRight,
@@ -37,7 +37,7 @@ enum class TileDir : int
     Left,
 };
 
-DESCRIBED_ENUM(TileType, int,
+DESCRIBED_ENUM(TileType, uint8_t,
                None,
                Rock,
                Uranium,
@@ -50,6 +50,7 @@ struct Tile
 {
     TileType type = TileType::None;
     TileDir dir = TileDir::Center;
+    uint16_t height = 0u;
 };
 
 enum class ChunkState
@@ -396,3 +397,11 @@ TileCoord findInRect(const Map &map, TileCoord lower_left, TileCoord rect_size, 
 
 void saveMap(const Map &map, std::string map_filename);
 void loadMap(Map &map, std::string map_filename);
+
+
+struct NavCell 
+{
+    uint32_t data; 
+};
+
+

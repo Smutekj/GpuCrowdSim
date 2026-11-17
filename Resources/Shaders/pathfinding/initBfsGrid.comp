@@ -29,18 +29,21 @@ void main() {
     
     vec2 world_pos = pathfindingGridPosAt(grid_coord);
 
-    int map_tile = tileTypeAt(world_pos + vec2(u_tile_dim/2.f));
+    uint map_tile = tileTypeAt(world_pos + vec2(u_tile_dim/2.f));
 
-    uint value = 0;
+    uint value = 0u;
+    setNavigable(bfs_grid[grid_id], 0u);
     if(map_tile != TILE_TYPE_NONE)
     {
-        value = UINT_MAX; 
+        value = 16u; 
+        setNavigable(bfs_grid[grid_id], 1u);
     }
     if(map_tile == TILE_TYPE_BUILDING)
     {
-        value = 0;
+        value = 0u;
     }
-    bfs_grid[grid_id].blocked = value;
+
+    setHeight(bfs_grid[grid_id], value);
     
     pathfinding_grid[grid_id].is_goal[u_flowfield_id] = 0u;
 

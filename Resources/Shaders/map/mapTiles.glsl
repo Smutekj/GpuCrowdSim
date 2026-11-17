@@ -2,16 +2,18 @@
 #define MAP_TILES_H
 
 #include "commonBindings.h"
+#include "getSetMacros.glsl"
 
 struct Tile {
-    int id;
-    int dir;
+    uint id;
+    // uint dir;
 };
 
-#define MAKE_HEIGHT_MAP(buffer_binding, mode)  \
-layout(std430, binding = buffer_binding) buffer mode HeightMap{ \
-uint heights[]; \
-}; 
+MAKE_GETSET_UINT(Tile, Type, id, 0, 8);
+MAKE_GETSET_UINT(Tile, Dir, id, 8, 8);
+MAKE_GETSET_UINT(Tile, Height, id, 16, 16);
+
+#line 17 20
 
 struct Tile2 {
     uint dir_navigable;
@@ -65,10 +67,11 @@ int mapIdFromTileCoord(ivec2 tile_coord) {
     return first_tile_id + offset;
 }
 
-int mapTypeAtCoord(ivec2 tile_coord)
+uint mapTypeAtCoord(ivec2 tile_coord)
 {
-    return chunks[mapIdFromTileCoord(tile_coord)].id;
+    return getType(chunks[mapIdFromTileCoord(tile_coord)]);
 }
+
 Tile mapTileAtCoord(ivec2 tile_coord)
 {
     return chunks[mapIdFromTileCoord(tile_coord)];
@@ -83,9 +86,12 @@ ivec2 tileCoordAt(vec2 world_pos)
     );
 }
 
-int tileTypeAt(vec2 world_pos) {
+uint tileTypeAt(vec2 world_pos) {
     ivec2 tile_coord = tileCoordAt(world_pos);
-    return chunks[mapIdFromTileCoord(tile_coord)].id;
+    return mapTypeAtCoord(tile_coord);
+}
+uint tileTypeAt(ivec2 tile_coord) {
+    return mapTypeAtCoord(tile_coord);
 }
 
 void setTileTypeAt(ivec2 tile_coord, int tile_type)
@@ -95,7 +101,7 @@ void setTileTypeAt(ivec2 tile_coord, int tile_type)
     {
         return;
     }
-    chunks[map_id].id = tile_type;
+    setType(chunks[map_id], uint(tile_type));
 }
 void setTileTypeAt(uvec2 tile_coord, int tile_type)
 {
@@ -111,8 +117,40 @@ void setTileTypeAt(vec2 world_pos, int tile_type)
         return;
     }
     
-    chunks[map_id].id = tile_type;
+    setType(chunks[map_id], uint(tile_type));
 }
 
+// struct NavCell 
+// {
+//     uint data; 
+// };
+// #define MAKE_NAV_MAP(buffer_binding, specifiers)  \
+// layout(std430, binding = buffer_binding) specifiers buffer NavMap{ \
+//     NavCell nav_cells[]; \
+// }; 
+
+// MAKE_GETSET_UINT(NavCell, Height, data, 0, 8);
+// MAKE_GETSET_UINT(NavCell, Navigable, data, 8, 8);
+// MAKE_GETSET_UINT(NavCell, Dir, data, 16, 8);
+// MAKE_GETSET_UINT(NavCell, Type, data, 24, 8);
+
+// uint getHeightAt(uvec2 tile_coord)
+// {
+//     return getHeight(nav_cells[mapIdFromTileCoord(tile_coord)]);
+// }
+
+// bool isNavigable(in NavCell cell)
+// {
+//     return getNavigable(cell) == 0;
+// }
+
+// bool canWalkBetween(in NavCell c1, in NavCell c2)
+// {
+//     uint h1 = getHeight(c1);
+//     uint h2 = getHeight(c2);
+//     return max(h2, h1) - min(h2, h1) <= 1 &&
+//         isNavigable(h1) &&
+//         isNavigable(h2) ;
+// }
 
 #endif //MAP_TILES_H

@@ -79,31 +79,31 @@ void main() {
     ivec2 down_left_coord = ivec2(tile_coord.x - 1, tile_coord.y - 1);
     ivec2 down_right_coord = ivec2(tile_coord.x + 1, tile_coord.y - 1);
     
-    uint up_id = tileIdAt(up_coord);
-    uint right_id = tileIdAt(right_coord);
-    uint down_id = tileIdAt(down_coord);
-    uint left_id = tileIdAt(left_coord);
-    uint up_right_id = tileIdAt(up_right_coord);
-    uint up_left_id = tileIdAt(up_left_coord);
-    uint down_left_id = tileIdAt(down_left_coord);
-    uint down_right_id = tileIdAt(down_right_coord);
+    uint up_type = tileTypeAt(up_coord);
+    uint right_type = tileTypeAt(right_coord);
+    uint down_type = tileTypeAt(down_coord);
+    uint left_type = tileTypeAt(left_coord);
+    uint up_right_type = tileTypeAt(up_right_coord);
+    uint up_left_type = tileTypeAt(up_left_coord);
+    uint down_left_type = tileTypeAt(down_left_coord);
+    uint down_right_type = tileTypeAt(down_right_coord);
     
     Neighbours neig;
-    neig.up = int(chunks[up_id].id != TILE_TYPE_NONE && chunks[up_id].id != TILE_TYPE_BUILDING);
-    neig.right = int(chunks[right_id].id != TILE_TYPE_NONE && chunks[right_id].id != TILE_TYPE_BUILDING);
-    neig.down = int(chunks[down_id].id != TILE_TYPE_NONE && chunks[down_id].id != TILE_TYPE_BUILDING);
-    neig.left = int(chunks[left_id].id != TILE_TYPE_NONE && chunks[left_id].id != TILE_TYPE_BUILDING);
+    neig.up = int(up_type != TILE_TYPE_NONE && up_type != TILE_TYPE_BUILDING);
+    neig.right = int(right_type != TILE_TYPE_NONE && right_type != TILE_TYPE_BUILDING);
+    neig.down = int(down_type != TILE_TYPE_NONE && down_type != TILE_TYPE_BUILDING);
+    neig.left = int(left_type != TILE_TYPE_NONE && left_type != TILE_TYPE_BUILDING);
     
-    neig.up_right = int(chunks[up_right_id].id != TILE_TYPE_NONE && chunks[up_right_id].id != TILE_TYPE_BUILDING);
-    neig.up_left = int(chunks[up_left_id].id != TILE_TYPE_NONE && chunks[up_left_id].id != TILE_TYPE_BUILDING);
-    neig.down_left = int(chunks[down_left_id].id != TILE_TYPE_NONE && chunks[down_left_id].id != TILE_TYPE_BUILDING);
-    neig.down_right = int(chunks[down_right_id].id != TILE_TYPE_NONE && chunks[down_right_id].id != TILE_TYPE_BUILDING);
+    neig.up_right = int(up_right_type != TILE_TYPE_NONE && up_right_type != TILE_TYPE_BUILDING);
+    neig.up_left = int(up_left_type != TILE_TYPE_NONE && up_left_type != TILE_TYPE_BUILDING);
+    neig.down_left = int(down_left_type != TILE_TYPE_NONE && down_left_type != TILE_TYPE_BUILDING);
+    neig.down_right = int(down_right_type != TILE_TYPE_NONE && down_right_type != TILE_TYPE_BUILDING);
     v_neighbours = neig;
     
     int id = int(tileIdAt(tile_coord));
-    int tile_set_id = chunks[id].id;
+    int tile_set_id = int(getType(chunks[id]));
     v_tile = tile_set_id;
-    v_tile_dir = chunks[id].dir;
+    v_tile_dir = int(getDir(chunks[id]));
     
     vec2 tex_rect_pos = tile_atlas[tile_set_id].pos;
     vec2 tex_rect_size = tile_atlas[tile_set_id].size;
@@ -118,5 +118,4 @@ void main() {
     gl_Position = u_view_projection * vec4(pos + u_offset, height, 1.0);
 
     v_world_pos = pos;
-    
 }

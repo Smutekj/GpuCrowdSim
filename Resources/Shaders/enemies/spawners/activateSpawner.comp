@@ -18,7 +18,7 @@ MAKE_AGENT_DEATH_BUFFER(NEW_LIGHTS_BUFFER_BINDING, writeonly);
 
 #include "combatGridHelpers.glsl"
 
-#line 21 0
+#line 22 0
 
 #define DAWN_DAY_PERIOD     0u
 #define DAY_DAY_PERIOD      1u

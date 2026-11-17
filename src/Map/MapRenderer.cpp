@@ -45,6 +45,7 @@ namespace render
     ShaderProgramHolder s_shaders = ShaderProgramHolder(
         {
             std::filesystem::path{RESOURCES_DIR} / "Shaders/lygia/",
+            std::filesystem::path{RESOURCES_DIR} / "Shaders/",
         });
 
     LightProperties::LightProperties()

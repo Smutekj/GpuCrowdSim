@@ -174,6 +174,7 @@ void Game::initializeAgentData()
         .angle_spread = 2.f * std::numbers::pi_v<float>,
         .agent_type = AGENT_TYPE_ROCKET_TOWER,
         .grid_size = {2, 2},
+        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>(),
         .price = 300,
     };
     agents::g_buildings_common[(uint32_t)BuildingType::LightningTower] = {
@@ -307,7 +308,7 @@ void Game::initializeAgentData()
     agents::g_agent_bases.at(AGENT_TYPE_EXPLODER_ENEMY) = {
         .attack_speed = 1.0,
         .damage = 50.,
-        .health = 100,
+        .health = 50,
         .armor = 0,
         .range = 0.5 * TILE_DIM,
         .speed = TILE_DIM * 4,
@@ -317,7 +318,7 @@ void Game::initializeAgentData()
     agents::g_agent_bases.at(AGENT_TYPE_GUNNER_ENEMY) = {
         .attack_speed = 1.5,
         .damage = 10.,
-        .health = 200,
+        .health = 100,
         .armor = 0,
         .range = 0.5 * TILE_DIM,
         .speed = TILE_DIM * 4,
@@ -335,7 +336,6 @@ void Game::initializeLayers()
     utils::Vector2u map_size = g_map.map_size;
 
     s_timings["Draw Ground"].query.init();
-    s_timings["Draw Map1"].query.init();
     s_timings["Draw Lights"].query.init();
     s_timings["Pathfinding"].query.init();
     s_timings["Draw UI"].query.init();
@@ -646,8 +646,8 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
     {
         if (!key_down)
         {
-            float angle = -M_PI/4.f;
-            float push_force = 50*TILE_DIM;
+            float angle = -M_PI / 4.f;
+            float push_force = 50 * TILE_DIM;
             AreaEffectGPU effect;
             effect.pos = mouse_pos;
             effect.scale = {4. * TILE_DIM, 1. * TILE_DIM};
@@ -971,7 +971,7 @@ void Game::update(float dt)
         Vec2 view_center = m_camera.getView().getCenter();
 
         std::string sound_id = utils::randomValue(std::vector<std::string>{"Death1", "Death2"});
-        SoundSystem::play(sound_id, utils::dist(pos, view_center));
+        // SoundSystem::play(sound_id, utils::dist(pos, view_center));
 
         switch ((uint32_t)type)
         {
@@ -1075,6 +1075,12 @@ void Game::draw(Renderer &window)
                       m_assets,
                       view_proj,
                       light_vp);
+    render::drawTiles(g_map,
+                      Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x, m_camera.getPostition().y - m_camera.getView().getScale().y, m_camera.getView().getSize().x, m_camera.getView().getSize().y},
+                      m_window,
+                      m_assets,
+                      view_proj,
+                      light_vp);
     s_timings.at("Draw Ground").query.end();
 
     m_layers.setView(m_camera.getView());
@@ -1150,15 +1156,6 @@ void Game::draw(Renderer &window)
     agents::drawSelection(m_selection, m_window, view_proj);
     s_timings.at("Update Agents").query.end();
 
-    s_timings.at("Draw Map1").query.begin();
-    render::drawTiles(g_map,
-                      Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x, m_camera.getPostition().y - m_camera.getView().getScale().y, m_camera.getView().getSize().x, m_camera.getView().getSize().y},
-                      m_window,
-                      m_assets,
-                      view_proj,
-                      light_vp);
-    s_timings.at("Draw Map1").query.end();
-
     drawPlayerUI();
 
     // if (s_code_blocks.at("Draw Lights").active)
@@ -1231,7 +1228,7 @@ void Game::draw(Renderer &window)
         if (event.show_icon)
         {
             BlurredRect icon_rect;
-            icon_rect.scale = TILE_DIM * 2.f;
+            icon_rect.scale = TILE_DIM * 1.f;
             icon_rect.pos = projectToView(event.icon_position, m_camera.getView(), icon_rect.scale.x * 2.f);
             icon_rect.corner_radius = 0.5f;
             icon_rect.outline_color = Color{1, 0, 0, 1};
@@ -2456,14 +2453,30 @@ EntityId Game::createTower(TileCoord grid_pos, BuildingType type, TeamId team_id
 {
     TileCoord grid_size = agents::g_buildings_common[(uint32_t)type].grid_size;
     //! set map tiles to Building
+    bool is_on_ground = true;
     for (uint32_t diy = 0; diy < grid_size.y; ++diy)
     {
         for (uint32_t dix = 0; dix < grid_size.x; ++dix)
         {
             TileCoord coord = grid_pos + TileCoord{dix, diy};
-            g_map.setTileAt(coord, {TileType::Building, TileDir::Center});
+            if (g_map.tileAt(coord).type == TileType::None)
+            {
+                g_map.setTileAt(coord, {TileType::Building, TileDir::Center});
+            }
+            else
+            {
+                is_on_ground = false;
+            }
         }
     }
+
+    BuildingCell cell;
+    cell.team_id = team_id;
+    cell.type = type;
+    cell.height = (int)(is_on_ground);
+    cell.status = 0u;
+    forEachInRect(m_buildings_grid, grid_pos, grid_size, [cell](auto &map, TileCoord coord)
+                  { map.setTileAt(coord, cell); });
 
     SoundSystem::play("Build");
 
@@ -3440,7 +3453,7 @@ void Game::loadGame(GameData &data)
 
             spawner.enemy_type = AGENT_TYPE_GUNNER_ENEMY;
             spawner.range = TILE_DIM * 3.f;
-            spawner.max_alive_count = 5;
+            spawner.max_alive_count = 1;
             spawner.spawn_rate = 1;
             spawners.push_back(spawner);
             agents::insertSpawner(spawners, agent, tower, new_cpu_id);
@@ -3544,13 +3557,15 @@ bool Game::tileIsBuildable(TileCoord coord) const
 {
     return g_map.isInside(coord) &&
            m_buildable_tiles[coord] == BuildTile::Buildable &&
+           m_buildings_grid.tileAt(coord).type == BuildingType::Count &&
            g_map.tileAt(coord).dir == TileDir::Center && g_map.tileAt(coord).type != TileType::Building;
 }
 bool Game::tileIsBlocked(TileCoord coord) const
 {
     return g_map.isInside(coord) &&
            m_buildable_tiles[coord] == BuildTile::Buildable &&
-           (g_map.tileAt(coord).dir != TileDir::Center || g_map.tileAt(coord).type == TileType::Building);
+           (m_buildings_grid.tileAt(coord).type != BuildingType::Count ||
+            g_map.tileAt(coord).dir != TileDir::Center);
 }
 void Game::performEvent(const SpawnEnemiesEvent &enemies_event)
 {
@@ -3564,7 +3579,7 @@ void Game::performEvent(const SpawnEnemiesEvent &enemies_event)
         int spawn_count = std::floor((t + m_dt) * enemies_event.spawn_rate) - std::floor(t * enemies_event.spawn_rate);
         for (int i = 0; i < spawn_count; ++i)
         {
-            if(enemies_event.tile_coords.empty())
+            if (enemies_event.tile_coords.empty())
             {
                 continue;
             }

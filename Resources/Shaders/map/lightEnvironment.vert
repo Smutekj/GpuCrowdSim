@@ -28,7 +28,7 @@ void main() {
     
     gl_Position = vec4(pos - vec2(1.0), 0.0, 1.0);
     
-    int tile_set_id = chunks[gl_InstanceID].id;
+    int tile_set_id = int(getType(chunks[gl_InstanceID]));
     v_tile = tile_set_id;
     v_uv = a_position;
     

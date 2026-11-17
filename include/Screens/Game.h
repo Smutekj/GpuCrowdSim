@@ -218,8 +218,8 @@ public:
 
     void performEvent(const SpawnEnemiesEvent &enemy_wave);
     void performEvent(const ChangeFlowfieldTargetsEvent &flowfield_change);
-    void performEvent(const SpawnBuildingEvent &building){}
-    void performEvent(const ChangeMapEvent& map_change){}
+    void performEvent(const SpawnBuildingEvent &building) {}
+    void performEvent(const ChangeMapEvent &map_change) {}
 
 public:
     PostOffice &m_messenger;
@@ -330,7 +330,7 @@ public:
     glm::vec3 m_light_dir = glm::normalize(glm::vec3(0.1f, 0.1f, -1.f));
     float m_light_dist_factor = 1.1f;
     BuildingType m_selected_building_type = BuildingType::Count;
-    uint32_t  m_selected_unit_type = AGENT_TYPE_GUN_UNIT;
+    uint32_t m_selected_unit_type = AGENT_TYPE_GUN_UNIT;
 
     InventoryId m_player_inventory_id;
     InventoryId m_player_reaction_inventory_id;
@@ -476,12 +476,16 @@ public:
         Empty,
     };
     MapT<BuildTile> m_buildable_tiles;
+    struct BuildingCell
+    {
+        BuildingType type = BuildingType::Count;
+        uint32_t status = 0;
+        uint32_t height;
+        uint32_t team_id;
+    };
+    MapT<BuildingCell> m_buildings_grid;
     std::unordered_set<uint32_t> m_buildable_tile_list;
-    
+
     GameData m_game_data;
-    std::unordered_set<std::size_t> m_active_ui_event_ids;     
-    
-
-    
+    std::unordered_set<std::size_t> m_active_ui_event_ids;
 };
-

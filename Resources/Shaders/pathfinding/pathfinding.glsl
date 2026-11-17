@@ -2,9 +2,12 @@
 #define PATHFINDING_H
 
 #include "commonBindings.h"
+#include "getSetMacros.glsl"
 
 #define PATHFINDING_BFS_STEP_LOCAL_SIZE_X 1
-#define UINT_MAX  4294967295
+#define UINT_MAX 4294967295
+
+#line 11 22
 
 struct PathfindingGridCell
 {
@@ -25,6 +28,9 @@ struct BfsGridCell
     uint blocked;
 };
 
+MAKE_GETSET_UINT(BfsGridCell, Height, blocked, 16, 8);
+MAKE_GETSET_UINT(BfsGridCell, Navigable, blocked, 0, 2);
+
 layout(std140, binding = BFS_GRID_DIMENSIONS_UNIFORM_BINDING) uniform PathfindingGridDimensions
 {
     vec2 u_pathfinding_grid_lower_left;
@@ -35,6 +41,30 @@ layout(std140, binding = BFS_GRID_DIMENSIONS_UNIFORM_BINDING) uniform Pathfindin
 layout(std430, binding = BFS_GRID_BUFFER_BINDING ) buffer BfsGridData{
     BfsGridCell bfs_grid[];
 };
+
+uint heightAt(uint grid_id)
+{
+    return getHeight(bfs_grid[grid_id]);
+}
+
+bool isNavigable(in BfsGridCell cell)
+{
+    return getNavigable(cell) == 0u;
+}
+
+bool canWalkBetween(in BfsGridCell c1, in BfsGridCell c2)
+{
+    uint h1 = getHeight(c1);
+    uint h2 = getHeight(c2);
+    // return max(h2, h1) - min(h2, h1) <= 1 &&
+    return isNavigable(c1) &&
+            isNavigable(c2) ;
+}
+
+bool canWalkBetween(in int tile_id1, in int tile_id2)
+{
+    return canWalkBetween(bfs_grid[tile_id1], bfs_grid[tile_id2])  ;
+}
 
 struct FrontierEntry
 {

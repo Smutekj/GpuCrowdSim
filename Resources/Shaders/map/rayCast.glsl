@@ -2,12 +2,13 @@
 #define RAY_CAST_H
 
 #include "mapTiles.glsl"
+#line 6 21
 
 struct RayCast
 {
     vec2 hit_point;
     ivec2 hit_coord;
-    int hit_tile_id;
+    uint hit_tile_id;
     float ray_length;
 };
 
@@ -21,7 +22,7 @@ RayCast rayCast(vec2 start, vec2 dir, float max_distance)
     RayCast result;
     result.hit_point = start + dir * max_distance;
     result.ray_length = max_distance;
-    result.hit_tile_id = 0;
+    result.hit_tile_id = 0u;
 
     int dx = dir.x > 0.f ? 1 : -1;
     int dy = dir.y > 0.f ? 1 : -1;
@@ -45,14 +46,14 @@ RayCast rayCast(vec2 start, vec2 dir, float max_distance)
     {
         vec2 v_ur = u_tile_dim * vec2(float(tile_x) + dtile_x, float(tile_y) + dtile_y) - pos - u_origin;
         
-        bool is_transparent = (tile.id == TILE_TYPE_NONE ||
-                                tile.id == TILE_TYPE_BUILDING ||
-                                tile.dir != TILE_DIR_CENTER);
+        bool is_transparent = (getType(tile) == TILE_TYPE_NONE ||
+                                getType(tile) == TILE_TYPE_BUILDING ||
+                                getDir(tile) != TILE_DIR_CENTER);
         if (!is_transparent)
         {
             result.hit_point = pos;
             result.ray_length = ray_length;
-            result.hit_tile_id = tile.id;
+            result.hit_tile_id = getType(tile);
             result.hit_coord = ivec2(tile_x, tile_y);
             return result;
         }
@@ -118,7 +119,8 @@ RayCast lineOfSight(vec2 start, vec2 end)
         }
         
         Tile tile = mapTileAtCoord(tile_coords);
-        if(tile.id != TILE_TYPE_NONE && tile.id != TILE_TYPE_BUILDING)
+        uint tile_type = getType(tile);
+        if(tile_type != TILE_TYPE_NONE && tile_type != TILE_TYPE_BUILDING)
         {
             if(abs(step_x) < abs(step_y))
             {
@@ -127,7 +129,7 @@ RayCast lineOfSight(vec2 start, vec2 end)
                 result.hit_point = vec2(start.x + step_x / dir.y, tile_center.y + 0.5 * float(dy) * u_tile_dim);
             }
             result.hit_coord = tile_coords;
-            result.hit_tile_id = tile.id;
+            result.hit_tile_id = tile_type;
             return result; 
         }
     }

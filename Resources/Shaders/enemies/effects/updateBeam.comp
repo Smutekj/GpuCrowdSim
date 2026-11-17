@@ -24,7 +24,7 @@ MAKE_AGENT_DEATH_BUFFER(NEW_PROJECTILES_BUFFER_BINDING, writeonly);
 
 uniform float u_dt;
 
-#line 25 0
+#line 28 0
 
 bool intersectsBeam(in Agent agent, vec2 beam_start, vec2 beam_end, float beam_width) 
 {
@@ -101,7 +101,8 @@ void collideWithBeam(inout Beam beam)
         }
         
         Tile tile = mapTileAtCoord(tile_coords);
-        if(tile.id != TILE_TYPE_NONE && tile.id != TILE_TYPE_BUILDING)
+        uint tile_type = getType(tile);
+        if(tile_type != TILE_TYPE_NONE && tile_type != TILE_TYPE_BUILDING)
         {
             if(abs(step_x) < abs(step_y))
             {

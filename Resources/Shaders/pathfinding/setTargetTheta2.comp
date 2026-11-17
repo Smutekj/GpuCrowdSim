@@ -61,6 +61,6 @@ void main() {
         uint new_frontier_id = atomicAdd(frontiers_alive_in_count, 1);
         frontiers_alive_in[new_frontier_id] = new_frontier;
 
-        pathfinding_grid[grid_id].is_goal[u_flowfield_id] = uint((bfs_grid[grid_id].blocked == 0u));
+        pathfinding_grid[grid_id].is_goal[u_flowfield_id] = uint(isNavigable(bfs_grid[grid_id]));
     }
 }

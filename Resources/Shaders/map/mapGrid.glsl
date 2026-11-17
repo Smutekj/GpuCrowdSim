@@ -30,14 +30,14 @@ int mapIdFromTileCoord(ivec2 tile_coord) {
     return first_tile_id + offset;
 }
 
-int mapTypeAtCoord(ivec2 tile_coord) {
-    return chunks[mapIdFromTileCoord(tile_coord)].id;
+uint mapTypeAtCoord(ivec2 tile_coord) {
+    return getType(chunks[mapIdFromTileCoord(tile_coord)]);
 }
 
 ivec2 tileCoordAt(vec2 world_pos) {
     return ivec2(int(floor((world_pos.x + u_origin.x) / u_tile_dim)), int(floor((world_pos.y + u_origin.y) / u_tile_dim)));
 }
-int mapTypeAt(vec2 world_pos) {
+uint mapTypeAt(vec2 world_pos) {
     ivec2 tile_coord = ivec2(int(floor((world_pos.x + u_origin.x) / u_tile_dim)), int(floor((world_pos.y + u_origin.y) / u_tile_dim)));
-    return chunks[mapIdFromTileCoord(tile_coord)].id;
+    return mapTypeAtCoord(tile_coord);
 }

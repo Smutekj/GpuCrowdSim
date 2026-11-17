@@ -38,7 +38,7 @@ void main() {
         }
         
         uint neighbour_grid_id = pathfindingGridCoordToId(neighbour_grid_coord);
-        bool not_blocked = bfs_grid[neighbour_grid_id].blocked == 0;
+        bool not_blocked = isNavigable(bfs_grid[neighbour_grid_id]);
         uint g_value = bfs_grid[neighbour_grid_id].g_value;
         if( g_value < min_g_value && not_blocked)
         {

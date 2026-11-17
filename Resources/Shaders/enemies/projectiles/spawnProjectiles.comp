@@ -32,6 +32,13 @@ void main() {
     
     if(new_projectile.type == BASIC_PROJECTILE_TYPE)
     {
+        setStatus(new_projectile, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
+    }
+    if(new_projectile.type == CANNON_PROJECTILE_TYPE)
+    {
+        setStatus(new_projectile, NO_HITPOINT_LOSS_ON_HIT_PROJECTILE_STATUS_BIT);
+        setStatus(new_projectile, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
+
         float push_force = getPushForce(new_projectile);
         
         Agent dummy_agent;

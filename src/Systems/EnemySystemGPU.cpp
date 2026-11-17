@@ -560,7 +560,10 @@ namespace agents
         s_combat_grid_size = map_size / MAP_CELLS_PER_COMBAT_CELL;
         s_collision_grid_size = map_size * COLLISION_CELLS_PER_MAP_CELL;
         
-        s_timings["Combat Grid"].query.init();
+        s_timings["Update Agents"].query.init();
+        s_timings["Postupdate Agents"].query.init();
+        s_timings["Update Areas"].query.init();
+        s_timings["Update Projectiles"].query.init();
 
         loadShaders();
 
@@ -1393,19 +1396,27 @@ namespace agents
 
         UPDATE_STAGE(StatusEffects);
         UPDATE_STAGE(Chains);
+        s_timings["Update Areas"].query.begin();
         UPDATE_STAGE(AreaEffects);
+        s_timings["Update Areas"].query.end();
+        s_timings["Update Agents"].query.begin();
         UPDATE_STAGE(Agents);
+        s_timings["Update Agents"].query.end();
         UPDATE_STAGE(Towers);
         UPDATE_STAGE(Units);
         UPDATE_STAGE(Spawners);
         UPDATE_STAGE(Lights);
+        s_timings["Update Projectiles"].query.begin();
         UPDATE_STAGE(Projectiles);
+        s_timings["Update Projectiles"].query.end();
         UPDATE_STAGE(Sprites);
 
         POSTUPDATE_STAGE(AreaEffects);
         POSTUPDATE_STAGE(Chains);
         POSTUPDATE_STAGE(StatusEffects);
+        s_timings["Postupdate Agents"].query.begin();
         POSTUPDATE_STAGE(Agents);
+        s_timings["Postupdate Agents"].query.end();
         POSTUPDATE_STAGE(Towers);
         POSTUPDATE_STAGE(Units);
         POSTUPDATE_STAGE(Spawners);
@@ -1762,7 +1773,6 @@ namespace agents
         //! bind the command dispatch buffer containing alive agents count
         glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_indirect_dispatch_update_command_buffer.getHandle());
 
-        s_timings.at("Combat Grid").query.begin();
         //! Agents Distribute on Grid (all agents are distributed on the grid)
         PUSH_DEBUG_LITERAL_GL(0, "Distribute On Grid")
         nvtx3::push_range("Distribute On Grid");
@@ -1775,7 +1785,6 @@ namespace agents
         glCheckError();
         nvtx3::pop_range();
         POP_DEBUG_GL();
-        s_timings.at("Combat Grid").query.end();
 
         s_agent_modifiers_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
         s_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);

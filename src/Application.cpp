@@ -397,6 +397,10 @@ void Application::loadAssets()
         {ShaderType::Vertex, std::filesystem::path{"general/basictex.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"general/smoothLine.frag"}},
     };
+    pipelines[(int)ShaderId::Portal] = {
+        {ShaderType::Vertex, std::filesystem::path{"general/timedSprite.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"entities/portal.frag"}},
+    };
     pipelines[(int)ShaderId::Border] = {
         {ShaderType::Vertex, std::filesystem::path{"general/basictex.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"map/border.frag"}},
