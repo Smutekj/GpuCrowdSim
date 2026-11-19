@@ -37,7 +37,15 @@ void main() {
 
     for(uint i = 0; i < flowfield_targets_count; ++i)
     {
+        if(!isInPathfindingGrid(flowfield_targets[i].tile_coord))
+        {
+            continue;
+        }
         uint grid_id = pathfindingGridCoordToId(flowfield_targets[i].tile_coord);
+        if(!isNavigable(bfs_grid[grid_id]))
+        {
+            continue;
+        }
 
         bfs_grid[grid_id].g_value = 0u;
         bfs_grid[grid_id].prev = grid_id;

@@ -500,6 +500,9 @@ namespace agents
     static GlBuffer s_gun_tank_instances_buffer;
     static VertexArrayObject s_gun_tanks_vertex_array;
 
+    constexpr std::size_t MAX_SHAPE_VERTEX_ATTRIBUTES_COUNT = 10000;
+    static StaticStack<ShapeVertexAttributes, MAX_SHAPE_VERTEX_ATTRIBUTES_COUNT> s_draw_shape_instances;
+
     static GlBuffer s_draw_shape_sorted_indices_buffer;
     GlBuffer s_draw_shape_instances_buffer;
     static VertexArrayObject s_draw_shapes_vertex_array;
@@ -559,11 +562,15 @@ namespace agents
     {
         s_combat_grid_size = map_size / MAP_CELLS_PER_COMBAT_CELL;
         s_collision_grid_size = map_size * COLLISION_CELLS_PER_MAP_CELL;
-        
-        s_timings["Update Agents"].query.init();
-        s_timings["Postupdate Agents"].query.init();
-        s_timings["Update Areas"].query.init();
-        s_timings["Update Projectiles"].query.init();
+
+        // s_timings["Update Agents"].query.init();
+        s_timings["Copy Events"].query.init();
+        s_timings["Parse Events"].query.init();
+        s_timings["Postupdate"].query.init();
+        s_timings["Preupdate"].query.init();
+        s_timings["Update"].query.init();
+        // s_timings["Update Areas"].query.init();
+        // s_timings["Update Projectiles"].query.init();
 
         loadShaders();
 
@@ -623,7 +630,7 @@ namespace agents
             res.queue_ssbo.setData(8, &ZEROS, offsetof(EventQueueGPU, first));
             glCheckError();
 
-            GLbitfield flags = GL_MAP_READ_BIT | GL_MAP_PERSISTENT_BIT; // | GL_MAP_COHERENT_BIT;
+            GLbitfield flags = GL_MAP_READ_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
             glCreateBuffers(1, &res.staging_buffer_ssbo);
             glBindBuffer(GL_SHADER_STORAGE_BUFFER, res.staging_buffer_ssbo);
             glBufferStorage(GL_SHADER_STORAGE_BUFFER,
@@ -653,8 +660,8 @@ namespace agents
 
         s_projectiles_array_ssbo.initialize(GlBufferType::SSBO, sizeof(ProjectilesDataGPU));
         s_new_projectiles_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_PROJECTILES_COUNT * sizeof(ProjectileGPU));
-        s_alive_projectiles_in_ssbo.initialize(GlBufferType::SSBO, 4*sizeof(uint32_t) + MAX_PROJECTILES_COUNT * sizeof(ProjectileGPU));
-        s_alive_projectiles_out_ssbo.initialize(GlBufferType::SSBO, 4*sizeof(uint32_t) + MAX_PROJECTILES_COUNT * sizeof(ProjectileGPU));
+        s_alive_projectiles_in_ssbo.initialize(GlBufferType::SSBO, 4 * sizeof(uint32_t) + MAX_PROJECTILES_COUNT * sizeof(ProjectileGPU));
+        s_alive_projectiles_out_ssbo.initialize(GlBufferType::SSBO, 4 * sizeof(uint32_t) + MAX_PROJECTILES_COUNT * sizeof(ProjectileGPU));
 
         s_status_effects_array_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_STATUS_EFFECTS_COUNT * sizeof(StatusEffectGPU));
         s_new_status_effects_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_STATUS_EFFECTS_COUNT * sizeof(StatusEffectGPU));
@@ -1189,6 +1196,9 @@ namespace agents
         pipelines[index_of<"DrawTowers">()] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"towers/drawTower.comp"}},
         };
+        pipelines[index_of<"AnimateTowersUI">()] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"towers/animateTower.comp"}},
+        };
         pipelines[index_of<"DrawTowerModel">()] = {
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"agent/drawTowerModel.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"agent/drawModel.frag"}},
@@ -1383,6 +1393,7 @@ namespace agents
 
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
 
+        s_timings.at("Preupdate").query.begin();
         PREUPDATE_STAGE(Agents);
         PREUPDATE_STAGE(Chains);
         PREUPDATE_STAGE(AreaEffects);
@@ -1393,36 +1404,41 @@ namespace agents
         PREUPDATE_STAGE(Lights);
         PREUPDATE_STAGE(Projectiles);
         PREUPDATE_STAGE(Sprites);
+        s_timings.at("Preupdate").query.end();
 
+        s_timings.at("Update").query.begin();
         UPDATE_STAGE(StatusEffects);
         UPDATE_STAGE(Chains);
-        s_timings["Update Areas"].query.begin();
+        // s_timings["Update Areas"].query.begin();
         UPDATE_STAGE(AreaEffects);
-        s_timings["Update Areas"].query.end();
-        s_timings["Update Agents"].query.begin();
+        // s_timings["Update Areas"].query.end();
+        // s_timings["Update Agents"].query.begin();
         UPDATE_STAGE(Agents);
-        s_timings["Update Agents"].query.end();
+        // s_timings["Update Agents"].query.end();
         UPDATE_STAGE(Towers);
         UPDATE_STAGE(Units);
         UPDATE_STAGE(Spawners);
         UPDATE_STAGE(Lights);
-        s_timings["Update Projectiles"].query.begin();
+        // s_timings["Update Projectiles"].query.begin();
         UPDATE_STAGE(Projectiles);
-        s_timings["Update Projectiles"].query.end();
+        // s_timings["Update Projectiles"].query.end();
         UPDATE_STAGE(Sprites);
+        s_timings.at("Update").query.end();
 
+        s_timings.at("Postupdate").query.begin();
         POSTUPDATE_STAGE(AreaEffects);
         POSTUPDATE_STAGE(Chains);
         POSTUPDATE_STAGE(StatusEffects);
-        s_timings["Postupdate Agents"].query.begin();
+        // s_timings["Postupdate Agents"].query.begin();
         POSTUPDATE_STAGE(Agents);
-        s_timings["Postupdate Agents"].query.end();
+        // s_timings["Postupdate Agents"].query.end();
         POSTUPDATE_STAGE(Towers);
         POSTUPDATE_STAGE(Units);
         POSTUPDATE_STAGE(Spawners);
         POSTUPDATE_STAGE(Lights);
         POSTUPDATE_STAGE(Projectiles);
         POSTUPDATE_STAGE(Sprites);
+        s_timings.at("Postupdate").query.end();
 
         swapBuffers(s_area_effects_alive_in_ssbo, s_area_effects_alive_out_ssbo);
         swapBuffers(s_status_effects_alive_in_ssbo, s_status_effects_alive_out_ssbo);
@@ -1443,21 +1459,26 @@ namespace agents
 
         updateTimings();
 
-        if (queue_resources.readback_fence)
+        s_timings.at("Copy Events").query.begin();
+        std::size_t queues_count = s_event_queue_resources.size();
+        EventQueueResources &prev_queue_resources = s_event_queue_resources[(s_current_queue_index + 1) % queues_count];
+        if (prev_queue_resources.readback_fence)
         {
             // Previous readback for this slot hasn't been consumed yet.
+            s_timings.at("Copy Events").query.end();
             return;
         }
-        glMemoryBarrier(GL_CLIENT_MAPPED_BUFFER_BARRIER_BIT);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_BUFFER_UPDATE_BARRIER_BIT);
         //! copy data that will be sent to CPU into staging buffers
-        glCopyNamedBufferSubData(queue_resources.queue_ssbo.getHandle(),
-                                 queue_resources.staging_buffer_ssbo,
+        glCopyNamedBufferSubData(prev_queue_resources.queue_ssbo.getHandle(),
+                                 prev_queue_resources.staging_buffer_ssbo,
                                  0,
                                  0,
                                  sizeof(EventQueueGPU));
+        prev_queue_resources.readback_fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
         glCheckError();
-        queue_resources.readback_fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
-        queue_resources.queue_ssbo.unbind();
+        prev_queue_resources.queue_ssbo.unbind();
+        s_timings.at("Copy Events").query.end();
 
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, AGENTS_ARRAY_BUFFER_BINDING, 0);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PROJECTILES_ARRAY_BUFFER_BINDING, 0);
@@ -1471,7 +1492,7 @@ namespace agents
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, LIGHTS_ARRAY_BUFFER_BINDING, 0);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, NEW_LIGHTS_BUFFER_BINDING, 0);
         pathfinding::getPathfindingGridBuffer().unbind();
-        
+
         glCheckError();
     }
 
@@ -2751,6 +2772,8 @@ namespace agents
 
         s_new_spawners_agent_gpu_data[s_new_spawners_agent_gpu_data_count].component_offset = s_new_spawners_components_gpu_data.count;
         s_new_spawners_agent_gpu_data[s_new_spawners_agent_gpu_data_count].cpu_id = cpu_id;
+        s_new_spawners_agent_gpu_data[s_new_spawners_agent_gpu_data_count].component_count =
+            static_cast<uint32_t>(spawners.size());
         s_new_spawners_agent_gpu_data_count++;
 
         //! add components
@@ -2767,12 +2790,14 @@ namespace agents
         std::function<void(AgentId)> on_unit_erased,
         std::function<void(EnemyType, Vec2)> on_swarm_agent_death)
     {
-        uint32_t prev_index = (s_current_queue_index + s_event_queue_resources.size() + 1) % s_event_queue_resources.size();
+        s_timings.at("Parse Events").query.begin();
+        uint32_t prev_index = s_current_queue_index;
         s_current_queue_index = (s_current_queue_index + 1) % s_event_queue_resources.size();
 
         EventQueueResources &queue_resources = s_event_queue_resources[prev_index];
         if (!queue_resources.readback_fence)
         {
+            s_timings.at("Parse Events").query.end();
             return;
         }
 
@@ -2787,6 +2812,7 @@ namespace agents
         }
         else
         {
+            s_timings.at("Parse Events").query.end();
             return;
         }
 
@@ -2819,6 +2845,8 @@ namespace agents
         }
         g_entity_count = event_queue.swarm_agents_alive_count;
         event_queue.first = event_queue.last;
+
+        s_timings.at("Parse Events").query.end();
     }
 
     void insertAreaEffect(AreaEffectGPU effect)
@@ -3262,7 +3290,11 @@ namespace agents
         POP_DEBUG_GL();
     }
 
-    void countingSortGeneral(GlBuffer &vals_in, GlBuffer &vals_out, uint32_t sorted_struct_size, uint32_t sorted_key_offset, uint32_t max_key)
+    void countingSortGeneral(GlBuffer &vals_in,
+                             GlBuffer &vals_out,
+                             uint32_t sorted_struct_size,
+                             uint32_t sorted_key_offset,
+                             uint32_t max_key)
     {
         PUSH_DEBUG_LITERAL_GL(0, "Counting Sort General");
 
@@ -3375,4 +3407,108 @@ namespace agents
         return s_minimap_pixels->getHandle();
     }
 
-} //! namespace agentuint32_ts
+    void pushInstance(const ShapeVertexAttributes &instance_data)
+    {
+        s_draw_shape_instances.push(instance_data);
+    }
+
+    static constexpr uint32_t MAX_UI_ELEMENTS_COUNT = 100;
+    static uint32_t s_towers_ui_count = 0;
+    static GlBuffer s_towers_ui_ssbo;
+    static GlBuffer s_agents_ui_ssbo;
+
+    void initializeUITowers(const std::vector<TowerGPU> &ui_towers)
+    {
+        static bool s_towers_initialized = false;
+        if (!s_towers_initialized)
+        {
+            s_towers_ui_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_UI_ELEMENTS_COUNT * sizeof(TowerGPU));
+            s_agents_ui_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_UI_ELEMENTS_COUNT * sizeof(AgentGPU));
+            s_towers_initialized = true;
+        }
+        s_towers_ui_count = ui_towers.size();
+        s_towers_ui_ssbo.setData(4, (uint32_t *)&s_towers_ui_count, 0);
+        s_towers_ui_ssbo.setData(s_towers_ui_count * sizeof(TowerGPU), ui_towers.data(), 16);
+        glCheckError();
+    }
+
+    void drawUI(const glm::mat4 view_mat,
+                const std::vector<AgentGPU> &agents,
+                Assets& assets,
+                float dt
+            )
+    {
+
+        s_agents_ui_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
+        s_agents_ui_ssbo.setData(agents.size() * sizeof(AgentGPU), agents.data(), 16);
+        s_towers_ui_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
+
+        //! animate towers
+        PUSH_DEBUG_LITERAL_GL(0, "UI Towers");
+        s_draw_shape_instances_buffer.bind(NEW_AREA_EFFECTS_BUFFER_BINDING);
+        s_shaders.getShader(index_of<"AnimateTowersUI">()).setUniform("u_time", (float)g_time);
+        s_shaders.getShader(index_of<"AnimateTowersUI">()).setUniform("u_dt", dt);
+        s_shaders.getShader(index_of<"AnimateTowersUI">()).use();
+        glDispatchCompute(s_towers_ui_count, 1, 1);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        glCheckError();
+        POP_DEBUG_GL();
+
+        //! draw submitted shapes
+        countingSortGeneral(s_draw_shape_instances_buffer,
+                            s_draw_shape_sorted_indices_buffer,
+                            sizeof(ShapeVertexAttributes),
+                            offsetof(ShapeVertexAttributes, depth));
+        glCheckError();
+        glCopyNamedBufferSubData(s_draw_shape_instances_buffer.getHandle(),
+                                 s_indirect_draw_command_buffer.getHandle(),
+                                 0,
+                                 HEALERS_DRAW_DISPATCH_BUFFER_OFFSET + offsetof(DrawDispatchCommand, instance_count),
+                                 4);
+        glBindBuffer(GL_DRAW_INDIRECT_BUFFER, s_indirect_draw_command_buffer.getHandle());
+        glCheckError();
+        glMemoryBarrier(GL_COMMAND_BARRIER_BIT);
+        s_sprite_atlas_ubo.bind(0);
+        assets.atlases.getTexture(TextureId::GameThings).bind();
+        s_shaders.getShader(index_of<"DrawShape">()).setUniform("u_view_projection", view_mat);
+        s_shaders.getShader(index_of<"DrawShape">()).use();
+        glCheckError();
+        s_draw_shape_instances_buffer.bind(0);
+        s_draw_shape_sorted_indices_buffer.bind(1);
+        s_draw_shapes_vertex_array.bind();
+        glDrawArraysIndirect(GL_TRIANGLES, (void *)HEALERS_DRAW_DISPATCH_BUFFER_OFFSET);
+        glCheckError();
+        s_draw_shape_instances_buffer.setData(4, &ZERO, 0);
+        glCheckError();
+        
+        glBindVertexArray(0);
+    }
+
+    void drawShapes(const glm::mat4 view_mat, bool gpu_sorted)
+    {
+        s_draw_shape_instances_buffer.setData(s_draw_shape_instances.dataSize(), s_draw_shape_instances.data(), 0);
+        if (gpu_sorted)
+        {
+            countingSortGeneral(s_draw_shape_instances_buffer,
+                                s_draw_shape_sorted_indices_buffer,
+                                sizeof(ShapeVertexAttributes),
+                                offsetof(ShapeVertexAttributes, depth),
+                                s_draw_shape_instances.count());
+        }
+        else
+        {
+            //! implement counting sort on cpu!!!
+        }
+        glMemoryBarrier(GL_COMMAND_BARRIER_BIT);
+
+        // s_sprite_atlas_ubo.bind(0);
+        // assets.atlases.getTexture(TextureId::GameThings).bind();
+        s_shaders.getShader(index_of<"DrawShape">()).setUniform("u_view_projection", view_mat);
+        s_shaders.getShader(index_of<"DrawShape">()).use();
+        s_draw_shape_instances_buffer.bind(0);
+        s_draw_shape_sorted_indices_buffer.bind(1);
+        glDrawArraysInstanced(GL_TRIANGLES, 0, 6, s_draw_shape_instances.count());
+        s_draw_shape_instances_buffer.setData(4, &ZERO, 0);
+    }
+
+} //! namespace agents

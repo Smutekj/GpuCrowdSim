@@ -327,7 +327,7 @@ public:
     ui::UIElementId m_ui_inventory_id;
 
     glm::vec3 m_light_pos = glm::vec3(1.f, 1.f, 5.f);
-    glm::vec3 m_light_dir = glm::normalize(glm::vec3(0.1f, 0.1f, -1.f));
+    glm::vec3 m_light_dir = glm::normalize(glm::vec3(-0.1f, 0.1f, -0.2f));
     float m_light_dist_factor = 1.1f;
     BuildingType m_selected_building_type = BuildingType::Count;
     uint32_t m_selected_unit_type = AGENT_TYPE_GUN_UNIT;
@@ -488,4 +488,28 @@ public:
 
     GameData m_game_data;
     std::unordered_set<std::size_t> m_active_ui_event_ids;
+
+    bool m_draw_shadow = true;
+    float m_max_caster_height = 10.f * TILE_DIM;
+    
+    struct FlyingText
+    {
+        SpriteDrawable icon;
+        Text text;
+        float timer = 0.f;
+        float duration = 3.f;
+        float max_height = TILE_DIM * 2.f;
+        Vec2 pos;
+    };
+    utils::ArrayList<FlyingText, uint32_t, 5000> m_flying_texts;
+    
+    //! data that we send to Tower animation shaders on gpu and are owned by a UI element
+    struct TowerUIElement
+    {
+        AgentGPU* p_transform;
+        uint32_t index;
+        uint32_t tower_type;
+    };
+    std::vector<AgentGPU> m_ui_transforms_for_gpu;
+    std::vector<TowerGPU> m_ui_towers;
 };

@@ -56,14 +56,27 @@ bool canWalkBetween(in BfsGridCell c1, in BfsGridCell c2)
 {
     uint h1 = getHeight(c1);
     uint h2 = getHeight(c2);
-    // return max(h2, h1) - min(h2, h1) <= 1 &&
-    return isNavigable(c1) &&
-            isNavigable(c2) ;
+    //return max(h2, h1) - min(h2, h1) <= 1 &&
+    return  isNavigable(c1) &&
+            isNavigable(c2);
 }
 
 bool canWalkBetween(in int tile_id1, in int tile_id2)
 {
-    return canWalkBetween(bfs_grid[tile_id1], bfs_grid[tile_id2])  ;
+    int grid_size = int(u_pathfinding_grid_size);
+    int grid_size_squared = grid_size * grid_size;
+    if(tile_id1 < 0 || tile_id2 < 0 ||
+       tile_id1 >= grid_size_squared || tile_id2 >= grid_size_squared)
+    {
+        return false;
+    }
+    ivec2 coord1 = ivec2(tile_id1 % grid_size, tile_id1 / grid_size);
+    ivec2 coord2 = ivec2(tile_id2 % grid_size, tile_id2 / grid_size);
+    if(abs(coord1.x - coord2.x) > 1 || abs(coord1.y - coord2.y) > 1)
+    {
+        return false;
+    }
+    return canWalkBetween(bfs_grid[tile_id1], bfs_grid[tile_id2]);
 }
 
 struct FrontierEntry
@@ -93,10 +106,10 @@ bool isInPathfindingGrid(ivec2 grid_coord)
 }
 bool isAtPathfindingGridBorder(ivec2 grid_coord)
 {
-    return  grid_coord.x <= 1 &&
-            grid_coord.y <= 1 &&
-            grid_coord.x >= u_pathfinding_grid_size &&
-            grid_coord.y >= u_pathfinding_grid_size;
+    return grid_coord.x == 0 ||
+           grid_coord.y == 0 ||
+           grid_coord.x == int(u_pathfinding_grid_size) - 1 ||
+           grid_coord.y == int(u_pathfinding_grid_size) - 1;
 }
 
 uint pathfindingGridCoordToId(ivec2 grid_coord)

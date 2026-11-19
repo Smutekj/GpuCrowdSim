@@ -70,6 +70,7 @@ void main()
         if(target_agent_index != NULL_AGENT_ID)
         {
             setStatus(spawner, IS_ACTIVE_SPAWNER_BIT_OFFSET);
+            spawner.timer = 0.;
         }
     }
 

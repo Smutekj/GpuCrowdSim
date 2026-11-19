@@ -3,8 +3,11 @@
 
 #line 5 __FILE__ 
 
-#ifdef UPDATE 
+#ifdef UPDATE_ANIM
 
+#endif //UPDATE_ANIM
+
+#ifdef UPDATE
 void updateMainTower(inout Tower tower, inout Agent agent, uint agent_id, uint target_agent_index, float dt)
 {
     tower.action_time += dt;
@@ -13,7 +16,7 @@ void updateMainTower(inout Tower tower, inout Agent agent, uint agent_id, uint t
 #endif //UPDATE
 
 #ifdef DRAW
-
+#line 20 34 
 float heartBeat(float t, float period)
 {
     float bump_start =  0.05 * period;
@@ -44,11 +47,8 @@ float heartBeat(float t, float period)
 
     return bump1 + (peak1 + peak2 + peak3) + bump2;
 }
-void drawMainTower(in Tower tower, in Agent agent)
+void drawMainTower(in Tower tower, in vec2 agent_pos, in float agent_radius, in float agent_angle)
 {
-    vec2 radius_angle = getRadiusAngle(agent);
-    float agent_radius = radius_angle.x;
-    float agent_angle = radius_angle.y;
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
 
     float animated_radius =  agent_radius;
@@ -56,7 +56,7 @@ void drawMainTower(in Tower tower, in Agent agent)
     vec4 gun_colors = vec4(1.0, 1.0, 1.0, 1.0);
     //! shadow
     ShapeVertexAttributes tower_va;
-    tower_va.pos = agent.pos + vec2(0., -agent_radius*0.23f);
+    tower_va.pos = agent_pos + vec2(0., -agent_radius*0.23f);
     tower_va.scale = vec2(animated_radius);
     tower_va.scale2 = vec2(animated_radius*0.8f, animated_radius*0.8f);
     tower_va.corner_radius = tower_va.scale.x/8.f;
@@ -71,16 +71,16 @@ void drawMainTower(in Tower tower, in Agent agent)
     shapes_alive_in[new_slot] = tower_va;
 
     //! tower itself
-    tower_va.pos = agent.pos;
+    tower_va.pos = agent_pos;
     tower_va.outline_color = 1.3*gun_colors;
     tower_va.smooth_factor = animated_radius * 0.3f;
     tower_va.color = vec4(gun_colors.rgb*0.03, 1.0);
-    tower_va.depth = uint(round((agent.pos.y + agent.pos.x)/(CONFIG_TILE_DIM*256.) * 100000.f));
+    tower_va.depth = uint(round(agent_pos.y * u_depth_scale));
     new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
     
     float heart_scale = heartBeat(tower.action_time, 1.2);
-    tower_va.pos = agent.pos;
+    tower_va.pos = agent_pos;
     tower_va.angle = 0.;
     tower_va.outline_color = gun_colors;
     tower_va.smooth_factor = 0.15f;

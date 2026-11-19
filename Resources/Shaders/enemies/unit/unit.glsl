@@ -38,7 +38,7 @@ struct UnitGpu
     float anim_offset_at_change;
     float anim_scale_at_change;
 
-    float action_time;
+    float attack_anim_time;
     float angle;
     float turn_speed;
     

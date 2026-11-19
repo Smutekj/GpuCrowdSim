@@ -24,8 +24,8 @@ namespace render
     std::unique_ptr<BloomPhysical> s_bloom_effect;
 
     //! shadows
-    float g_drop_shadow_offset = TILE_DIM * 0.5f;
-    float g_shadow_color_factor = 0.0f;
+    float g_drop_shadow_offset = TILE_DIM * 0.0f;
+    float g_shadow_color_factor = 1.0f;
     Color g_ground_color = {0.1, 0.1, 0.1};
     Color g_wall_color = {0.2, 0.2, 0.3};
     //! light stuff
@@ -105,22 +105,24 @@ namespace render
         glBindBufferBase(GL_UNIFORM_BUFFER, 3, s_tileset_ubo);
         glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(g_tile_atlas), g_tile_atlas.data());
 
-        for (std::size_t chunk_id = 0; chunk_id < map.chunks.size(); ++chunk_id)
-        {
-            const MapChunk &chunk = map.chunks.at(chunk_id);
+        int count = 0;
+        // for (std::size_t chunk_id = 0; chunk_id < map.chunks.size(); ++chunk_id)
+        // {
+        //     const MapChunk &chunk = map.chunks.at(chunk_id);
 
-            if (!isVisible(chunk_id, light_view_proj))
-            {
-                continue;
-            }
-            s_shaders.getShader(MapShaderId::TilesShadow).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
+        //     if (!isVisible(chunk_id, light_view_proj))
+        //     {
+        //         continue;
+        //     }
+            s_shaders.getShader(MapShaderId::TilesShadow).setUniform("u_map_size", map.map_size);
             s_shaders.getShader(MapShaderId::TilesShadow).use();
             glActiveTexture(GL_TEXTURE0 + 0);
             glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
             glCheckError();
-            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, CHUNK_SIZE * CHUNK_SIZE);
+            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, map.tilesCount());
             glCheckError();
-        }
+            count++;
+        // }
 
         glBindBuffer(GL_ARRAY_BUFFER, 0);
         glBindVertexArray(0);
@@ -201,42 +203,37 @@ namespace render
         glCheckError();
 
         //! draw ground frist then everything else
-        for (std::size_t chunk_id = 0; chunk_id < map.chunks.size(); ++chunk_id)
-        {
-            if (!isVisible(chunk_id, view_proj))
-            {
-                continue;
-            }
 
-            s_shaders.getShader(MapShaderId::Ground).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
-            s_shaders.getShader(MapShaderId::Ground).setUniform("u_ground_color", g_ground_color);
-            s_shaders.getShader(MapShaderId::Ground).use();
-            glActiveTexture(GL_TEXTURE0 + 0);
-            glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
-            glActiveTexture(GL_TEXTURE1);
-            glBindTexture(GL_TEXTURE_2D, s_shadow_buffer->getHandle());
-            glCheckError();
-            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, CHUNK_SIZE * CHUNK_SIZE);
-            glCheckError();
-        }
+        s_shaders.getShader(MapShaderId::Ground).setUniform("u_ground_size", map.dim());
+        s_shaders.getShader(MapShaderId::Ground).setUniform("u_ground_color", g_ground_color);
+        s_shaders.getShader(MapShaderId::Ground).use();
+        glActiveTexture(GL_TEXTURE0 + 0);
+        glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, s_shadow_buffer->getHandle());
+        glCheckError();
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        glCheckError();
+
         //! dropdown shadows (for 3d look)
-        for (std::size_t chunk_id = 0; chunk_id < map.chunks.size(); ++chunk_id)
-        {
-            if (!isVisible(chunk_id, view_proj))
-            {
-                continue;
-            }
+        // for (std::size_t chunk_id = 0; chunk_id < map.chunks.size(); ++chunk_id)
+        // {
+        //     if (!isVisible(chunk_id, view_proj))
+        //     {
+        //         continue;
+        //     }
             //! dropdown shadow of the map
             glActiveTexture(GL_TEXTURE0 + 0);
             glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
             s_shaders.getShader(MapShaderId::Tiles).setUniform("u_color_factor", g_shadow_color_factor);
             s_shaders.getShader(MapShaderId::Tiles).setUniform("u_wall_color", g_wall_color);
             s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, 0.f});
-            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
+            // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
+            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_map_size", map.map_size);
             s_shaders.getShader(MapShaderId::Tiles).use();
-            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, CHUNK_SIZE * CHUNK_SIZE);
+            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, map.tilesCount());
             glCheckError();
-        }
+        // }
 
         glBindBuffer(GL_ARRAY_BUFFER, 0);
         glBindVertexArray(0);
@@ -264,23 +261,24 @@ namespace render
         glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(g_tile_atlas), g_tile_atlas.data());
         //! tiles themselves
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, s_map_ssbo);
-        for (std::size_t chunk_id = 0; chunk_id < map.chunks.size(); ++chunk_id)
-        {
-            if (!isVisible(chunk_id, view_proj))
-            {
-                continue;
-            }
+        // for (std::size_t chunk_id = 0; chunk_id < map.chunks.size(); ++chunk_id)
+        // {
+        //     if (!isVisible(chunk_id, view_proj))
+        //     {
+        //         continue;
+        //     }
 
             glActiveTexture(GL_TEXTURE0 + 0);
             glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
             s_shaders.getShader(MapShaderId::Tiles).setUniform("u_color_factor", 1.0f);
             s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, g_drop_shadow_offset});
             s_shaders.getShader(MapShaderId::Tiles).setUniform("u_wall_color", g_wall_color);
-            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
+            // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
+            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_map_size", map.map_size);
             s_shaders.getShader(MapShaderId::Tiles).use();
-            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, CHUNK_SIZE * CHUNK_SIZE);
+            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, map.tilesCount());
             glCheckError();
-        }
+        // }
     }
 
     void moveLightBuffer(Vec2i dr_tiles)
@@ -332,7 +330,7 @@ namespace render
         glBindVertexArray(s_tile_vao);
         glBindBuffer(GL_ARRAY_BUFFER, s_tile_vbo);
         glCheckError();
-        
+
         s_environment_buffer->bind();
         for (ChunkId chunk_id : map.changed_chunk_ids)
         {
@@ -513,7 +511,7 @@ namespace render
         shadow_options.data_type = TextureDataTypes::Float;
         shadow_options.mag_param = TexMappingParam::Linear;
         shadow_options.min_param = TexMappingParam::Linear;
-        s_shadow_buffer = std::make_unique<FrameBuffer>(3 * width, 3 * width, shadow_options, 1, true);
+        s_shadow_buffer = std::make_unique<FrameBuffer>(5 * width, 5 * width, shadow_options, 1, true);
     }
 
     void loadShaders()
@@ -527,7 +525,7 @@ namespace render
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"tile.frag"}},
         };
         pipelines[(int)MapShaderId::Ground] = {
-            {ShaderType::Vertex, absolute_path / std::filesystem::path{"tiles.vert"}},
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"ground.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"groundTile.frag"}},
         };
         pipelines[(int)MapShaderId::TilesShiny] = {

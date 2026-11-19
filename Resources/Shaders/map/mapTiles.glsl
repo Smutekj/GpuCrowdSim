@@ -11,7 +11,8 @@ struct Tile {
 
 MAKE_GETSET_UINT(Tile, Type, id, 0, 8);
 MAKE_GETSET_UINT(Tile, Dir, id, 8, 8);
-MAKE_GETSET_UINT(Tile, Height, id, 16, 16);
+MAKE_GETSET_UINT(Tile, Height, id, 16, 8);
+MAKE_GETSET_UINT(Tile, Navigable, id, 24, 8);
 
 #line 17 20
 

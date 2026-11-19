@@ -1,8 +1,8 @@
-#ifndef TOWER_ROCKET_H
-#define TOWER_ROCKET_H
+#ifndef UNIT_ROCKET_H
+#define UNIT_ROCKET_H
 
 
-#ifdef UPDATE 
+#ifdef UPDATE_ANIM
 
 #include "lygia/animation/easing.glsl"
 #include "animUtils.glsl"
@@ -29,10 +29,9 @@ float rocketRecoil(float t,  float time_scale, float amplitude)
     return amplitude * (t < KICK_TIME ? kick : ret);
 }
 
-
-TowerPose getRocketTargetPose(uint state, float state_time, float action_time, float anim_period)
+UnitGpuPose getRocketTargetPose(uint state, float state_time, float action_time, float anim_period)
 {
-    TowerPose p;
+    UnitGpuPose p;
     
     if(state == ANIM_STATE_FIGHTING)
     {
@@ -52,7 +51,7 @@ TowerPose getRocketTargetPose(uint state, float state_time, float action_time, f
     }
     return p;
 }
-void updateRocketTowerAnim(inout Tower tower, uint requested_anim_state, float anim_period, float dt)
+void updateRocketUnitGpuAnim(inout UnitGpu tower, uint requested_anim_state, float anim_period, float dt)
 {
     tower.anim_state_time += dt;
     tower.anim_blend_time += dt;
@@ -67,7 +66,7 @@ void updateRocketTowerAnim(inout Tower tower, uint requested_anim_state, float a
         tower.anim_blend_time  = 0.;
     }
 
-    TowerPose target = getRocketTargetPose(tower.anim_state, tower.anim_state_time,
+    UnitGpuPose target = getRocketTargetPose(tower.anim_state, tower.anim_state_time,
                                      tower.action_time, anim_period);
 
     float t = clamp(tower.anim_blend_time / ANIM_BLEND_DURATION, 0., 1.);
@@ -76,8 +75,9 @@ void updateRocketTowerAnim(inout Tower tower, uint requested_anim_state, float a
     tower.anim_offset = mix(tower.anim_offset_at_change, target.offset, t);
     tower.anim_scale  = mix(tower.anim_scale_at_change, target.scale,  t);
 }
+#endif //UPDATE_ANIM
 
-
+#ifdef UPDATE 
 void spawnParticlesOnShootingRocket(Agent agent)
 {
     vec2 radius_angle = getRadiusAngle(agent);
@@ -107,9 +107,9 @@ void spawnParticlesOnShootingRocket(Agent agent)
     new_particle_spawners[new_count] = spawner;
 }
 
-void updateRocketTower(inout Tower tower, inout Agent agent, in uint agent_id, uint target_agent_index, float dt)
+void updateRocketUnitGpu(inout UnitGpu tower, inout Agent agent, in uint agent_id, uint target_agent_index, float dt)
 {
-    bool is_building = isStatusSet(tower, TOWER_STATUS_BUILDING);
+    bool is_building = isStatusSet(tower, UNIT_STATUS_BUILDING);
     bool is_fighting = !is_building && getMotionState(agent.status) == AGENT_STATE_FIGHTING;
     
     float angle = getRadiusAngle(agent).y;
@@ -170,7 +170,7 @@ void updateRocketTower(inout Tower tower, inout Agent agent, in uint agent_id, u
 
 #line 79 __FILE__
 
-void drawRocketTower(in Tower tower, in Agent agent)
+void drawRocketUnitGpu(in UnitGpu tower, in Agent agent)
 {
     vec2 radius_angle = getRadiusAngle(agent);
     float agent_radius = radius_angle.x;
@@ -219,4 +219,4 @@ void drawRocketTower(in Tower tower, in Agent agent)
 #endif //DRAW
 
 
-#endif // TOWER_ROCKET_H
+#endif // UNIT_ROCKET_H

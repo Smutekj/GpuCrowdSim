@@ -88,6 +88,7 @@ namespace agents
         "WriteCommandTowers",
         "UpdateTowers",
         "DrawTowers",
+        "AnimateTowersUI",
         "KillTowers",
         "SpawnTowers",
 
@@ -155,6 +156,48 @@ namespace agents
     };
 
 }
+
+template <class DataType, std::size_t MAX_INDEX_VALUE, std::size_t ALIGNEMENT = 16>
+struct StaticStack
+{
+    template <
+        class T,
+        class = std::enable_if_t<std::is_same_v<std::decay_t<T>, DataType>>>
+    bool push(T &&datum)
+    {
+        if (m_count >= MAX_INDEX_VALUE)
+        {
+            return false;
+        }
+        m_data[m_count] = std::forward<T>(datum);
+        m_count++;
+        return true;
+    }
+
+    void clear()
+    {
+        m_count = 0;
+    }
+
+    DataType *data()
+    {
+        return m_data.data();
+    }
+
+    std::size_t dataSize() const
+    {
+        return m_count * sizeof(DataType);
+    }
+
+    uint32_t count() const
+    {
+        return m_count;
+    }
+
+private:
+    alignas(ALIGNEMENT) uint32_t m_count = 0;
+    std::array<DataType, MAX_INDEX_VALUE> m_data;
+};
 
 struct EntityGPU
 {
@@ -585,7 +628,7 @@ struct NewSpawnerAgentGPU
 {
     uint32_t component_offset;
     uint32_t cpu_id;
-    uint32_t padding1;
+    uint32_t component_count;
     uint32_t padding2;
 };
 
@@ -662,7 +705,10 @@ namespace agents
     void insertAreaEffect(AreaEffectGPU effect);
 
     void countingSort(GlBuffer &vals_in, GlBuffer &vals_out);
-    void countingSortGeneral(GlBuffer &vals_in, GlBuffer &vals_out, uint32_t sorted_struct_size = 4, uint32_t sorted_key_offset = 0, uint32_t max_key = 1024u * 1024u - 1u);
+    void countingSortGeneral(GlBuffer &vals_in, GlBuffer &vals_out,
+                             uint32_t sorted_struct_size = 4,
+                             uint32_t sorted_key_offset = 0,
+                             uint32_t max_key = 1024u * 1024u / 4u);
 
     void recompileShaders();
     void simulateAgents(float dt);
@@ -679,6 +725,9 @@ namespace agents
     void eraseUnits(std::vector<AgentId> cpu_ids);
     void insertSpawner(std::vector<SpawnerGPU> spawners, AgentGPU agent, TowerGPU tower, uint32_t cpu_id);
 
+    void pushInstance(const ShapeVertexAttributes &instance_data);
+    void drawShapes(const glm::mat4 view_mat, bool gpu_sorted = true);
+
     GLuint getMinimapTextureId();
 
     extern bool s_show_targets;
@@ -694,6 +743,12 @@ namespace agents
     extern glm::vec3 g_ambient_color;
     extern glm::vec3 g_sun_color;
     extern glm::vec3 g_sun_pos;
+
+    //! this is data I use to draw same things with animations as in the simulation but for UI
+    //! ui_agents contain transformation data that the ui layout produces (changes every frame)
+    //! ui_towers is simulated on GPU and we just supply agent_index and type at initialization  (changes on initalization)
+    void drawUI(const glm::mat4 view_mat, const std::vector<AgentGPU> &ui_agents, Assets& assets, float dt);
+    void initializeUITowers(const std::vector<TowerGPU> &ui_towers);
 
 } //! namespace enemies
 

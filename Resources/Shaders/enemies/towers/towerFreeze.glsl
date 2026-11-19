@@ -3,7 +3,7 @@
 
 #line 5 __FILE__ 
 
-#ifdef UPDATE 
+#ifdef UPDATE_ANIM
 
 float freezeRecoil(float t,  float time_scale, float amplitude)
 {
@@ -80,8 +80,9 @@ void updateFreezeTowerAnim(inout Tower tower, uint requested_anim_state, float a
     tower.anim_offset = mix(tower.anim_offset_at_change, target.offset, t);
     tower.anim_scale  = mix(tower.anim_scale_at_change,  target.scale,  t);
 }
+#endif //UPDATE_ANIME
 
-
+#ifdef UPDATE 
 void spawnParticlesOnFreezing(Agent agent)
 {
     vec2 radius_angle = getRadiusAngle(agent);
@@ -160,12 +161,9 @@ void updateFreezeTower(inout Tower tower, inout Agent agent, uint agent_id, uint
 #endif //UPDATE
 
 #ifdef DRAW
-#line 144 12
-void drawFreezeTower(in Tower tower, in Agent agent)
+#line 165 35 
+void drawFreezeTower(in Tower tower, in vec2 agent_pos, in float agent_radius, in float agent_angle)
 {
-    vec2 radius_angle = getRadiusAngle(agent);
-    float agent_radius = radius_angle.x;
-    float agent_angle = radius_angle.y;
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
 
     float color_factor = tower.anim_offset;
@@ -173,7 +171,7 @@ void drawFreezeTower(in Tower tower, in Agent agent)
 
     vec4 gun_colors = vec4(1.1, 1.0, 1.2, 1.0);
     ShapeVertexAttributes tower_va;
-    tower_va.pos = agent.pos + vec2(0., -agent_radius*0.23f);
+    tower_va.pos = agent_pos + vec2(0., -agent_radius*0.23f);
     tower_va.scale = vec2(animated_radius*1.0);
     tower_va.scale2 = vec2(animated_radius*0.8);
     tower_va.corner_radius = tower_va.scale2.x;
@@ -182,13 +180,13 @@ void drawFreezeTower(in Tower tower, in Agent agent)
     tower_va.color = vec4(gun_colors.rgb*0.03, 0.);
     tower_va.outline_width = animated_radius * 0.35f;
     tower_va.smooth_factor = animated_radius * 0.15f;
-    tower_va.depth = 1u;//uint(round((agent.pos.y/(CONFIG_TILE_DIM*256.) * 100000.f)));
+    tower_va.depth = 1u;//uint(round(agent_pos.y * u_depth_scale));
     tower_va.shape_type = RECT_SHAPE_TYPE;
     uint new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
-    tower_va.pos = agent.pos + vec2(0., 0.);
+    tower_va.pos = agent_pos + vec2(0., 0.);
 
-    tower_va.pos = agent.pos;
+    tower_va.pos = agent_pos;
     tower_va.scale = vec2(animated_radius);
     tower_va.scale2 = vec2(animated_radius*0.8);
     tower_va.corner_radius = tower_va.scale2.x;
@@ -197,7 +195,7 @@ void drawFreezeTower(in Tower tower, in Agent agent)
     tower_va.color = vec4(gun_colors.rgb*0.01f, 1.);
     tower_va.outline_width = animated_radius * (0.35f + 0.4 * color_factor);
     tower_va.smooth_factor = animated_radius * (0.15f + 0.4 * color_factor); 
-    tower_va.depth = uint(round((agent.pos.y + agent.pos.x)/(CONFIG_TILE_DIM*256.) * 100000.f)) + 1u;
+    tower_va.depth = uint(round(agent_pos.y * u_depth_scale)) + 1u;
     new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
 }

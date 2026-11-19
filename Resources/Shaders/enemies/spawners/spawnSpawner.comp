@@ -27,14 +27,14 @@ layout(std140, binding = NEW_SPAWNER_UNIFORM_BINDING) uniform NewSpawnersData
 {
     uint component_offset;
     uint cpu_id;
-    uint padding1;
+    uint component_count;
     uint padding2;
 };
 
 #line 37 0
 void main() {
     
-    for(uint spawner_id = 0; spawner_id < new_spawners_count; ++spawner_id)
+    for(uint spawner_id = 0; spawner_id < component_count; ++spawner_id)
     {
         Spawner new_spawner = new_spawners[spawner_id + component_offset];
         new_spawner.agent_id = unit_to_agents[cpu_id];

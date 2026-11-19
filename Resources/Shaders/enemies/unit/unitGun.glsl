@@ -5,6 +5,8 @@
 
 #line 7 16
 
+const float UNIT_GUN_FIRE_STAGE = 0.35;
+
 float cannonRecoil(float t,  float time_scale, float amplitude)
 {
     const float KICK_TIME = 0.25;
@@ -64,7 +66,7 @@ void updateGunUnitAnim(inout UnitGpu unit, uint requested_anim_state, float anim
     }
 
     UnitPose target = getGunTargetPose(unit.anim_state, unit.anim_state_time,
-                                     unit.action_time, anim_period);
+                                       unit.attack_anim_time, anim_period);
 
     float t = clamp(unit.anim_blend_time / ANIM_BLEND_DURATION, 0., 1.);
     t = t*t*(3. - 2.*t); // smoothstep
@@ -107,10 +109,17 @@ void updateGunUnit(inout UnitGpu unit, inout Agent agent, uint agent_id, uint ta
     bool is_fighting = getMotionState(agent.status) == AGENT_STATE_FIGHTING;
 
     float attack_speed = 0.5*getAttackSpeed(agent);
-    if(is_fighting)
+    float animation_period = 1./attack_speed;
+    agent.action_time += dt;
+    if(is_fighting && target_agent_index != NULL_AGENT_ID)
     {
-        if(agent.action_time < dt/2.)
+        float fire_time = animation_period * UNIT_GUN_FIRE_STAGE;
+        if(unit.attack_anim_time >= fire_time && agent.action_time >= animation_period)
         {
+            agent.action_time = 0.f;
+            agent.status = setMotionState(agent.status, AGENT_STATE_TURNING);
+            unit.attack_anim_time = 0.f;
+
             vec2 target_dr = normalize(agents[target_agent_index].pos - agent.pos);
             
             float projectile_speed = 0.6;
@@ -138,15 +147,7 @@ void updateGunUnit(inout UnitGpu unit, inout Agent agent, uint agent_id, uint ta
             e.pos = agent.pos;
             e.type = GUN_PROJECTILE_SHOT_EVENT_TYPE;
             pushEvent(e);
-        }
-        
-        agent.action_time += dt;
-        unit.action_time += dt;
-        if(agent.action_time >= 1. /attack_speed)
-        {
-            agent.status = setMotionState(agent.status, AGENT_STATE_TURNING);
-            agent.action_time = 0.;
-            unit.action_time = 0.;
+
         }
     }
 }
@@ -169,12 +170,11 @@ void drawGunUnit(in UnitGpu unit, in Agent agent)
     //! shadow
     ShapeVertexAttributes unit_va;
     unit_va.pos = agent.pos + vec2(0., -agent_radius*0.23f);
-    unit_va.pos += recoil * agent_orient;
     unit_va.scale = vec2(animated_radius);
     unit_va.scale2 = vec2(animated_radius*0.8f, animated_radius*0.8);
     unit_va.corner_radius = unit_va.scale2.x;
     unit_va.angle = agent_angle;
-    unit_va.outline_color = vec4(gun_colors.rgb*0.3, 1.);
+    unit_va.outline_color = vec4(gun_colors.rgb*0.03, 1.);
     unit_va.color = vec4(gun_colors.rgb*0.03, 1.);
     unit_va.outline_width = animated_radius * 0.35f;
     unit_va.smooth_factor = animated_radius * 0.15f;
@@ -185,7 +185,6 @@ void drawGunUnit(in UnitGpu unit, in Agent agent)
 
     //! unit itself
     unit_va.pos = agent.pos;
-    unit_va.pos += recoil * agent_orient;
     unit_va.outline_color = gun_colors;
     unit_va.color = vec4(gun_colors.rgb*0.03, 1.0);
     unit_va.depth = uint(round((agent.pos.y + agent.pos.x)/(CONFIG_TILE_DIM*256.) * 100000.f));
@@ -196,9 +195,11 @@ void drawGunUnit(in UnitGpu unit, in Agent agent)
     vec2 gun_orient = vec2(cos(unit.angle), sin(unit.angle));
     ShapeVertexAttributes gun_va = unit_va;
     gun_va.depth -= 1u;
-    gun_va.pos = agent.pos + gun_orient * unit_va.scale.x*0.4f + gun_orient * recoil;
+    gun_va.pos = unit_va.pos + gun_orient * unit_va.scale.x*0.4f;
+    gun_va.pos += recoil * agent_orient;
     gun_va.scale = vec2(agent_radius);
     gun_va.scale2 = vec2(agent_radius*0.8f, agent_radius * 0.2f);
+    gun_va.angle = unit.angle;
     gun_va.outline_width = agent_radius*0.2f;
     gun_va.corner_radius = agent_radius*0.1f;
     new_slot = atomicAdd(shapes_alive_in_count, 1u);

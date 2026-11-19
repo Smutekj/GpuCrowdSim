@@ -36,6 +36,7 @@ uniform float u_time;
 uniform float u_turn_speed = 3.f;
 
 #define UPDATE
+#define UPDATE_ANIM
 #define GLSL
 #include "upgrades.h"
 #include "target.glsl"
@@ -48,6 +49,7 @@ uniform float u_turn_speed = 3.f;
 #include "towerRocket.glsl"
 #include "towerMain.glsl"
 #include "towerRepair.glsl"
+#include "towerWall.glsl"
 
 #line 52 0
 
@@ -73,7 +75,7 @@ void turnTower(inout Tower tower, inout Agent agent, in uint target_agent_index,
             return;        
         }
         agent.action_time = 0.;
-        tower.action_time = 0.;
+        // tower.action_time = 0.;
         return;
     }
     
@@ -91,7 +93,7 @@ void turnTower(inout Tower tower, inout Agent agent, in uint target_agent_index,
             {
                 agent_status = setMotionState(agent_status, AGENT_STATE_FIGHTING);
                 agent.action_time = 0.;
-                tower.action_time = 0.;
+                // tower.action_time = 0.;
             }
         }
         else 
@@ -125,7 +127,7 @@ void turnTower(inout Tower tower, inout Agent agent, in uint target_agent_index,
             {
                 agent_status = setMotionState(agent_status, AGENT_STATE_FIGHTING);
                 agent.action_time = 0.;
-                tower.action_time = 0.;
+                // tower.action_time = 0.;
             }
         }
         else 
@@ -248,6 +250,10 @@ void main() {
             break;
         case TOWER_TYPE_MAIN_BUILDING:
             updateMainTower(tower, agent, tower.agent_id, target_agent_index, u_dt);
+            break;
+        case TOWER_TYPE_WALL:
+            updateWallTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
+            // updateWallTower(tower, agent, tower.agent_id, target_agent_index, u_dt);
             break;
         case TOWER_TYPE_HEALER:
             updateRepairTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);

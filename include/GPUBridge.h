@@ -46,7 +46,7 @@ struct UnitGpu
     float anim_offset_at_change;
     float anim_scale_at_change;
 
-    float action_time;
+    float attack_anim_time = 0.f;
     float angle = 0.f;
     float turn_speed = 3.14;
     
@@ -112,3 +112,4 @@ struct SpawnerGPU
     uint32_t generation;
     uint32_t type = 0u;
 };
+

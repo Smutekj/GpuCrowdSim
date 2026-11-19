@@ -3,7 +3,7 @@
 
 
 
-#ifdef UPDATE
+#ifdef UPDATE_ANIM
 #include "animUtils.glsl"
 
 #line 23 6
@@ -53,8 +53,9 @@ void updateLaserTowerAnim(inout Tower tower, uint requested_anim_state, float an
     tower.anim_offset = mix(tower.anim_offset_at_change, target.offset, t);
     tower.anim_scale  = mix(tower.anim_scale_at_change,  target.scale,  t);
 }
+#endif //UPDATE_ANIM
 
-
+#ifdef UPDATE
 void updateLaserTower(inout Tower tower, inout Agent agent, uint target_agent_index, float dt)
 {
     vec2 radius_angle = getRadiusAngle(agent);
@@ -109,19 +110,15 @@ void updateLaserTower(inout Tower tower, inout Agent agent, uint target_agent_in
 
 #ifdef DRAW
 
-void drawLaserTower(inout Tower tower, in Agent agent)
+#line 114 25
+void drawLaserTower(in Tower tower, in vec2 agent_pos, in float agent_radius, in float agent_angle)
 {
-    vec2 radius_angle = getRadiusAngle(agent);
-    float agent_radius = radius_angle.x;
-    float agent_angle = radius_angle.y;
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
 
     float x_offset = tower.anim_offset;
     float animated_scale = agent_radius * tower.anim_scale; //mix(agent_radius*0.9, agent_radius*1., x_offset);
     
-    bool is_fighting = getMotionState(agent.status) == AGENT_STATE_FIGHTING;
-    
-    vec2 pos = agent.pos - x_offset * agent_orient * agent_radius * 0.3f;
+    vec2 pos = agent_pos - x_offset * agent_orient * agent_radius * 0.3f;
     vec4 gun_color = vec4(5., 4., 5.1 + x_offset * 10.f, 1.5);
     ShapeVertexAttributes tower_va;
     tower_va.pos = pos - animated_scale * 0.2 * agent_orient;
@@ -133,7 +130,7 @@ void drawLaserTower(inout Tower tower, in Agent agent)
     tower_va.color = vec4(gun_color.rgb*(0.01), 1.);
     tower_va.outline_width = agent_radius * (0.15f + x_offset * 0.4f);
     tower_va.smooth_factor = agent_radius * (0.25f + x_offset * 0.4f);
-    tower_va.depth = uint(round((agent.pos.y/(CONFIG_TILE_DIM*256.) * 100000.f)));
+    tower_va.depth = uint(round(agent_pos.y * u_depth_scale));
     tower_va.shape_type = RECT_SHAPE_TYPE;
     uint new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
@@ -154,7 +151,7 @@ void drawLaserTower(inout Tower tower, in Agent agent)
     tower_va.outline_width = agent_radius * (0.15f + x_offset * 0.4f);
     tower_va.outline_color =  vec4(gun_color.rgb, 1.);
     tower_va.smooth_factor = agent_radius * (0.25f + x_offset * 0.4f);
-    tower_va.depth = uint(round((agent.pos.y/(CONFIG_TILE_DIM*256.) * 100000.f)))-1u;
+    tower_va.depth = uint(round(agent_pos.y * u_depth_scale))-1u;
     new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
     

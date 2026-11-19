@@ -111,15 +111,12 @@ bool isSolid(Tile tile)
     return getType(tile) != TILE_TYPE_NONE;
 }
 
-bool tileContact(vec2 tile_center, Tile tile, vec2 pos, float radius,
-                 out vec2 n, out float pen)
+bool tileContact(vec2 tile_center, Tile tile,
+                 uint agent_tile_height, vec2 pos, float radius,
+                 out vec2 normal, out float penetration)
 {
-    n = vec2(0.0);
-    pen = -1e9;
-    if (!isSolid(tile))
-    {
-        return false;  
-    } 
+    normal = vec2(0.0);
+    penetration = -1e9;
     
     const vec2 diag_points_norm[5][3] = {
         {vec2(0.), vec2(0.), vec2(1., 0.)},
@@ -129,43 +126,69 @@ bool tileContact(vec2 tile_center, Tile tile, vec2 pos, float radius,
         {vec2(-1., -1.), vec2(+1., +1.), vec2(-1./SQRT2_F, +1./SQRT2_F)},
     };
 
+
     uint tile_dir = getDir(tile);
     if (tile_dir != TILE_DIR_CENTER)
     {
         // Diagonal tile: hypotenuse segment with a fixed normal
         vec2 v1 = diag_points_norm[tile_dir][0];
         vec2 v2 = diag_points_norm[tile_dir][1];
-        n       = diag_points_norm[tile_dir][2];
+        normal = diag_points_norm[tile_dir][2];
 
         vec2 cp = closestPointOnSegment(pos - tile_center,
                                         0.5 * u_tile_dim * v1,
                                         0.5 * u_tile_dim * v2);
         float dist = length(pos - (tile_center + cp));
-        pen = radius - dist;
+        penetration = radius - dist;
         return true;
     }
 
+    bool is_navigable = getNavigable(tile) == 0u;
+    if (is_navigable)
+    {
+        return false;  
+    } 
+    
+    if(!isSolid(tile))
+    {
+        return false;
+    }
+    
+    // uint tile_height = getHeight(tile);
+    // uint height_difference = max(tile_height, agent_tile_height) - min(tile_height, agent_tile_height);
+    // if(height_difference <= 1)
+    // {
+    //     //! if the agent's tile is at most one height away we do not interract
+    //     //! this is either same height tile or a platform
+    //     return false; 
+    // }
+
     // Full box tile: SDF gives smooth rounded corners for free
     SDFData s = sdgRoundedBox(pos - tile_center, vec2(0.5 * u_tile_dim), 0.0);
-    n   = s.gradient;
-    pen = radius  - s.sdf;
+    normal    = s.gradient;
+    penetration = radius  - s.sdf;
     return true;
 }
 
 vec2 solveWalls(vec2 pos, vec2 vel, float radius, float margin)
 {
-    ivec2 agent_tile = tileCoordAt(pos);
+    ivec2 agent_tile_coord = tileCoordAt(pos);
+    uint agent_tile_height = getHeight(mapTileAtCoord(agent_tile_coord));
 
     for (int diy = -1; diy <= 1; ++diy)
     for (int dix = -1; dix <= 1; ++dix)
     {
-        ivec2 tc   = agent_tile + ivec2(dix, diy);
+        ivec2 tc   = agent_tile_coord + ivec2(dix, diy);
         Tile  tile = mapTileAtCoord(tc);
         vec2  center = (vec2(tc) + 0.5) * u_tile_dim - u_origin;
 
-        vec2 n;
+        vec2 normal;
         float penetration;
-        if (!tileContact(center, tile, pos, radius, n, penetration)) continue;
+        if (!tileContact(center, tile, agent_tile_height, pos, radius, normal, penetration))
+        {
+            continue;           
+        } 
+
         if (penetration < -margin)
         {
             continue;            
@@ -184,10 +207,10 @@ vec2 solveWalls(vec2 pos, vec2 vel, float radius, float margin)
             ? min(WALL_BETA * (penetration - WALL_SLOP) / u_dt, u_max_push)
             : WALL_BETA * penetration / u_dt;
 
-        float dvn = target - dot(vel, n);
+        float dvn = target - dot(vel, normal);
         if (dvn > 0.0)
         {
-            vel += n * dvn;           
+            vel += normal * dvn;           
         } 
     }
     return vel;

@@ -22,28 +22,29 @@ uniform uint u_flowfield_id;
 
 void main() {
     ivec2 grid_coord = ivec2(gl_GlobalInvocationID.x, gl_GlobalInvocationID.y);
+    if(!isInPathfindingGrid(grid_coord))
+    {
+        return;
+    }
     uint grid_id = pathfindingGridCoordToId(grid_coord);
     
     bfs_grid[grid_id].g_value = UINT_MAX;
     bfs_grid[grid_id].prev = grid_id;
+    bfs_grid[grid_id].blocked = 0u;
     
     vec2 world_pos = pathfindingGridPosAt(grid_coord);
 
-    uint map_tile = tileTypeAt(world_pos + vec2(u_tile_dim/2.f));
+    uint map_tile_type = tileTypeAt(world_pos + vec2(u_tile_dim/2.f));
+    uint map_height = getHeight(mapTileAtCoord(grid_coord));
+    uint map_tile_navigable = getNavigable(mapTileAtCoord(grid_coord));
+    uint dir = getDir(mapTileAtCoord(grid_coord));
 
-    uint value = 0u;
-    setNavigable(bfs_grid[grid_id], 0u);
-    if(map_tile != TILE_TYPE_NONE)
-    {
-        value = 16u; 
-        setNavigable(bfs_grid[grid_id], 1u);
-    }
-    if(map_tile == TILE_TYPE_BUILDING)
-    {
-        value = 0u;
-    }
-
-    setHeight(bfs_grid[grid_id], value);
+    // if(map_tile_type == TILE_TYPE_ROCK)
+    // {
+    //     map_height += 2;
+    // }
+    setNavigable(bfs_grid[grid_id], map_tile_navigable);
+    setHeight(bfs_grid[grid_id], map_height);
     
     pathfinding_grid[grid_id].is_goal[u_flowfield_id] = 0u;
 

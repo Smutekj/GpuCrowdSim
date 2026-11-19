@@ -17,9 +17,6 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IN_BUFFER(tower, Tower, ALIVE_IN_BUFFER_BINDING, );
-MAKE_ALIVE_IN_BUFFER(tri, TriVertexAttributes, SPRITES_ALIVE_IN_BUFFER_BINDING, );
-MAKE_ALIVE_IN_BUFFER(gun_tower, GunTowerVertexAttributes, SPRITES_ALIVE_OUT_BUFFER_BINDING, );
-MAKE_ALIVE_IN_BUFFER(rounded_rect, RoundedRectVertexAttributes, NEW_PROJECTILES_BUFFER_BINDING, );
 MAKE_ALIVE_IN_BUFFER(beam, BeamVertexAttribute, NEW_AGENTS_BUFFER_BINDING, );
 MAKE_ALIVE_IN_BUFFER(shape, ShapeVertexAttributes, NEW_AREA_EFFECTS_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, );
@@ -27,6 +24,9 @@ MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_
 uniform float u_dt;
 uniform float u_time;
 uniform float u_turn_speed = 3.f;
+//! this number will multiply depth in drawing
+//! (used because in UI i have larger numbers than in world and it fucks depth up)
+uniform float u_depth_scale = 6250.f;  //! 100000 / 256 *CONFIG_TILE_DIM  (maximum map world pos is 256*CONFIG_TILE_DIM)
 
 #define DRAW
 #define GLSL
@@ -43,9 +43,8 @@ uniform float u_turn_speed = 3.f;
 #include "towerFreeze.glsl"
 #include "towerRepair.glsl"
 
-#include "combatGridHelpers.glsl"
 
-#line 36 0
+#line 45 0
 
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
@@ -57,41 +56,44 @@ void main() {
     
     uint agent_status = agent.status;
     uint agent_motion_state = getMotionState(agent_status);
+    vec2 agent_pos = agent.pos;
+    float agent_angle = getRadiusAngle(agent).y;
+    float agent_radius = getRadiusAngle(agent).x;
 
     switch(tower.type)
     {
         case TOWER_TYPE_WALL:
-            drawWallTower(tower, agent);
+            drawWallTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_GUN: 
-            drawGunTower(tower, agent);
+            drawGunTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_LASER:
-            drawLaserTower(tower, agent);
+            drawLaserTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_FLAME:
-            drawFlameTower(tower, agent);
+            drawFlameTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_FREEZE:
-            drawFreezeTower(tower, agent);
+            drawFreezeTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_LIGHT:
-            drawLightTower(tower, agent);
+            drawLightTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_MAIN_BUILDING:
-            drawMainTower(tower, agent);
+            drawMainTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_ROCKET:
-            drawRocketTower(tower, agent);
+            drawRocketTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_LIGHTNING:
-            drawLightningTower(tower, agent);
+            drawLightningTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_HEALER:
-            drawRepairTower(tower, agent);
+            drawRepairTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_SPAWNER:
-            drawMainTower(tower, agent);
+            drawMainTower(tower, agent_pos, agent_radius, agent_angle);
             break;
     }
     towers_alive_in[invocation_id] = tower;

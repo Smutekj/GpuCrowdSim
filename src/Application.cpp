@@ -118,12 +118,12 @@ void Application::run()
                                                             m_bindings,
                                                             m_assets,
                                                             m_messenger);
-    m_screens[(int)ScreenId::Shaders] = std::make_unique<ShadersScreen>(m_window_canvas,
-                                                                        m_assets,
-                                                                        m_messenger);
-    m_screens[(int)ScreenId::Animations] = std::make_unique<AnimationEditorScreen>(m_window_canvas,
-                                                                                   m_assets,
-                                                                                   m_messenger);
+    // m_screens[(int)ScreenId::Shaders] = std::make_unique<ShadersScreen>(m_window_canvas,
+    //                                                                     m_assets,
+    //                                                                     m_messenger);
+    // m_screens[(int)ScreenId::Animations] = std::make_unique<AnimationEditorScreen>(m_window_canvas,
+    //                                                                                m_assets,
+    //                                                                                m_messenger);
     m_screens[(int)ScreenId::Editor] = std::make_unique<EditorScreen>(m_window_canvas,
                                                                                    m_assets,
                                                                                    m_messenger);

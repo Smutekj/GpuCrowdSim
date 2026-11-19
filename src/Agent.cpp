@@ -114,6 +114,7 @@ namespace agents
                 if(g_map.tileAt(coord).type == TileType::Building)
                 {
                     g_map.setTileAt(coord, Tile{TileType::None, TileDir::Center});
+                    g_map.tileAt(coord).navigable = 0u;
                 }
             }
         }

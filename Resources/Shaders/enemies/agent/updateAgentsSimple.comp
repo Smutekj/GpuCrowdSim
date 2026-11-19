@@ -65,8 +65,9 @@ void main() {
     {
         return;
     }
-    
-    uint agent_index = decodeId(agents_alive_in[invocation_id]).id;
+
+    uint agent_id = agents_alive_in[invocation_id];
+    uint agent_index = decodeId(agent_id).id;
     Agent agent = agents[agent_index];
     vec2 agent_pos = agent.pos;
     vec2 agent_vel = agent.vel;
@@ -131,7 +132,6 @@ void main() {
     // }
     // agent_vel += nav_dir*(agent_speed * u_slow)*u_dt;
 
-    agent_status = setMotionState(agent_status, AGENT_STATE_CHASING);
     bool is_idle = getMotionState(agent_status) == AGENT_STATE_IDLE;
     if(is_idle)
     {

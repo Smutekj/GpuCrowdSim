@@ -337,6 +337,17 @@ bool getStatusBit(Agent agent, int bit_position)
     return (agent.status & (1 << bit_position)) != 0;
 }
 
+#define IS_SWARM_AGENT_ID_BIT       20
+#define IS_SIMULATED_AGENT_ID_BIT   21
+bool isSwarm(uint agent_id)
+{
+    return (agent_id & (1u << IS_SWARM_AGENT_ID_BIT)) != 0u;
+}
+bool isSimulated(uint agent_id)
+{
+    return (agent_id & (1u << IS_SIMULATED_AGENT_ID_BIT)) != 0u;
+}
+
 struct Target
 {
     uint generation;

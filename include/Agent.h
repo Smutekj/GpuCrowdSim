@@ -49,6 +49,7 @@ struct BuildingCPU
     uint32_t type;
     utils::Vector2u grid_pos;
     utils::Vector2u grid_size;
+    float timer = 0.f;
 };
 //! here we store info
 struct SpawnerCPU

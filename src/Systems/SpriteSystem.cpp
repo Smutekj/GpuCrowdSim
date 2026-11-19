@@ -11,11 +11,6 @@
 #include "MapCollisions.h"
 #include "MapRenderer.h"
 
-#ifndef DEBUG
-#define DEBUG 1
-#endif
-
-
 SpriteSystem::SpriteSystem(LayersHolder &layers)
     : m_layers(layers)
 {

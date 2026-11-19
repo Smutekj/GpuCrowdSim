@@ -29,10 +29,14 @@ MAKE_AGENT_DEATH_BUFFER(NEW_LIGHTS_BUFFER_BINDING, writeonly);
 #include "spawnerArray.glsl"
 
 #line 29 0
+float rand(vec2 co){
+    return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453);
+}
 Agent spawnAgent(Agent spawner_entity, Spawner spawner, uint index)
 {
     Agent new_agent; 
-    new_agent.pos = spawner_entity.pos + vec2(0.05, 0.);
+    float angle = rand(vec2(index, 1.4214*float(index)));
+    new_agent.pos = spawner_entity.pos + 0.0625 * vec2(cos(angle), sin(angle));
     new_agent.vel = vec2(0., 0.);
     setRadiusAngle(new_agent, spawner.radius, 0.0);
     setTeamId(new_agent, getTeamId(spawner_entity));
@@ -91,7 +95,7 @@ void main()
     //! spawn enemies
     spawner.timer += float(is_active) * u_dt;
     float spawner_cooldown = 1. / spawner.spawn_rate;
-    if(spawner.timer > spawner_cooldown && spawner.alive_count < spawner.max_alive_count)
+    if(spawner.timer > spawner_cooldown  && spawner.alive_count < spawner.max_alive_count)
     {
         spawner.timer = 0.f;
 

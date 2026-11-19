@@ -93,55 +93,16 @@ void main() {
     float down_right_pos = (down_right) * ((1.0 - down) * (1.0 - right)) * (down_pos * right_pos);
     
     // Calculate distance to edge.
-    // float shape_sdf = roundedBoxSDF(v_uv* u_tile_size - vec2(u_tile_size/2.f), vec2(u_tile_size/2.f), radius);
     float shape_sdf = roundedBoxSDF(uv, vec2(1.0), radius * 0.5);
     float shape = smoothstep(-u_smooth_width/2., 0., -shape_sdf);
-    float shape_small_sdf = roundedBoxSDF(uv, vec2(1.0 - width), radius * 0.4);
-    float shape_small = smoothstep(-u_smooth_width/2.f, u_smooth_width/2.f, -shape_small_sdf);
     vec2 left_corner_pos = vec2(-2.*sign_dir.x, 0.) +  0.*(1.f- SQRT2_F)*tile_norm/2.;
     vec2 right_corner_pos = vec2(0., -2.*sign_dir.y) +  0.*(1.f - SQRT2_F)*tile_norm/2.;
-    float corner_sdf = sdOrientedBox(uv, left_corner_pos, right_corner_pos, 2.*SQRT2_F - 0.3);
     float corner_big_sdf = sdOrientedBox(uv, left_corner_pos, right_corner_pos, 2.*SQRT2_F);
     float corner_shape = (1. - smoothstep(-u_smooth_width/2.f, u_smooth_width/2.f, corner_big_sdf));
-    float skewed_border_sdf = max(-corner_sdf, corner_big_sdf);
-    float skewed_border_region = 1. - step(0., skewed_border_sdf);
-    
-    float border_sdf = max(-shape_small_sdf, shape_sdf);
-    float border = (1.0 - shape_small) * shape;
     
     float non_empty_tile = float(v_tile != TILE_TYPE_NONE && v_tile != TILE_TYPE_BUILDING);
     float alpha = mix(shape, corner_shape, skewed) * tile_color.a * non_empty_tile;
-    float border_region = right * right_pos + up * up_pos + left * left_pos + down * down_pos -
-                            (up * up_pos * right * right_pos +
-                            up * up_pos * left * left_pos +
-                            down * down_pos * left * left_pos +
-                            down * down_pos * right * right_pos);
-    border_region *= border;
-    border_region = mix(border_region, skewed_border_region, skewed);
-    
-    float up_right_circle = 1.0 - smoothstep(width - u_smooth_width/2., width + u_smooth_width/2., distance(vec2(1.0, 1.0), uv));
-    float up_left_circle = 1.0 - smoothstep(width - u_smooth_width/2., width + u_smooth_width/2., distance(vec2(- 1.0, 1.0), uv));
-    float down_left_circle = 1.0 - smoothstep(width - u_smooth_width/2., width + u_smooth_width/2., distance(vec2(- 1.0, - 1.0), uv));
-    float down_right_circle = 1.0 - smoothstep(width - u_smooth_width/2., width + u_smooth_width/2., distance(vec2(1.0, - 1.0), uv));
-    
-    border_region +=    up_right_circle * up_right_pos +
-                        up_left_circle * up_left_pos +
-                        down_left_circle * down_left_pos +
-                        down_right_circle * down_right_pos;
-    border_region *= v_include_border;
-    
-    const vec3 tile_colors[] = {
-        {0.3, 0.4, 0.1},
-        {0.3, 0.4, 0.5},
-        {0.8, 0.8, 0.1},
-        {0.1, 0.8, 0.1},
-        {0.3, 0.3, 0.3},
-        {0.3, 0.3, 0.3},
-    };
-    tile_color.rgb = (v_tile == TILE_TYPE_NONE) ? tile_color.rgb : u_wall_color.rgb;
-    tile_color.rgb = u_wall_color.rgb;
 
-    
     // float height = float(v_tile != TILE_TYPE_NONE) * (3.f*u_tile_dim);
     // vec4 light_pos = u_light_view * vec4(v_world_pos, height, 1.f);
     // vec3 light_uv =  light_pos.xyz / light_pos.w * 0.5 + 0.5;
@@ -154,13 +115,7 @@ void main() {
 
     // vec3 color = mix(tile_color.rgb, 1.5*tile_color.rgb, border_region);
     // FragColor = vec4(color * shadow * alpha, alpha);
-
-    float grass_noise = fbm(v_world_pos/u_tile_dim); 
-    vec3 color = tile_color.rgb;
-    float dirt_noise = grass_noise; 
-
     
-    tile_color += 0.02*float(v_tile == TILE_TYPE_NONE) * dirt_noise;
-    color = tile_color.rgb * u_color_factor;
+    vec3 color = u_wall_color.rgb * u_color_factor;
     FragColor = vec4(color *  alpha, alpha);
 }

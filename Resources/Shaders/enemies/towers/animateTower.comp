@@ -1,0 +1,112 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "../commonBindings.h"
+#include "agent.glsl"
+#include "tower.glsl"
+#include "render/renderComp.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IN_BUFFER(tower, Tower, ALIVE_IN_BUFFER_BINDING, );
+MAKE_ALIVE_IN_BUFFER(shape, ShapeVertexAttributes, NEW_AREA_EFFECTS_BUFFER_BINDING, );
+MAKE_ALIVE_IN_BUFFER(beam, BeamVertexAttribute, NEW_AGENTS_BUFFER_BINDING, );
+
+uniform float u_dt;
+uniform float u_time;
+uniform float u_turn_speed = 3.f;
+uniform float u_depth_scale = 1.f;
+
+#define UPDATE_ANIM
+#define DRAW 
+#define GLSL
+#include "upgrades.h"
+#include "towerGun.glsl"
+#include "towerFlame.glsl"
+#include "towerFreeze.glsl"
+#include "towerLight.glsl"
+#include "towerLightning.glsl"
+#include "towerLaser.glsl"
+#include "towerRocket.glsl"
+#include "towerMain.glsl"
+#include "towerRepair.glsl"
+#include "towerWall.glsl"
+
+#line 36 0
+
+void main()
+{
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= towers_alive_in_count)
+    {
+        return;
+    }
+    
+    Tower tower =  towers_alive_in[invocation_id];
+    EntityId id = decodeId(tower.agent_id);
+    uint agent_index = id.id;
+    Agent agent = agents[agent_index];
+    setAttackSpeed(agent, 1.);
+    
+    vec2 agent_pos = agent.pos;
+    uint agent_status = agent.status;
+    uint agent_motion_state = getMotionState(agent_status);
+    vec2 radius_angle = getRadiusAngle(agent);
+    float agent_radius = agent.health; //! stupid fucking trick because we can't store setRadius is clamped to world values and here I want ui values...
+    float agent_angle = radius_angle.y;
+    vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
+    
+    //! agent.status == 1u means I want animation
+    uint requested_anim_state =  agent.status == 0u ? ANIM_STATE_IDLE : ANIM_STATE_FIGHTING;
+    tower.action_time += u_dt;
+    tower.action_time = mod(tower.action_time, 1.);
+
+    switch(tower.type)
+    {
+        case TOWER_TYPE_GUN: 
+            updateGunTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
+            drawGunTower(tower, agent_pos, agent_radius, agent_angle);
+            break;
+        case TOWER_TYPE_LASER:
+            updateLaserTowerAnim(tower, requested_anim_state, 0.8 / getAttackSpeed(agent), u_dt);
+            drawLaserTower(tower, agent_pos, agent_radius, agent_angle);
+            break;
+        case TOWER_TYPE_FLAME:
+            updateFlameTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
+            drawFlameTower(tower, agent_pos, agent_radius, agent_angle);
+            break;
+        case TOWER_TYPE_FREEZE:
+            updateFreezeTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
+            drawFreezeTower(tower, agent_pos, agent_radius, agent_angle);
+            break;
+        case TOWER_TYPE_ROCKET:
+            updateRocketTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
+            drawRocketTower(tower, agent_pos, agent_radius, agent_angle);
+            break;
+        case TOWER_TYPE_LIGHTNING:
+            updateLightningTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
+            drawLightningTower(tower, agent_pos, agent_radius, agent_angle);
+            break;
+        case TOWER_TYPE_LIGHT:
+            drawLightTower(tower, agent_pos, agent_radius, agent_angle);
+            break;
+        case TOWER_TYPE_MAIN_BUILDING:
+            drawMainTower(tower, agent_pos, agent_radius, agent_angle);
+            break;
+        case TOWER_TYPE_WALL:
+            drawWallTower(tower, agent_pos, agent_radius, agent_angle);
+            break;
+        case TOWER_TYPE_HEALER:
+            updateRepairTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
+            drawRepairTower(tower, agent_pos, agent_radius, agent_angle);
+            break;
+    }
+    towers_alive_in[invocation_id] = tower;
+
+    setRadiusAngle(agents[agent_index], agent_radius, atan(agent_orient.y, agent_orient.x));    
+}
+
+

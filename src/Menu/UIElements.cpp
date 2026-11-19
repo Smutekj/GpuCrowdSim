@@ -17,7 +17,7 @@ void drawButton(const ui::UIElement &el, ui::DrawParams &params)
     text.centerAround(el.getCenter());
     text.m_depth = (float)params.depth;
     Rectf bb = text.getBoundingBox();
-    params.layers.getCanvas("Window").drawText2(text);
+    params.canvas.drawText2(text);
     text.setScale(1.f, 1.f);
     BlurredRect rect;
     rect.pos = el.getCenter();
@@ -32,7 +32,7 @@ void drawButton(const ui::UIElement &el, ui::DrawParams &params)
     {
         rect.fill_color = {0.5, 0.5, 0.5, 1.};
     }
-    params.layers.getCanvas("Window").drawBatched(rect, "skewedRoundedRect");
+    params.canvas.drawBatched(rect, "skewedRoundedRect");
 };
 
 void drawIconButton(const ui::UIElement &el, ui::DrawParams &params)
@@ -47,7 +47,7 @@ void drawIconButton(const ui::UIElement &el, ui::DrawParams &params)
     // text.centerAroundY(el.getCenter().y);
     text.centerAround(el.getCenter());
     text.m_depth = (float)params.depth;
-    params.layers.getCanvas("Window").drawText2(text);
+    params.canvas.drawText2(text);
     text.setScale(1.f, 1.f);
 
     float icon_size = el.getContentHeight() * 0.4;
@@ -55,9 +55,9 @@ void drawIconButton(const ui::UIElement &el, ui::DrawParams &params)
     content.icon.depth = (float)params.depth;
     content.icon.setScale(icon_size / icon_aspect / 2.f, icon_size / 2.f);
     content.icon.setPosition(el.pos.x + el.padding.x + 1.5f * icon_size, el.getCenter().y);
-    params.layers.getCanvas("Window").drawSprite(content.icon);
+    params.canvas.drawSprite(content.icon);
     content.icon.setPosition(el.pos.x + el.getContentWidth() - 1.5f * icon_size, el.getCenter().y);
-    params.layers.getCanvas("Window").drawSprite(content.icon);
+    params.canvas.drawSprite(content.icon);
 
     BlurredRect rect;
     rect.pos = el.getCenter();
@@ -72,7 +72,7 @@ void drawIconButton(const ui::UIElement &el, ui::DrawParams &params)
     {
         rect.fill_color = {0.5, 0.5, 0.5, 1.};
     }
-    params.layers.getCanvas("Window").drawBatched(rect, "skewedRoundedRect");
+    params.canvas.drawBatched(rect, "skewedRoundedRect");
 };
 
 void drawSprite(const ui::UIElement &el, ui::DrawParams &params)
@@ -86,7 +86,7 @@ void drawSprite(const ui::UIElement &el, ui::DrawParams &params)
     content.setScale(el.getContentSize().x / 2.f / x_aspect, el.getContentSize().x / 2.f * y_aspect);
     content.setRotation(utils::radians(el.angle));
     content.depth = (float)params.depth;
-    params.layers.getCanvas("Window").drawSprite(content);
+    params.canvas.drawSprite(content);
 };
 
 void drawSpriteHoverable(const ui::UIElement &el, ui::DrawParams &params)
@@ -100,7 +100,7 @@ void drawSpriteHoverable(const ui::UIElement &el, ui::DrawParams &params)
         content.icon.setScale(el.getContentSize().x / 2.f, el.getContentSize().x / 2.f * aspect);
         content.icon.setRotation(utils::radians(el.angle));
         content.icon.depth = (float)params.depth;
-        params.layers.getCanvas("Window").drawSprite(content.icon);
+        params.canvas.drawSprite(content.icon);
     }
     else
     {
@@ -109,7 +109,7 @@ void drawSpriteHoverable(const ui::UIElement &el, ui::DrawParams &params)
         content.hovered_icon.setScale(el.getContentSize().x / 2.f, el.getContentSize().x / 2.f * aspect);
         content.hovered_icon.setRotation(utils::radians(el.angle));
         content.hovered_icon.depth = (float)params.depth;
-        params.layers.getCanvas("Window").drawSprite(content.hovered_icon);
+        params.canvas.drawSprite(content.hovered_icon);
     }
 };
 
@@ -145,11 +145,11 @@ void drawText(const ui::UIElement &el, ui::DrawParams &params)
     content.text.m_depth = (float)params.depth;
     content.text.m_color.a = 255;
     content.text.m_glow_color.a = 0;
-    params.layers.getCanvas("Window").drawText2(content.text);
+    params.canvas.drawText2(content.text);
     content.text.m_depth = (float)params.depth - 0.1f;
     content.text.m_color.a = 0;
     content.text.m_glow_color.a = 255;
-    params.layers.getCanvas("Window").drawText2(content.text);
+    params.canvas.drawText2(content.text);
 }
 
 void drawBottomSeparatorSmall(const ui::UIElement &el, ui::DrawParams &params)
@@ -160,7 +160,7 @@ void drawBottomSeparatorSmall(const ui::UIElement &el, ui::DrawParams &params)
     r.setScale(el.size.x, 2.f);
     r.m_color = {1, 1, 1, 1};
     r.depth = (float)(params.depth);
-    params.layers.getCanvas("Window").drawRectangle(r, "smoothLine");
+    params.canvas.drawRectangle(r, "smoothLine");
 }
 void drawBottomSeparator(const ui::UIElement &el, ui::DrawParams &params)
 {
@@ -170,7 +170,7 @@ void drawBottomSeparator(const ui::UIElement &el, ui::DrawParams &params)
     r.setScale(el.size.x, 10.f);
     r.m_color = {1, 1, 1, 1};
     r.depth = (float)(params.depth);
-    params.layers.getCanvas("Window").drawRectangle(r, "smoothLine");
+    params.canvas.drawRectangle(r, "smoothLine");
 }
 
 void drawMultiLineText(const ui::UIElement &el, ui::DrawParams &params)
@@ -179,7 +179,7 @@ void drawMultiLineText(const ui::UIElement &el, ui::DrawParams &params)
     content.setPageWidth(el.getContentWidth());
     content.setPosition(el.pos - el.padding + Vec2{0, el.size.y});
     content.m_depth = (float)params.depth;
-    content.drawInto2(params.layers.getCanvas("Window"));
+    content.drawInto2(params.canvas);
 }
 float getMultiLineTextHeight(const ui::UIElement &el)
 {

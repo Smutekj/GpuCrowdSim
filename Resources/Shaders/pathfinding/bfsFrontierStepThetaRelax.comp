@@ -128,8 +128,11 @@ void main() {
     for(int i = 0; i < 4; ++i)
     {
         int neighbour_grid_id = grid_id + neighbour_delta_ids[i];
+        if(!canWalkBetween(grid_id, neighbour_grid_id))
+        {
+            continue;
+        }
         ivec2 neighbour_grid_coords = grid_coords + neighbour_delta_coords[i];
-
         ivec2 parent_grid_coords = ivec2(parent_id%u_pathfinding_grid_size, parent_id/u_pathfinding_grid_size);
         
         uint new_g_value = frontier.g_value + 1000u;

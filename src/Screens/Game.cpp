@@ -89,6 +89,7 @@ Game::Game(Renderer &window,
     m_game_data = importGameData(game_json_data);
     g_map = m_game_data.map;
     m_buildable_tiles.map_size = g_map.map_size;
+    m_buildings_grid.map_size = g_map.map_size;
 
     initializeLayers();
     registerSystems();
@@ -168,7 +169,7 @@ void Game::initializeAgentData()
         .angle_spread = 2.f * std::numbers::pi_v<float>,
         .agent_type = AGENT_TYPE_LIGHT_TOWER,
         .grid_size = {3, 3},
-        .price = 50,
+        .price = 500,
     };
     agents::g_buildings_common[(uint32_t)BuildingType::RocketTower] = {
         .angle_spread = 2.f * std::numbers::pi_v<float>,
@@ -336,13 +337,15 @@ void Game::initializeLayers()
     utils::Vector2u map_size = g_map.map_size;
 
     s_timings["Draw Ground"].query.init();
+    s_timings["Draw Shadows"].query.init();
     s_timings["Draw Lights"].query.init();
     s_timings["Pathfinding"].query.init();
     s_timings["Draw UI"].query.init();
     s_timings["Draw Bloom"].query.init();
     s_timings["Update Particles"].query.init();
     s_timings["Draw Particles"].query.init();
-    s_timings["Update Agents"].query.init();
+    // s_timings["Update Agents"].query.init();
+    s_timings["Draw Agents"].query.init();
     s_timings["Update Cpu"];  //.query.init();
     s_timings["Agents Cpu"];  //.query.init();
     s_timings["Draw Cpu"];    //.query.init();
@@ -361,11 +364,11 @@ void Game::initializeLayers()
     TextureOptions bloom_tex_options;
     bloom_tex_options.wrap_x = TexWrapParam::ClampEdge;
     bloom_tex_options.wrap_y = TexWrapParam::ClampEdge;
-    bloom_tex_options.internal_format = TextureFormat::RGBA32F;
-    bloom_tex_options.format = TextureFormat::RGBA;
-    // bloom_options.internal_format = TextureFormat::R11G11B10F;
-    // bloom_options.format = TextureFormat::RGB;
-    bloom_tex_options.data_type = TextureDataTypes::Float;
+    // bloom_tex_options.internal_format = TextureFormat::RGBA32F;
+    // bloom_tex_options.format = TextureFormat::RGBA;
+    bloom_tex_options.internal_format = TextureFormat::R11G11B10F;
+    bloom_tex_options.format = TextureFormat::RGB;
+    bloom_tex_options.data_type = TextureDataTypes::HalfFloat;
     bloom_tex_options.mag_param = TexMappingParam::Linear;
     bloom_tex_options.min_param = TexMappingParam::Linear;
     bloom_tex_options.mipmap_levels = 0;
@@ -400,9 +403,9 @@ void Game::initializeLayers()
     bloom_layer.m_canvas.addShader("roundedRect", "general/blurredRect.vert", "general/roundedRect.frag");
     if (g_game_settings.bloom_on)
     {
-        // BloomParams bloom_params;
-        // bloom_params.mip_count = 2;
-        // bloom_layer.addEffect(std::make_unique<BloomPhysical>(width, height, bloom_tex_options));
+        BloomParams bloom_params;
+        bloom_params.mip_count = 2;
+        bloom_layer.addEffect(std::make_unique<BloomPhysical>(width, height, bloom_tex_options));
     }
 
     auto &unittop_layer = m_layers.addLayer("UnitTop", 9, text_options, width, height);
@@ -753,7 +756,6 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             spec.pos = snapToGrid(mouse_pos, SnapMode::Center, SnapMode::Corner);
             spec.size = Vec2{TILE_DIM, TILE_DIM * 2};
             spec.vel = 0.f;
-            createMagnetTower(spec);
         }
         if (key_sym == SDLK_b)
         {
@@ -934,9 +936,9 @@ void Game::update(float dt)
     m_particles_manager.update(dt, m_world.getEntities());
     s_timings.at("Update Particles").query.end();
 
+    // s_timings.at("Update Agents").query.begin();
     agents::update(dt, m_player.pos, mouse_pos);
-    s_timings.at("Update Agents").query.begin();
-    s_timings.at("Update Agents").query.end();
+    // s_timings.at("Update Agents").query.end();
     static bool first = true;
     if (first || m_continous_flowfield_update)
     {
@@ -959,11 +961,28 @@ void Game::update(float dt)
         {
             m_selected_buildings.erase(it);
         }
+        if (agents::g_units.buildings.at(id).type == (uint32_t)BuildingType::Spawner)
+        {
+            auto &building = agents::g_units.buildings.at(id);
+            constexpr int SPAWNER_DEATH_BOUNTY = 1000;
+            m_money += SPAWNER_DEATH_BOUNTY;
+            FlyingText float_text;
+            float_text.text = Text{m_assets.fonts.at("MoonhouseTiny").get(), "+" + std::to_string(SPAWNER_DEATH_BOUNTY)};
+            float_text.icon = m_assets.atlases.getSpriteDrawable("CoinGold");
+            float_text.icon.scale = TILE_DIM * 0.2f;
+            float height = 2. * float_text.icon.scale.y;
+            float height_text = float_text.text.getBoundingBox().height;
+            float_text.text.setScale(Vec2{height / height_text, height / height_text});
+            float_text.pos = cornerPos(building.grid_pos) + TILE_DIM * Vec2{building.grid_size / 2.f};
+            m_flying_texts.insert(float_text);
+        }
 
+        agents::g_units.buildings.at(id).type = (uint32_t)BuildingType::Count;
         UnitCPU unit = agents::g_units.units.at(id);
         if (unit.nav_goal_id != NULL_NAV_GOAL)
         {
             m_nav_jobs.at(unit.nav_goal_id).eraseUnitId(id);
+            unit.nav_goal_id = NULL_NAV_GOAL;
         }
     };
     m_on_swarm_enemy_death = [this](EnemyType type, Vec2 pos)
@@ -1030,6 +1049,7 @@ static Vec2 projectToView(Vec2 pos, const View &view, float padding)
 };
 void Game::draw(Renderer &window)
 {
+
     auto tic = utils::timeNow();
     auto old_view = m_camera.getView();
     m_window.m_view = m_camera.getView();
@@ -1053,20 +1073,26 @@ void Game::draw(Renderer &window)
         // window.drawSprite(m_bg_sprite);
         // window.drawAll();
     }
-    m_window.m_view = m_camera.getView();
 
-    float max_caster_height = 10.f * TILE_DIM;
+    m_window.m_view = m_camera.getView();
+    m_layers.clearAllLayers();
+    m_layers.setView(m_camera.getView());
+
+    // if (m_draw_shadow)
+    // {
     Vec2 camera_size = m_camera.getView().getSize();
-    float r = glm::length(glm::vec2(camera_size.x, camera_size.y)) + max_caster_height;
+    float r = glm::length(glm::vec2(camera_size.x, camera_size.y)) + m_max_caster_height;
     float dist = m_light_dist_factor * r;
     glm::vec3 light_target = glm::vec3(g_map.center().x, g_map.center().y, 0.f);
     m_light_pos = light_target - glm::normalize(m_light_dir) * dist;
     glm::mat4 light_proj = glm::ortho(-r, r, -r, r, 0.f, 2.1f * dist);
     glm::mat4 light_view = glm::lookAt(m_light_pos, light_target, glm::vec3(0.f, 0.f, 1.f));
     glm::mat4 light_vp = light_proj * light_view;
-    // render::renderMapShadow(g_map, m_window, m_assets, light_vp);
-
-    m_layers.clearAllLayers();
+    s_timings.at("Draw Shadows").query.begin();
+    render::renderMapShadow(g_map, m_window, m_assets, light_vp);
+    s_timings.at("Draw Shadows").query.end();
+    // m_draw_shadow = false;
+    // }
 
     s_timings.at("Draw Ground").query.begin();
     render::renderMap(g_map,
@@ -1075,15 +1101,13 @@ void Game::draw(Renderer &window)
                       m_assets,
                       view_proj,
                       light_vp);
-    render::drawTiles(g_map,
-                      Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x, m_camera.getPostition().y - m_camera.getView().getScale().y, m_camera.getView().getSize().x, m_camera.getView().getSize().y},
-                      m_window,
-                      m_assets,
-                      view_proj,
-                      light_vp);
+    // render::drawTiles(g_map,
+    //                   Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x, m_camera.getPostition().y - m_camera.getView().getScale().y, m_camera.getView().getSize().x, m_camera.getView().getSize().y},
+    //                   m_window,
+    //                   m_assets,
+    //                   view_proj,
+    //                   light_vp);
     s_timings.at("Draw Ground").query.end();
-
-    m_layers.setView(m_camera.getView());
 
     auto draw_particles = [this](ParticleEffectData &data)
     {
@@ -1121,19 +1145,6 @@ void Game::draw(Renderer &window)
             }
         }
     }
-    TileCoord mouse_tile_coord = tileCoordAt(mouse_pos);
-    /* if (g_map.isInside(mouse_tile_coord) && g_map.tileAt(mouse_tile_coord).type != TileType::None)
-    {
-        Vec2 tile_center = {
-            (std::floor(mouse_pos.x / TILE_DIM) + 0.5f) * TILE_DIM,
-            (std::floor(mouse_pos.y / TILE_DIM) + 0.5f) * TILE_DIM};
-
-        RectangleSimple r;
-        r.setPosition(tile_center);
-        r.setScale(TILE_DIM, TILE_DIM);
-        r.m_color = {0, 0.5, 0, 0.4};
-        m_layers.getCanvas("UnitTop").drawRectangle(r);
-    } */
 
     //! draw selection
     if (m_selecting)
@@ -1151,10 +1162,10 @@ void Game::draw(Renderer &window)
 
     m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
     agents::setView(view_proj);
-    s_timings.at("Update Agents").query.begin();
+    s_timings.at("Draw Agents").query.begin();
     agents::draw(m_window, m_layers, m_assets, view_proj);
     agents::drawSelection(m_selection, m_window, view_proj);
-    s_timings.at("Update Agents").query.end();
+    s_timings.at("Draw Agents").query.end();
 
     drawPlayerUI();
 
@@ -1189,6 +1200,7 @@ void Game::draw(Renderer &window)
     if (m_show_flowfield)
     {
         pathfinding::draw(m_window, view_proj, m_drawn_flowfield_id);
+        m_window.drawAll(view_proj);
     }
     if (m_show_paths)
     {
@@ -1198,8 +1210,6 @@ void Game::draw(Renderer &window)
             // m_window.drawCricleBatched(m_path.at(i), TILE_DIM / 8.f, Color{0, 1, 1, 0.6});
         }
     }
-
-    m_window.drawAll(view_proj);
 
     render::s_light_properties.hardness = m_day_cycle.getHardness(m_time);
     render::s_light_properties.ambient_light = m_day_cycle.getColor(m_time);
@@ -1259,7 +1269,7 @@ void Game::draw(Renderer &window)
     devui::draw(m_window.getTargetSize(), *this);
 
     auto tic_ui = utils::timeNow();
-    drawUI();
+    // drawUI();
     m_window.m_view = old_view;
 
     drawGameUI();
@@ -1273,7 +1283,9 @@ void Game::draw(Renderer &window)
     }
     s_draw_time = utils::getDt(utils::timeNow(), tic);
     s_max_frame_time = std::max(s_draw_time, s_max_frame_time);
+
     s_timings.at("Draw Cpu").stats.addNumber(s_draw_time);
+    s_timings.at("Frame Total").stats.addNumber(s_frame_time);
 }
 
 void Game::registerSystems()
@@ -1356,6 +1368,7 @@ void Game::initializeUI()
         BuildingType index;
         Text name;
         SpriteDrawable sprite;
+        TowerUIElement ui_element;
     };
     auto draw_price = [this](const ui::UIElement &el, ui::DrawParams &params)
     {
@@ -1380,6 +1393,13 @@ void Game::initializeUI()
         TextureArray textures = {m_assets.atlases.getTexture(TextureId::GameThings).getHandle(), 0};
         params.canvas.drawBatched(icon, textures);
     };
+    auto draw_tower = [this](const ui::UIElement &el, ui::DrawParams &params)
+    {
+        auto& anim_data = *(TowerUIElement*)el.content;
+        anim_data.p_transform->pos = el.getCenter();
+        anim_data.p_transform->health = el.getContentSize().x/2.f;
+        anim_data.p_transform->status = el.mouse_hovered ? 1u : 0u;
+    };
     auto draw_icon_border = [this](const ui::UIElement &el, ui::DrawParams &params)
     {
         auto data = *(BuildingsUIData *)el.content;
@@ -1393,10 +1413,12 @@ void Game::initializeUI()
         params.canvas.drawBatched(rect);
     };
 
+
+
     Font *ui_font = m_assets.fonts.at("MoonhouseTiny").get();
     static std::array s_buildings_ui_data = {
         BuildingsUIData{50, BuildingType::Wall, Text{ui_font, "Wall"}, m_assets.atlases.getSpriteDrawable("Station")},
-        BuildingsUIData{200, BuildingType::GunTower, Text{ui_font, "Gun"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+        BuildingsUIData{200, BuildingType::GunTower, Text{ui_font, "Gun"}, m_assets.atlases.getSpriteDrawable("CoinGold")},
         BuildingsUIData{800, BuildingType::FlameTower, Text{ui_font, "Flame"}, m_assets.atlases.getSpriteDrawable("PlayerShip3")},
         BuildingsUIData{800, BuildingType::LaserTower, Text{ui_font, "Laser"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
         BuildingsUIData{1000, BuildingType::FreezeTower, Text{ui_font, "Freeze"}, m_assets.atlases.getSpriteDrawable("PlayerShip1")},
@@ -1415,6 +1437,10 @@ void Game::initializeUI()
     buildings_bar.size_strategy_y = ui::ParentHeightRatio{0.8f};
     buildings_bar.position = ui::ParentAnchor{ui::AnchorPosition::CenterRight};
     buildings_bar.padding = {20, 20};
+
+    m_ui_towers.clear();
+    m_ui_transforms_for_gpu.clear();
+    m_ui_transforms_for_gpu.reserve(4*s_buildings_ui_data.size());
 
     constexpr int COLS_COUNT = 2;
     int ui_id = 0;
@@ -1451,19 +1477,30 @@ void Game::initializeUI()
         };
         m_ui.addClickCallback(holder_id, on_tower_ui_clicked);
 
+        //! connect tower_animation with agent and ui element
+        TowerGPU tower_ui;
+        tower_ui.agent_id = m_ui_transforms_for_gpu.size();
+        tower_ui.type  = (uint32_t)data.index;
+        m_ui_transforms_for_gpu.push_back({});
+        data.ui_element.p_transform = &m_ui_transforms_for_gpu.back();
+        data.ui_element.tower_type = (uint32_t)data.index;
+        m_ui_towers.push_back(tower_ui);
+
         // auto [price, price_id] = m_ui.addElementToBack2(holder_id);
         auto [icon, icon_id] = m_ui.addElementToBack2(holder_id);
         auto [label, label_id] = m_ui.addElementToBack2(holder_id);
         icon.size_strategy_x = ui::ParentWidthRatio{1.f};
         icon.size_strategy_y = ui::ParentHeightRatio{0.8f};
-        icon.draw = draw_icon;
-        icon.content = &data.sprite;
+        icon.draw = draw_tower;
+        icon.content = &data.ui_element;
+        
 
         label.size_strategy_x = ui::ParentWidthRatio{1.f};
         label.size_strategy_y = ui::ParentHeightRatio{0.2f};
         label.content = &data.name;
         label.draw = draw_text;
     }
+    agents::initializeUITowers(m_ui_towers);
 
     struct UnitUIData
     {
@@ -1610,7 +1647,7 @@ void Game::activate()
         bloom_options.mag_param = TexMappingParam::Linear;
         bloom_options.min_param = TexMappingParam::Linear;
         bloom_options.mipmap_levels = 0;
-        bloom_layer.addEffect(std::make_unique<BloomPhysical>(width, height, bloom_options));
+        // bloom_layer.addEffect(std::make_unique<BloomPhysical>(width, height, bloom_options));
     }
     else if (!g_game_settings.bloom_on)
     {
@@ -1655,540 +1692,19 @@ EntityId Game::createMagnetTower(GameObjectSpec spec)
     return new_id;
 }
 
-static void drawItem(const ui::UIElement &element, ui::DrawParams &params)
-{
-    BlurredRect rect;
-    rect.pos = element.getCenter();
-    rect.scale = element.size / 2.f;
-    rect.fill_color = element.mouse_hovered ? Color{0, 0.5, 0, 0.7} : Color{0.5, 0.5, 0.5, 0.3};
-    rect.corner_radius = 0.2;
-    rect.depth = params.depth;
-    params.canvas.drawBatched(rect, {}, &params.assets.shaders.getShader(ShaderId::RoundedRect));
-
-    if (!element.content)
-    {
-        return;
-    }
-
-    auto &content = *(ItemLocationId *)element.content;
-
-    if (content.inventory == NULL_INVENTORY ||
-        content.id_in_inventory == NULL_ITEM)
-    {
-        return;
-    }
-
-    Inventory &inv = g_inventories.at(content.inventory);
-    InventoryItem &item = inv.items.at(content.id_in_inventory);
-    Sprite &icon = g_inventory_entries.at(item.id).icon;
-    icon.setPosition(rect.pos);
-    icon.setScale(rect.scale);
-    params.layers.getCanvas("Unit").drawSprite(icon);
-}
-
-static void drawBackground(const ui::UIElement &element, ui::DrawParams &params)
-{
-    BlurredRect rect;
-    rect.pos = element.getCenter();
-    rect.scale = element.getContentSize() / 2.f;
-    rect.fill_color = Color{0.3, 0.3, 0.3, 1.};
-    rect.corner_radius = 0.1;
-    rect.depth = params.depth;
-    params.canvas.drawBatched(rect, {}, &params.assets.shaders.getShader(ShaderId::RoundedRect));
-}
-
-static void drawArrow(const ui::UIElement &element, ui::DrawParams &params)
-{
-    // auto& content = *(InventoryItem*)element.content;
-
-    BlurredRect rect;
-    rect.pos = element.getCenter();
-    rect.scale = {element.size.x / 2.f, element.size.y / 10.f};
-    rect.fill_color = element.mouse_hovered ? Color{0, 0.5, 0, 0.7} : Color{0.5, 0.5, 0.5, 0.3};
-    rect.corner_radius = 0.0;
-    rect.depth = params.depth;
-    params.canvas.drawBatched(rect, {}, &params.assets.shaders.getShader(ShaderId::RoundedRect));
-
-    rect.pos.x += element.size.x / 2.f;
-    rect.scale.x = element.size.x / 6.f;
-    // rect.angle = -3.141592/4.f;
-    // params.layers.getCanvas("Unit").drawBatched(rect, "roundedRect");
-    // params.layers.getCanvas("Unit").drawBatched(rect, "roundedRect");
-}
-static void drawPlus(const ui::UIElement &element, ui::DrawParams &params)
-{
-    // auto& content = *(InventoryItem*)element.content;
-
-    BlurredRect rect;
-    rect.pos = element.getCenter();
-    rect.scale = {element.size.x / 2.f, element.size.y / 10.f};
-    rect.fill_color = element.mouse_hovered ? Color{0, 0.5, 0, 0.7} : Color{0.5, 0.5, 0.5, 0.3};
-    rect.corner_radius = 0.0;
-    rect.depth = params.depth;
-    auto &target = params.layers.getCanvas("Unit");
-    params.canvas.drawBatched(rect, {}, &params.assets.shaders.getShader(ShaderId::RoundedRect));
-    rect.angle = 3.141592 / 2.f;
-    params.canvas.drawBatched(rect, {}, &params.assets.shaders.getShader(ShaderId::RoundedRect));
-}
-
-ui::UIElementId Game::makeInventoryUIRect(ui::UI &ui, ui::UIElementId parent_id, InventoryId inventory_id)
-{
-    auto [item, item_ui_id] = ui.addElementToBack2(parent_id);
-
-    item.layout.margin = {ITEM_MARGIN};
-    item.size_strategy_x = ITEM_SIZE;
-    item.size_strategy_y = ITEM_SIZE;
-
-    item.content = nullptr;
-    item.draw = drawItem;
-
-    ui::MouseButtonDownCallback on_mouse_down = {
-        [=](const SDL_MouseButtonEvent &, ui::UIElement &, utils::Vector2f, void *)
-        {
-            auto &target_inv_items = g_inventories.at(inventory_id).items;
-            auto overlaps = [item_ui_id](const InventoryItem &item)
-            {
-                return item.ui_id == item_ui_id;
-            };
-            InventoryItemId item_inv_id = target_inv_items.find(overlaps);
-            if (item_inv_id == NULL_ITEM)
-            {
-                return ui::EventListenerResult::ConsumeEvent;
-            }
-
-            s_grabbed_item_location = {inventory_id, item_inv_id};
-            target_inv_items.at(item_inv_id).is_grabbed = true;
-            return ui::EventListenerResult::ConsumeEvent;
-        }};
-    ui::MouseButtonUpCallback on_mouse_up = {
-        [=, this](const SDL_MouseButtonEvent &, ui::UIElement &, utils::Vector2f, void *)
-        {
-            Inventory &target_inv = g_inventories.at(inventory_id);
-            auto &target_inv_items = target_inv.items;
-
-            auto overlaps = [item_ui_id](const InventoryItem &item)
-            {
-                return item.contains(item_ui_id);
-            };
-            InventoryItemId target_item_id = target_inv.items.find(overlaps);
-
-            bool no_overlap = target_item_id == NULL_ITEM;
-            bool item_grabbed = s_grabbed_item_location.inventory != NULL_INVENTORY &&
-                                s_grabbed_item_location.id_in_inventory != NULL_ITEM;
-            if (item_grabbed)
-            {
-                Inventory &source_inv = g_inventories.at(s_grabbed_item_location.inventory);
-                auto &source_inv_items = source_inv.items;
-                InventoryItem item = source_inv_items.at(s_grabbed_item_location.id_in_inventory);
-                ui::UIElementId source_ui_id = item.ui_id;
-                item.is_grabbed = false;
-                if (no_overlap)
-                {
-                    //! move from old inventory/spot to the new one
-                    eraseFromInventory(source_inv, s_grabbed_item_location.id_in_inventory);
-                    insertToInventory(target_inv, item, item_ui_id);
-                }
-                else if (item_ui_id != source_ui_id)
-                {
-                    InventoryItem target_item = target_inv_items.at(target_item_id);
-                    //! swap with overlapped item
-                    eraseFromInventory(source_inv, s_grabbed_item_location.id_in_inventory);
-                    eraseFromInventory(target_inv, target_item_id);
-                    insertToInventory(target_inv, item, item_ui_id);
-                    insertToInventory(source_inv, target_item, source_ui_id);
-                }
-                source_inv_items.at(s_grabbed_item_location.id_in_inventory).is_grabbed = false;
-            }
-            s_grabbed_item_location = {NULL_INVENTORY, NULL_ITEM};
-            return ui::EventListenerResult::ConsumeEvent;
-        }};
-    ui.addListener(item_ui_id, ui::EventListener{.callback = on_mouse_down});
-    ui.addListener(item_ui_id, ui::EventListener{.callback = on_mouse_up});
-
-    //! add to available ui_ids
-    g_inventories.at(inventory_id).ui_ids.insert(item_ui_id);
-
-    return item_ui_id;
-}
-
-void Game::eraseFromInventory(Inventory &inventory, InventoryItemId item_id)
-{
-    ui::UIElement &items_grid = m_ui.get(inventory.grid_id);
-
-    if (inventory.items.erase(item_id))
-    {
-        inventory.ui_ids.insert(inventory.items.at(item_id).ui_id);
-    }
-}
-
-InventoryItemId Game::insertToInventory(Inventory &inventory, InventoryItem item, ui::UIElementId position_id)
-{
-    ui::UIElement &items_grid = m_ui.get(inventory.grid_id);
-    if (inventory.ui_ids.empty())
-    {
-        //! inventory is full
-        return NULL_ITEM;
-    }
-    item.ui_id = position_id;
-    inventory.ui_ids.erase(position_id);
-    item.is_grabbed = false;
-    return inventory.items.insert(item);
-}
-
-InventoryItemId Game::insertToInventory(Inventory &inventory, InventoryItem item)
-{
-    ui::UIElement &items_grid = m_ui.get(inventory.grid_id);
-    if (inventory.ui_ids.empty())
-    {
-        //! inventory is full
-        return NULL_ITEM;
-    }
-    ui::UIElementId empty_ui_id = *inventory.ui_ids.begin();
-
-    return insertToInventory(inventory, item, empty_ui_id);
-}
-
-void Game::initializeInventory()
-{
-    m_player_inventory_id = g_inventories.insert({});
-    Inventory &player_inventory = g_inventories.at(m_player_inventory_id);
-    m_player_reaction_inventory_id = g_inventories.insert({});
-    Inventory &player_reaction_inventory = g_inventories.at(m_player_reaction_inventory_id);
-
-    g_inventory_entries.at((int)ItemId::Oxygen) = {
-        .traits = (ItemTrait)(STACKABLE | SUBSTANCE),
-        .icon = m_assets.atlases.getSprite("OxygenBubble")};
-    g_inventory_entries.at((int)ItemId::IronIngot) = {
-        .traits = (ItemTrait)(STACKABLE | SUBSTANCE),
-        .icon = m_assets.atlases.getSprite("IronIngot")};
-    g_inventory_entries.at((int)ItemId::Coal) = {
-        .traits = (ItemTrait)(STACKABLE | SUBSTANCE),
-        .icon = m_assets.atlases.getSprite("CoalIcon")};
-
-    m_ui.get(0).layout.direction = ui::LayoutDirection::Column;
-    m_ui.get(0).layout.arrangement = ui::Arrangement::Center;
-    m_ui.get(0).layout.alignment = ui::Alignment::Center;
-    m_ui.get(0).size_strategy_x = (float)m_window.getTargetSize().x;
-    m_ui.get(0).size_strategy_y = (float)m_window.getTargetSize().y;
-    m_ui.get(0).padding = {10, 10};
-
-    auto [inventory, inventory_id] = m_ui.addElementToBack2(0);
-    auto [items_grid, items_grid_id] = m_ui.addElementToBack2(inventory_id);
-    auto [header, header_id] = m_ui.addElementToBack2(inventory_id);
-
-    ui::UIElementId reactant1_id = makeInventoryUIRect(m_ui, header_id, m_player_reaction_inventory_id);
-    auto [plus, plus_id] = m_ui.addElementToBack2(header_id);
-    ui::UIElementId reactant2_id = makeInventoryUIRect(m_ui, header_id, m_player_reaction_inventory_id);
-    auto [arrow, arrow_id] = m_ui.addElementToBack2(header_id);
-    ui::UIElementId product2_id = makeInventoryUIRect(m_ui, header_id, m_player_reaction_inventory_id);
-
-    inventory.position = ui::ParentAnchor{.type = ui::AnchorPosition::Center};
-    inventory.size_strategy_x = GRID_WIDTH + ITEM_SIZE * 3;
-    inventory.size_strategy_y = GRID_HEIGHT + 200.f + ITEM_SIZE * 2;
-    inventory.layout.direction = ui::LayoutDirection::Column;
-    inventory.layout.arrangement = ui::Arrangement::Center;
-    inventory.padding = {ITEM_SIZE};
-    inventory.draw = drawBackground;
-
-    header.size_strategy_x = inventory.size_strategy_x;
-    header.size_strategy_y = 160.f;
-    header.layout.direction = ui::LayoutDirection::Row;
-    header.layout.alignment = ui::Alignment::Center;
-    header.layout.arrangement = ui::Arrangement::Center;
-
-    plus.size_strategy_x = 2 * ITEM_SIZE;
-    plus.size_strategy_y = ITEM_SIZE / 2.f;
-    arrow.size_strategy_x = 2 * ITEM_SIZE;
-    arrow.size_strategy_y = ITEM_SIZE / 2.f;
-    arrow.draw = drawArrow;
-
-    items_grid.size_strategy_x = GRID_WIDTH;
-    items_grid.size_strategy_y = GRID_HEIGHT;
-    items_grid.layout.direction = ui::LayoutDirection::Grid;
-    items_grid.layout.arrangement = ui::Arrangement::Center;
-    items_grid.layout.margin = {ITEM_MARGIN};
-
-    for (int iy = 0; iy < INVENTORY_MAX_ROWS_COUNT; ++iy)
-    {
-        for (int ix = 0; ix < INVENTORY_MAX_COLS_COUNT; ++ix)
-        {
-            makeInventoryUIRect(m_ui, items_grid_id, m_player_inventory_id);
-        }
-    }
-
-    insertToInventory(player_inventory, InventoryItem{
-                                            .id = 0,
-                                            .amount = 2,
-                                            .inventory_coord = {0, 0},
-                                            .is_grabbed = false});
-    insertToInventory(player_inventory, InventoryItem{
-                                            .id = 1,
-                                            .amount = 1,
-                                            .inventory_coord = {0, 1},
-                                            .is_grabbed = false});
-    insertToInventory(player_inventory, InventoryItem{
-                                            .id = 2,
-                                            .amount = 1,
-                                            .inventory_coord = {3, 3},
-                                            .is_grabbed = false});
-
-    inventory.visible = false;
-    header.visible = false;
-
-    player_inventory.window_id = inventory_id;
-    player_reaction_inventory.window_id = header_id;
-    player_inventory.grid_id = items_grid_id;
-    player_reaction_inventory.grid_id = header_id;
-    m_ui_inventory_id = inventory_id;
-
-    //! when player places the item outside of inventory we throw it out
-    ui::MouseButtonUpCallback on_mouse_up = {
-        [this](const SDL_MouseButtonEvent &, ui::UIElement &, utils::Vector2f, void *)
-        {
-            if (!s_grabbed_item_location)
-            {
-                return ui::EventListenerResult::Pass;
-            }
-
-            InventoryItem *item = getItem(s_grabbed_item_location);
-            assert(item);
-            Inventory &source_inv = g_inventories.at(s_grabbed_item_location.inventory);
-            eraseFromInventory(source_inv, s_grabbed_item_location.id_in_inventory);
-
-            Vec2 throw_dir = getMousePos() - m_player.pos;
-            throw_dir /= utils::norm(throw_dir);
-            GameObjectSpec spec{
-                .pos = m_player.pos + TILE_DIM * throw_dir,
-                .size = {TILE_DIM / 4.f},
-                .vel = throw_dir * TILE_DIM,
-            };
-            createPickableItem(spec, (ItemId)item->id);
-
-            s_grabbed_item_location = {};
-
-            return ui::EventListenerResult::ConsumeEvent;
-        }};
-    m_ui.addListener(0, ui::EventListener{.callback = on_mouse_up});
-}
-
 void Game::drawGameUI()
 {
     auto old_view = m_window.m_view;
     m_window.m_view = m_window.getDefaultView();
     m_layers.getCanvas("Unit").m_view = m_window.getDefaultView();
 
-    ui::DrawParams params = {.layers = m_layers, .canvas = m_window, .assets = m_assets, .win_size = m_window.getTargetSize()};
+    ui::DrawParams params = {.canvas = m_window, .assets = m_assets, .win_size = m_window.getTargetSize()};
     m_ui.drawRecursion(m_window, params);
     m_window.drawAll();
+    agents::drawUI(getMatrix(m_window.m_view), m_ui_transforms_for_gpu, m_assets, m_dt);
 
-    auto draw_inventory = [=, this](Inventory &inventory)
-    {
-        ui::UIElementId window_id = inventory.window_id;
-        if (!m_ui.get(window_id).visible)
-        {
-            return;
-        }
-
-        Vec2 grid_location = m_ui.get(inventory.grid_id).pos;
-        Vec2 grid_size = m_ui.get(inventory.grid_id).size;
-        auto draw_inventory_item = [=, this](InventoryItem &item)
-        {
-            const InventoryEntry &entry = g_inventory_entries.at(item.id);
-
-            Vec2 item_pos = m_ui.get(item.ui_id).getCenter();
-            // Vec2 item_pos = Vec2{item.inventory_coord.x, INVENTORY_MAX_ROWS_COUNT - 1 - item.inventory_coord.y} * ITEM_SIZE + grid_location;
-            Vec2i item_grid_size = g_inventory_entries.at(item.id).size;
-            Vec2 item_size = item_grid_size * ITEM_SIZE;
-            Vec2i item_grid_pos = item_pos;
-            if (item.is_grabbed)
-            {
-                Vec2 dr = getMousePos() - grid_location;
-                utils::Vector2i grid_pos = {(int)(dr.x / ITEM_SIZE), (int)(dr.y / ITEM_SIZE)};
-                grid_pos.x = std::clamp(grid_pos.x, 0, INVENTORY_MAX_COLS_COUNT - item_grid_size.x);
-                grid_pos.y = std::clamp(grid_pos.y, item_grid_size.y - 1, INVENTORY_MAX_ROWS_COUNT - 1);
-                item_grid_pos = grid_location + (grid_pos)*ITEM_SIZE;
-                item_pos = getMousePos();
-                BlurredRect rect;
-                rect.fill_color = {0, 0.5, 0, 0.5};
-                item_grid_pos += Vec2{0, ITEM_SIZE} + Vec2{item_size.x / 2.f, -item_size.y / 2.f};
-                rect.pos = item_grid_pos;
-                rect.scale = item_size / 2.f;
-                rect.depth = 1000.f;
-                Sprite &icon = g_inventory_entries.at(item.id).icon;
-                icon.setPosition(item_pos);
-                icon.setScale(item_size / 2.f);
-                icon.depth = 1000.f;
-                m_window.drawBatched(rect, {}, &m_assets.shaders.getShader(ShaderId::RoundedRect));
-                m_window.drawSprite(icon);
-            }
-            else
-            {
-                // item_pos += Vec2{0, ITEM_SIZE};// + Vec2{item_size.x / 2.f, -item_size.y / 2.f};
-                Sprite &icon = g_inventory_entries.at(item.id).icon;
-                icon.setPosition(item_pos);
-                icon.setScale(item_size / 2.f);
-                icon.depth = 1000.f;
-                m_window.drawSprite(icon);
-                if ((entry.traits & ItemTrait::STACKABLE) != 0)
-                {
-                    Text count{m_assets.fonts.at("Moonhouse").get(), std::to_string(item.amount)};
-                    count.centerAround(icon.getPosition() + icon.getScale() / 2.f);
-                    count.m_color = {255, 255, 255, 255};
-                    count.m_edge_color = {0, 0, 0, 255};
-                    count.m_depth = icon.depth + 1.f;
-                    m_window.drawText2(count);
-                }
-            }
-        };
-
-        inventory.items.forEach(draw_inventory_item);
-    };
-    g_inventories.forEach(draw_inventory);
-    m_window.drawAll();
     // m_ui.drawBoundingBoxes(m_window);
     m_window.m_view = old_view;
-}
-
-EntityId Game::createPickableItem(GameObjectSpec spec, ItemId item_id)
-{
-    EntityId new_id = m_world.insertEntity();
-    Entity &item = m_world.get(new_id);
-
-    item.pos = spec.pos;
-    item.acc = {0.f};
-    item.vel = spec.vel;
-    item.scale = spec.size / 2.f;
-
-    SpriteComponent s_comp;
-    s_comp.p_canvas = m_layers.getCanvasP("Unit");
-    // s_comp.sprite = g_inventory_entries.at(int(item_id)).icon2;
-    s_comp.textures = g_inventory_entries.at(int(item_id)).icon.m_texture_handles;
-    CollisionComponent c_comp;
-    c_comp.resolver = ResolverType::Pickup;
-    c_comp.on_collision = [this, item_id, new_id](int player_id)
-    {
-        m_world.eraseEnqueue(new_id);
-
-        Inventory &player_inventory = g_inventories.at(m_player_inventory_id);
-        //! add to inventory
-        InventoryEntry &entry = g_inventory_entries.at((int)item_id);
-        InventoryItem new_item;
-        new_item.id = (int)item_id;
-        auto find_item = [&](const InventoryItem &item)
-        {
-            return (item.id == (int)item_id);
-        };
-        InventoryItemId inv_id = player_inventory.items.find(find_item);
-        if (inv_id == NULL_ITEM)
-        {
-            inv_id = insertToInventory(player_inventory, new_item);
-        }
-        else
-        {
-            player_inventory.items.at(inv_id).amount++;
-        }
-    };
-
-    MotionComponent m_comp;
-    m_comp.max_vel = TILE_DIM * 10.f;
-    m_comp.break_factor = 2.f;
-    LifetimeComponent l_comp = {.life_time = 120.f};
-
-    m_world.insertComponent(new_id, s_comp, c_comp, m_comp, l_comp);
-
-    return new_id;
-}
-
-EntityId Game::createPickableItem2(GameObjectSpec spec, TileType type)
-{
-    EntityId new_id = m_world.insertEntity();
-    Entity &item = m_world.get(new_id);
-
-    item.pos = spec.pos;
-    item.acc = {0.f};
-    item.vel = spec.vel;
-    item.scale = spec.size / 2.f;
-
-    Rectf tex_rect = render::g_tile_atlas.at((int)type);
-    SpriteComponent s_comp;
-    s_comp.p_canvas = m_layers.getCanvasP("Unit");
-    s_comp.sprite.tex_coords = {tex_rect.pos_x, tex_rect.pos_y};
-    s_comp.sprite.tex_size = {tex_rect.width, tex_rect.height};
-    s_comp.textures = {m_assets.atlases.getTexture(TextureId::TileSet).getHandle(), 0};
-    CollisionComponent c_comp;
-    c_comp.resolver = ResolverType::Pickup;
-    c_comp.on_collision = [this, type, new_id](int player_id)
-    {
-        m_world.eraseEnqueue(new_id);
-
-        SoundSystem::play("UpShort");
-
-        m_materials.at(type)++;
-
-        // Inventory &player_inventory = g_inventories.at(m_player_inventory_id);
-        //! add to inventory
-        // InventoryEntry &entry = g_inventory_entries.at((int)item_id);
-        // InventoryItem new_item;
-        // new_item.id = (int)item_id;
-        // auto find_item = [&](const InventoryItem &item)
-        // {
-        //     return (item.id == (int)item_id);
-        // };
-        // InventoryItemId inv_id = player_inventory.items.find(find_item);
-        // if (inv_id == NULL_ITEM)
-        // {
-        //     inv_id = insertToInventory(player_inventory, new_item);
-        // }
-        // else
-        // {
-        //     player_inventory.items.at(inv_id).amount++;
-        // }
-    };
-
-    MagnetComponent mag_comp = {
-        .target_id = m_player_id,
-        .strength = 10.f,
-        .radius = 2.f * TILE_DIM,
-    };
-
-    MotionComponent m_comp;
-    m_comp.max_vel = TILE_DIM * 10.f;
-    m_comp.break_factor = 2.f;
-    LifetimeComponent l_comp = {.life_time = 120.f};
-
-    m_world.insertComponent(new_id, s_comp, c_comp, m_comp, l_comp, mag_comp, IntegrationComponent{});
-
-    return new_id;
-}
-
-constexpr int ABILITY_BAR_ITEM_COUNT = 6;
-std::array<ItemLocationId, ABILITY_BAR_ITEM_COUNT> g_ability_bar;
-void Game::initializeAbilityBar()
-{
-    Inventory &player_inventory = g_inventories.at(m_player_inventory_id);
-
-    auto [bar, bar_id] = m_ui.addElementToBack2(0);
-    auto [items_grid, items_grid_id] = m_ui.addElementToBack2(bar_id);
-
-    constexpr float BAR_WIDTH = ABILITY_BAR_ITEM_COUNT * ITEM_SIZE + (ABILITY_BAR_ITEM_COUNT - 1) * ITEM_MARGIN;
-    bar.position = ui::ParentAnchor{.type = ui::AnchorPosition::BottomLeft};
-    bar.size_strategy_x = BAR_WIDTH + ITEM_SIZE;
-    bar.size_strategy_y = ITEM_SIZE + ITEM_SIZE * 0.3f;
-    bar.layout.direction = ui::LayoutDirection::Column;
-    bar.layout.arrangement = ui::Arrangement::Center;
-    bar.padding = {ITEM_SIZE * 0.5, ITEM_SIZE * 0.15};
-    bar.draw = drawBackground;
-
-    items_grid.size_strategy_x = BAR_WIDTH;
-    items_grid.size_strategy_y = ITEM_SIZE;
-    items_grid.layout.direction = ui::LayoutDirection::Grid;
-    items_grid.layout.arrangement = ui::Arrangement::Center;
-    items_grid.layout.margin = {ITEM_MARGIN};
-
-    for (int ix = 0; ix < ABILITY_BAR_ITEM_COUNT; ++ix)
-    {
-        makeAbilityUIRect(m_ui, items_grid_id, g_ability_bar.at(ix));
-    }
 }
 
 void Game::initializePlayerUI()
@@ -2204,69 +1720,6 @@ void Game::initializePlayerUI()
     // bar.layout.arrangement = ui::Arrangement::Center;
     // bar.padding = {ITEM_SIZE * 0.5, ITEM_SIZE * 0.15};
     // bar.draw = drawBackground;
-}
-
-ui::UIElementId Game::makeAbilityUIRect(ui::UI &ui, ui::UIElementId parent_id, ItemLocationId &content)
-{
-    auto [item, item_ui_id] = ui.addElementToBack2(parent_id);
-
-    item.layout.margin = {ITEM_MARGIN};
-    item.size_strategy_x = ITEM_SIZE;
-    item.size_strategy_y = ITEM_SIZE;
-
-    item.content = &content;
-    item.draw = drawItem;
-
-    ui::MouseButtonDownCallback on_mouse_down = {
-        [=](const SDL_MouseButtonEvent &, ui::UIElement &el, utils::Vector2f, void *)
-        {
-            auto &item_location = *(ItemLocationId *)(el.content);
-            auto [inventory, id] = *(ItemLocationId *)(el.content);
-            if (inventory == NULL_INVENTORY || id == NULL_ITEM)
-            {
-                return ui::EventListenerResult::ConsumeEvent;
-            }
-
-            s_grabbed_item_location = item_location;
-            getItem(item_location)->is_grabbed = true;
-            return ui::EventListenerResult::ConsumeEvent;
-        }};
-    ui::MouseButtonUpCallback on_mouse_up = {
-        [=, this](const SDL_MouseButtonEvent &, ui::UIElement &el, utils::Vector2f, void *)
-        {
-            auto &item_location = *(ItemLocationId *)(el.content);
-            auto [inventory, id] = item_location;
-
-            if (s_grabbed_item_location.inventory == NULL_INVENTORY ||
-                s_grabbed_item_location.inventory == NULL_ITEM)
-            {
-                return ui::EventListenerResult::ConsumeEvent;
-            }
-
-            // if (inventory == NULL_INVENTORY || id == NULL_ITEM)
-            // {
-            //     //! spot is empty -> we fill it with grabbed thing
-            //     return ui::EventListenerResult::ConsumeEvent;
-            // }
-
-            auto old_item_location_it =
-                std::find(begin(g_ability_bar), end(g_ability_bar), s_grabbed_item_location);
-            if (old_item_location_it != end(g_ability_bar))
-            {
-                //! we are moving around abilities within the bar
-                *old_item_location_it = item_location;
-            }
-
-            //! we are replacing ability with something in inventory
-            item_location = s_grabbed_item_location;
-            getItem(s_grabbed_item_location)->is_grabbed = false;
-            s_grabbed_item_location = {};
-            return ui::EventListenerResult::ConsumeEvent;
-        }};
-    ui.addListener(item_ui_id, ui::EventListener{.callback = on_mouse_down});
-    ui.addListener(item_ui_id, ui::EventListener{.callback = on_mouse_up});
-
-    return item_ui_id;
 }
 
 EntityId Game::createExplosionEffect(Vec2 pos,
@@ -2329,29 +1782,6 @@ EntityId Game::createExplosionEffect(Vec2 pos,
                                 }};
     m_world.insertComponent(new_id, l_comp);
     return new_id;
-}
-
-void drawAnimatedBones(Renderer &canvas, Assets &assets)
-{
-    using namespace bones;
-
-    bones::BoneNodeId curr = g_animations_bones_listhead_id;
-    while (curr != bones::NULL_BONE)
-    {
-        const AnimationBone &bone = g_animation_bones.at(curr);
-        const AnimationBoneWorld &bone_world = g_animation_bones_world.at(curr);
-        curr = bone.next;
-
-        glm::mat3 m = bone_world.world;
-        BlurredRect rect;
-        rect.angle = std::atan2(m[1][0], m[0][0]);
-        rect.pos = {m[2][0], m[2][1]};
-        rect.scale = {glm::length(glm::vec2(m[0][0], m[0][1])),
-                      glm::length(glm::vec2(m[1][0], m[1][1]))};
-        rect.corner_radius = 0.2;
-        rect.fill_color = bone.data.color;
-        canvas.drawBatched(rect, {}, &assets.shaders.getShader(ShaderId::RoundedRect));
-    }
 }
 
 EntityId Game::createPlayer()
@@ -2436,6 +1866,13 @@ EntityId Game::createPlayer()
 
 uint32_t Game::createUnit(Vec2 pos, uint32_t type)
 {
+    uint32_t price = type == AGENT_TYPE_LASER_UNIT ? 200 : 100;
+    if (m_money < price)
+    {
+        return NULL_AGENT_ID;
+    }
+    m_money -= price;
+
     AgentGPU agent;
     agent.pos = pos;
     setRadius(agent, TILE_DIM * 0.4f);
@@ -3206,6 +2643,35 @@ void Game::drawPlayerUI()
         range_circle.scale = {range};
         canvas.drawBatched(range_circle, texs, &m_assets.shaders.getShader(ShaderId::RangeCircle));
     }
+
+    std::vector<uint32_t> to_erase;
+    auto update_and_draw_flying_text = [&, this](FlyingText &floater, uint32_t index)
+    {
+        floater.pos.y += m_dt * floater.max_height / floater.duration;
+        floater.timer += m_dt;
+        float margin = floater.icon.scale.x * 0.06;
+        float width = floater.text.getBoundingBox().width + floater.icon.scale.x * 2.0 + margin;
+        floater.icon.trans = {floater.pos.x - width / 2.f + floater.icon.scale.x,
+                              floater.pos.y};
+        floater.text.setPosition(Vec2{floater.pos.x + 2. * floater.icon.scale.x + margin, 0.f});
+        floater.text.centerAroundY(floater.pos.y);
+        float lifetime_fraction = (floater.duration - floater.timer) / floater.duration;
+        floater.text.m_color.a = (uint8_t)std::clamp(std::lerp(0.f, 255.f, lifetime_fraction), 0.f, 255.f);
+        floater.icon.color.a = std::clamp(std::lerp(0.f, 1.f, lifetime_fraction), 0.f, 1.f);
+        canvas.drawText2(floater.text);
+        canvas.drawBatched(floater.icon);
+
+        if (floater.timer > floater.duration)
+        {
+            to_erase.push_back(index);
+        }
+    };
+    m_flying_texts.forEachIndexed(update_and_draw_flying_text);
+
+    for (uint32_t flying_text_id : to_erase)
+    {
+        m_flying_texts.erase(flying_text_id);
+    }
 }
 
 void Game::spawnEnemies(Vec2 pos)
@@ -3236,7 +2702,7 @@ void Game::spawnEnemies(Vec2 pos)
             setStatusBit(a, LIVING_STATUS_BIT_OFFSET);
         }
         TileCoord tile_coord = tileCoordAt(a.pos);
-        if (g_map.isInside(tile_coord) && g_map.tileAt(tile_coord).type == TileType::None)
+        if (g_map.isInside(tile_coord) && g_map.tileAt(tile_coord).navigable == 0u)
         {
             agents::insertEnemy(a);
         }
@@ -3285,9 +2751,20 @@ BuildCommandResult Game::buildBuilding(Vec2 pos, BuildingType type)
 
     result.building_cpu_id = createTower(grid_pos, type, PLAYER_TEAM_ID);
 
+    //! if built reduce money and add floating text
     if (result.building_cpu_id != NULL_AGENT_ID)
     {
         m_money -= building_price;
+
+        FlyingText float_text;
+        float_text.text = Text{m_assets.fonts.at("MoonhouseTiny").get(), "-" + std::to_string(building_price)};
+        float_text.icon = m_assets.atlases.getSpriteDrawable("CoinGold");
+        float_text.icon.scale = TILE_DIM * 0.2f;
+        float height = 2. * float_text.icon.scale.y;
+        float height_text = float_text.text.getBoundingBox().height;
+        float_text.text.setScale(Vec2{height / height_text, height / height_text});
+        float_text.pos = cornerPos(grid_pos) + TILE_DIM * Vec2{grid_size} / 2.f;
+        m_flying_texts.insert(float_text);
     }
 
     return result;
@@ -3433,7 +2910,7 @@ void Game::loadGame(GameData &data)
             agents::g_units.buildings.at(new_cpu_id).grid_pos = tower.grid_pos;
             agents::g_units.buildings.at(new_cpu_id).grid_size = tower.grid_size;
             SpawnerGPU spawner;
-            spawner.spawn_rate = 15;
+            spawner.spawn_rate = 1;
             spawner.lifetime = 100.f;
             spawner.timer = 0.f;
             spawner.alive_count = 0;
@@ -3443,7 +2920,7 @@ void Game::loadGame(GameData &data)
             spawner.enemy_type = AGENT_TYPE_EXPLODER_ENEMY;
             spawner.health = 500.f;
             spawner.range = TILE_DIM / 4.f;
-            spawner.speed = TILE_DIM * 8.f;
+            spawner.speed = TILE_DIM * 5.f;
             spawner.inv_mass = 1.f;
             spawner.flowfield_id = 0u;
             spawner.radius = TILE_DIM / 6.f;
@@ -3502,6 +2979,8 @@ void Game::updateBuildingTiles(float dt)
     //! reset each frame and repopulate based on existing units/buildings
     forEachTile(m_buildable_tiles, [](auto &map, TileCoord coord)
                 { map.setTileAt(coord, BuildTile::Empty); });
+    forEachTile(m_buildings_grid, [](auto &map, TileCoord coord)
+                { map.setTileAt(coord, BuildingCell{}); });
 
     //! make tiles around commander buildable
     for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
@@ -3531,8 +3010,38 @@ void Game::updateBuildingTiles(float dt)
     {
         uint32_t cpu_id = agents::g_units.alive_tower_cpu_ids[i];
         BuildingCPU &building = agents::g_units.buildings[cpu_id];
+        if (building.type == (uint32_t)BuildingType::Light)
+        {
+            building.timer += dt;
+            constexpr float MONEY_TICK_PERIOD = 5.f;
+            constexpr int MONEY_TICK_VALUE = 10;
+            if (std::floor(building.timer / MONEY_TICK_PERIOD) - std::floor((building.timer - dt) / MONEY_TICK_PERIOD) > 0)
+            {
+                m_money += MONEY_TICK_VALUE;
+                FlyingText float_text;
+                float_text.text = Text{m_assets.fonts.at("MoonhouseTiny").get(), "+" + std::to_string(MONEY_TICK_VALUE)};
+                float_text.icon = m_assets.atlases.getSpriteDrawable("CoinGold");
+                float_text.icon.scale = TILE_DIM * 0.2f;
+                float height = 2. * float_text.icon.scale.y;
+                float height_text = float_text.text.getBoundingBox().height;
+                float_text.text.setScale(Vec2{height / height_text, height / height_text});
+                float_text.pos = cornerPos(building.grid_pos) + TILE_DIM * Vec2{building.grid_size / 2.f};
+                m_flying_texts.insert(float_text);
+            }
+        }
+    }
+    for (uint32_t i = 0; i < agents::g_units.towers_count; ++i)
+    {
+        uint32_t cpu_id = agents::g_units.alive_tower_cpu_ids[i];
+        BuildingCPU &building = agents::g_units.buildings[cpu_id];
         UnitCPU &unit = agents::g_units.units[cpu_id];
         auto building_type = (BuildingType)building.type;
+
+        BuildingCell cell{};
+        cell.type = building_type;
+        forEachInRect(m_buildings_grid, building.grid_pos, building.grid_size,
+                      [cell](auto &map, TileCoord coord)
+                      { map.setTileAt(coord, cell); });
 
         if (building_type == BuildingType::MainBuilding || building_type == BuildingType::Light)
         {

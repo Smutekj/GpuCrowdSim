@@ -58,7 +58,7 @@ void SettingsScreen::draw(Renderer &window)
 
     m_layers.clearAllLayers();
     m_layers.setView(window.m_view);
-    ui::DrawParams params = {m_layers, m_window, m_assets, win_size, {0, 0}};
+    ui::DrawParams params = {m_window, m_assets, win_size, {0, 0}};
     m_ui.draw(params);
     m_layers.drawInto(window);
 
@@ -174,7 +174,7 @@ ui::UIElementId SettingsScreen::makeSlider(ui::UIElementId parent_id,
     {
         auto &content = *(SliderContent *)(el.content);
 
-        Renderer &canvas = params.layers.getCanvas("Window");
+        Renderer &canvas = params.canvas;
         int value = (int)content.value;
         content.text.setText(content.id + ": " + std::to_string((int)(content.value)));
         content.text.setPosition(el.pos + el.padding);
@@ -193,7 +193,7 @@ ui::UIElementId SettingsScreen::makeSlider(ui::UIElementId parent_id,
         float value_ratio = std::clamp((content.value - content.min) / (content.max - content.min), 0.f, 1.f);
 
         utils::Vector2f slider_rect_size = {25, 50};
-        Renderer &canvas = params.layers.getCanvas("Window");
+        Renderer &canvas = params.canvas;
 
         utils::Vector2f center = el.getCenter();
         utils::Vector2f size = el.getContentSize();
@@ -311,7 +311,7 @@ ui::UIElementId SettingsScreen::makeCheckBox(ui::UIElementId parent_id,
     {
         auto &content = *(CheckBoxContent *)(el.content);
 
-        Renderer &canvas = params.layers.getCanvas("Window");
+        Renderer &canvas = params.canvas;
         content.text.setText(content.id);
         content.text.setPosition(el.pos + el.padding);
         canvas.drawText2(content.text);
@@ -326,7 +326,7 @@ ui::UIElementId SettingsScreen::makeCheckBox(ui::UIElementId parent_id,
         auto &content = *(CheckBoxContent *)(el.content);
 
         utils::Vector2f slider_rect_size = el.size;
-        Renderer &canvas = params.layers.getCanvas("Window");
+        Renderer &canvas = params.canvas;
 
         utils::Vector2f center = el.getCenter();
         utils::Vector2f size = el.getContentSize();
@@ -355,7 +355,7 @@ ui::UIElementId SettingsScreen::makeCheckBox(ui::UIElementId parent_id,
         {
             r.fill_color = {0, 0, 0, 0};
             r.outline_color = {2, 2, 2, 1};
-            params.layers.getCanvas("Window").drawBatched(r, "roundedRect");
+            params.canvas.drawBatched(r, "roundedRect");
         }
     };
 

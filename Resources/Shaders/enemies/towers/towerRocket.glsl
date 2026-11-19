@@ -2,7 +2,7 @@
 #define TOWER_ROCKET_H
 
 
-#ifdef UPDATE 
+#ifdef UPDATE_ANIM
 
 #include "lygia/animation/easing.glsl"
 #include "animUtils.glsl"
@@ -77,6 +77,8 @@ void updateRocketTowerAnim(inout Tower tower, uint requested_anim_state, float a
     tower.anim_scale  = mix(tower.anim_scale_at_change, target.scale,  t);
 }
 
+#endif //UPDATE_ANIM
+#ifdef UPDATE 
 
 void spawnParticlesOnShootingRocket(Agent agent)
 {
@@ -167,11 +169,8 @@ void updateRocketTower(inout Tower tower, inout Agent agent, in uint agent_id, u
 
 #line 79 __FILE__
 
-void drawRocketTower(in Tower tower, in Agent agent)
+void drawRocketTower(in Tower tower, in vec2 agent_pos, in float agent_radius, in float agent_angle)
 {
-    vec2 radius_angle = getRadiusAngle(agent);
-    float agent_radius = radius_angle.x;
-    float agent_angle = radius_angle.y;
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
 
     float recoil = agent_radius * tower.anim_offset;
@@ -179,7 +178,7 @@ void drawRocketTower(in Tower tower, in Agent agent)
     vec4 gun_colors = vec4(1.1, 1.1, 1.3, 1.0);
     //! shadow
     ShapeVertexAttributes tower_va;
-    tower_va.pos = agent.pos + vec2(0., -agent_radius*0.23f);
+    tower_va.pos = agent_pos + vec2(0., -agent_radius*0.23f);
     tower_va.pos += recoil * agent_orient;
     tower_va.scale = vec2(animated_radius);
     tower_va.scale2 = vec2(animated_radius*0.7f, animated_radius*0.9);
@@ -195,17 +194,17 @@ void drawRocketTower(in Tower tower, in Agent agent)
     shapes_alive_in[new_slot] = tower_va;
 
     //! tower itself
-    tower_va.pos = agent.pos;
+    tower_va.pos = agent_pos;
     tower_va.pos += recoil * agent_orient;
     tower_va.outline_color = gun_colors;
     tower_va.color = vec4(gun_colors.rgb*0.03, 1.0);
-    tower_va.depth = uint(round((agent.pos.y + agent.pos.x)/(CONFIG_TILE_DIM*256.) * 100000.f));
+    tower_va.depth = uint(round(agent_pos.y * u_depth_scale));
     new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
     //! gun 
     ShapeVertexAttributes gun_va = tower_va;
     gun_va.depth -= 1u;
-    gun_va.pos = agent.pos + agent_orient * tower_va.scale.x*0.4f + agent_orient * recoil;
+    gun_va.pos = agent_pos + agent_orient * tower_va.scale.x*0.4f + agent_orient * recoil;
     gun_va.scale = vec2(agent_radius);
     gun_va.scale2 = vec2(agent_radius*0.8f, agent_radius * 0.4f);
     gun_va.outline_width = agent_radius*0.2f;

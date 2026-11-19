@@ -21,11 +21,15 @@ void main()
 
     float falloff_distance_inner = 0.4;
     float falloff_distance_outer = 0.1;
-    float circle_sdf = distance(uv, vec2(0.)) - 0.9;
-    float inner_shape = (1. - step(0., circle_sdf)) * (exp(circle_sdf / falloff_distance_inner));
-    float outer_shape = (step(0., circle_sdf)) * (1. - smoothstep(0.,falloff_distance_outer,circle_sdf));
-    float shape_factor = inner_shape + outer_shape;  
+    float circle_sdf = distance(uv, vec2(0.)) - 0.98;
+    float angle = atan(uv.y, uv.x);
+    float two_pi = 6.28;
+    float bumps = step(0.5, fract(angle /two_pi * 50.));
+    float width = 0.02;
+    float smooth_width = 0.006;
+    float shape =  smoothstep(-width/2., -width/2. + smooth_width/2., circle_sdf) -
+                   smoothstep(width/2. - smooth_width/2., width/2., circle_sdf);
                          
-    float alpha = shape_factor * v_fill_color.a;
+    float alpha = bumps * shape ;
     FragColor = vec4(v_fill_color.rgb*alpha, alpha);
 }                                          

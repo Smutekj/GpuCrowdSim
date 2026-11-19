@@ -453,7 +453,7 @@ namespace ui
                       element.pos.y,
                       element.size.x,
                       element.size.y);
-            params.layers.drawInto(window, getMatrix(window.m_view));
+            window.drawAll();
             glDisable(GL_SCISSOR_TEST);
         }
     }

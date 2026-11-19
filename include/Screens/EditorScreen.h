@@ -62,6 +62,7 @@ private:
 
     void moveCamera(float dt);
     void clearMap();
+    void extractEdgesAndInitializeHeight(Map& map);
 
     std::size_t selectMapSlot(Vec2 mouse_pos);
     bool eventSelected();
@@ -108,6 +109,7 @@ private:
     std::size_t m_selected_mapslot_index = NULL_MAP_SLOT;
     int m_selected_spawner_id = 0;
     GameData data;
+    std::vector<TileCoord> m_edge_tiles;
 
     inline static constexpr std::size_t NULL_EVENT_INDEX = std::numeric_limits<std::size_t>::max();
     std::size_t m_selected_event_index = NULL_EVENT_INDEX;
@@ -123,4 +125,6 @@ private:
     glm::vec3 m_light_dir = {1, 1, 0};
 
     ui::UI m_ui;
+    
+    uint32_t m_height_selected = 1u;
 };

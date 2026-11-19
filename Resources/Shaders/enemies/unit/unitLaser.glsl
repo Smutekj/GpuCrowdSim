@@ -8,6 +8,8 @@
 
 #line 23 6
 
+const float UNIT_LASER_FIRE_STAGE = 0.35;
+
 UnitPose getLaserTargetPose(uint state, float state_time, float action_time, float anim_period)
 {
     UnitPose p;
@@ -45,7 +47,7 @@ void updateLaserUnitAnim(inout UnitGpu unit, uint requested_anim_state, float an
     }
 
     UnitPose target = getLaserTargetPose(unit.anim_state, unit.anim_state_time,
-                                     unit.action_time, anim_period);
+                                     unit.attack_anim_time, anim_period);
 
     float t = clamp(unit.anim_blend_time / ANIM_BLEND_DURATION, 0., 1.);
     t = t*t*(3. - 2.*t); // smoothstep
@@ -71,13 +73,20 @@ void updateLaserUnit(inout UnitGpu unit, inout Agent agent, uint agent_id, uint 
     vec2 end_pos  = agent.pos + getRange(agent) * dir;//agents[target_agent_index].pos;
 
     float attack_speed = getAttackSpeed(agent);
-    if(is_fighting)
+    agent.action_time += dt;
+    if(is_fighting && target_agent_index != NULL_AGENT_ID)
     {
-        if(agent.action_time < dt/2.)
+        float animation_period = 1. / attack_speed;
+        float fire_time = animation_period * UNIT_LASER_FIRE_STAGE;
+        if(unit.attack_anim_time >= fire_time && agent.action_time >= animation_period)
         {
+            agent.action_time = 0.;
+            unit.attack_anim_time = 0.f;
+            agent.status = setMotionState(agent.status, AGENT_STATE_TURNING);
+
             //! create attack
             Beam new_beam;
-            new_beam.start_pos          = start_pos + agent_orient * agent_radius * 0.7;
+            new_beam.start_pos          = start_pos + agent_orient * agent_radius * 1.2;
             new_beam.dir                = dir;
             new_beam.beam_length        = 0.;
             new_beam.entity_id          = agent_id;
@@ -94,14 +103,6 @@ void updateLaserUnit(inout UnitGpu unit, inout Agent agent, uint agent_id, uint 
             beams_alive_out[new_spot] = new_beam;
         }
 
-        agent.action_time += dt;
-        unit.action_time += dt;
-        if(agent.action_time >= 1. /attack_speed)
-        {
-            agent.status = setMotionState(agent.status, AGENT_STATE_TURNING);
-            agent.action_time = 0.;
-            unit.action_time = 0.;
-        }
     }
 }
 #endif

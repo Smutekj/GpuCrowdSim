@@ -50,7 +50,8 @@ struct Tile
 {
     TileType type = TileType::None;
     TileDir dir = TileDir::Center;
-    uint16_t height = 0u;
+    uint8_t height = 0u;
+    uint8_t navigable = 0u;
 };
 
 enum class ChunkState
@@ -378,6 +379,19 @@ void forEachTile(MapT<MapTileType> &map, Fn callback)
         }
     }
 }
+
+template <class MapTileType, class Fn>
+void forEachTile(const MapT<MapTileType> &map, Fn callback)
+{
+    for (uint32_t iy = 0; iy < map.map_size.y; ++iy)
+    {
+        for (uint32_t ix = 0; ix < map.map_size.x; ++ix)
+        {
+            callback(map, TileCoord{ix, iy});
+        }
+    }
+}
+
 template <class Fn>
 TileCoord findInRect(const Map &map, TileCoord lower_left, TileCoord rect_size, Fn callback)
 {

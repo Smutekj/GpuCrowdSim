@@ -40,7 +40,12 @@ void main() {
     // start at the exact query position
     path[path_size++] = u_start_pos;
 
-    for (int iters = 0; iters < MAX_ITERS_COUNT && curr_id != prev_id; ++iters)
+    for (int iters = 0;
+         iters < MAX_ITERS_COUNT &&
+         curr_id != prev_id &&
+         path_size < 4u * WORLD_SIZE &&
+         isNavigable(bfs_grid[curr_id]);
+         ++iters)
     {
         curr_id = prev_id;
         path[path_size++] = cellCenter(curr_id);

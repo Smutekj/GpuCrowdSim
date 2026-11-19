@@ -66,9 +66,8 @@ void turnWeapon(inout UnitGpu tower, inout Agent agent,
             agent_orient = target_dir;
             if(target_agent_index != NULL_AGENT_ID &&  getMotionState(agent_status) != AGENT_STATE_FIGHTING)
             {
+                //! start the animation
                 agent_status = setMotionState(agent_status, AGENT_STATE_FIGHTING);
-                agent.action_time = 0.;
-                tower.action_time = 0.;
             }
         }
         else 
@@ -101,8 +100,6 @@ void turnWeapon(inout UnitGpu tower, inout Agent agent,
             if(getMotionState(agent_status) != AGENT_STATE_FIGHTING)
             {
                 agent_status = setMotionState(agent_status, AGENT_STATE_FIGHTING);
-                agent.action_time = 0.;
-                tower.action_time = 0.;
             }
         }
         else 
@@ -170,12 +167,24 @@ void main() {
 
     bool has_target = target_agent_index != NULL_AGENT_ID;
     bool is_moving = getBit(units[unit_cpu_id].status, UNIT_MOVING_STATUS_BIT_OFFSET);
-    bool is_fighting = (!is_moving && has_target);
+    bool is_fighting = has_target && !is_moving;
+    float animation_period = 1. / getAttackSpeed(agent);
+    if(getType(agent) == AGENT_TYPE_GUN_UNIT)
+    {
+        animation_period *= 2.;
+    }
+
     if(is_moving)
     {
-        agent.action_time = 0.f;
-        unit.action_time = 0.f;        
         agent.status = setMotionState(agent.status, AGENT_STATE_CHASING);
+    }
+    if(is_fighting)
+    {
+        unit.attack_anim_time = min(unit.attack_anim_time + u_dt, animation_period);
+    }
+    else if(!has_target)
+    {
+        unit.attack_anim_time = 0.;
     }
 
     uint requested_anim_state = is_fighting ? ANIM_STATE_FIGHTING : ANIM_STATE_IDLE;
@@ -183,13 +192,13 @@ void main() {
     {
        case AGENT_TYPE_GUN_UNIT:
         {
-            updateGunUnitAnim(unit, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
+            updateGunUnitAnim(unit, requested_anim_state, animation_period, u_dt);
             updateGunUnit(unit, agent, agent_id, target_agent_index, u_dt);
             break;
         } 
        case AGENT_TYPE_LASER_UNIT:
         {
-            updateLaserUnitAnim(unit, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
+            updateLaserUnitAnim(unit, requested_anim_state, animation_period, u_dt);
             updateLaserUnit(unit, agent, agent_id, target_agent_index, u_dt);
             break;
         } 

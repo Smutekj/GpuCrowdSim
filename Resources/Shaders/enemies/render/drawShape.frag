@@ -133,6 +133,7 @@ void main()
     vec2 uv_world = uv * v_resolution/2.f;
 
     vec4 shape_outline_combined_sdf = vec4(0.);
+    vec4 drop_shape_outline_combined_sdf = vec4(0.);
     switch(v_shape_type)
     {
         case RECT_SHAPE_TYPE:

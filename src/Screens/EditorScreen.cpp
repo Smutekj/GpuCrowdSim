@@ -466,17 +466,15 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
     if (key_sym == SDLK_g)
     {
         map = generateNewMap(map.map_size);
+        map = smoothWorld(map);
+        extractEdgesAndInitializeHeight(map);
         saveMap(map, "map1.dat");
-        smoothWorld();
-        map.changed_chunk_ids.clear();
-        for (ChunkId chunk_id = 0; chunk_id < CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT; ++chunk_id)
-        {
-            map.changed_chunk_ids.push_back(chunk_id);
-        }
+        map.updateOnGpu();
     }
     if (key_sym == SDLK_r)
     {
         data.map = smoothWorld(data.map);
+        extractEdgesAndInitializeHeight(map);
     }
     if (key_sym == SDLK_s && ((key.keysym.mod & KMOD_CTRL) != 0))
     {
@@ -533,7 +531,6 @@ void EditorScreen::moveCamera(float dt)
 
 void EditorScreen::update(float dt)
 {
-    render::g_drop_shadow_offset = 0.f;
     m_scheduler.update(dt);
     moveCamera(dt);
 
@@ -592,10 +589,10 @@ void EditorScreen::update(float dt)
                     event_tile_coords.erase(it);
                     changed = true;
                 }
-                if(changed)
+                if (changed)
                 {
                     pathfinding::clearFlowfieldTargets(event_data.flowfield_id);
-                    for(TileCoord c : event_data.flowfield_target_coords)
+                    for (TileCoord c : event_data.flowfield_target_coords)
                     {
                         pathfinding::insertFlowfieldTarget(c, event_data.flowfield_id);
                     }
@@ -637,6 +634,18 @@ void EditorScreen::update(float dt)
             map.setTileAt(coord, Tile{TileType::None, TileDir::Center});
         };
         forEachInRect(data.map, brush_lower_left, m_map_edit.rect_size, erase_tile);
+    }
+
+    //! change height
+    if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_H])
+    {
+        auto change_tile = [=, this](Map &map, TileCoord coord)
+        {
+            Tile &tile = map.tileAt(coord);
+            tile.navigable = 0u;
+            tile.height = m_height_selected;
+        };
+        forEachInRect(data.map, brush_lower_left, m_map_edit.rect_size, change_tile);
     }
 
     m_map_edit.brush_on = s_key_pushed[SDL_Scancode::SDL_SCANCODE_W];
@@ -897,6 +906,16 @@ void EditorScreen::drawWorld(Renderer &window)
         }
     }
 
+    //! draw edge tiles for debugging
+    BlurredRect tile_rect;
+    tile_rect.scale = {TILE_DIM / 2.f};
+    for (TileCoord tile_coord : m_edge_tiles)
+    {
+        tile_rect.pos = Vec2{tile_coord} * TILE_DIM + Vec2{TILE_DIM / 2.f};
+        tile_rect.fill_color = Color{0.5, 0.4, 0.0, 0.3};
+        m_window.drawBatched(tile_rect);
+    }
+
     window.drawAll();
 }
 
@@ -960,7 +979,7 @@ void EditorScreen::draw(Renderer &window)
 
     auto old_view = m_window.m_view;
     m_window.m_view = m_window.getDefaultView();
-    ui::DrawParams params = {.layers = m_layers, .canvas = m_window, .assets = m_assets, .win_size = m_window.getTargetSize()};
+    ui::DrawParams params = {.canvas = m_window, .assets = m_assets, .win_size = m_window.getTargetSize()};
     m_ui.drawRecursion(m_window, params);
     m_window.drawAll();
     m_window.m_view = old_view;
@@ -1195,7 +1214,7 @@ void EditorScreen::drawImGuiUI()
             using T = std::decay_t<decltype(event_data)>;
             if constexpr (std::is_same_v<T, SpawnEnemiesEvent>)
             {
-                if(event_clicked)
+                if (event_clicked)
                 {
                     m_control_state = ControlState::Event;
                 }
@@ -1214,11 +1233,11 @@ void EditorScreen::drawImGuiUI()
             }
             if constexpr (std::is_same_v<T, ChangeFlowfieldTargetsEvent>)
             {
-                if(event_clicked)
+                if (event_clicked)
                 {
                     m_control_state = ControlState::Event;
                     pathfinding::clearFlowfieldTargets(event_data.flowfield_id);
-                    for(TileCoord c : event_data.flowfield_target_coords)
+                    for (TileCoord c : event_data.flowfield_target_coords)
                     {
                         pathfinding::insertFlowfieldTarget(c, event_data.flowfield_id);
                     }
@@ -1490,4 +1509,56 @@ Vec2 EditorScreen::getMousePos() const
 bool EditorScreen::eventSelected()
 {
     return m_selected_event_index < data.events.size();
+}
+
+void EditorScreen::extractEdgesAndInitializeHeight(Map& map)
+{
+    auto set_tile_height = [&](Map &map, TileCoord coord)
+    {
+        if (map.tileAt(coord).type == TileType::Rock)
+        {
+            map.tileAt(coord).height = 2;
+        }
+        else
+        {
+            map.tileAt(coord).height = 0;
+        }
+    };
+    forEachTile(map, set_tile_height);
+
+    m_edge_tiles.clear();
+    auto edge_tiles = extractAllEdgeTiles(map, 1u);
+    auto set_edge_tile_navigability = [&](TileCoord coord)
+    {
+        Tile &tile = map.tileAt(coord);
+        if (tile.dir == TileDir::Center)
+        {
+            tile.navigable = 1u;
+            m_edge_tiles.push_back(coord);
+        }
+        else
+        {
+            tile.navigable = 0u;
+            TileCoord n_up = {coord.x, coord.y + 1u};
+            TileCoord n_down = {coord.x, coord.y - 1u};
+            TileCoord n_left = {coord.x - 1u, coord.y};
+            TileCoord n_right = {coord.x + 1u, coord.y + 1u};
+            auto is_not_navigable = [&](TileCoord coord)
+            {
+                bool not_navigable = map.contains(coord) &&
+                                     map.tileAt(coord).type == TileType::Rock &&
+                                     map.tileAt(coord).dir == TileDir::Center;
+                if (not_navigable)
+                {
+                    m_edge_tiles.push_back(coord);
+                }
+                return not_navigable;
+            };
+            map.tileAt(n_up).navigable = (uint)is_not_navigable(n_up);
+            map.tileAt(n_down).navigable = (uint)is_not_navigable(n_down);
+            map.tileAt(n_left).navigable = (uint)is_not_navigable(n_left);
+            map.tileAt(n_right).navigable = (uint)is_not_navigable(n_right);
+        }
+    };
+    std::for_each(begin(edge_tiles), end(edge_tiles), set_edge_tile_navigability);
 }

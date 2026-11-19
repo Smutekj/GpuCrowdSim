@@ -289,7 +289,7 @@ bool setTile(Tile &t, TileType type, TileDir dir)
     return true;
 }
 
-static void removePointyCorners(const Map& old_map, Map& new_map)
+static void removePointyCorners(const Map &old_map, Map &new_map)
 {
     forEachTile([&](TileCoord pos)
                 {
@@ -336,7 +336,7 @@ static void removePointyCorners(const Map& old_map, Map& new_map)
 
 // Removes one-tile-thick walls and fills one-tile-wide gaps.
 // Returns true if any tile changed.
-static bool removeTightHalls(const Map& old_map, Map& new_map)
+static bool removeTightHalls(const Map &old_map, Map &new_map)
 {
     bool changed = false;
 
@@ -370,7 +370,7 @@ static bool removeTightHalls(const Map& old_map, Map& new_map)
     return changed;
 }
 
-static bool removeSingles(const Map& old_map, Map& new_map)
+static bool removeSingles(const Map &old_map, Map &new_map)
 {
     bool changed = false;
 
@@ -393,7 +393,7 @@ static bool removeSingles(const Map& old_map, Map& new_map)
     return changed;
 }
 
-static bool removeTwoSizeWalls(const Map& old_map, Map& new_map)
+static bool removeTwoSizeWalls(const Map &old_map, Map &new_map)
 {
     bool changed = false;
 
@@ -597,81 +597,145 @@ std::vector<TileCoord> getAllInSameComponent(const Map &map, TileCoord seed)
     return coords;
 }
 
-std::vector<TileCoord> extractEdgeTiles(TileCoord seed, uint32_t thickness)
+std::vector<TileCoord> extractEdgeTiles(const Map &map, TileCoord seed, uint32_t thickness)
 {
-    using LevelId = uint32_t;
-
-    TileType component_type = g_map.tileAt(seed).type;
     std::vector<TileCoord> coords;
+    if (thickness == 0)
+        return coords;
 
-    std::unordered_map<uint32_t, LevelId> visited_lvl;
+    const TileType component_type = map.tileAt(seed).type;
 
-    //! extract outer edge
-    std::deque<std::pair<TileCoord, LevelId>> to_visit_surface;
-    std::deque<std::pair<TileCoord, LevelId>> to_visit;
-    to_visit.emplace_back(seed, 0);
-    while (!to_visit.empty())
+    auto neighbours = [](TileCoord c)
     {
-        auto [coord, level] = to_visit.front();
-        to_visit.pop_front();
+        return std::array<TileCoord, 4>{
+            TileCoord{c.x + 1, c.y}, TileCoord{c.x - 1, c.y},
+            TileCoord{c.x, c.y + 1}, TileCoord{c.x, c.y - 1}};
+    };
+    auto isSame = [&](TileCoord c)
+    {
+        return map.contains(c) && map.tileAt(c).type == component_type;
+    };
 
-        uint32_t tile_id = g_map.tileId(coord);
-        visited_lvl[tile_id] = level;
+    // Pass 1: flood-fill the component, collect surface tiles
+    std::vector<bool> visited(WORLD_SIZE * WORLD_SIZE, false); // adapt to your Map API
+    std::deque<TileCoord> fill;
+    std::deque<std::pair<TileCoord, uint32_t>> surface;
 
-        std::array<TileCoord, 4> neighbour_coords = {
-            TileCoord{coord.x + 1, coord.y + 0},
-            {coord.x - 1, coord.y + 0},
-            {coord.x + 0, coord.y + 1},
-            {coord.x + 0, coord.y - 1}};
+    visited[map.tileId(seed)] = true;
+    fill.push_back(seed);
+    while (!fill.empty())
+    {
+        TileCoord coord = fill.front();
+        fill.pop_front();
+
         bool is_surface = false;
-        for (TileCoord neighbour : neighbour_coords)
+        for (TileCoord n : neighbours(coord))
         {
-            if (g_map.contains(neighbour) && g_map.tileAt(neighbour).type == component_type && !visited_lvl.contains(g_map.tileId(neighbour)))
-            {
-                to_visit.emplace_back(neighbour, level + 1);
-            }
-            if (g_map.contains(neighbour) && g_map.tileAt(neighbour).type != component_type && !visited_lvl.contains(g_map.tileId(neighbour)))
-            {
+            if (!map.contains(n))
+                continue; // or: is_surface = true; to count map borders
+            if (!isSame(n))
                 is_surface = true;
+            else if (!visited.at(map.tileId(n)))
+            {
+                visited[map.tileId(n)] = true;
+                fill.push_back(n);
             }
         }
         if (is_surface)
-        {
-            to_visit_surface.emplace_back(coord, 0);
-        }
+            surface.emplace_back(coord, 0);
     }
 
-    visited_lvl.clear();
-    while (!to_visit_surface.empty())
-    {
-        auto [coord, level] = to_visit_surface.front();
-        to_visit_surface.pop_front();
-        if (level >= thickness)
-        {
-            continue;
-        }
+    // Pass 2: multi-source BFS inward from the surface, up to `thickness` levels
+    std::fill(visited.begin(), visited.end(), false);
+    for (auto &[c, lvl] : surface)
+        visited[map.tileId(c)] = true;
 
-        uint32_t tile_id = g_map.tileId(coord);
-        visited_lvl[tile_id] = level;
+    while (!surface.empty())
+    {
+        auto [coord, level] = surface.front();
+        surface.pop_front();
 
         coords.push_back(coord);
+        if (level + 1 >= thickness)
+            continue;
 
-        std::array<TileCoord, 4> neighbour_coords = {
-            TileCoord{coord.x + 1, coord.y + 0},
-            {coord.x - 1, coord.y + 0},
-            {coord.x + 0, coord.y + 1},
-            {coord.x + 0, coord.y - 1}};
-        bool is_surface = false;
-        for (TileCoord neighbour : neighbour_coords)
+        for (TileCoord n : neighbours(coord))
         {
-            if (g_map.contains(neighbour) && g_map.tileAt(neighbour).type == component_type && !visited_lvl.contains(g_map.tileId(neighbour)))
+            if (isSame(n) && !visited[map.tileId(n)])
             {
-                to_visit.emplace_back(neighbour, level + 1);
+                visited[map.tileId(n)] = true;
+                surface.emplace_back(n, level + 1);
             }
         }
     }
-
     return coords;
+}
+
+template <class Fn>
+void floodFill(const Map &map, TileCoord seed, Fn callback)
+{
+    std::vector<TileCoord> coords;
+
+    const TileType component_type = map.tileAt(seed).type;
+
+    auto neighbours = [](TileCoord c)
+    {
+        return std::array<TileCoord, 4>{
+            TileCoord{c.x + 1, c.y}, TileCoord{c.x - 1, c.y},
+            TileCoord{c.x, c.y + 1}, TileCoord{c.x, c.y - 1}};
+    };
+    auto isSame = [&](TileCoord c)
+    {
+        return map.contains(c) && map.tileAt(c).type == component_type;
+    };
+
+    // Pass 1: flood-fill the component, collect surface tiles
+    std::unordered_set<uint32_t> visited;
+    std::deque<TileCoord> fill;
+    fill.push_back(seed);
+    while (!fill.empty())
+    {
+        TileCoord coord = fill.front();
+        fill.pop_front();
+        callback(coord);
+
+        for (TileCoord n : neighbours(coord))
+        {
+            if (!map.contains(n) || !isSame(n))
+            {
+                continue;
+            }
+            else if (!visited.contains(map.tileId(n)))
+            {
+                visited.insert(map.tileId(n));
+                fill.push_back(n);
+            }
+        }
+    }
+}
+
+std::vector<TileCoord> extractAllEdgeTiles(const Map &map, uint32_t thickness)
+{
+    std::vector<TileCoord> edge_tiles;
+    std::unordered_set<uint32_t> visited;
+    auto visit_tile = [&](const Map &map, TileCoord coord)
+    {
+        if (visited.contains(map.tileId(coord)))
+        {
+            return;
+        }
+
+        if (map.tileAt(coord).type == TileType::Rock)
+        {
+            auto new_edge_tiles = extractEdgeTiles(map, coord, thickness);
+            floodFill(map, coord, [&](TileCoord visited_coord)
+                      { visited.insert(map.tileId(visited_coord)); });
+            edge_tiles.insert(end(edge_tiles), begin(new_edge_tiles), end(new_edge_tiles));
+        }
+    };
+    forEachTile(map, visit_tile);
+
+    return edge_tiles;
 }
 
 std::vector<Vec2> connectStraightSegments(const std::vector<Vec2> &path)
