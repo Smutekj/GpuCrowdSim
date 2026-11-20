@@ -91,6 +91,7 @@ struct RoundedRectVertexAttributes
 #define HEART_SHAPE_TYPE    6
 #define CROSS_SHAPE_TYPE    7
 #define SPRITE_SHAPE_TYPE   8
+#define AGENT_SHAPE_TYPE    9
 
 struct ShapeVertexAttributes 
 {
@@ -190,6 +191,10 @@ vec4 getAnimationRect(uint anim_id, float time, float period)
 }
 
 
+uint getDepth(vec2 center_pos, float depth_scale)
+{
+   return uint(round(center_pos.y*depth_scale + 0.2*center_pos.x*depth_scale)); 
+}
 
 
 

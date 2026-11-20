@@ -1,0 +1,203 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "bufferMacros.glsl"
+#include "commonCombat.h"
+#include "agent.glsl"
+#include "render/renderComp.glsl"
+#include "commandBuffers.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
+MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, );
+MAKE_ALIVE_IN_BUFFER(draw_shape, ShapeVertexAttributes, ALIVE_OUT_BUFFER_BINDING, );
+
+#define MOD(x, base) x - (x / base)*base
+
+#line 21 0
+//! simulation parameters
+uniform float u_dt = 0.016;
+uniform float u_depth_scale = 6250.;
+uniform mat4 u_view_projection;
+
+float rand(vec2 seed)
+{
+    return fract(sin(dot(seed, vec2(12.9898, 78.233))) * 43758.5453);
+}
+vec2 randDir(vec2 seed)
+{
+    float angle = 6.28 * rand(seed);
+    return vec2(cos(angle), sin(angle));
+}
+
+bool isInScreen(vec4 screen_pos)
+{
+    return screen_pos.x >= -1. && screen_pos.x <= 1. && screen_pos.y >= -1. && screen_pos.y <= 1.; 
+}
+
+bool isInView(vec2 pos, float radius)
+{
+    vec4 view_pos1 = u_view_projection * vec4(pos.x - 10.*radius, pos.y - 10.*radius, 0., 1.);
+    vec4 view_pos2 = u_view_projection * vec4(pos.x + 10.*radius, pos.y - 10.*radius, 0., 1.);
+    vec4 view_pos3 = u_view_projection * vec4(pos.x - 10.*radius, pos.y + 10.*radius, 0., 1.);
+    vec4 view_pos4 = u_view_projection * vec4(pos.x + 10.*radius, pos.y + 10.*radius, 0., 1.);
+    return  isInScreen(view_pos1) || 
+            isInScreen(view_pos2) || 
+            isInScreen(view_pos3) || 
+            isInScreen(view_pos4);
+}
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= agents_alive_in_count)
+    {
+        return;
+    }
+
+    uint agent_id = agents_alive_in[invocation_id];
+    uint agent_index = decodeId(agent_id).id;
+    Agent agent = agents[agent_index];
+    vec2 agent_pos = agent.pos;
+    vec2 agent_vel = agent.vel;
+    uint agent_type = getType(agent);
+    vec2 speed_max_speed = getSpeedMaxSpeed(agent);
+    float agent_speed = speed_max_speed.x; 
+    float agent_max_speed = speed_max_speed.y;
+    float agent_action_time = agent.action_time;
+    uint agent_status = agent.status;
+    uint agent_motion_state = getMotionState(agent_status);
+    vec2 radius_angle = getRadiusAngle(agent);
+    float agent_radius = radius_angle.x;
+    float agent_angle = radius_angle.y;
+    vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
+
+    bool stunned = getBit(agent_status, STUN_STATUS_BIT_OFFSET);
+    bool rooted = getBit(agent_status, ROOT_STATUS_BIT_OFFSET); 
+    bool frozen = getBit(agent_status, FREEZE_STATUS_BIT_OFFSET); 
+    bool is_fighting = agent_motion_state == AGENT_STATE_FIGHTING;
+    bool is_damaged = getBit(agent_status, DAMAGE_RECEIVED_STATUS_BIT_OFFSET);
+
+    // ! draw the agent if not culled
+    if(!isInView(agent_pos, agent_radius))
+    {
+        return;
+    }
+
+    if(agent_type == AGENT_TYPE_EXPLODER_ENEMY)
+    {
+        const vec3 colors[5] = {
+            {0.5, 0., 0.1},
+            {0.5, 0., 0.5},
+            {0.8, 0.1, 0.3},
+            {1.0, 0., 0.0},
+            {1.0, 0., 0.3},
+        };
+        float agent_height = 0.8*agent_radius;
+        float tick_state = float(fract(agent_modifiers[agent_index].damage_received_timer/0.5) > 0.5);
+        vec4 damaged_color = vec4(vec3(mix(1.0, 0.5, tick_state)), 1.);
+        vec4 color = is_damaged ? damaged_color  : vec4(colors[MOD(agent_index,5 )], 1.0f) ;
+        vec4 outline_color =  0.5*color;
+        vec4 bottom_color = is_damaged ? damaged_color : vec4(vec3(0.05), 1.);
+
+        ShapeVertexAttributes top;
+        top.pos = agent_pos + vec2(0., agent_height);
+        top.scale = vec2(agent_radius*1.2);
+        top.scale2 = vec2(agent_radius, agent_radius);
+        top.corner_radius = agent_radius;
+        top.angle = agent_angle;
+        top.color = color;
+        top.outline_color = outline_color;
+        top.outline_width = agent_radius * 0.30f;
+        top.smooth_factor = agent_radius * 0.15f;
+        top.shape_type = RECT_SHAPE_TYPE;
+        top.depth = getDepth(top.pos, u_depth_scale);
+
+        //! bottom
+        ShapeVertexAttributes bottom = top;
+        bottom.pos = agent_pos;
+        bottom.color = bottom_color;
+        // bottom.outline_color = vec4(vec3(0.05), 1.);
+        bottom.depth = getDepth(top.pos, u_depth_scale) + 3u;
+
+        ShapeVertexAttributes bottom2 = top;
+        bottom2.pos = agent_pos;
+        bottom2.scale2 -= vec2(bottom.outline_width/2.);
+        bottom2.corner_radius = bottom2.scale2.x;
+        bottom2.color = bottom_color;
+        bottom2.outline_color = vec4(vec3(0.05), 1.);
+        bottom2.depth = getDepth(top.pos, u_depth_scale) + 1u;
+
+        //! body
+        ShapeVertexAttributes body = bottom;
+        body.pos = agent_pos + vec2(0., agent_height/2.);
+        body.scale = vec2(agent_radius, agent_height/2.) *1.2;
+        body.scale2 = vec2(agent_radius, agent_height/2.);
+        // body.outline_color= vec4(vec3(0.05), 1.);
+        body.depth = getDepth(top.pos, u_depth_scale) + 2u;
+        body.angle = 0.;
+        body.corner_radius = 0.; 
+        
+        ShapeVertexAttributes eye;
+        eye.pos = agent.pos + agent_radius*0.8 * agent_orient ;
+        eye.scale = vec2(agent_radius * 0.2);
+        eye.scale2 = vec2(agent_radius * 0.1);
+        eye.color = is_fighting ? vec4(1,0,0,1) : vec4(0,1,0,1);
+        eye.outline_color = eye.color;
+        eye.outline_width = eye.scale2.x*0.1;
+        eye.smooth_factor = eye.scale2.x*0.2;
+        eye.corner_radius = eye.scale2.x;
+        eye.shape_type = RECT_SHAPE_TYPE;
+        eye.depth = getDepth(top.pos, u_depth_scale) - 1u;
+
+    //    ShapeVertexAttributes a;
+    //     a.pos        = agent_pos + vec2(0., agent_height * 0.5);   // quad centre
+    //     a.scale      = vec2(agent_radius, agent_height * 0.5 + agent_radius) * 1.1; // quad half-size
+    //     a.scale2     = vec2(agent_radius, agent_height);           // r, h
+    //     a.color      = color;
+    //     a.outline_width = agent_radius * 0.3;
+    //     a.smooth_factor = agent_radius * 0.15;
+    //     a.angle      = 0.;                                         // don't rotate a capsule
+    //     a.shape_type = AGENT_SHAPE_TYPE;
+    //     a.depth      = getDepth(agent_pos, u_depth_scale); 
+    //     uint new_shape_slot = atomicAdd(draw_shapes_alive_in_count, 1u);
+    //     draw_shapes_alive_in[new_shape_slot] = a;
+        
+        
+        uint new_shape_slot = atomicAdd(draw_shapes_alive_in_count, 5u);
+        draw_shapes_alive_in[new_shape_slot+0] = top;
+        draw_shapes_alive_in[new_shape_slot+1] = body;
+        draw_shapes_alive_in[new_shape_slot+2] = bottom;
+        draw_shapes_alive_in[new_shape_slot+3] = bottom2;
+        draw_shapes_alive_in[new_shape_slot+4] = eye;
+    }
+    else if(agent_type == AGENT_TYPE_GUNNER_ENEMY)
+    {
+        float agent_height = CONFIG_TILE_DIM * 0.15;
+        ShapeVertexAttributes tri;
+        tri.pos = agent_pos + vec2(0., agent_height);
+        tri.scale = vec2(agent_radius*1.1);
+        tri.scale2 = vec2(agent_radius, agent_radius*0.8);
+        tri.corner_radius = agent_radius*0.12;
+        tri.angle = agent_angle;
+        tri.outline_color = vec4(2., 0., 2.1, 0.8);
+        tri.color = vec4(0.2, 0.0, 0.01, 0.7);
+        tri.outline_width = agent_radius * 0.20f;
+        tri.smooth_factor = agent_radius * 0.20f;
+        tri.shape_type = TRI_SHAPE_TYPE;
+        tri.depth = getDepth(tri.pos, u_depth_scale);
+        
+        ShapeVertexAttributes tri_bottom = tri;
+        tri_bottom.pos = agent_pos;
+        tri_bottom.color = vec4(vec3(0.05), 1.);
+        tri_bottom.outline_color = vec4(vec3(0.05), 1.);
+        tri_bottom.depth = getDepth(tri.pos, u_depth_scale) + 1u;
+        
+        uint new_shape_slot = atomicAdd(draw_shapes_alive_in_count, 2u);
+        draw_shapes_alive_in[new_shape_slot] = tri;
+        draw_shapes_alive_in[new_shape_slot+1u] = tri_bottom;
+    }
+}

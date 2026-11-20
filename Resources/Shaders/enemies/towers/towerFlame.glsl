@@ -171,7 +171,7 @@ void drawFlameTower(in Tower tower, in vec2 agent_pos, in float agent_radius, in
     tower_va.color = vec4(gun_color.rgb*0.03, 1.);
     tower_va.outline_width = agent_radius * (0.15f + tower.anim_offset * 0.7);
     tower_va.smooth_factor = agent_radius * (0.15f + tower.anim_offset * 0.9);
-    tower_va.depth = uint(round(agent_pos.y * u_depth_scale));
+    tower_va.depth = getDepth(agent_pos, u_depth_scale);
     tower_va.shape_type = TRI_SHAPE_TYPE;
     uint new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
@@ -179,7 +179,7 @@ void drawFlameTower(in Tower tower, in vec2 agent_pos, in float agent_radius, in
     tower_va.pos = agent_pos + vec2(0., -agent_radius*0.23f);
     tower_va.outline_color = vec4(vec3(0.), 1.);
     tower_va.color = vec4(vec3(0.), 1.);
-    tower_va.depth = 2u;
+    tower_va.depth = getDepth(agent_pos, u_depth_scale) + 2u;
     new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
     
@@ -193,14 +193,14 @@ void drawFlameTower(in Tower tower, in vec2 agent_pos, in float agent_radius, in
     tower_va.color = vec4(vec3(0.), 1.);
     tower_va.outline_width = agent_radius * (0.25f);
     tower_va.smooth_factor = agent_radius * (0.15f);
-    tower_va.depth = 1u; 
+    tower_va.depth = getDepth(agent_pos, u_depth_scale)+2u;
     tower_va.shape_type = RECT_SHAPE_TYPE;
     new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
 
     tower_va.pos = agent_pos - vec2(0., CONFIG_TILE_DIM * 0.15);
     tower_va.outline_color = vec4(vec3(0.), 1.);
-    tower_va.depth = 0u;
+    tower_va.depth = getDepth(agent_pos, u_depth_scale)+3u;
     new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
 }

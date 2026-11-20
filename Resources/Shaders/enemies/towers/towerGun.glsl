@@ -184,7 +184,7 @@ void drawGunTower(in Tower tower, in vec2 agent_pos, in float agent_radius, in f
     tower_va.color = vec4(gun_colors.rgb*0.03, 1.);
     tower_va.outline_width = animated_radius * 0.35f;
     tower_va.smooth_factor = animated_radius * 0.15f;
-    tower_va.depth = 1u;
+    tower_va.depth = getDepth(agent_pos, u_depth_scale) + 2u;
     tower_va.shape_type = RECT_SHAPE_TYPE;
     uint new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
@@ -194,12 +194,12 @@ void drawGunTower(in Tower tower, in vec2 agent_pos, in float agent_radius, in f
     tower_va.pos += recoil * agent_orient;
     tower_va.outline_color = gun_colors;
     tower_va.color = vec4(gun_colors.rgb*0.03, 1.0);
-    tower_va.depth = uint(round(agent_pos.y * u_depth_scale));
+    tower_va.depth = getDepth(agent_pos, u_depth_scale);
     new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
     //! gun 
     ShapeVertexAttributes gun_va = tower_va;
-    gun_va.depth -= 1u;
+    gun_va.depth += 1u;
     gun_va.pos = agent_pos + agent_orient * tower_va.scale.x*0.4f + agent_orient * recoil;
     gun_va.scale = vec2(agent_radius);
     gun_va.scale2 = vec2(agent_radius*0.8f, agent_radius * 0.2f);

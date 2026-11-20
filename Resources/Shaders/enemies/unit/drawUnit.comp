@@ -23,6 +23,7 @@ MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_
 uniform float u_dt;
 uniform float u_time;
 uniform float u_turn_speed = 3.f;
+uniform float u_depth_scale  = 6250.f;
 
 #define DRAW 1
 #define GLSL

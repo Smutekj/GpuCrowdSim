@@ -49,7 +49,7 @@ void main()
     EntityId id = decodeId(tower.agent_id);
     uint agent_index = id.id;
     Agent agent = agents[agent_index];
-    setAttackSpeed(agent, 1.);
+    setAttackSpeed(agent, 0.8);
     
     vec2 agent_pos = agent.pos;
     uint agent_status = agent.status;
@@ -97,6 +97,7 @@ void main()
             drawMainTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_WALL:
+            updateWallTowerAnim(tower, requested_anim_state, 0.5, u_dt);
             drawWallTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_HEALER:

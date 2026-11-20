@@ -73,7 +73,6 @@ struct Agent{
     uint target_id;
 
     uint generation_team_id_type_inv_mass;
-
     float max_health;
     
     uint attack_speed_damage;
@@ -125,7 +124,7 @@ struct AgentModifiers
     uint damage_received;
     uint health_healed;
     uint status_effects_list_head;
-    uint padding1;
+    float damage_received_timer;
 };
 
 #define LOG_SCALE  65536.0   // 16.16 fixed point
@@ -139,10 +138,10 @@ float decodeLog(int log_fixed)
     return exp2(float(log_fixed) / LOG_SCALE);
 }
 
-#define HP_SCALE 1024.0   // 1/1024 hp resolution
+#define HP_SCALE 100.0   // 1/1024 hp resolution
 int encodeDamage(float dmg)
 {
-    return int(round(max(dmg, 0.0) * HP_SCALE));
+    return int(round(dmg * HP_SCALE));
 }
 float decodeDamage(uint fx)
 {
@@ -316,16 +315,14 @@ uint setMotionState(uint status, uint new_motion_state)
     return bitfieldInsert(status, new_motion_state, MOTION_STATE_BIT_OFFSET, MOTION_STATE_BIT_COUNT);
 }
 
-Agent setStatusBit(Agent agent, uint bit_position)
+void setStatusBit(inout Agent agent, uint bit_position)
 {
     agent.status |= (1u << bit_position);
-    return agent; 
 }
 
-Agent unsetStatusBit(Agent agent, uint bit_position)
+void unsetStatusBit(inout Agent agent, uint bit_position)
 {
     agent.status &= (~(1u << bit_position));
-    return agent; 
 }
 
 bool getStatusBit(Agent agent, uint bit_position)

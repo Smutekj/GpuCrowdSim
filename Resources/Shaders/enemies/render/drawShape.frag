@@ -125,6 +125,35 @@ vec4 drawOctagon(vec2 uv, vec2 pos, vec2 scale, float angle, float outline_width
     return makeShape(sdf, outline_width, smooth_width);
 }
 
+float sdVCapsule(vec2 p, float h, float r)
+{
+    p.y -= clamp(p.y, 0., h);
+    return length(p) - r;
+}
+
+// p: ground contact point at (0,0), y up. Returns PREMULTIPLIED rgba.
+vec4 drawAgent(vec2 p, vec3 col, float r, float h, float ow, float sw)
+{
+    // body = capsule from ground disc up to top disc
+    vec4 b = makeShape(sdVCapsule(p, h, r), ow, sw);
+    float k = clamp(p.y / max(h, 1e-4), 0., 1.);
+    vec3 body_fill = mix(vec3(0.05), col * 0.6, k);      // dark at ground, lighter up
+    vec3 body = mix(vec3(0.), col * 0.3, b.y);
+    body = mix(body, body_fill, b.x);
+
+    // top cap = lit disc
+    vec2 q = p - vec2(0., h);
+    vec4 t = makeShape(length(q) - r, ow, sw);
+    float light = 0.9 + 0.3 * dot(q / r, normalize(vec2(-0.4, 0.6)));
+    vec3 cap = mix(vec3(0.), col * 0.5, t.y);
+    cap = mix(cap, col * light, t.x);
+
+    // cap over body, premultiplied "over"
+    float a = t.z + b.z * (1. - t.z);
+    vec3  c = cap * t.z + body * b.z * (1. - t.z);
+    return vec4(c, a);
+}
+
 void main()
 {
     float border_width = v_outline_width;
@@ -151,6 +180,13 @@ void main()
         case CROSS_SHAPE_TYPE:
             shape_outline_combined_sdf = drawCross(uv_world, vec2(0.f), v_scale2, 0., v_outline_width, v_smooth_width, v_corner_radius);
             break;
+        case AGENT_SHAPE_TYPE: {
+            float r = v_scale2.x, h = v_scale2.y;
+            vec4 res = drawAgent(uv_world + vec2(0., h * 0.5), v_fill_color.rgb, r, h,
+                                 v_outline_width, v_smooth_width);
+            FragColor = res;      // already premultiplied
+            return;
+        }
     }
     float shape_in = shape_outline_combined_sdf.x;
     float shape_border =  shape_outline_combined_sdf.y;

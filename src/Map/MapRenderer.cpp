@@ -24,8 +24,8 @@ namespace render
     std::unique_ptr<BloomPhysical> s_bloom_effect;
 
     //! shadows
-    float g_drop_shadow_offset = TILE_DIM * 0.0f;
-    float g_shadow_color_factor = 1.0f;
+    float g_drop_shadow_offset = TILE_DIM * 0.50f;
+    float g_shadow_color_factor = 0.3f;
     Color g_ground_color = {0.1, 0.1, 0.1};
     Color g_wall_color = {0.2, 0.2, 0.3};
     //! light stuff

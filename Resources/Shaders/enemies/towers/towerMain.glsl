@@ -5,13 +5,63 @@
 
 #ifdef UPDATE_ANIM
 
+
+
+TowerPose getMainTargetPose(uint state, float state_time, float action_time, float anim_period)
+{
+    TowerPose p;
+    
+    if(state == ANIM_STATE_FIGHTING)
+    {
+        p.offset = 0.;
+        p.scale = 1.;
+    }
+    else if(state == ANIM_STATE_BUILDING)
+    {
+        float t = clamp(state_time / BUILDING_BUILD_TIME, 0., 1.);
+        p.offset = 0.;
+        p.scale  = 0.9 * buildingAnim(t, 1.);   
+    }
+    else // IDLE
+    {
+        p.offset = 0.;
+        p.scale  = 0.9;
+    }
+    return p;
+}
+void updateMainTowerAnim(inout Tower tower, uint requested_anim_state, float anim_period, float dt)
+{
+    tower.action_time += dt;
+    tower.action_time = mod(tower.action_time, 1.5);
+
+    tower.anim_state_time += dt;
+    tower.anim_blend_time += dt;
+
+    if(requested_anim_state != tower.anim_state)
+    {
+        // Snapshot what's on screen right now, so interrupted blends stay smooth.
+        tower.anim_offset_at_change = tower.anim_offset;
+        tower.anim_scale_at_change  = tower.anim_scale;
+        tower.anim_state       = requested_anim_state;
+        tower.anim_state_time  = 0.;
+        tower.anim_blend_time  = 0.;
+    }
+
+    TowerPose target = getMainTargetPose(tower.anim_state, tower.anim_state_time,
+                                     tower.action_time, anim_period);
+
+    float t = clamp(tower.anim_blend_time / ANIM_BLEND_DURATION, 0., 1.);
+    t = t*t*(3. - 2.*t); // smoothstep
+
+    tower.anim_offset = mix(tower.anim_offset_at_change, target.offset, t);
+    tower.anim_scale  = mix(tower.anim_scale_at_change, target.scale,  t);
+}
+
 #endif //UPDATE_ANIM
 
 #ifdef UPDATE
 void updateMainTower(inout Tower tower, inout Agent agent, uint agent_id, uint target_agent_index, float dt)
 {
-    tower.action_time += dt;
-    tower.action_time = mod(tower.action_time, 1.5);
 }
 #endif //UPDATE
 
@@ -65,7 +115,7 @@ void drawMainTower(in Tower tower, in vec2 agent_pos, in float agent_radius, in 
     tower_va.color = vec4(gun_colors.rgb*0.03, 1.);
     tower_va.outline_width = animated_radius * 0.35f;
     tower_va.smooth_factor = animated_radius * 0.03f;
-    tower_va.depth = 1u;
+    tower_va.depth = getDepth(agent_pos, u_depth_scale) + 1u;
     tower_va.shape_type = OCTAGON_SHAPE_TYPE;
     uint new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
@@ -75,7 +125,7 @@ void drawMainTower(in Tower tower, in vec2 agent_pos, in float agent_radius, in 
     tower_va.outline_color = 1.3*gun_colors;
     tower_va.smooth_factor = animated_radius * 0.3f;
     tower_va.color = vec4(gun_colors.rgb*0.03, 1.0);
-    tower_va.depth = uint(round(agent_pos.y * u_depth_scale));
+    tower_va.depth = getDepth(agent_pos, u_depth_scale);
     new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
     
@@ -87,7 +137,7 @@ void drawMainTower(in Tower tower, in vec2 agent_pos, in float agent_radius, in 
     tower_va.color = vec4(gun_colors.rgb, 1.0);
     tower_va.scale = tower_va.scale2*(0.5 + 0.2 * heart_scale);
     tower_va.shape_type = HEART_SHAPE_TYPE;
-    tower_va.depth += 1u;
+    tower_va.depth -= 2u;
     new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
 }

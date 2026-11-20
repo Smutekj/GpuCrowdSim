@@ -30,7 +30,6 @@ uniform float u_turn_speed = 4.f;
 uniform float u_dt = 0.016;
 uniform mat4 u_view_projection;
 
-#define MOD(x, base) x - (x / base)*base
 
 float rand(vec2 seed)
 {
@@ -40,23 +39,6 @@ vec2 randDir(vec2 seed)
 {
     float angle = 6.28 * rand(seed);
     return vec2(cos(angle), sin(angle));
-}
-
-bool isInScreen(vec4 screen_pos)
-{
-    return screen_pos.x >= -1. && screen_pos.x <= 1. && screen_pos.y >= -1. && screen_pos.y <= 1.; 
-}
-
-bool isInView(vec2 pos, float radius)
-{
-    vec4 view_pos1 = u_view_projection * vec4(pos.x - radius, pos.y - radius, 0., 1.);
-    vec4 view_pos2 = u_view_projection * vec4(pos.x + radius, pos.y - radius, 0., 1.);
-    vec4 view_pos3 = u_view_projection * vec4(pos.x + radius, pos.y + radius, 0., 1.);
-    vec4 view_pos4 = u_view_projection * vec4(pos.x + radius, pos.y + radius, 0., 1.);
-    return  isInScreen(view_pos1) &&
-            isInScreen(view_pos2) &&
-            isInScreen(view_pos3) &&
-            isInScreen(view_pos4);
 }
 
 void main() {
@@ -199,50 +181,6 @@ void main() {
         }
     }
     
-    // ! draw the agent if not culled
-    if(isInView(agent_pos, agent_radius))
-    {
-        if(agent_type == AGENT_TYPE_EXPLODER_ENEMY)
-        {
-            const vec3 colors[5] = {
-                {0.5, 0., 0.1},
-                {0.5, 0., 0.5},
-                {0.8, 0.1, 0.3},
-                {1.0, 0., 0.0},
-                {1.0, 0., 0.3},
-            };
-            BlobVertexAttributes blob;
-            blob.pos = agent_pos;
-            blob.radius = agent_radius;
-            blob.angle = agent_angle;
-            blob.outline_color = vec4(0.8,0,0,1);
-            blob.color = vec4(colors[MOD(agent_index,5 )], 0.8f);
-            blob.color = frozen ? vec4(0,0.5,0.5,1) : blob.color;
-            blob.status = agent_motion_state == AGENT_STATE_FIGHTING ? 1u : 0u;
-            blob.outline_width = agent_radius * 0.20f;
-            blob.time = agent_action_time;
-
-            uint new_blob_slot = atomicAdd(blobs_alive_in_count, 1u);
-            blobs_alive_in[new_blob_slot] = blob;
-        }
-        else if(agent_type == AGENT_TYPE_GUNNER_ENEMY)
-        {
-            TriVertexAttributes tri;
-            tri.world_pos = agent_pos;
-            tri.radius = agent_radius;
-            tri.angle = agent_angle;
-            tri.scale = vec2(agent_radius/2.f, agent_radius/1.f);
-            tri.outline_color = vec4(2., 0., 2.1, 0.8);
-            tri.color = vec4(0.2, 0.0, 0.01, 0.7);
-            tri.outline_width = agent_radius * 5.90f;
-            tri.status = agent_motion_state == AGENT_STATE_FIGHTING ? 1u : 0u;
-            tri.time = agent_action_time;
-
-            uint new_tri_slot = atomicAdd(tris_alive_in_count, 1u);
-            tris_alive_in[new_tri_slot] = tri;
-        }
-    }
-
     //! turn towards it's nav position 
     #define PI 3.14159265359
     #define TWO_PI 6.28318530718

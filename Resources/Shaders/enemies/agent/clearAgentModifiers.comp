@@ -9,7 +9,7 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 #include "bufferMacros.glsl"
 
 MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
-MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, writeonly);
+MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
 
 void main() 
 {
@@ -20,19 +20,16 @@ void main()
     }
     
     uint agent_index =  decodeId(agents_alive_in[invocation_id]).id;
-    
-    AgentModifiers new_mod;
-    new_mod.status = 0;
-    new_mod.killer_agent_id = NULL_AGENT_ID;
-    new_mod.speed = 0; 
-    new_mod.speed_log = 0; 
-    new_mod.attack_speed_log = 0;
-    new_mod.range = 0;
-    new_mod.armor = 0;
-    new_mod.damage_log = 0;
-    new_mod.damage_received = 0;
-    new_mod.health_healed = 0;
-    new_mod.status_effects_list_head = NULL_EFFECT_ID;
-    agent_modifiers[agent_index] = new_mod;
 
+    agent_modifiers[agent_index].status = 0;
+    agent_modifiers[agent_index].killer_agent_id = NULL_AGENT_ID;
+    agent_modifiers[agent_index].speed = 0; 
+    agent_modifiers[agent_index].speed_log = 0; 
+    agent_modifiers[agent_index].attack_speed_log = 0;
+    agent_modifiers[agent_index].range = 0;
+    agent_modifiers[agent_index].armor = 0;
+    agent_modifiers[agent_index].damage_log = 0;
+    agent_modifiers[agent_index].damage_received = 0;
+    agent_modifiers[agent_index].health_healed = 0;
+    agent_modifiers[agent_index].status_effects_list_head = NULL_EFFECT_ID;
 }

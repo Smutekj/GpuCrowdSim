@@ -199,11 +199,6 @@ void main() {
     
     bool is_building = isStatusSet(tower, TOWER_STATUS_BUILDING);
     bool is_fighting = !is_building && getMotionState(agent.status) == AGENT_STATE_FIGHTING;
-    uint requested_anim_state = is_fighting ? ANIM_STATE_FIGHTING : ANIM_STATE_IDLE;
-    if(is_building)
-    {
-        requested_anim_state = ANIM_STATE_BUILDING;
-    }
 
     if(is_building)
     {
@@ -222,27 +217,21 @@ void main() {
     switch(tower.type)
     {
         case TOWER_TYPE_GUN: 
-            updateGunTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             updateGunTower(tower, agent, target_agent_index, u_dt);
             break;
         case TOWER_TYPE_LASER:
-            updateLaserTowerAnim(tower, requested_anim_state, 0.8 / getAttackSpeed(agent), u_dt);
             updateLaserTower(tower, agent, target_agent_index, u_dt);
             break;
         case TOWER_TYPE_FLAME:
-            updateFlameTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             updateFlameTower(tower, agent, target_agent_index, u_dt);
             break;
         case TOWER_TYPE_FREEZE:
-            updateFreezeTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             updateFreezeTower(tower, agent, tower.agent_id, target_agent_index, u_dt);
             break;
         case TOWER_TYPE_ROCKET:
-            updateRocketTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             updateRocketTower(tower, agent, tower.agent_id, target_agent_index, u_dt);
             break;
         case TOWER_TYPE_LIGHTNING:
-            updateLightningTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             updateLightningTower(tower, agent, tower.agent_id, target_agent_index, u_dt);
             break;
         case TOWER_TYPE_LIGHT:
@@ -252,11 +241,9 @@ void main() {
             updateMainTower(tower, agent, tower.agent_id, target_agent_index, u_dt);
             break;
         case TOWER_TYPE_WALL:
-            updateWallTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             // updateWallTower(tower, agent, tower.agent_id, target_agent_index, u_dt);
             break;
         case TOWER_TYPE_HEALER:
-            updateRepairTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             updateRepairTower(tower, agent, tower.agent_id, target_agent_index, u_dt);
             break;
     }

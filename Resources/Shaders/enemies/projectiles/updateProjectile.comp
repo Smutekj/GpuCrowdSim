@@ -276,10 +276,10 @@ void collideProjectile(inout Projectile projectile)
 
                     
                     onHit(projectile, agents[curr]);
-                    agents[curr].health  -= projectile.damage; 
+                    atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(projectile.damage));
                     agents[curr].vel  += float(pushes_enemies) * dr/ (normalize(dr) + 0.01*CONFIG_TILE_DIM) * push_force; 
 
-                    if(agents[curr].health <= 0.f)
+                    if(agents[curr].health <= projectile.damage)
                     {
                         onKillingBlow(projectile, agents[curr]);
                         agent_deaths[curr].reason          = KILLED_DEATH_REASON;

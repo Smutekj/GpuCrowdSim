@@ -42,19 +42,20 @@ uniform mat4 u_view_projection;
 
 void main()                                   
 {                                     
-    vec4 a_color = shapes[sorted_indices[gl_InstanceID]].color;
-    vec4 a_outline_color = shapes[sorted_indices[gl_InstanceID]].outline_color;
-    vec2 a_world_pos = shapes[sorted_indices[gl_InstanceID]].pos;
-    vec2 a_scale = shapes[sorted_indices[gl_InstanceID]].scale;
-    vec2 a_scale2 = shapes[sorted_indices[gl_InstanceID]].scale2;
-    float a_angle = shapes[sorted_indices[gl_InstanceID]].angle;
-    float a_corner_radius = shapes[sorted_indices[gl_InstanceID]].corner_radius;
-    float a_outline_width = shapes[sorted_indices[gl_InstanceID]].outline_width;
-    float a_smooth_width = shapes[sorted_indices[gl_InstanceID]].smooth_factor;
-    uint a_value1 = shapes[sorted_indices[gl_InstanceID]].value1;
-    uint a_value2 = shapes[sorted_indices[gl_InstanceID]].value2;
-    uint a_shape_type = shapes[sorted_indices[gl_InstanceID]].shape_type;
-    uint a_depth = shapes[sorted_indices[gl_InstanceID]].depth;
+    uint index = sorted_indices[sorted_indices_count - 1u - gl_InstanceID];
+    vec4 a_color = shapes[index].color;
+    vec4 a_outline_color = shapes[index].outline_color;
+    vec2 a_world_pos = shapes[index].pos;
+    vec2 a_scale = shapes[index].scale;
+    vec2 a_scale2 = shapes[index].scale2;
+    float a_angle = shapes[index].angle;
+    float a_corner_radius = shapes[index].corner_radius;
+    float a_outline_width = shapes[index].outline_width;
+    float a_smooth_width = shapes[index].smooth_factor;
+    uint a_value1 = shapes[index].value1;
+    uint a_value2 = shapes[index].value2;
+    uint a_shape_type = shapes[index].shape_type;
+    uint a_depth = shapes[index].depth;
     
     vec2 orient = vec2(cos(a_angle), sin(a_angle));
     

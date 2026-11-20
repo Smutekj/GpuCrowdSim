@@ -167,9 +167,10 @@ void drawGunUnit(in UnitGpu unit, in Agent agent)
     float recoil = agent_radius * unit.anim_offset;
     float animated_radius = agent_radius * unit.anim_scale;
     vec4 gun_colors = vec4(1.1, 1.1, 1.3, 1.0);
+
     //! shadow
     ShapeVertexAttributes unit_va;
-    unit_va.pos = agent.pos + vec2(0., -agent_radius*0.23f);
+    unit_va.pos = agent.pos ;
     unit_va.scale = vec2(animated_radius);
     unit_va.scale2 = vec2(animated_radius*0.8f, animated_radius*0.8);
     unit_va.corner_radius = unit_va.scale2.x;
@@ -178,23 +179,23 @@ void drawGunUnit(in UnitGpu unit, in Agent agent)
     unit_va.color = vec4(gun_colors.rgb*0.03, 1.);
     unit_va.outline_width = animated_radius * 0.35f;
     unit_va.smooth_factor = animated_radius * 0.15f;
-    unit_va.depth = 1u;
+    unit_va.depth = getDepth(agent.pos, u_depth_scale)+2u;
     unit_va.shape_type = RECT_SHAPE_TYPE;
     uint new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = unit_va;
 
     //! unit itself
-    unit_va.pos = agent.pos;
+    unit_va.pos = agent.pos + vec2(0., agent_radius);
     unit_va.outline_color = gun_colors;
     unit_va.color = vec4(gun_colors.rgb*0.03, 1.0);
-    unit_va.depth = uint(round((agent.pos.y + agent.pos.x)/(CONFIG_TILE_DIM*256.) * 100000.f));
+    unit_va.depth = getDepth(agent.pos, u_depth_scale);
     new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = unit_va;
 
     //! gun 
     vec2 gun_orient = vec2(cos(unit.angle), sin(unit.angle));
     ShapeVertexAttributes gun_va = unit_va;
-    gun_va.depth -= 1u;
+    gun_va.depth += 1u;
     gun_va.pos = unit_va.pos + gun_orient * unit_va.scale.x*0.4f;
     gun_va.pos += recoil * agent_orient;
     gun_va.scale = vec2(agent_radius);

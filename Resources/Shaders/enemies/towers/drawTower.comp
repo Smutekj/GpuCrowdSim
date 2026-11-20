@@ -23,12 +23,12 @@ MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_
 
 uniform float u_dt;
 uniform float u_time;
-uniform float u_turn_speed = 3.f;
 //! this number will multiply depth in drawing
 //! (used because in UI i have larger numbers than in world and it fucks depth up)
 uniform float u_depth_scale = 6250.f;  //! 100000 / 256 *CONFIG_TILE_DIM  (maximum map world pos is 256*CONFIG_TILE_DIM)
 
 #define DRAW
+#define UPDATE_ANIM
 #define GLSL
 #include "upgrades.h"
 #include "animUtils.glsl"
@@ -59,40 +59,59 @@ void main() {
     vec2 agent_pos = agent.pos;
     float agent_angle = getRadiusAngle(agent).y;
     float agent_radius = getRadiusAngle(agent).x;
+    
+    bool is_building = isStatusSet(tower, TOWER_STATUS_BUILDING);
+    bool is_fighting = !is_building && getMotionState(agent.status) == AGENT_STATE_FIGHTING;
+    uint requested_anim_state = is_fighting ? ANIM_STATE_FIGHTING : ANIM_STATE_IDLE;
+    if(is_building)
+    {
+        requested_anim_state = ANIM_STATE_BUILDING;
+    }
 
     switch(tower.type)
     {
         case TOWER_TYPE_WALL:
+            updateWallTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             drawWallTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_GUN: 
+            updateGunTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             drawGunTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_LASER:
+            updateLaserTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             drawLaserTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_FLAME:
+            updateFlameTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             drawFlameTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_FREEZE:
+            updateFreezeTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             drawFreezeTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_LIGHT:
+            // updateLightTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             drawLightTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_MAIN_BUILDING:
+            updateMainTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             drawMainTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_ROCKET:
+            updateRocketTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             drawRocketTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_LIGHTNING:
+            updateLightningTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             drawLightningTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_HEALER:
+            updateRepairTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             drawRepairTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_SPAWNER:
+            updateMainTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             drawMainTower(tower, agent_pos, agent_radius, agent_angle);
             break;
     }

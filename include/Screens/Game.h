@@ -220,6 +220,8 @@ public:
     void performEvent(const ChangeFlowfieldTargetsEvent &flowfield_change);
     void performEvent(const SpawnBuildingEvent &building) {}
     void performEvent(const ChangeMapEvent &map_change) {}
+    
+    void moveCamera(float dt);
 
 public:
     PostOffice &m_messenger;
@@ -255,12 +257,14 @@ public:
 
     enum class ControlState
     {
+        Paused,
         Building,
         Playing,
         Briefing,
         Editing,
     };
     ControlState m_control_state = ControlState::Playing;
+    ControlState m_prev_control_state = ControlState::Playing;
 
     bool m_player_mining = true;
     bool m_shooting_hook = false;
@@ -452,8 +456,8 @@ public:
 
     std::vector<std::vector<Vec2>> m_borders;
     std::vector<std::vector<Vertex>> m_border_verts;
-    float m_border_width = 0.02;
-    float m_border_width_shader = 0.01;
+    float m_border_width = 0.003;
+    float m_border_width_shader = 0.002;
     float m_border_radius = m_border_width;
     float m_border_smooth_width = m_border_width_shader * 1.00f;
     // Color m_border_color1 = {0, 19.6, 60.6, 1};
@@ -512,4 +516,5 @@ public:
     };
     std::vector<AgentGPU> m_ui_transforms_for_gpu;
     std::vector<TowerGPU> m_ui_towers;
+
 };

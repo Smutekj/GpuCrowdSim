@@ -111,6 +111,7 @@ void updateLaserUnit(inout UnitGpu unit, inout Agent agent, uint agent_id, uint 
 
 void drawLaserUnit(inout UnitGpu unit, in Agent agent)
 {
+    vec2 agent_pos = agent.pos;
     vec2 radius_angle = getRadiusAngle(agent);
     float agent_radius = radius_angle.x;
     float agent_angle = radius_angle.y;
@@ -133,7 +134,7 @@ void drawLaserUnit(inout UnitGpu unit, in Agent agent)
     unit_va.color = vec4(gun_color.rgb*(0.01), 1.);
     unit_va.outline_width = agent_radius * (0.15f + x_offset * 0.4f);
     unit_va.smooth_factor = agent_radius * (0.25f + x_offset * 0.4f);
-    unit_va.depth = uint(round((agent.pos.y/(CONFIG_TILE_DIM*256.) * 100000.f)));
+    unit_va.depth = getDepth(agent_pos, u_depth_scale);
     unit_va.shape_type = RECT_SHAPE_TYPE;
     uint new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = unit_va;
@@ -143,7 +144,7 @@ void drawLaserUnit(inout UnitGpu unit, in Agent agent)
     unit_va.outline_color =  vec4(gun_color.rgb * 0.01, 1.);
     unit_va.color = vec4(gun_color.rgb*(0.01), 1.);
     unit_va.smooth_factor = agent_radius * (0.25f);
-    unit_va.depth = 1;
+    unit_va.depth = getDepth(agent_pos, u_depth_scale) + 2u;
     new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = unit_va;
     
@@ -154,7 +155,7 @@ void drawLaserUnit(inout UnitGpu unit, in Agent agent)
     unit_va.outline_width = agent_radius * (0.15f + x_offset * 0.4f);
     unit_va.outline_color =  vec4(gun_color.rgb, 1.);
     unit_va.smooth_factor = agent_radius * (0.25f + x_offset * 0.4f);
-    unit_va.depth = uint(round((agent.pos.y/(CONFIG_TILE_DIM*256.) * 100000.f)))-1u;
+    unit_va.depth = getDepth(agent_pos, u_depth_scale) + 1u;
     new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = unit_va;
     
@@ -162,7 +163,7 @@ void drawLaserUnit(inout UnitGpu unit, in Agent agent)
     unit_va.outline_color =  vec4(gun_color.rgb * 0.01, 1.);
     unit_va.color = vec4(gun_color.rgb*(0.01), 1.);
     unit_va.smooth_factor = agent_radius * (0.05f);
-    unit_va.depth = 1;
+    unit_va.depth = getDepth(agent_pos, u_depth_scale) + 2u;
     new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = unit_va;
 }

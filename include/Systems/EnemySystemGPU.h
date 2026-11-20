@@ -46,6 +46,7 @@ namespace agents
         "SimulateAgentsIntegrate",
         "ReturnSimulationData",
         "UpdateAgentsSimple",
+        "DrawSwarmAgents",
 
         "ClearAgentModifiers",
         "ApplyAgentModifiers",
@@ -689,10 +690,13 @@ namespace agents
 {
     void init(Assets &assets, utils::Vector2u map_size);
 
-    void update(float dt, Vec2 grid_center, Vec2 mouse_pos);
+    void preUpdate(float dt, Vec2 mouse_pos);
+    void update(float dt, Vec2 mouse_pos);
+    void postUpdate(float dt, Vec2 mouse_pos);
 
     void setView(const glm::mat4 &view_mat);
     void draw(Renderer &canvas, LayersHolder &layers, Assets &assets, const glm::mat4 &view_mat);
+    void drawWorld(float dt);
     void drawSelection(const std::vector<AgentId> &selection, Renderer &canvas, const glm::mat4 &view_mat);
     void drawLights(const glm::mat4 &view_mat);
 
