@@ -272,6 +272,9 @@ namespace pathfinding
             12 * RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID + 8);
     }
 
+    static std::array<uint32_t, MAX_FLOWFIELDS_COUNT> s_frontier_iterations_count = {
+        5, 1, 1
+    };
     void update()
     {
         NVTX3_FUNC_RANGE();
@@ -286,7 +289,7 @@ namespace pathfinding
             s_command_buffer_ssbo.bind(GlBufferType::SSBO, BFS_COMMAND_DISPATCH_BUFFER_BINDING);
             glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_command_buffer_ssbo.getHandle());
             nvtx3::push_range("Iterate Bfs");
-            for (uint32_t gen = 0; gen < 5; ++gen)
+            for (uint32_t gen = 0; gen < s_frontier_iterations_count[flowfield_id]; ++gen)
             {
                 s_buffers.at(flowfield_id).frontier_in_ssbo.bind(FRONTIER_IN_BUFFER_BINDING);
                 s_buffers.at(flowfield_id).frontier_out_ssbo.bind(FRONTIER_OUT_BUFFER_BINDING);

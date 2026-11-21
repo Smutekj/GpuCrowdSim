@@ -6,6 +6,7 @@
 #include "Utils/Vector2.h"
 #include "Rect.h"
 #include "Settings.h"
+#include "../Resources/Shaders/map/commonBindings.h"
 
 #define CONFIG_TILE_DIM 0.0625f
 #define CONFIG_CHUNK_SIZE 16
@@ -53,6 +54,15 @@ struct Tile
     uint8_t height = 0u;
     uint8_t navigable = 0u;
 };
+
+inline bool isNavigable(const Tile& tile)
+{
+    return (tile.navigable &  (1u << TILE_BLOCKS_UNITS_BIT_OFFSET)) == 0u;
+}
+inline bool isSolid(const Tile& tile)
+{
+    return (tile.navigable &  (1u << TILE_IS_SOLID_BIT_OFFSET)) != 0u;
+}
 
 enum class ChunkState
 {

@@ -201,8 +201,8 @@ void main()
     if(v_shape_type == SPRITE_SHAPE_TYPE)
     {
         vec4 sprite_color = texture(u_texture, v_tex_coord);
-        color = sprite_color.rgb;
-        alpha = sprite_color.a;
+        color = v_fill_color.rgb * sprite_color.rgb;
+        alpha = v_fill_color.a * sprite_color.a;
     }
     
     FragColor = vec4(color * alpha , alpha);

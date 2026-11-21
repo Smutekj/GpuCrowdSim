@@ -113,7 +113,7 @@ void main() {
     //     agent_vel += nav_dir*((1. - is_fighting) * agent_speed * u_slow)*u_dt;
     // }
     // agent_vel += nav_dir*(agent_speed * u_slow)*u_dt;
-
+    agent_status = setMotionState(agent_status, AGENT_STATE_CHASING);
     bool is_idle = getMotionState(agent_status) == AGENT_STATE_IDLE;
     if(is_idle)
     {

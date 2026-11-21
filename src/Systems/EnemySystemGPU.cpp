@@ -808,10 +808,8 @@ namespace agents
         };
         SpriteAtlas s_sprite_atlas;
         s_sprite_atlas.tex_rects[0] = assets.atlases.getNormalizedRect(spriteId("LaserGun"));
-        s_sprite_atlas.tex_rects[1] = assets.atlases.getNormalizedRect(spriteId("PlayerShip2"));
-        s_sprite_atlas.tex_rects[2] = assets.atlases.getNormalizedRect(spriteId("PlayerShip1"));
-        s_sprite_atlas.tex_rects[3] = assets.atlases.getNormalizedRect(spriteId("PlayerShip3"));
         s_sprite_atlas.tex_rects[4] = assets.atlases.getNormalizedRect(spriteId("Station"));
+        s_sprite_atlas.tex_rects[5] = assets.atlases.getNormalizedRect(spriteId("Karen"));
 
         s_combat_grid_dimensions_ubo.initialize(GlBufferType::UBO, sizeof(GridDimensionsGPU));
         s_collision_grid_dimensions_ubo.initialize(GlBufferType::UBO, sizeof(GridDimensionsGPU));

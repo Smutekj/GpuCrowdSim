@@ -3,6 +3,7 @@
 #include <functional>
 #include <unordered_set>
 #include <unordered_map>
+#include <iostream>
 
 #include "Utils/RandomTools.h"
 #include "Simplex.h"
@@ -219,31 +220,12 @@ void addNodes(Map &g_map)
     }
 }
 
-template <class Callback>
-void forEachTile(Callback callback)
-{
-
-    for (ChunkId chunk_id = 0; chunk_id < g_map.chunks.size(); ++chunk_id)
-    {
-        MapChunk &chunk = g_map.chunks.at(chunk_id);
-        ChunkCoord chunk_coords = g_map.chunkCoord(chunk_id);
-        for (int yi = 0; yi < CHUNK_SIZE; ++yi)
-        {
-            for (int xi = 0; xi < CHUNK_SIZE; ++xi)
-            {
-                TileCoord tile_coord = {chunk_coords.x * CHUNK_SIZE + xi, chunk_coords.y * CHUNK_SIZE + yi};
-                callback(tile_coord);
-            }
-        }
-    }
-}
-
-bool inInterior(TileCoord p)
+bool inInterior(const Map& map, TileCoord p)
 {
     return p.x >= 1 &&
            p.y >= 1 &&
-           p.x < g_map.map_size.x - 1 &&
-           p.y < g_map.map_size.y - 1;
+           p.x < map.map_size.x - 1 &&
+           p.y < map.map_size.y - 1;
 }
 
 struct Neighbors
@@ -291,9 +273,9 @@ bool setTile(Tile &t, TileType type, TileDir dir)
 
 static void removePointyCorners(const Map &old_map, Map &new_map)
 {
-    forEachTile([&](TileCoord pos)
+    forEachTile(new_map, [&](Map& new_map, TileCoord pos)
                 {
-        if (!inInterior(pos))
+        if (!inInterior(old_map, pos))
         {
             return;
         }
@@ -340,9 +322,9 @@ static bool removeTightHalls(const Map &old_map, Map &new_map)
 {
     bool changed = false;
 
-    forEachTile([&](TileCoord pos)
+    forEachTile(new_map, [&](Map& new_map, TileCoord pos)
                 {
-        if (!inInterior(pos))
+        if (!inInterior(old_map, pos))
         {
             return;
         }
@@ -374,9 +356,9 @@ static bool removeSingles(const Map &old_map, Map &new_map)
 {
     bool changed = false;
 
-    forEachTile([&](TileCoord pos)
+    forEachTile(new_map, [&](Map& new_map, TileCoord pos)
                 {
-        if (!inInterior(pos))
+        if (!inInterior(old_map, pos))
         {
             return;
         }
@@ -397,9 +379,9 @@ static bool removeTwoSizeWalls(const Map &old_map, Map &new_map)
 {
     bool changed = false;
 
-    forEachTile([&](TileCoord pos)
+    forEachTile(new_map, [&](Map& new_map, TileCoord pos)
                 {
-        if (!inInterior(pos))
+        if (!inInterior(old_map, pos))
         {
             return;
         }
@@ -427,6 +409,115 @@ static bool removeTwoSizeWalls(const Map &old_map, Map &new_map)
     return changed;
 }
 
+Map smoothSolidWalls(const Map &old_map)
+{
+    Map new_map = old_map;
+
+    //! makes new corners from either empty or solid Center Rects
+    forEachTile(new_map, [&](Map& new_map, TileCoord pos)
+                {
+                    if (!inInterior(old_map, pos))
+                    {
+                        return;
+                    }
+
+                    Tile &c = new_map.tileAt(pos);
+                    if(c.dir != TileDir::Center)
+                    {
+                        return;
+                    }
+                    
+                    const Neighbors n = neighborsOf(old_map, pos);
+                    bool c_solid = isSolid(c);
+                    if(!c_solid)
+                    {
+                        return;
+                    }
+
+                    const bool corner_dr = isSolid(n.u) && isSolid(n.l) && !isSolid(n.d) && !isSolid(n.r);
+                    const bool corner_dl = isSolid(n.u) && isSolid(n.r) && !isSolid(n.d) && !isSolid(n.l);
+                    const bool corner_ur = isSolid(n.d) && isSolid(n.l) && !isSolid(n.u) && !isSolid(n.r);
+                    const bool corner_ul = isSolid(n.d) && isSolid(n.r) && !isSolid(n.u) && !isSolid(n.l);
+
+                    if (corner_dr)
+                    {
+                        c.dir = c_solid ? TileDir::DownRight : TileDir::UpLeft;
+                        c.navigable = (1u << TILE_IS_SOLID_BIT_OFFSET);
+                    }
+                    else if (corner_dl)
+                    {
+                        c.dir = c_solid ? TileDir::DownLeft : TileDir::UpRight;
+                        c.navigable = (1u << TILE_IS_SOLID_BIT_OFFSET);
+                    }
+                    else if (corner_ul)
+                    {
+                        c.dir = c_solid ? TileDir::UpLeft : TileDir::DownRight;
+                        c.navigable = (1u << TILE_IS_SOLID_BIT_OFFSET);
+                    }
+                    else if (corner_ur)
+                    {
+                        c.dir = c_solid ? TileDir::UpRight : TileDir::DownLeft;
+                        c.navigable = (1u << TILE_IS_SOLID_BIT_OFFSET);
+                    } });
+    return new_map;
+}
+
+Map smoothSolidWalls2(const Map &old_map)
+{
+    Map new_map = old_map;
+
+    //! makes new corners from either empty or solid Center Rects
+    forEachTile(new_map, [&](Map& new_map, TileCoord pos)
+                {
+                    if (!inInterior(old_map, pos))
+                    {
+                        return;
+                    }
+
+                    Tile &c = new_map.tileAt(pos);
+                    if(c.dir != TileDir::Center)
+                    {
+                        return;
+                    }
+                    
+                    const Neighbors n = neighborsOf(old_map, pos);
+                    bool c_solid = isSolid(c);
+                    if(c_solid)
+                    {
+                        return;
+                    }
+                    auto is_solid = [](const Tile& tile ){
+                        return isSolid(tile) && tile.dir == TileDir::Center;
+                    };
+
+                    const bool corner_dr = is_solid(n.u) && is_solid(n.l) && !is_solid(n.d) && !is_solid(n.r);
+                    const bool corner_dl = is_solid(n.u) && is_solid(n.r) && !is_solid(n.d) && !is_solid(n.l);
+                    const bool corner_ur = is_solid(n.d) && is_solid(n.l) && !is_solid(n.u) && !is_solid(n.r);
+                    const bool corner_ul = is_solid(n.d) && is_solid(n.r) && !is_solid(n.u) && !is_solid(n.l);
+
+                    if (corner_dr)
+                    {
+                        c.dir = !c_solid ? TileDir::DownRight : TileDir::UpLeft;
+                        c.navigable = (1u << TILE_IS_SOLID_BIT_OFFSET);
+                    }
+                    else if (corner_dl)
+                    {
+                        c.dir = !c_solid ? TileDir::DownLeft : TileDir::UpRight;
+                        c.navigable = (1u << TILE_IS_SOLID_BIT_OFFSET);
+                    }
+                    else if (corner_ul)
+                    {
+                        c.dir = !c_solid ? TileDir::UpLeft : TileDir::DownRight;
+                        c.navigable = (1u << TILE_IS_SOLID_BIT_OFFSET);
+                    }
+                    else if (corner_ur)
+                    {
+                        c.dir = !c_solid ? TileDir::UpRight : TileDir::DownLeft;
+                        c.navigable = (1u << TILE_IS_SOLID_BIT_OFFSET);
+                    } });
+
+    return new_map;
+}
 Map smoothWorld(const Map &input_map)
 {
     Map old_map = input_map;
@@ -555,7 +646,7 @@ void generateMap(utils::Vector2u map_size)
 
 std::vector<TileCoord> getAllInSameComponent(const Map &map, TileCoord seed)
 {
-    TileType component_type = g_map.tileAt(seed).type;
+    TileType component_type = map.tileAt(seed).type;
     std::vector<TileCoord> coords;
 
     std::unordered_set<uint32_t> visited;
@@ -1027,10 +1118,10 @@ std::vector<Vertex> getPathMeshCircular2(const std::vector<Vec2> &path, float wi
     return tris;
 }
 
-std::vector<TileCoord> extractOuterEdge(TileCoord seed)
+std::vector<TileCoord> extractOuterEdge(const Map& map, TileCoord seed)
 {
     using LevelId = uint32_t;
-    TileType component_type = g_map.tileAt(seed).type;
+    TileType component_type = map.tileAt(seed).type;
     if (component_type == TileType::None)
     {
         return {};
@@ -1043,7 +1134,7 @@ std::vector<TileCoord> extractOuterEdge(TileCoord seed)
     std::deque<std::pair<TileCoord, LevelId>> to_visit_surface;
     std::deque<std::pair<TileCoord, LevelId>> to_visit;
     to_visit.emplace_back(seed, 0);
-    visited_lvl[g_map.tileId(seed)] = 0;
+    visited_lvl[map.tileId(seed)] = 0;
     while (!to_visit.empty())
     {
         auto [coord, level] = to_visit.front();
@@ -1057,13 +1148,13 @@ std::vector<TileCoord> extractOuterEdge(TileCoord seed)
         bool is_surface = false;
         for (TileCoord neighbour : neighbour_coords)
         {
-            bool neighbour_shares_component = g_map.tileAt(neighbour).type == component_type;
-            if (g_map.contains(neighbour) && !visited_lvl.contains(g_map.tileId(neighbour)))
+            bool neighbour_shares_component = map.tileAt(neighbour).type == component_type;
+            if (map.contains(neighbour) && !visited_lvl.contains(map.tileId(neighbour)))
             {
                 if (neighbour_shares_component)
                 {
                     to_visit.emplace_back(neighbour, level + 1);
-                    visited_lvl[g_map.tileId(neighbour)] = level + 1;
+                    visited_lvl[map.tileId(neighbour)] = level + 1;
                 }
                 else
                 {
@@ -1088,10 +1179,10 @@ static uint64_t to_id(TileCoord coord)
     return (uint64_t)coord.x | ((uint64_t)coord.y << 32);
 }
 
-std::vector<Vec2> extractBorder(TileCoord coord)
+std::vector<Vec2> extractBorder(const Map& map, TileCoord coord)
 {
-    TileType inside_type = g_map.tileAt(coord).type;
-    std::vector<TileCoord> edge_tile_coords = extractOuterEdge(coord);
+    TileType inside_type = map.tileAt(coord).type;
+    std::vector<TileCoord> edge_tile_coords = extractOuterEdge(map, coord);
     if (edge_tile_coords.empty())
     {
         return {};
@@ -1111,32 +1202,32 @@ std::vector<Vec2> extractBorder(TileCoord coord)
     auto get_dir = [=](TileCoord coord) -> TileDir
     {
         Vec2i center = {coord.x, coord.y};
-        TileDir dir = g_map.tileAt(coord).dir;
-        TileType c = g_map.tileAt(TileCoord{center.x + 0, center.y + 0}).type;
-        TileType u = g_map.tileAt(TileCoord{center.x + 0, center.y + 1}).type;
-        TileType r = g_map.tileAt(TileCoord{center.x + 1, center.y + 0}).type;
-        TileType d = g_map.tileAt(TileCoord{center.x + 0, center.y - 1}).type;
-        TileType l = g_map.tileAt(TileCoord{center.x - 1, center.y + 0}).type;
+        TileDir dir = map.tileAt(coord).dir;
+        Tile c = map.tileAt(TileCoord{center.x + 0, center.y + 0});
+        Tile u = map.tileAt(TileCoord{center.x + 0, center.y + 1});
+        Tile r = map.tileAt(TileCoord{center.x + 1, center.y + 0});
+        Tile d = map.tileAt(TileCoord{center.x + 0, center.y - 1});
+        Tile l = map.tileAt(TileCoord{center.x - 1, center.y + 0});
 
-        assert(c == inside_type);
+        assert(isSolid(c));
         if (dir != TileDir::Center)
         {
             return dir;
         }
 
-        if (u != inside_type)
+        if (!isSolid(u))
         {
             return TileDir::Up;
         }
-        if (r != inside_type)
+        if (!isSolid(r))
         {
             return TileDir::Right;
         }
-        if (d != inside_type)
+        if (!isSolid(d))
         {
             return TileDir::Down;
         }
-        if (l != inside_type)
+        if (!isSolid(l))
         {
             return TileDir::Left;
         }
@@ -1151,7 +1242,7 @@ std::vector<Vec2> extractBorder(TileCoord coord)
     {
         //! look around curr for next connected tile
         Vec2i center = {curr.x, curr.y};
-        TileDir dir = g_map.tileAt(coord).dir;
+        TileDir dir = map.tileAt(coord).dir;
         std::array neighbours = {
             TileCoord{center.x + 0, center.y + 1},
             TileCoord{center.x + 1, center.y + 1},
@@ -1195,9 +1286,9 @@ std::vector<Vec2> extractBorder(TileCoord coord)
 }
 
 //! this is the version AI made and it works better than mine and makes me sad :(
-std::vector<std::vector<Vec2>> extractBorder2(TileCoord start)
+std::vector<std::vector<Vec2>> extractBorder2(const Map& map, TileCoord start)
 {
-    TileType type = g_map.tileAt(start).type;
+    TileType type = map.tileAt(start).type;
     using Vert = TileCoord;
     auto vertFromId = [](uint64_t id) -> TileCoord
     {
@@ -1211,15 +1302,15 @@ std::vector<std::vector<Vec2>> extractBorder2(TileCoord start)
     {
         TileCoord c = stack.back();
         stack.pop_back();
-        if (g_map.tileAt(c).type != type || !region.insert(to_id(c)).second)
+        if (map.tileAt(c).type != type || !region.insert(to_id(c)).second)
             continue;
-        if (g_map.isInside({c.x + 1, c.y}))
+        if (map.isInside({c.x + 1, c.y}))
             stack.push_back({c.x + 1, c.y});
-        if (g_map.isInside({c.x, c.y + 1}))
+        if (map.isInside({c.x, c.y + 1}))
             stack.push_back({c.x, c.y + 1});
-        if (g_map.isInside({c.x - 1, c.y}))
+        if (map.isInside({c.x - 1, c.y}))
             stack.push_back({c.x - 1, c.y});
-        if (g_map.isInside({c.x, c.y - 1}))
+        if (map.isInside({c.x, c.y - 1}))
             stack.push_back({c.x, c.y - 1});
     }
 
@@ -1235,7 +1326,7 @@ std::vector<std::vector<Vec2>> extractBorder2(TileCoord start)
     {
         int x = (int32_t)(uint32_t)id;
         int y = (int32_t)(id >> 32);
-        TileDir d = g_map.tileAt(TileCoord{x, y}).dir;
+        TileDir d = map.tileAt(TileCoord{x, y}).dir;
 
         bool cutB = false, cutR = false, cutT = false, cutL = false;
         switch (d)
@@ -1292,42 +1383,56 @@ std::vector<std::vector<Vec2>> extractBorder2(TileCoord start)
     return loops;
 }
 
-std::vector<std::vector<Vec2>> extractBorders(TileType type)
+std::vector<std::vector<Vec2>> extractBorders(const Map& map, TileType type)
 {
     using Vert = TileCoord;
     auto vertFromId = [](uint64_t id) -> TileCoord
     {
-        return TileCoord{id & (~(1lu << 32lu)), id >> 32lu};
+        return TileCoord{static_cast<uint32_t>(id), static_cast<uint32_t>(id >> 32)};
     };
 
-    // 1. flood fill the region (4-connected)
+    // Collect the solid tiles. The map border is intentionally excluded.
     std::unordered_set<uint64_t> region;
-
-    for (uint32_t iy = 1; iy < g_map.map_size.y - 1; ++iy)
+    for (uint32_t iy = 1; iy < map.map_size.y - 1; ++iy)
     {
-        for (uint32_t ix = 1; ix < g_map.map_size.x - 1; ++ix)
+        for (uint32_t ix = 1; ix < map.map_size.x - 1; ++ix)
         {
             TileCoord tile_coord = TileCoord{ix, iy};
-            if (g_map.tileAt(tile_coord).type == type)
+            if (isSolid(map.tileAt(tile_coord)))
             {
                 region.insert(to_id(tile_coord));
             }
         }
     }
 
-    // 2. directed boundary edges, CCW around the region (interior on the left)
-    //    vertices are integer corners: tile (x,y) spans (x,y)..(x+1,y+1)
-    std::unordered_map<uint64_t, std::vector<Vert>> next; // start vertex -> end vertices
-    auto inside = [&](int x, int y)
-    { return region.contains(to_id({x, y})); };
+    // Add each tile's directed polygon edges, cancelling shared edges. Unlike
+    // testing only whether the neighboring tile is solid, this handles the
+    // sides omitted by diagonal corner tiles.
+    std::unordered_map<uint64_t, std::vector<Vert>> next;
     auto add = [&](Vert a, Vert b)
-    { next[to_id(a)].push_back(b); };
+    {
+        auto reverse = next.find(to_id(b));
+        if (reverse != next.end())
+        {
+            auto shared_edge = std::find(reverse->second.begin(), reverse->second.end(), a);
+            if (shared_edge != reverse->second.end())
+            {
+                reverse->second.erase(shared_edge);
+                if (reverse->second.empty())
+                {
+                    next.erase(reverse);
+                }
+                return;
+            }
+        }
+        next[to_id(a)].push_back(b);
+    };
 
     for (uint64_t id : region)
     {
-        int x = (int32_t)(uint32_t)id;
-        int y = (int32_t)(id >> 32);
-        TileDir d = g_map.tileAt(TileCoord{x, y}).dir;
+        const uint32_t x = static_cast<uint32_t>(id);
+        const uint32_t y = static_cast<uint32_t>(id >> 32);
+        TileDir d = map.tileAt(TileCoord{x, y}).dir;
 
         bool cutB = false, cutR = false, cutT = false, cutL = false;
         switch (d)
@@ -1352,49 +1457,92 @@ std::vector<std::vector<Vec2>> extractBorders(TileType type)
             break;
         }
 
-        if (!cutB && !inside(x, y - 1))
+        if (!cutB)
             add({x, y}, {x + 1, y});
-        if (!cutR && !inside(x + 1, y))
+        if (!cutR)
             add({x + 1, y}, {x + 1, y + 1});
-        if (!cutT && !inside(x, y + 1))
+        if (!cutT)
             add({x + 1, y + 1}, {x, y + 1});
-        if (!cutL && !inside(x - 1, y))
+        if (!cutL)
             add({x, y + 1}, {x, y});
     }
 
-    // 3. chain edges into closed loops
+    // Chain the remaining directed edges into loops. At diagonal contacts,
+    // prefer the sharpest right turn so touching regions remain separate.
     std::vector<std::vector<Vec2>> loops;
     while (!next.empty())
     {
-        auto it = next.begin();
-        Vert first = vertFromId(it->first);
-        Vert curr = first;
+        const Vert first = vertFromId(next.begin()->first);
+        auto &first_edges = next.begin()->second;
+        Vert curr = first_edges.back();
+        first_edges.pop_back();
+        if (first_edges.empty())
+        {
+            next.erase(next.begin());
+        }
+
         std::vector<Vec2> loop;
-        do
+        loop.push_back(Vec2{first.x, first.y} * TILE_DIM);
+        Vert previous = first;
+        bool closed = false;
+        while (true)
         {
             loop.push_back(Vec2{curr.x, curr.y} * TILE_DIM);
-            auto &outs = next[to_id(curr)];
-            Vert n = outs.back();
-            outs.pop_back();
-            if (outs.empty())
-                next.erase(to_id(curr));
-            curr = n;
-        } while (!(curr == first));
-        loops.push_back(std::move(loop));
+            if (curr == first)
+            {
+                closed = true;
+                break;
+            }
+
+            auto outgoing = next.find(to_id(curr));
+            if (outgoing == next.end())
+            {
+                break;
+            }
+
+            const int in_x = static_cast<int>(curr.x) - static_cast<int>(previous.x);
+            const int in_y = static_cast<int>(curr.y) - static_cast<int>(previous.y);
+            auto turn = [&](Vert candidate)
+            {
+                const int out_x = static_cast<int>(candidate.x) - static_cast<int>(curr.x);
+                const int out_y = static_cast<int>(candidate.y) - static_cast<int>(curr.y);
+                return std::atan2(
+                    static_cast<double>(in_x * out_y - in_y * out_x),
+                    static_cast<double>(in_x * out_x + in_y * out_y));
+            };
+            auto best = std::min_element(
+                outgoing->second.begin(), outgoing->second.end(),
+                [&](Vert lhs, Vert rhs)
+                { return turn(lhs) < turn(rhs); });
+            const Vert following = *best;
+            outgoing->second.erase(best);
+            if (outgoing->second.empty())
+            {
+                next.erase(outgoing);
+            }
+            previous = curr;
+            curr = following;
+        }
+        if (closed)
+        {
+            loop.pop_back();
+            loops.push_back(std::move(loop));
+        }
     }
     return loops;
 }
 
 namespace world_gen
 {
-    void removeInside(TileCoord seed, uint32_t thickness)
+    Map removeInside(const Map& old_map, TileCoord seed, uint32_t thickness)
     {
+        Map map = old_map;
         using LevelId = uint32_t;
 
-        TileType component_type = g_map.tileAt(seed).type;
+        TileType component_type = old_map.tileAt(seed).type;
         if (component_type == TileType::None)
         {
-            return;
+            return old_map;
         }
         std::vector<TileCoord> coords;
 
@@ -1404,7 +1552,7 @@ namespace world_gen
         std::deque<std::pair<TileCoord, LevelId>> to_visit_surface;
         std::deque<std::pair<TileCoord, LevelId>> to_visit;
         to_visit.emplace_back(seed, 0);
-        visited_lvl[g_map.tileId(seed)] = 0;
+        visited_lvl[old_map.tileId(seed)] = 0;
         while (!to_visit.empty())
         {
             auto [coord, level] = to_visit.front();
@@ -1418,13 +1566,13 @@ namespace world_gen
             bool is_surface = false;
             for (TileCoord neighbour : neighbour_coords)
             {
-                bool neighbour_shares_component = g_map.tileAt(neighbour).type == component_type;
-                if (g_map.contains(neighbour) && !visited_lvl.contains(g_map.tileId(neighbour)))
+                bool neighbour_shares_component = old_map.tileAt(neighbour).type == component_type;
+                if (old_map.contains(neighbour) && !visited_lvl.contains(old_map.tileId(neighbour)))
                 {
                     if (neighbour_shares_component)
                     {
                         to_visit.emplace_back(neighbour, level + 1);
-                        visited_lvl[g_map.tileId(neighbour)] = level + 1;
+                        visited_lvl[old_map.tileId(neighbour)] = level + 1;
                     }
                     else
                     {
@@ -1443,18 +1591,18 @@ namespace world_gen
         {
             auto [coord, level] = to_visit_surface.front();
             to_visit_surface.pop_front();
-            if (visited_lvl.contains(g_map.tileId(coord)))
+            if (visited_lvl.contains(old_map.tileId(coord)))
             {
                 continue;
             }
             if (level >= thickness)
             {
-                g_map.setTileAt(coord, Tile{TileType::None, TileDir::Center});
+                map.setTileAt(coord, Tile{TileType::None, TileDir::Center});
             }
 
-            visited_lvl[g_map.tileId(coord)] = level;
+            uint32_t tile_id = old_map.tileId(coord);
+            visited_lvl[tile_id] = level;
 
-            uint32_t tile_id = g_map.tileId(coord);
 
             coords.push_back(coord);
 
@@ -1466,12 +1614,14 @@ namespace world_gen
             bool is_surface = false;
             for (TileCoord neighbour : neighbour_coords)
             {
-                if (g_map.contains(neighbour) && g_map.tileAt(neighbour).type == component_type)
+                if (old_map.contains(neighbour) && old_map.tileAt(neighbour).type == component_type)
                 {
                     to_visit_surface.emplace_back(neighbour, level + 1);
                 }
             }
         }
+        
+        return map;
     }
 
 }; // namespace world_gen

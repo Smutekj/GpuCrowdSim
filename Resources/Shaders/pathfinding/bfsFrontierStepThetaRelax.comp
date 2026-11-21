@@ -33,26 +33,26 @@ bool lineOfSight(ivec2 start_grid_coords, ivec2 end_grid_coords)
     int tile_id = start_grid_coords.x + start_grid_coords.y * int(u_pathfinding_grid_size);
     
     uint steps_count =  uint(abs(dir.x) + abs(dir.y));
-    for(uint step_id = 1u; step_id < steps_count; ++step_id)
+    for(uint step_id = 1u; step_id < steps_count && isNavigable(bfs_grid[tile_id]); ++step_id)
     {
         int step_x = (2 * delta_coords.x + dx) * dir.y;
         int step_y = (2 * delta_coords.y + dy) * dir.x;
 
         if(abs(step_x) < abs(step_y))
         {
-            if(!canWalkBetween(tile_id, tile_id+dx))
-            {
-                return false; 
-            }
+            // if(!canWalkBetween(tile_id, tile_id+dx))
+            // {
+            //     return false; 
+            // }
             delta_coords.x += dx;
             tile_id += dx;
         }
         else if(abs(step_y) < abs(step_x))
         {
-            if(!canWalkBetween(tile_id, tile_id + dy * int(u_pathfinding_grid_size)))
-            {
-               return false; 
-            }
+            // if(!canWalkBetween(tile_id, tile_id + dy * int(u_pathfinding_grid_size)))
+            // {
+            //    return false; 
+            // }
             delta_coords.y += dy;
             tile_id += dy * int(u_pathfinding_grid_size);
         }
@@ -61,23 +61,23 @@ bool lineOfSight(ivec2 start_grid_coords, ivec2 end_grid_coords)
             //! corner crossing --> at least one cell needs to be open 
             int tile_id1 = tile_id + dx;
             int tile_id2 = tile_id + dy * int(u_pathfinding_grid_size);
-            if(!canWalkBetween(tile_id, tile_id1) && !canWalkBetween(tile_id, tile_id2))
-            {
-                return false;
-            }
+            // if(!canWalkBetween(tile_id, tile_id1) && !canWalkBetween(tile_id, tile_id2))
+            // {
+            //     return false;
+            // }
 
             delta_coords += ivec2(dx, dy);
             tile_id += dx + dy * int(u_pathfinding_grid_size);
             step_id += 1;
         }
         
-        if(!isNavigable(bfs_grid[tile_id]))
-        {
-            return false; 
-        }
+        // if(!isNavigable(bfs_grid[tile_id]))
+        // {
+        //     return false; 
+        // }
     }
 
-    return true;
+    return isNavigable(bfs_grid[tile_id]);
 }
 
 void main() {

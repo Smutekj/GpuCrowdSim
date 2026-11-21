@@ -17,7 +17,10 @@ void main() {
         return;
     }
     uint grid_id = pathfindingGridCoordToId(grid_coord);
-    
+    if(bfs_grid[grid_id].g_value == UINT_MAX) 
+    {
+        return;
+    }
 
     ivec2 neighbour_delta_ids[8] = {
         ivec2(0, -1),

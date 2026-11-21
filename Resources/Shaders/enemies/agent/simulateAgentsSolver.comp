@@ -106,11 +106,6 @@ vec2 contactImpulse(uint id, vec2 pos, vec2 vel, float inv_mass, float radius, f
     return u_relax * impulse / max(count, 1.0);
 }
 
-bool isSolid(Tile tile) 
-{
-    return getType(tile) != TILE_TYPE_NONE;
-}
-
 bool tileContact(vec2 tile_center, Tile tile,
                  uint agent_tile_height, vec2 pos, float radius,
                  out vec2 normal, out float penetration)

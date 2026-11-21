@@ -2,6 +2,9 @@
 
 #include <unordered_set>
 
+#include "VertexArrayObject.h"
+#include "Buffer.h"
+
 #include "Screen.h"
 #include "DrawLayer.h"
 #include "Assets.h"
@@ -16,7 +19,6 @@
 
 enum class FixedAxis
 {
-
 };
 
 struct MapEdit
@@ -62,12 +64,14 @@ private:
 
     void moveCamera(float dt);
     void clearMap();
-    void extractEdgesAndInitializeHeight(Map& map);
+    void extractEdgesAndInitializeHeight(Map &map);
+    void showEdgeTiles(Map &map);
 
     std::size_t selectMapSlot(Vec2 mouse_pos);
     bool eventSelected();
-    
-    Vec2 getMousePos()const;
+
+    void createBorders();
+    Vec2 getMousePos() const;
 
 private:
     PostOffice &m_messenger;
@@ -110,6 +114,8 @@ private:
     int m_selected_spawner_id = 0;
     GameData data;
     std::vector<TileCoord> m_edge_tiles;
+    std::vector<std::pair<TileCoord, Tile>> m_edge_tiles2;
+    ;
 
     inline static constexpr std::size_t NULL_EVENT_INDEX = std::numeric_limits<std::size_t>::max();
     std::size_t m_selected_event_index = NULL_EVENT_INDEX;
@@ -125,6 +131,17 @@ private:
     glm::vec3 m_light_dir = {1, 1, 0};
 
     ui::UI m_ui;
-    
+
     uint32_t m_height_selected = 1u;
+
+    struct BorderDrawProperties
+    {
+        float width = 0.003;
+        float shader_width = 0.002;
+        float corner_radius = 0.003;
+        float smooth_width = shader_width;
+        Color color = {0, 1, 1, 1};
+    } m_border_properties;
+    GlBuffer m_border_vertices_vbo;
+    VertexArrayObject m_border_vertices_vao;
 };

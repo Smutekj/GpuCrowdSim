@@ -65,8 +65,13 @@ void main()
     
     gl_Position = u_view_projection * vec4(transformed_pos + a_world_pos, 0.0, 1.0);
     
-    vec2 tex_rect_pos = tex_rects[a_value1].xy;
-    vec2 tex_rect_size = tex_rects[a_value1].zw;
+    vec2 tex_rect_pos = vec2(0.);
+    vec2 tex_rect_size = vec2(1.);
+    if(a_shape_type == SPRITE_SHAPE_TYPE)
+    {
+        tex_rect_pos = tex_rects[a_value1].xy;
+        tex_rect_size = tex_rects[a_value1].zw;
+    }
     
     v_resolution        = vec2(2.f*a_scale);
     v_uv                = a_tex_pos;

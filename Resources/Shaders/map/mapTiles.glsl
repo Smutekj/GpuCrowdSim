@@ -14,7 +14,17 @@ MAKE_GETSET_UINT(Tile, Dir, id, 8, 8);
 MAKE_GETSET_UINT(Tile, Height, id, 16, 8);
 MAKE_GETSET_UINT(Tile, Navigable, id, 24, 8);
 
-#line 17 20
+#line 18 50
+
+bool isSolid(in Tile tile)
+{
+    return (getNavigable(tile) & (1u << TILE_IS_SOLID_BIT_OFFSET)) != 0u;
+}
+bool isNavigable(in Tile tile)
+{
+    return (getNavigable(tile) & (1u << TILE_BLOCKS_FLOWFIELD_BIT_OFFSET)) == 0u;
+}
+
 
 struct Tile2 {
     uint dir_navigable;

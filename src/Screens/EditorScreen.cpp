@@ -10,6 +10,7 @@
 #include "nlohmann/json.hpp"
 
 #include "ViewMatrix.h"
+#include "PostEffects.h"
 
 #include "BlurredRect.h"
 #include "serializers.h"
@@ -201,6 +202,26 @@ EditorScreen::EditorScreen(Renderer &window,
     m_layers.getCanvas("Window").registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
     m_layers.getCanvas("Window").registerDrawable<AnimatedSpritex>(m_assets.shaders.getShader(ShaderId::ElectroWall));
 
+    TextureOptions bloom_tex_options;
+    bloom_tex_options.wrap_x = TexWrapParam::ClampEdge;
+    bloom_tex_options.wrap_y = TexWrapParam::ClampEdge;
+    // bloom_tex_options.internal_format = TextureFormat::RGBA32F;
+    // bloom_tex_options.format = TextureFormat::RGBA;
+    bloom_tex_options.internal_format = TextureFormat::R11G11B10F;
+    bloom_tex_options.format = TextureFormat::RGB;
+    bloom_tex_options.data_type = TextureDataTypes::HalfFloat;
+    bloom_tex_options.mag_param = TexMappingParam::Linear;
+    bloom_tex_options.min_param = TexMappingParam::Linear;
+    bloom_tex_options.mipmap_levels = 0;
+    auto &bloom_layer = m_layers.addLayer("Bloom", 7, bloom_tex_options, win_size.x, win_size.y);
+    bloom_layer.m_canvas.m_blend_factors = {BlendFactor::One, BlendFactor::One, BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
+    bloom_layer.m_canvas.setShadersPath(shaders_directory);
+    bloom_layer.m_canvas.registerDrawable<AnimatedSpritex>();
+    bloom_layer.m_canvas.registerDrawable<BlurredRect>(m_assets.shaders.getShader(ShaderId::RoundedRect));
+    BloomParams bloom_params;
+    bloom_params.mip_count = 2;
+    bloom_layer.addEffect(std::make_unique<BloomPhysical>(win_size.x, win_size.y, bloom_tex_options));
+
     std::filesystem::path savefile_dir = std::filesystem::path{RESOURCES_DIR} / "../WorldState/";
     nlohmann::json game_json_data = utils::loadJson(std::filesystem::path{savefile_dir / "game0.gamedat"}.c_str());
     data = importGameData(game_json_data);
@@ -355,9 +376,9 @@ void EditorScreen::handleMouseDownEvent(const SDL_MouseButtonEvent &mouse)
         s_left_button_held = true;
 
         m_selected_map_slot_id = selectMapSlot(mouse_pos);
-        if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_F])
+        if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_H])
         {
-            world_gen::removeInside(tileCoordAt(mouse_pos), 3);
+            data.map = world_gen::removeInside(data.map, tileCoordAt(mouse_pos), 1);
             data.map = smoothWorld(data.map);
         }
     }
@@ -430,6 +451,7 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
 {
     s_key_pushed.at(key.keysym.scancode) = false;
 
+    Vec2 mouse_pos = m_window.getMouseInWorld();
     Map &map = data.map;
 
     auto key_sym = key.keysym.sym;
@@ -442,6 +464,10 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
         m_map_edit.fixed_movement = false;
     }
 
+    if (key_sym == SDLK_q && s_left_button_held)
+    {
+        m_edge_tiles = extractEdgeTiles(data.map, tileCoordAt(mouse_pos), 1u);
+    }
     if (key_sym == SDLK_b)
     {
         if (m_selected_building_type == BuildingType::Count)
@@ -465,16 +491,32 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
     }
     if (key_sym == SDLK_g)
     {
-        map = generateNewMap(map.map_size);
-        map = smoothWorld(map);
-        extractEdgesAndInitializeHeight(map);
-        saveMap(map, "map1.dat");
-        map.updateOnGpu();
+        data.map = generateNewMap(map.map_size);
+        data.map = smoothWorld(data.map);
+        extractEdgesAndInitializeHeight(data.map);
+        showEdgeTiles(data.map);
+        createBorders();
+        saveMap(data.map, "map1.dat");
+        data.map.updateOnGpu();
+    }
+    if (key_sym == SDLK_e)
+    {
+        data.map = smoothWorld(data.map);
+        extractEdgesAndInitializeHeight(data.map);
+        createBorders();
+        showEdgeTiles(data.map);
     }
     if (key_sym == SDLK_r)
     {
-        data.map = smoothWorld(data.map);
-        extractEdgesAndInitializeHeight(map);
+        data.map = smoothSolidWalls(data.map);
+        createBorders();
+        showEdgeTiles(data.map);
+    }
+    if (key_sym == SDLK_t)
+    {
+        data.map = smoothSolidWalls2(data.map);
+        createBorders();
+        showEdgeTiles(data.map);
     }
     if (key_sym == SDLK_s && ((key.keysym.mod & KMOD_CTRL) != 0))
     {
@@ -634,6 +676,7 @@ void EditorScreen::update(float dt)
             map.setTileAt(coord, Tile{TileType::None, TileDir::Center});
         };
         forEachInRect(data.map, brush_lower_left, m_map_edit.rect_size, erase_tile);
+        showEdgeTiles(data.map);
     }
 
     //! change height
@@ -912,11 +955,32 @@ void EditorScreen::drawWorld(Renderer &window)
     for (TileCoord tile_coord : m_edge_tiles)
     {
         tile_rect.pos = Vec2{tile_coord} * TILE_DIM + Vec2{TILE_DIM / 2.f};
-        tile_rect.fill_color = Color{0.5, 0.4, 0.0, 0.3};
+        tile_rect.fill_color = Color{0.5, 0.4, 0.0, 0.7};
         m_window.drawBatched(tile_rect);
     }
-
+    for (auto [tile_coord, tile] : m_edge_tiles2)
+    {
+        tile_rect.pos = Vec2{tile_coord} * TILE_DIM + Vec2{TILE_DIM / 2.f};
+        tile_rect.fill_color = Color{0.0, 1.0, 0.0, 0.7};
+        tile_rect.depth = 0;
+        m_window.drawBatched(tile_rect);
+    }
     window.drawAll();
+
+    //! draw border
+    m_layers.getCanvas("Bloom").getTarget().bind();
+    if (m_border_vertices_vao.getHandle() != 0)
+    {
+        m_assets.shaders.getShader(ShaderId::Border).setUniform("u_thickness", m_border_properties.shader_width);
+        m_assets.shaders.getShader(ShaderId::Border).setUniform("u_antialias", m_border_properties.smooth_width);
+        m_assets.shaders.getShader(ShaderId::Border).setUniform("u_color", m_border_properties.color);
+        m_assets.shaders.getShader(ShaderId::Border).setUniform("u_center_color", m_border_properties.color);
+        m_assets.shaders.getShader(ShaderId::Border).setUniform("u_view_projection", getMatrix(window.m_view));
+        m_assets.shaders.getShader(ShaderId::Border).use();
+        m_border_vertices_vao.bind();
+        glDrawArrays(GL_TRIANGLES, 0, m_border_vertices_vbo.size() / sizeof(Vertex));
+    }
+    m_layers.drawInto(m_window, getMatrix(window.m_view));
 }
 
 void EditorScreen::draw(Renderer &window)
@@ -1032,13 +1096,13 @@ void EditorScreen::makeUI()
     static std::array s_buildings_ui_data = {
         BuildingsUIData{BuildingType::Wall, Text{ui_font, "Wall"}, m_assets.atlases.getSpriteDrawable("Station")},
         BuildingsUIData{BuildingType::GunTower, Text{ui_font, "Gun"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
-        BuildingsUIData{BuildingType::FlameTower, Text{ui_font, "Flame"}, m_assets.atlases.getSpriteDrawable("PlayerShip3")},
+        BuildingsUIData{BuildingType::FlameTower, Text{ui_font, "Flame"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
         BuildingsUIData{BuildingType::LaserTower, Text{ui_font, "Laser"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
-        BuildingsUIData{BuildingType::FreezeTower, Text{ui_font, "Freeze"}, m_assets.atlases.getSpriteDrawable("PlayerShip1")},
-        BuildingsUIData{BuildingType::Healer, Text{ui_font, "Repair"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
-        BuildingsUIData{BuildingType::MainBuilding, Text{ui_font, "Main"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
-        BuildingsUIData{BuildingType::Light, Text{ui_font, "Light"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
-        BuildingsUIData{BuildingType::Spawner, Text{ui_font, "Spanwer"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
+        BuildingsUIData{BuildingType::FreezeTower, Text{ui_font, "Freeze"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+        BuildingsUIData{BuildingType::Healer, Text{ui_font, "Repair"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+        BuildingsUIData{BuildingType::MainBuilding, Text{ui_font, "Main"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+        BuildingsUIData{BuildingType::Light, Text{ui_font, "Light"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+        BuildingsUIData{BuildingType::Spawner, Text{ui_font, "Spanwer"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
     };
 
     auto [buildings_bar, buildings_bar_id] = m_ui.addElementToBack2(0);
@@ -1491,6 +1555,8 @@ void EditorScreen::clearMap()
 {
     std::for_each(begin(data.map.chunks), end(data.map.chunks), [](MapChunk &chunk)
                   { chunk.tiles.fill({TileType::None, TileDir::Center}); });
+    data.map.updateOnGpu();
+    showEdgeTiles(data.map);
 }
 
 Vec2 EditorScreen::getMousePos() const
@@ -1511,7 +1577,22 @@ bool EditorScreen::eventSelected()
     return m_selected_event_index < data.events.size();
 }
 
-void EditorScreen::extractEdgesAndInitializeHeight(Map& map)
+void EditorScreen::showEdgeTiles(Map &map)
+{
+    m_edge_tiles.clear();
+    m_edge_tiles2.clear();
+    forEachTile(data.map, [this](Map &map, TileCoord coord)
+                {
+        if(isSolid(map.tileAt(coord)))
+        {
+            m_edge_tiles.push_back(coord);
+        }
+        if(map.tileAt(coord).dir != TileDir::Center)
+        {
+            m_edge_tiles2.push_back({coord, map.tileAt(coord)});
+        } });
+}
+void EditorScreen::extractEdgesAndInitializeHeight(Map &map)
 {
     auto set_tile_height = [&](Map &map, TileCoord coord)
     {
@@ -1526,15 +1607,15 @@ void EditorScreen::extractEdgesAndInitializeHeight(Map& map)
     };
     forEachTile(map, set_tile_height);
 
-    m_edge_tiles.clear();
     auto edge_tiles = extractAllEdgeTiles(map, 1u);
     auto set_edge_tile_navigability = [&](TileCoord coord)
     {
         Tile &tile = map.tileAt(coord);
         if (tile.dir == TileDir::Center)
         {
-            tile.navigable = 1u;
-            m_edge_tiles.push_back(coord);
+            tile.navigable = (1u << TILE_IS_SOLID_BIT_OFFSET) |
+                             (1u << TILE_BLOCKS_FLOWFIELD_BIT_OFFSET) |
+                             (1u << TILE_BLOCKS_UNITS_BIT_OFFSET);
         }
         else
         {
@@ -1542,7 +1623,7 @@ void EditorScreen::extractEdgesAndInitializeHeight(Map& map)
             TileCoord n_up = {coord.x, coord.y + 1u};
             TileCoord n_down = {coord.x, coord.y - 1u};
             TileCoord n_left = {coord.x - 1u, coord.y};
-            TileCoord n_right = {coord.x + 1u, coord.y + 1u};
+            TileCoord n_right = {coord.x + 1u, coord.y};
             auto is_not_navigable = [&](TileCoord coord)
             {
                 bool not_navigable = map.contains(coord) &&
@@ -1550,15 +1631,70 @@ void EditorScreen::extractEdgesAndInitializeHeight(Map& map)
                                      map.tileAt(coord).dir == TileDir::Center;
                 if (not_navigable)
                 {
-                    m_edge_tiles.push_back(coord);
+                    return (1u << TILE_IS_SOLID_BIT_OFFSET) | (1u << TILE_BLOCKS_FLOWFIELD_BIT_OFFSET) | (1u << TILE_BLOCKS_UNITS_BIT_OFFSET); 
                 }
-                return not_navigable;
+                return 0u;
             };
-            map.tileAt(n_up).navigable = (uint)is_not_navigable(n_up);
-            map.tileAt(n_down).navigable = (uint)is_not_navigable(n_down);
-            map.tileAt(n_left).navigable = (uint)is_not_navigable(n_left);
-            map.tileAt(n_right).navigable = (uint)is_not_navigable(n_right);
+            map.tileAt(n_up).navigable = is_not_navigable(n_up);
+            map.tileAt(n_down).navigable = is_not_navigable(n_down);
+            map.tileAt(n_left).navigable = is_not_navigable(n_left);
+            map.tileAt(n_right).navigable = is_not_navigable(n_right);
         }
     };
     std::for_each(begin(edge_tiles), end(edge_tiles), set_edge_tile_navigability);
+    auto set_corner_tile_navigability = [&](TileCoord coord)
+    {
+        Tile &tile = map.tileAt(coord);
+        if (tile.dir == TileDir::Center)
+        {
+            return;
+        }
+        map.tileAt(coord).navigable = (1u << TILE_IS_SOLID_BIT_OFFSET);
+    };
+    std::for_each(begin(edge_tiles), end(edge_tiles), set_corner_tile_navigability);
+}
+
+void EditorScreen::createBorders()
+{
+    auto borders = extractBorders(data.map, TileType::Rock);
+    std::vector<std::vector<Vertex>> m_border_verts;
+    // m_borders = extractBorder2(tileCoordAt(mouse_pos));
+    m_border_verts.clear();
+    std::size_t vertex_count = 0;
+    for (std::vector<Vec2> &border : borders)
+    {
+        border = connectStraightSegments(border);
+        if (border.empty())
+        {
+            continue;
+        }
+        border.push_back(border.front());
+        m_border_verts.push_back(
+            getPathMeshCircular(border,
+                                m_border_properties.width,
+                                m_border_properties.corner_radius,
+                                m_border_properties.color,
+                                m_border_properties.color,
+                                m_border_properties.color,
+                                m_border_properties.color));
+        vertex_count += m_border_verts.back().size();
+    }
+    m_border_vertices_vbo.initialize(GlBufferType::VBO, vertex_count * sizeof(Vertex));
+    std::size_t offset = 0;
+    for (std::vector<Vertex> &verts : m_border_verts)
+    {
+        std::for_each(begin(verts), end(verts), [](Vertex &vert)
+                      { vert.pos.y += render::g_drop_shadow_offset; });
+        std::size_t bytes_size = verts.size() * sizeof(Vertex);
+        m_border_vertices_vbo.setData(bytes_size, verts.data(), offset);
+        offset += bytes_size;
+    }
+    VAOId layout;
+    layout.vertex_attirbutes = {
+        makeAttribute<Vec2>(),
+        makeAttribute<Color>(),
+        makeAttribute<Vec2>(),
+        makeAttribute<float>()};
+    layout.vertex_size = sizeof(Vertex);
+    m_border_vertices_vao.init(layout, 0, m_border_vertices_vbo.getHandle());
 }

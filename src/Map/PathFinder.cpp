@@ -62,7 +62,7 @@ std::deque<utils::Vector2f> findNewPath(utils::Vector2f start_pos, utils::Vector
         return {start_pos, end_pos};
     }
 
-    if (g_map[start_tile_coords].type != TileType::None || g_map[end_tile_coords].type != TileType::None)
+    if (!isNavigable(g_map[start_tile_coords]) || !isNavigable(g_map[end_tile_coords]))
     {
         return {start_pos, end_pos} ;
     }
@@ -116,7 +116,7 @@ std::deque<utils::Vector2f> findNewPath(utils::Vector2f start_pos, utils::Vector
             {
                 continue;
             }
-            if (g_map[neighbour_coord].type != TileType::None && g_map[neighbour_coord].type != TileType::Building)
+            if (!isNavigable(g_map[neighbour_coord]))
             {
                 continue;
             }
@@ -197,6 +197,7 @@ RayCastResultDirect rayCastDirect(const Map &map, utils::Vector2f start, utils::
     int tile_x = tileCoordAt(start).x;
     int tile_y = tileCoordAt(start).y;
     TileType tile = g_map.tileAt({tile_x, tile_y}).type;
+    TileCoord coord = {tile_x, tile_y};
     if (!map.isInside({tile_x, tile_y}))
     {
         return result;
@@ -210,7 +211,7 @@ RayCastResultDirect rayCastDirect(const Map &map, utils::Vector2f start, utils::
     float distance = 0.f;
     while (distance < max_distance)
     {
-        if (tile != TileType::None && tile != TileType::Building)
+        if (!isNavigable(g_map[TileCoord{tile_x, tile_y}]))
         {
             result.reached_target = false;
             result.hit_point = pos;
@@ -373,7 +374,7 @@ bool lineOfSight(Vec2i start_grid_coords, Vec2i end_grid_coords, const Map &map)
             Vec2i tile_coords2 = tile_coords + Vec2i{0, dy};
             const Tile &tile1 = map[tile_coords1];
             const Tile &tile2 = map[tile_coords2];
-            if (tile1.type != TileType::None && tile2.type != TileType::None)
+            if (!isNavigable(tile1) && !isNavigable(tile2))
             {
                 return false;
             }
@@ -382,7 +383,7 @@ bool lineOfSight(Vec2i start_grid_coords, Vec2i end_grid_coords, const Map &map)
             step_id += 1;
         }
 
-        if (map[tile_coords].type != TileType::None)
+        if (!isNavigable(map[tile_coords]))
         {
             return false;
         }
@@ -434,7 +435,7 @@ RayCastResultDirect lineOfSight(Vec2 start, Vec2 end)
             return result;
         }
 
-        if (tile.type != TileType::None)
+        if (!isNavigable(tile))
         {
             if (std::abs(step_x) < std::abs(step_y))
             {

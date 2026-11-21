@@ -24,7 +24,7 @@ namespace render
     std::unique_ptr<BloomPhysical> s_bloom_effect;
 
     //! shadows
-    float g_drop_shadow_offset = TILE_DIM * 0.50f;
+    float g_drop_shadow_offset = TILE_DIM * 0.00f;
     float g_shadow_color_factor = 0.3f;
     Color g_ground_color = {0.1, 0.1, 0.1};
     Color g_wall_color = {0.2, 0.2, 0.3};
@@ -225,14 +225,14 @@ namespace render
             //! dropdown shadow of the map
             glActiveTexture(GL_TEXTURE0 + 0);
             glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
-            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_color_factor", g_shadow_color_factor);
-            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_wall_color", g_wall_color);
-            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, 0.f});
-            // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
-            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_map_size", map.map_size);
-            s_shaders.getShader(MapShaderId::Tiles).use();
-            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, map.tilesCount());
-            glCheckError();
+            // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_color_factor", g_shadow_color_factor);
+            // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_wall_color", g_wall_color);
+            // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, 0.f});
+            // // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
+            // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_map_size", map.map_size);
+            // s_shaders.getShader(MapShaderId::Tiles).use();
+            // glDrawArraysInstanced(GL_TRIANGLES, 0, 6, map.tilesCount());
+            // glCheckError();
         // }
 
         glBindBuffer(GL_ARRAY_BUFFER, 0);

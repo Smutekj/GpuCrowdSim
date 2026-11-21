@@ -31,6 +31,7 @@ void main() {
     // }
     
     Agent agent = new_agents[invocation_id];
+    agent.goal_id  = 0u;
     agent.target_id = NULL_AGENT_ID;
     uint agent_index = insertAgent(agent);
     uint old_count = atomicAdd(agents_count, 1u);

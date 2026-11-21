@@ -39,10 +39,6 @@ void main() {
     uint map_tile_navigable = getNavigable(mapTileAtCoord(grid_coord));
     uint dir = getDir(mapTileAtCoord(grid_coord));
 
-    // if(map_tile_type == TILE_TYPE_ROCK)
-    // {
-    //     map_height += 2;
-    // }
     setNavigable(bfs_grid[grid_id], map_tile_navigable);
     setHeight(bfs_grid[grid_id], map_height);
     

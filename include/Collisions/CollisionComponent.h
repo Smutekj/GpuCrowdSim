@@ -52,7 +52,7 @@ struct CollisionComponent
     AABB bounding_rect_bvh;
 
     std::function<void(EntityId)> on_collision = [](EntityId) {};
-    std::function<void(TileCoord, Tile& tile)> on_wall_collision = [](TileCoord, Tile& tile) {};
+    std::function<void(TileCoord, const Tile& tile)> on_wall_collision = [](TileCoord, const Tile& tile) {};
 };
 
 struct CollisionData

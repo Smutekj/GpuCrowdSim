@@ -37,11 +37,11 @@ static SDFData sdgRoundedBox(Vec2 p, Vec2 b, float radius)
         .gradient = (g > 0.0f) ? Vec2{q.x * s.x, q.y * s.y} / l : side_gradient};
 };
 
-void collideWithMap(Map &map,
+void collideWithMap(const Map &map,
                     utils::Vector2f &pos,
                     utils::Vector2f &vel,
                     utils::Vector2f size,
-                    std::function<void(TileCoord, Tile &)> on_collision)
+                    std::function<void(TileCoord, const Tile &)> on_collision)
 {
     Vec2 ll = pos - size / 2.f;
     Vec2 ur = pos + size / 2.f;
@@ -53,8 +53,8 @@ void collideWithMap(Map &map,
         for (auto ix = min_coord.x; ix <= max_coord.x; ++ix)
         {
             TileCoord tile_coord = TileCoord{ix, iy};
-            Tile &tile = g_map.tileAt(tile_coord);
-            if (tile.type == TileType::None || tile.type == TileType::Building)
+            const Tile &tile = g_map.tileAt(tile_coord);
+            if (!isSolid(tile))
             {
                 continue;
             }

@@ -278,8 +278,8 @@ void Game::initializeAgentData()
         .logic_type = 0,
     };
     agents::g_agent_bases.at(AGENT_TYPE_GUN_UNIT) = {
-        .attack_speed = 1.0,
-        .damage = 25.,
+        .attack_speed = 10.0,
+        .damage = 15.,
         .health = 500,
         .armor = 0,
         .range = 6 * TILE_DIM,
@@ -513,7 +513,7 @@ void Game::handleEvent(const SDL_Event &event)
     }
     if (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP)
     {
-        onKeyboardEvent(event.key);
+       onKeyboardEvent(event.key);
     }
 }
 
@@ -548,12 +548,6 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
             m_selected_buildings.clear();
             m_selection.clear();
             selectBuildingOnClick(mouse_pos);
-        }
-
-        if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_F])
-        {
-            world_gen::removeInside(tileCoordAt(mouse_pos), 3);
-            smoothWorld();
         }
     }
     if (button.type == SDL_MOUSEBUTTONUP && button.button == SDL_BUTTON_RIGHT)
@@ -901,7 +895,7 @@ void Game::update(float dt)
         createBuilding(mouse_pos, 1);
     }
 
-    if (m_control_state != ControlState::Playing)
+    if (m_control_state == ControlState::Paused)
     {
         agents::preUpdate(dt, mouse_pos);
         agents::postUpdate(dt, mouse_pos);
@@ -1127,6 +1121,12 @@ void Game::draw(Renderer &window)
                       m_assets,
                       view_proj,
                       light_vp);
+    render::drawTiles(g_map,
+                      Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x, m_camera.getPostition().y - m_camera.getView().getScale().y, m_camera.getView().getSize().x, m_camera.getView().getSize().y},
+                      m_window,
+                      m_assets,
+                      view_proj,
+                      light_vp);
     s_timings.at("Draw Ground").query.end();
 
     auto draw_particles = [this](ParticleEffectData &data)
@@ -1184,12 +1184,6 @@ void Game::draw(Renderer &window)
     agents::setView(view_proj);
     s_timings.at("Draw Agents").query.begin();
     agents::draw(m_window, m_layers, m_assets, view_proj);
-    render::drawTiles(g_map,
-                      Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x, m_camera.getPostition().y - m_camera.getView().getScale().y, m_camera.getView().getSize().x, m_camera.getView().getSize().y},
-                      m_window,
-                      m_assets,
-                      view_proj,
-                      light_vp);
     agents::drawSelection(m_selection, m_window, view_proj);
     s_timings.at("Draw Agents").query.end();
 
@@ -1443,14 +1437,14 @@ void Game::initializeUI()
     static std::array s_buildings_ui_data = {
         BuildingsUIData{50, BuildingType::Wall, Text{ui_font, "Wall"}, m_assets.atlases.getSpriteDrawable("Station")},
         BuildingsUIData{200, BuildingType::GunTower, Text{ui_font, "Gun"}, m_assets.atlases.getSpriteDrawable("CoinGold")},
-        BuildingsUIData{800, BuildingType::FlameTower, Text{ui_font, "Flame"}, m_assets.atlases.getSpriteDrawable("PlayerShip3")},
+        BuildingsUIData{800, BuildingType::FlameTower, Text{ui_font, "Flame"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
         BuildingsUIData{800, BuildingType::LaserTower, Text{ui_font, "Laser"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
-        BuildingsUIData{1000, BuildingType::FreezeTower, Text{ui_font, "Freeze"}, m_assets.atlases.getSpriteDrawable("PlayerShip1")},
+        BuildingsUIData{1000, BuildingType::FreezeTower, Text{ui_font, "Freeze"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
         BuildingsUIData{1000, BuildingType::RocketTower, Text{ui_font, "Rocket"}, m_assets.atlases.getSpriteDrawable("Station")},
         BuildingsUIData{500, BuildingType::LightningTower, Text{ui_font, "Lightning"}, m_assets.atlases.getSpriteDrawable("Station")},
-        BuildingsUIData{800, BuildingType::Healer, Text{ui_font, "Repair"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
-        BuildingsUIData{800, BuildingType::MainBuilding, Text{ui_font, "Main"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
-        BuildingsUIData{800, BuildingType::Light, Text{ui_font, "Light"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
+        BuildingsUIData{800, BuildingType::Healer, Text{ui_font, "Repair"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+        BuildingsUIData{800, BuildingType::MainBuilding, Text{ui_font, "Main"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+        BuildingsUIData{800, BuildingType::Light, Text{ui_font, "Light"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
     };
 
     auto [buildings_bar, buildings_bar_id] = m_ui.addElementToBack2(0);
@@ -1547,8 +1541,8 @@ void Game::initializeUI()
     };
 
     static std::array s_units_ui_data = {
-        UnitUIData{100, AGENT_TYPE_GUN_UNIT, Text{ui_font, "Gun"}, m_assets.atlases.getSpriteDrawable("PlayerShip2")},
-        UnitUIData{300, AGENT_TYPE_LASER_UNIT, Text{ui_font, "Laser"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+        UnitUIData{100, AGENT_TYPE_GUN_UNIT, Text{ui_font, "Gun"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+        UnitUIData{300, AGENT_TYPE_LASER_UNIT, Text{ui_font, "Laser"}, m_assets.atlases.getSpriteDrawable("Station")},
     };
 
     auto [units_bar, units_bar_id] = m_ui.addElementToBack2(0);
@@ -1921,7 +1915,12 @@ EntityId Game::createTower(TileCoord grid_pos, BuildingType type, TeamId team_id
             TileCoord coord = grid_pos + TileCoord{dix, diy};
             if (g_map.tileAt(coord).type == TileType::None)
             {
-                g_map.setTileAt(coord, {TileType::Building, TileDir::Center});
+                Tile tile;
+                tile.dir = TileDir::Center;
+                tile.type = TileType::Building;
+                tile.height = g_map.tileAt(coord).height;
+                tile.navigable = (1u << TILE_BLOCKS_UNITS_BIT_OFFSET) | (1u << TILE_IS_SOLID_BIT_OFFSET);
+                g_map.setTileAt(coord, tile);
             }
             else
             {
@@ -2228,12 +2227,22 @@ void Game::updateAgents(float dt)
         }
     }
 
+    pathfinding::clearFlowfieldTargets(0u);
     // update orientation/find
     for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
     {
         uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
         UnitCPU &unit = agents::g_units.units[cpu_id];
         Vec2 target = unit.next_path_pos;
+        //! I remember tile coord in buildings, if it changes -> I tell the flowfield to recalculate
+        TileCoord& old_tile_coord = agents::g_units.buildings.at(cpu_id).grid_pos;
+        TileCoord new_tile_coord = tileCoordAt(unit.pos);
+        if(old_tile_coord != new_tile_coord)
+        {
+            pathfinding::eraseFlowfieldTarget(old_tile_coord, 0u);
+            pathfinding::insertFlowfieldTarget(new_tile_coord, 0u);
+            old_tile_coord = new_tile_coord;
+        }
         if (unit.motion_state == UnitMotionState::Navigating)
         {
             float cross_directions = utils::cross(target - unit.pos, unit.orient);
@@ -2727,7 +2736,7 @@ void Game::spawnEnemies(Vec2 pos)
             setStatusBit(a, LIVING_STATUS_BIT_OFFSET);
         }
         TileCoord tile_coord = tileCoordAt(a.pos);
-        if (g_map.isInside(tile_coord) && g_map.tileAt(tile_coord).navigable == 0u)
+        if (g_map.isInside(tile_coord) && !isSolid(g_map.tileAt(tile_coord)))
         {
             agents::insertEnemy(a);
         }
@@ -2797,7 +2806,7 @@ BuildCommandResult Game::buildBuilding(Vec2 pos, BuildingType type)
 
 void Game::createBorders()
 {
-    m_borders = extractBorders(TileType::Rock);
+    m_borders = extractBorders(g_map, TileType::Rock);
     // m_borders = extractBorder2(tileCoordAt(mouse_pos));
     m_border_verts.clear();
     std::size_t vertex_count = 0;

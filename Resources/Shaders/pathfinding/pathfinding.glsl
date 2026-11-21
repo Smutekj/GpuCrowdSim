@@ -4,10 +4,14 @@
 #include "commonBindings.h"
 #include "getSetMacros.glsl"
 
-#define PATHFINDING_BFS_STEP_LOCAL_SIZE_X 1
+#define PATHFINDING_BFS_STEP_LOCAL_SIZE_X 16
 #define UINT_MAX 4294967295
 
 #line 11 22
+
+#define TILE_BLOCKS_FLOWFIELD_BIT_OFFSET    0
+#define TILE_BLOCKS_UNITS_BIT_OFFSET        1
+#define TILE_IS_SOLID_BIT_OFFSET            2
 
 struct PathfindingGridCell
 {
@@ -15,7 +19,7 @@ struct PathfindingGridCell
     uint is_goal[MAX_FLOWFIELDS_COUNT];
 };
 
-layout(std430, binding = PATHFINDING_GRID_BUFFER_BINDING ) buffer PathfindingGridData{
+layout(std430, binding = PATHFINDING_GRID_BUFFER_BINDING) buffer PathfindingGridData{
     PathfindingGridCell pathfinding_grid[];
 };
 
@@ -49,7 +53,7 @@ uint heightAt(uint grid_id)
 
 bool isNavigable(in BfsGridCell cell)
 {
-    return getNavigable(cell) == 0u;
+    return (getNavigable(cell) & (1u << TILE_BLOCKS_FLOWFIELD_BIT_OFFSET)) == 0u;
 }
 
 bool canWalkBetween(in BfsGridCell c1, in BfsGridCell c2)
