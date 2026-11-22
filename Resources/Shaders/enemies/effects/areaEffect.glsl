@@ -33,13 +33,14 @@ struct AreaEffect
     uint padding2;
 };
 
-#define BEAM_STATUS_PASSES_WALLS_BIT_OFFSET 0
-#define BEAM_STATUS_ENTITY_DIES_WITH_BEAM_OFFSET 1
-#define BEAM_STATUS_BOUNCES_AT_WALL_OFFSET 2
-#define BEAM_STATUS_START_FIXED_OFFSET 3
-#define BEAM_STATUS_END_FIXED_OFFSET 4
-#define BEAM_STATUS_MOVES_RADIALLY_OFFSET 5
-#define BEAM_STATUS_STUNS_OFFSET 6
+#define BEAM_STATUS_ENTITY_DIES_WITH_BEAM_BIT_OFFSET    1
+#define BEAM_STATUS_BOUNCES_AT_WALL_BIT_OFFSET          2
+#define BEAM_STATUS_START_FIXED_BIT_OFFSET              3
+#define BEAM_STATUS_END_FIXED_BIT_OFFSET                4
+#define BEAM_STATUS_MOVES_RADIALLY_BIT_OFFSET           5
+#define BEAM_STATUS_STUNS_BIT_OFFSET                    6
+#define PASSES_WALLS_BEAM_STATUS_BIT                    0
+#define DIES_WITH_OWNER_BEAM_STATUS_BIT                 7
 
 struct Beam
 {
@@ -60,9 +61,23 @@ struct Beam
     uint team_id;
     uint status;
     uint type;
-    uint entity_id;
+    uint owner_agent_id;
 };
 
+void setStatus(inout Beam beam, uint offset)
+{
+    beam.status |= (1u << offset);
+}
+
+void unsetStatus(inout Beam beam, uint offset)
+{
+    beam.status &= (~(1u << offset));
+}
+
+bool isStatusSet(in Beam beam, uint offset)
+{
+    return (beam.status & (1u << offset)) != 0u ;
+}
 
 AreaEffect setStatus(inout AreaEffect effect, uint position)
 {

@@ -154,16 +154,10 @@ vec4 drawAgent(vec2 p, vec3 col, float r, float h, float ow, float sw)
     return vec4(c, a);
 }
 
-void main()
+vec4 drawShape(uint shape_type, vec2 uv_world)
 {
-    float border_width = v_outline_width;
-    
-    vec2 uv = 2.0 * v_uv - vec2(1.0);
-    vec2 uv_world = uv * v_resolution/2.f;
-
-    vec4 shape_outline_combined_sdf = vec4(0.);
-    vec4 drop_shape_outline_combined_sdf = vec4(0.);
-    switch(v_shape_type)
+    vec4  shape_outline_combined_sdf;
+    switch(shape_type)
     {
         case RECT_SHAPE_TYPE:
             shape_outline_combined_sdf = drawRect(uv_world, vec2(0.), v_scale2, 0., v_outline_width, v_smooth_width, v_corner_radius);
@@ -180,30 +174,45 @@ void main()
         case CROSS_SHAPE_TYPE:
             shape_outline_combined_sdf = drawCross(uv_world, vec2(0.f), v_scale2, 0., v_outline_width, v_smooth_width, v_corner_radius);
             break;
-        case AGENT_SHAPE_TYPE: {
-            float r = v_scale2.x, h = v_scale2.y;
-            vec4 res = drawAgent(uv_world + vec2(0., h * 0.5), v_fill_color.rgb, r, h,
-                                 v_outline_width, v_smooth_width);
-            FragColor = res;      // already premultiplied
-            return;
-        }
     }
+    
+    return shape_outline_combined_sdf;
+}
+
+void main()
+{
+    //! deal with sprites separately
+    if(v_shape_type == SPRITE_SHAPE_TYPE)
+    {
+        vec4 sprite_color = texture(u_texture, v_tex_coord);
+        vec3 color = v_fill_color.rgb * sprite_color.rgb;
+        float alpha = v_fill_color.a * sprite_color.a;
+        FragColor = vec4(color * alpha , alpha);
+        return;
+    }
+
+    
+    float border_width = v_outline_width;
+    
+    vec2 uv = 2.0 * v_uv - vec2(1.0);
+    vec2 uv_world = uv * v_resolution/2.f;
+
+    //! get sdfs and mix the shapes
+    float sdf = drawShape(v_shape_type, uv_world).w;
+    // vec4 sdf2 = drawShape(v_value2, uv_world).x;
+    // vec4 sdf = mix(sdf1, sdf2, clamp(float(v_value1)/65536., 0., 1.)) ;
+
+    vec4 shape_outline_combined_sdf = makeShape(sdf, v_outline_width, v_smooth_width);
     float shape_in = shape_outline_combined_sdf.x;
     float shape_border =  shape_outline_combined_sdf.y;
     
-                        
+
+    //! color the shape         
     float alpha = v_outline_color.a * shape_border;
     alpha = mix(alpha, v_fill_color.a, shape_in);
     vec3 color = vec3(0.); 
     color = mix(color, v_outline_color.rgb, shape_border);
     color = mix(color, v_fill_color.rgb, shape_in);
 
-    if(v_shape_type == SPRITE_SHAPE_TYPE)
-    {
-        vec4 sprite_color = texture(u_texture, v_tex_coord);
-        color = v_fill_color.rgb * sprite_color.rgb;
-        alpha = v_fill_color.a * sprite_color.a;
-    }
-    
     FragColor = vec4(color * alpha , alpha);
 }

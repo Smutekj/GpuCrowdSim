@@ -21,7 +21,6 @@ namespace render
 
     std::array<Rectf, (int)TileType::Count> g_tile_atlas;
 
-    std::unique_ptr<BloomPhysical> s_bloom_effect;
 
     //! shadows
     float g_drop_shadow_offset = TILE_DIM * 0.00f;
@@ -30,7 +29,7 @@ namespace render
     Color g_wall_color = {0.2, 0.2, 0.3};
     //! light stuff
     LightProperties s_light_properties;
-    inline constexpr static int LIGHT_TILES_PER_CHUNK_TILE = 4;
+    inline constexpr static int LIGHT_TILES_PER_CHUNK_TILE = 1;
     inline constexpr static float LIGHT_GRID_TILE_DIM = TILE_DIM / LIGHT_TILES_PER_CHUNK_TILE;
     inline constexpr static ChunkId LIGHT_CHUNK_COUNT = CHUNKS_IN_MAP_COUNT;
     inline constexpr static ChunkId LIGHT_GRID_SIZE = LIGHT_TILES_PER_CHUNK_TILE * CHUNK_SIZE * LIGHT_CHUNK_COUNT;
@@ -60,17 +59,17 @@ namespace render
     }
 
     static void initTileMap(Assets &assets, int width, int height);
-    static void initLight(Assets &assets, int width, int height);
+    static void initLight(Assets &assets, int width, int height, utils::Vector2u map_size);
     static void loadShaders();
     static bool isVisible(ChunkId chunk_id, const glm::mat4 &view_proj);
 
-    void init(Assets &assets, int width, int height)
+    void init(Assets &assets, int width, int height, utils::Vector2u map_size)
     {
         loadShaders();
 
         initTileMap(assets, width, height);
 
-        initLight(assets, width, height);
+        initLight(assets, width, height, map_size);
     }
 
     void deinit()
@@ -402,18 +401,6 @@ namespace render
 
     static void initTileMap(Assets &assets, int width, int height)
     {
-        TextureOptions bloom_options;
-        bloom_options.wrap_x = TexWrapParam::ClampEdge;
-        bloom_options.wrap_y = TexWrapParam::ClampEdge;
-        bloom_options.internal_format = TextureFormat::R11G11B10F;
-        bloom_options.format = TextureFormat::RGB;
-        bloom_options.data_type = TextureDataTypes::HalfFloat;
-        bloom_options.mag_param = TexMappingParam::Linear;
-        bloom_options.min_param = TexMappingParam::Linear;
-        BloomParams params;
-        params.source_weight = 0.f;
-        params.mip_count = 4;
-        s_bloom_effect = std::make_unique<BloomPhysical>(width, height, bloom_options, params);
 
         struct TileData
         {
@@ -481,10 +468,11 @@ namespace render
         glCheckError();
     }
 
-    void initLight(Assets &assets, int width, int height)
+    void initLight(Assets &assets, int width, int height, utils::Vector2u map_size)
     {
+        map_size *= (uint32_t)LIGHT_TILES_PER_CHUNK_TILE;
         // static int s_light_buffer_size = CHUNK_SIZE * CHUNKS_IN_MAP_COUNT;
-        s_environment_buffer = std::make_unique<FrameBuffer>(LIGHT_GRID_SIZE, LIGHT_GRID_SIZE, TextureOptions{});
+        s_environment_buffer = std::make_unique<FrameBuffer>(map_size.x, map_size.y, TextureOptions{});
 
         TextureOptions light_options;
         light_options.wrap_x = TexWrapParam::ClampEdge;
@@ -495,8 +483,8 @@ namespace render
         light_options.mag_param = TexMappingParam::Linear;
         light_options.min_param = TexMappingParam::Linear;
         light_options.mipmap_levels = 0;
-        s_light_buffer1 = std::make_unique<FrameBuffer>(LIGHT_GRID_SIZE, LIGHT_GRID_SIZE, light_options);
-        s_light_buffer2 = std::make_unique<FrameBuffer>(LIGHT_GRID_SIZE, LIGHT_GRID_SIZE, light_options);
+        s_light_buffer1 = std::make_unique<FrameBuffer>(map_size.x, map_size.y, light_options);
+        s_light_buffer2 = std::make_unique<FrameBuffer>(map_size.x, map_size.y, light_options);
 
         s_screen_sprite = std::make_unique<ScreenSprite>();
 
@@ -511,7 +499,7 @@ namespace render
         shadow_options.data_type = TextureDataTypes::Float;
         shadow_options.mag_param = TexMappingParam::Linear;
         shadow_options.min_param = TexMappingParam::Linear;
-        s_shadow_buffer = std::make_unique<FrameBuffer>(5 * width, 5 * width, shadow_options, 1, true);
+        s_shadow_buffer = std::make_unique<FrameBuffer>( width, width, shadow_options, 1, true);
     }
 
     void loadShaders()

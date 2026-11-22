@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Utils/Vector2.h>
+#include <Color.h>
 
 //! this file defines all structs that exist on GPU
 
@@ -11,6 +12,72 @@
 #include "../Resources/Shaders/enemies/commonCombat.h"
 #include "../Resources/Shaders/enemies/upgrades.h"
 #endif // CPP
+
+using uint = uint32_t;
+using vec2 = Vec2;
+using vec4 = Color;
+
+#define MAKE_GETSET_UINT(Type, Name, value_name, bit_offset, bit_count)                        \
+    constexpr void set##Name(Type &entry, uint32_t new_value)                                  \
+    {                                                                                          \
+        entry.value_name = bitfieldInsert(entry.value_name, new_value, bit_offset, bit_count); \
+    }                                                                                          \
+    constexpr uint32_t get##Name(const Type &entry)                                            \
+    {                                                                                          \
+        return bitfieldExtract(entry.value_name, bit_offset, bit_count);                       \
+    }
+
+#define MAKE_GETSET2(Type, Name, field, bit_offset, bit_count, low, high)                        \
+    constexpr void set##Name(Type &entry, float new_value)                                       \
+    {                                                                                            \
+        const float max_value = (float)((1u << (bit_count)) - 1u);                               \
+        float normalized_value = std::clamp((new_value - (low)) / ((high) - (low)), 0.0f, 1.0f); \
+        uint encoded_value = (uint)(std::round(normalized_value * max_value));                   \
+        entry.field = bitfieldInsert(entry.field, encoded_value, (bit_offset), (bit_count));     \
+    }                                                                                            \
+    constexpr float get##Name(const Type &entry)                                                 \
+    {                                                                                            \
+        const float max_value = (float)((1u << (bit_count)) - 1u);                               \
+        uint encoded_value = bitfieldExtract(entry.field, (bit_offset), (bit_count));            \
+        return (low) + (float)(encoded_value) * (((high) - (low)) / max_value);                  \
+    }
+
+#define MAKE_GETSET(Type, Name, value_name, bit_offset, bit_count, scale) \
+    MAKE_GETSET2(Type, Name, value_name, bit_offset, bit_count, 0., scale)
+
+constexpr uint32_t bitfieldExtract(uint32_t value, uint32_t offset, uint32_t bits)
+{
+    const uint32_t mask = (bits >= 32) ? 0xFFFFFFFFu : ((1u << bits) - 1u);
+    return (value >> offset) & mask;
+}
+constexpr uint32_t bitfieldInsert(uint32_t base, uint32_t insert, uint32_t offset, uint32_t bits)
+{
+    const uint32_t mask = ((bits >= 32) ? 0xFFFFFFFFu : ((1u << bits) - 1u)) << offset;
+    return (base & ~mask) | ((insert << offset) & mask);
+}
+inline uint16_t packUnorm16(float v)
+{
+    v = std::clamp(v, 0.0f, 1.0f);
+    return static_cast<uint16_t>(std::lround(v * 65535.0f));
+}
+inline float unpackUnorm16(uint16_t v)
+{
+    return static_cast<float>(v) / 65535.0f;
+}
+inline uint32_t packUnorm2x16(float x, float y)
+{
+    return static_cast<uint32_t>(packUnorm16(x)) |
+           (static_cast<uint32_t>(packUnorm16(y)) << 16);
+}
+inline void unpackUnorm2x16(uint32_t packed, float &x, float &y)
+{
+    x = unpackUnorm16(static_cast<uint16_t>(packed & 0xFFFFu));
+    y = unpackUnorm16(static_cast<uint16_t>(packed >> 16));
+}
+inline float glslMod(float x, float y)
+{
+    return x - y * std::floor(x / y);
+}
 
 struct UnitCpu
 {
@@ -49,7 +116,7 @@ struct UnitGpu
     float attack_anim_time = 0.f;
     float angle = 0.f;
     float turn_speed = 3.14;
-    
+
     uint32_t status = 0;
     uint32_t padding1;
     uint32_t padding2;
@@ -113,3 +180,71 @@ struct SpawnerGPU
     uint32_t type = 0u;
 };
 
+struct Shape
+{
+    alignas(16) Vec2 pos;
+    Vec2 scale;
+
+    float angle;
+    float corner_radius;
+    uint32_t data;
+    uint32_t type;
+};
+
+struct ShapeCompressed
+{
+    uint32_t pos;
+    uint32_t scale;
+    uint32_t angle_corner_radius_type;
+    uint32_t data;
+};
+
+MAKE_GETSET2(ShapeCompressed, PosX, pos, 0, 16, -1.f, 1.f);
+MAKE_GETSET2(ShapeCompressed, PosY, pos, 16, 16, -1.f, 1.f);
+MAKE_GETSET2(ShapeCompressed, ScaleX, scale, 0, 16, -1.f, 1.f);
+MAKE_GETSET2(ShapeCompressed, ScaleY, scale, 16, 16, -1.f, 1.f);
+MAKE_GETSET2(ShapeCompressed, Angle, angle_corner_radius_type, 0, 16, 0.f, 7.f);
+MAKE_GETSET2(ShapeCompressed, CornerRadius, angle_corner_radius_type, 16, 10, 0.f, 1.f);
+MAKE_GETSET_UINT(ShapeCompressed, Type, angle_corner_radius_type, 26, 6);
+
+constexpr void setPos(ShapeCompressed &shape, vec2 pos)
+{
+    setPosX(shape, pos.x);
+    setPosY(shape, pos.y);
+}
+constexpr vec2 getPos(const ShapeCompressed &shape)
+{        
+    return vec2{
+        getPosX(shape),
+        getPosY(shape)};
+}
+constexpr void setScale(ShapeCompressed &shape, vec2 scale)
+{
+    setScaleX(shape, scale.x);
+    setScaleY(shape, scale.y);
+}
+constexpr vec2 getScale(const ShapeCompressed &shape)
+{
+    return vec2{
+        getScaleX(shape),
+        getScaleY(shape)};
+}
+struct ShapeAnimation
+{
+    alignas(16) vec4 color;
+    vec4 outline_color;
+
+    vec2 pos;
+    vec2 scale;
+
+    float angle;
+    uint outline_width_smooth_factor;
+    float anim_t;
+    uint depth;
+
+    ShapeCompressed shape1;
+    ShapeCompressed shape2;
+};
+
+MAKE_GETSET2(ShapeAnimation, OutlineWidth, outline_width_smooth_factor, 0, 16, 0.f, 1.f);
+MAKE_GETSET2(ShapeAnimation, SmoothWidth, outline_width_smooth_factor, 16, 16, 0.f, 1.f);

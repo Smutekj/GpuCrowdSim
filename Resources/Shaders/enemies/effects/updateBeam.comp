@@ -103,7 +103,8 @@ void collideWithBeam(inout Beam beam)
         
         Tile tile = mapTileAtCoord(tile_coords);
         uint tile_type = getType(tile);
-        if(tile_type != TILE_TYPE_NONE && tile_type != TILE_TYPE_BUILDING)
+        bool stops_at_walls = !isStatusSet(beam, PASSES_WALLS_BEAM_STATUS_BIT);
+        if(stops_at_walls && !isNavigable(tile))
         {
             if(abs(step_x) < abs(step_y))
             {
@@ -122,19 +123,21 @@ void main()
     uint invocation_id = gl_GlobalInvocationID.x;
     
     Beam beam = beams_alive_in[invocation_id];
-    EntityId id  = decodeId(beam.entity_id);
-    // Agent entity = agents[id.id];
+    EntityId owner_id  = decodeId(beam.owner_agent_id);
+    Agent owner = agents[owner_id.id];
 
-    // if(id.generation != entity.generation)
-    // {
-    //     //! entity containing this component is dead or has been reused
-    //     return; 
-    // }
+    bool dies_with_owner = isStatusSet(beam, DIES_WITH_OWNER_BEAM_STATUS_BIT);
+    if(dies_with_owner && owner_id.generation != getGeneration(owner))
+    {
+        //! entity containing this component is dead or has been reused
+        return; 
+    }
 
     if(beam.lifetime >= 0.f && beam.age > beam.lifetime)
     {
         return; 
     }
+    
     
     beam.age += u_dt;
     beam.beam_length += beam.length_grow_speed * u_dt;
@@ -154,8 +157,8 @@ void main()
     draw_beam.outline_color = vec4(0., 10.1, 0.1, 3.0);
     draw_beam.start_pos = beam.start_pos;
     draw_beam.end_pos = beam.start_pos + beam.beam_length * beam.dir;
-    draw_beam.width = beam.width;
-    draw_beam.outline_width = 5.5*beam.width;
+    draw_beam.width = 0.5*beam.width;
+    draw_beam.outline_width = 2.5*beam.width;
     draw_beam.time = beam.age;
     draw_beams_alive_out[new_slot] = draw_beam; 
 }

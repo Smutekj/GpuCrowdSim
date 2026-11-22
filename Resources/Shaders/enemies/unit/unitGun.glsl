@@ -191,6 +191,13 @@ void drawGunUnit(in UnitGpu unit, in Agent agent)
     unit_va.depth = getDepth(agent.pos, u_depth_scale);
     new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = unit_va;
+    
+    // unit_va.scale2      = 
+    // unit_va.shape_type  = OCTAGON_SHAPE_TYPE;
+    // unit_va.value2      = CROSS_SHAPE_TYPE;
+    // unit_va.value1      = round(abs(mod(u_time, 2.) - 2.*0.5)*65536.);
+    // new_slot = atomicAdd(shapes_alive_in_count, 1u);
+    // shapes_alive_in[new_slot] = unit_va;
 
     //! gun 
     vec2 gun_orient = vec2(cos(unit.angle), sin(unit.angle));

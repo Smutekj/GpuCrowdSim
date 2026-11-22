@@ -174,7 +174,7 @@ void main() {
     // if(getMotionState(agent_status) != AGENT_STATE_FIGHTING)
     // {
         //! find target
-        bool see_through_walls = (tower.type == TOWER_TYPE_GUN);
+        bool see_through_walls = isStatusSet(tower, TOWER_STATUS_SEES_THROUGH_WALLS);
         uint team_id = getTeamId(agent);
         uint target_team_id = (tower.type == TOWER_TYPE_HEALER) ? team_id : 1u - team_id;
         target_agent_index = findTarget(agent, agent_index, target_team_id, tower.cpu_id, see_through_walls);
@@ -220,7 +220,7 @@ void main() {
             updateGunTower(tower, agent, target_agent_index, u_dt);
             break;
         case TOWER_TYPE_LASER:
-            updateLaserTower(tower, agent, target_agent_index, u_dt);
+            updateLaserTower(tower, agent,  target_agent_index, u_dt);
             break;
         case TOWER_TYPE_FLAME:
             updateFlameTower(tower, agent, target_agent_index, u_dt);

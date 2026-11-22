@@ -54,7 +54,7 @@ namespace render
       float shininess;
    };
 
-   void init(Assets &assets, int width, int height);
+   void init(Assets &assets, int width, int height, utils::Vector2u map_size);
    void updateTileMapOnGpu(const Map &map);
    void deinit();
 

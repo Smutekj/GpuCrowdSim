@@ -2,6 +2,8 @@
 #define RENDERCOMP_H
 
 #include "entity.glsl"
+#include "getSetMacros.glsl"
+#include "commonCombat.h"
 
 struct SpriteComp
 {
@@ -82,17 +84,6 @@ struct RoundedRectVertexAttributes
     float smooth_factor;
 };
 
-#define RECT_SHAPE_TYPE     0
-#define TRI_SHAPE_TYPE      1    // isosceles triangle
-#define BLOB_SHAPE_TYPE     2  
-#define HEXAGON_SHAPE_TYPE  3
-#define OCTAGON_SHAPE_TYPE  4
-#define STAR_SHAPE_TYPE     5
-#define HEART_SHAPE_TYPE    6
-#define CROSS_SHAPE_TYPE    7
-#define SPRITE_SHAPE_TYPE   8
-#define AGENT_SHAPE_TYPE    9
-
 struct ShapeVertexAttributes 
 {
     vec4 color;
@@ -109,6 +100,134 @@ struct ShapeVertexAttributes
     uint shape_type;
     uint depth;
 };
+
+// struct DrawShapeCompressed
+// {
+//     vec2 world_pos;
+//     vec2 world_scale;
+//     uint pos;
+//     uint scale;
+//     uint color;
+//     uint outline_color;
+
+//     uint color_brightness_outline_brightness_type;
+//     uint outline_width_smooth_factor;
+//     uint angle_corner_radius;
+//     uint depth;
+// };
+// MAKE_GETSET2(DrawShapeCompressed, PosX, pos, 0, 16, -1., 1.);
+// MAKE_GETSET2(DrawShapeCompressed, PosY, pos, 16, 16, -1., 1.);
+// MAKE_GETSET2(DrawShapeCompressed, ScaleX, scale, 0, 16, -1., 1.);
+// MAKE_GETSET2(DrawShapeCompressed, ScaleY, scale, 16, 16, -1., 1.);
+
+// MAKE_GETSET2(DrawShapeCompressed, Brightness, color_brightness_outline_brightness_type, 0, 13, 0., 100.);
+// MAKE_GETSET2(DrawShapeCompressed, OutlineBrightness, color_brightness_outline_brightness_type, 13, 13, 0., 100.);
+// MAKE_GETSET_UINT(DrawShapeCompressed, Type, color_brightness_outline_brightness_type, 26, 6);
+
+// MAKE_GETSET2(DrawShapeCompressed, OutlineWidth, outline_width_smooth_factor, 0, 16, 0., 1.);
+// MAKE_GETSET2(DrawShapeCompressed, SmoothWidth, outline_width_smooth_factor, 16, 16, 0., 1.);
+// MAKE_GETSET2(DrawShapeCompressed, Angle, angle_corner_radius, 0, 16, 0., 7.);
+// MAKE_GETSET2(DrawShapeCompressed, CornerRadius, angle_corner_radius, 16, 16, 0., 1);
+
+// struct DrawShape 
+// {
+//     vec2 world_pos;
+//     vec2 world_scale;
+
+//     vec2 pos;
+//     vec2 scale;
+
+//     vec4 color;
+//     vec4 outline_color;
+
+//     float outline_width;
+//     float smooth_factor;
+//     float angle;
+//     float corner_radius;
+
+//     uint type;
+//     uint depth;
+// };
+
+// DrawShape decodeShape(in DrawShapeCompressed shape)
+// {
+//     DrawShape out_shape;
+//     out_shape.world_pos = shape.world_pos;
+//     out_shape.world_scale = shape.world_scale;
+//     out_shape.pos = vec2(getPosX(shape), getPosY(shape));
+//     out_shape.scale = vec2(getScaleX(shape), getScaleY(shape));
+//     out_shape.color = getBrightness(shape) * unpackUnorm4x8(shape.color);
+//     out_shape.outline_color = getOutlineBrightness(shape) * unpackUnorm4x8(shape.outline_color);
+//     out_shape.outline_width = getOutlineWidth(shape);
+//     out_shape.smooth_width = getSmoothWidth(shape);
+//     out_shape.angle = getAngle(shape);
+//     out_shape.corner_radius = getCornerRadius(shape);
+//     out_shape.type = getType(shape);
+//     out_shape.depth = shape.depth;
+//     return out_shape;
+// }
+
+// void setColor(inout Shape shape, vec4 color)
+// {
+//    shape.color = packUnorm4x8(color);
+// }
+
+struct Shape
+{
+    vec2 pos; 
+    vec2 scale; 
+    float angle;
+    float corner_radius;
+    uint data;
+    uint type;
+};
+struct ShapeCompressed
+{
+    uint pos; 
+    uint scale; 
+    uint angle_corner_radius_type;
+    uint data;
+};
+
+MAKE_GETSET2(ShapeCompressed, PosX, pos, 0, 16, -1., 1.);
+MAKE_GETSET2(ShapeCompressed, PosY, pos, 16, 16, -1., 1.);
+MAKE_GETSET2(ShapeCompressed, ScaleX, scale, 0, 16, -1., 1.);
+MAKE_GETSET2(ShapeCompressed, ScaleY, scale, 16, 16, -1., 1.);
+MAKE_GETSET2(ShapeCompressed, Angle, angle_corner_radius_type, 0, 16, 0., 7.);
+MAKE_GETSET2(ShapeCompressed, CornerRadius, angle_corner_radius_type, 16, 10, 0., 1.);
+MAKE_GETSET_UINT(ShapeCompressed, Type, angle_corner_radius_type, 26, 6);
+
+Shape decodeShape(in ShapeCompressed shape)
+{
+    Shape out_shape;
+    out_shape.pos = vec2(getPosX(shape), getPosY(shape));
+    out_shape.scale = vec2(getScaleX(shape), getScaleY(shape));
+    out_shape.angle = getAngle(shape);
+    out_shape.corner_radius = getCornerRadius(shape);
+    out_shape.type = getType(shape);
+    out_shape.data = shape.data;
+    return out_shape;
+}
+
+struct ShapeAnimation 
+{
+    vec4 color;
+    vec4 outline_color;
+
+    vec2 pos;
+    vec2 scale;
+
+    float angle;
+    uint outline_width_smooth_factor;
+    float anim_t;
+    uint depth;
+
+    ShapeCompressed shape1;
+    ShapeCompressed shape2;
+};
+
+MAKE_GETSET2(ShapeAnimation, OutlineWidth, outline_width_smooth_factor, 0, 16, 0., 1.);
+MAKE_GETSET2(ShapeAnimation, SmoothWidth, outline_width_smooth_factor, 16, 16, 0., 1.);
 
 #define FLAME_TOWER_ANIM_STATE_HIDDEN 0
 #define FLAME_TOWER_ANIM_STATE_DEPLOYED 1

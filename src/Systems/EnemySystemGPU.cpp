@@ -85,15 +85,18 @@
 
 #define MAKE_ATTRIBUTE(Type) makeAttribute<Type>(),
 
-#define MAKE_INSTANCED_VERTEX_ARRAY(instance_name, TypeName, ...)                                                        \
-    s_##instance_name##_instances_buffer.initialize(GlBufferType::SSBO, 16 + MAX_SPRITE_COMPS_COUNT * sizeof(TypeName)); \
-    VAOId instance_name##s_layout;                                                                                       \
-    instance_name##s_layout.vertex_attirbutes = {makeAttribute<Vec2>(), makeAttribute<Vec2>()};                          \
-    instance_name##s_layout.vertex_size = 2 * sizeof(Vec2);                                                              \
-    instance_name##s_layout.instanced_attributes = {                                                                     \
-        FOR_EACH(MAKE_ATTRIBUTE, __VA_ARGS__)};                                                                          \
-    instance_name##s_layout.instance_size = sizeof(TypeName);                                                            \
+#define MAKE_INSTANCED_VERTEX_ARRAY2(instance_name, TypeName, max_instances_count, ...)                               \
+    s_##instance_name##_instances_buffer.initialize(GlBufferType::SSBO, 16 + max_instances_count * sizeof(TypeName)); \
+    VAOId instance_name##s_layout;                                                                                    \
+    instance_name##s_layout.vertex_attirbutes = {makeAttribute<Vec2>(), makeAttribute<Vec2>()};                       \
+    instance_name##s_layout.vertex_size = 2 * sizeof(Vec2);                                                           \
+    instance_name##s_layout.instanced_attributes = {                                                                  \
+        FOR_EACH(MAKE_ATTRIBUTE, __VA_ARGS__)};                                                                       \
+    instance_name##s_layout.instance_size = sizeof(TypeName);                                                         \
     s_##instance_name##s_vertex_array.init(instance_name##s_layout, 0, s_particles_vbo, 16, s_##instance_name##_instances_buffer.getHandle());
+
+#define MAKE_INSTANCED_VERTEX_ARRAY(instance_name, TypeName, ...) \
+    MAKE_INSTANCED_VERTEX_ARRAY2(instance_name, TypeName, MAX_SPRITE_COMPS_COUNT)
 
 std::unordered_map<std::string, Timings> s_timings;
 static std::size_t s_current_frame_id = 0;
@@ -507,6 +510,10 @@ namespace agents
     GlBuffer s_draw_shape_instances_buffer;
     static VertexArrayObject s_draw_shapes_vertex_array;
 
+    StaticStack<ShapeAnimation, 200> s_animated_shapes;
+    GlBuffer s_animated_shape_instances_buffer;
+    static VertexArrayObject s_animated_shapes_vertex_array;
+
     static GlBuffer s_collision_grid_dimensions_ubo;
     static GlBuffer s_combat_grid_dimensions_ubo;
     static GlBuffer s_map_grid_dimensions_ubo;
@@ -788,6 +795,7 @@ namespace agents
 
         s_draw_shape_sorted_indices_buffer.initialize(GlBufferType::SSBO, (1024 * 1024 + 1) * sizeof(uint32_t));
         MAKE_INSTANCED_VERTEX_ARRAY(draw_shape, ShapeVertexAttributes);
+        MAKE_INSTANCED_VERTEX_ARRAY(animated_shape, ShapeAnimation);
         // MAKE_INSTANCED_VERTEX_ARRAY(draw_shape, ShapeVertexAttributes,
         //                             Color,
         //                             Color,
@@ -1175,6 +1183,10 @@ namespace agents
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"render/drawShape2.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"render/drawShape.frag"}},
         };
+        pipelines[index_of<"DrawShapeAnimation">()] = {
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"render/drawAnimatedShape.vert"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"render/drawAnimatedShape.frag"}},
+        };
         pipelines[index_of<"DrawMapOnMinimap">()] = {
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"minimap/drawMapOnMinimap.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"minimap/drawMapOnMinimap.frag"}},
@@ -1351,7 +1363,7 @@ namespace agents
     static void updateSprites(float dt);
     static void postupdateSprites(float dt);
 
-    void preUpdate(float dt,  Vec2 mouse_pos)
+    void preUpdate(float dt, Vec2 mouse_pos)
     {
         //! bind grid and map dimensions UBOs
         GridDimensionsGPU combat_grid_dimensions = {
@@ -1391,7 +1403,7 @@ namespace agents
         PREUPDATE_STAGE(Sprites);
         s_timings.at("Preupdate").query.end();
     }
-    void update(float dt,  Vec2 mouse_pos)
+    void update(float dt, Vec2 mouse_pos)
     {
         g_time += dt;
 
@@ -1423,9 +1435,8 @@ namespace agents
         // s_timings["Update Projectiles"].query.end();
         UPDATE_STAGE(Sprites);
         s_timings.at("Update").query.end();
-
     }
-    void postUpdate(float dt,  Vec2 mouse_pos)
+    void postUpdate(float dt, Vec2 mouse_pos)
     {
         s_timings.at("Postupdate").query.begin();
         POSTUPDATE_STAGE(AreaEffects);
@@ -1515,7 +1526,6 @@ namespace agents
             4);
         s_status_effects_alive_out_ssbo.bind(STATUS_EFFECTS_ALIVE_OUT_BUFFER_BINDING);
         s_status_effects_alive_out_ssbo.setData(4, &ZERO, 0);
-
     }
 
     void preupdateAreaEffects(float dt)
@@ -3505,7 +3515,9 @@ namespace agents
 
     void drawShapes(const glm::mat4 view_mat, bool gpu_sorted)
     {
-        s_draw_shape_instances_buffer.setData(s_draw_shape_instances.dataSize(), s_draw_shape_instances.data(), 0);
+        uint32_t instances_count = (uint32_t)s_draw_shape_instances.count();
+        s_draw_shape_instances_buffer.setData(4, &instances_count, 0);
+        s_draw_shape_instances_buffer.setData(s_draw_shape_instances.dataSize(), s_draw_shape_instances.data(), 16);
         if (gpu_sorted)
         {
             countingSortGeneral(s_draw_shape_instances_buffer,
@@ -3528,6 +3540,36 @@ namespace agents
         s_draw_shape_sorted_indices_buffer.bind(1);
         glDrawArraysInstanced(GL_TRIANGLES, 0, 6, s_draw_shape_instances.count());
         s_draw_shape_instances_buffer.setData(4, &ZERO, 0);
+    }
+
+    void insertShapeAnimation(ShapeAnimation shape_anim)
+    {
+        s_animated_shapes.push(shape_anim);
+    }
+
+    void drawAnimatedShapes(const glm::mat4 view_mat)
+    {
+        uint32_t instances_count = s_animated_shapes.count();
+        s_animated_shape_instances_buffer.setData(4, &instances_count, 0);
+        s_animated_shape_instances_buffer.setData(s_animated_shapes.dataSize(), s_animated_shapes.data(), 16);
+
+        countingSortGeneral(s_animated_shape_instances_buffer,
+                            s_draw_shape_sorted_indices_buffer,
+                            sizeof(ShapeAnimation),
+                            offsetof(ShapeAnimation, depth),
+                            instances_count);
+
+        // s_sprite_atlas_ubo.bind(0);
+        // assets.atlases.getTexture(TextureId::GameThings).bind();
+        s_shaders.getShader(index_of<"DrawShapeAnimation">()).setUniform("u_view_projection", view_mat);
+        s_shaders.getShader(index_of<"DrawShapeAnimation">()).use();
+        s_animated_shape_instances_buffer.bind(0);
+        s_draw_shape_sorted_indices_buffer.bind(1);
+        s_animated_shapes_vertex_array.bind();
+        glDrawArraysInstanced(GL_TRIANGLES, 0, 6, instances_count);
+        s_animated_shape_instances_buffer.setData(4, &ZERO, 0);
+
+        s_animated_shapes.clear();
     }
 
 } //! namespace agents

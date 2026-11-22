@@ -133,6 +133,7 @@ namespace agents
         "DrawTowerHealthBar",
         "DrawGunTower",
         "DrawShape",
+        "DrawShapeAnimation",
         "DrawRoundedRect",
         "DrawGunTank",
         "DrawBlob",
@@ -255,6 +256,18 @@ struct ShapeVertexAttributes
     uint32_t depth;
 };
 
+struct AnimatedShapeGpu
+{
+    alignas(16) Color color;
+    Color outline_color;
+    Vec2 pos;
+    Vec2 scale;
+    float angle;
+    float outline_width;
+    float smooth_factor;
+    uint32_t depth;
+};
+
 struct BlobVertexAttributes
 {
     alignas(16) Color color;
@@ -336,39 +349,6 @@ struct GunTankVertexAttributes
     float time;
 };
 
-constexpr uint32_t bitfieldExtract(uint32_t value, uint32_t offset, uint32_t bits)
-{
-    const uint32_t mask = (bits >= 32) ? 0xFFFFFFFFu : ((1u << bits) - 1u);
-    return (value >> offset) & mask;
-}
-constexpr uint32_t bitfieldInsert(uint32_t base, uint32_t insert, uint32_t offset, uint32_t bits)
-{
-    const uint32_t mask = ((bits >= 32) ? 0xFFFFFFFFu : ((1u << bits) - 1u)) << offset;
-    return (base & ~mask) | ((insert << offset) & mask);
-}
-inline uint16_t packUnorm16(float v)
-{
-    v = std::clamp(v, 0.0f, 1.0f);
-    return static_cast<uint16_t>(std::lround(v * 65535.0f));
-}
-inline float unpackUnorm16(uint16_t v)
-{
-    return static_cast<float>(v) / 65535.0f;
-}
-inline uint32_t packUnorm2x16(float x, float y)
-{
-    return static_cast<uint32_t>(packUnorm16(x)) |
-           (static_cast<uint32_t>(packUnorm16(y)) << 16);
-}
-inline void unpackUnorm2x16(uint32_t packed, float &x, float &y)
-{
-    x = unpackUnorm16(static_cast<uint16_t>(packed & 0xFFFFu));
-    y = unpackUnorm16(static_cast<uint16_t>(packed >> 16));
-}
-inline float glslMod(float x, float y)
-{
-    return x - y * std::floor(x / y);
-}
 
 enum class EnemyType : uint32_t
 {
@@ -731,6 +711,8 @@ namespace agents
 
     void pushInstance(const ShapeVertexAttributes &instance_data);
     void drawShapes(const glm::mat4 view_mat, bool gpu_sorted = true);
+    void insertShapeAnimation(ShapeAnimation shape_anim);
+    void drawAnimatedShapes(const glm::mat4 view_mat);
 
     GLuint getMinimapTextureId();
 

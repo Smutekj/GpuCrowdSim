@@ -517,4 +517,5 @@ public:
     std::vector<AgentGPU> m_ui_transforms_for_gpu;
     std::vector<TowerGPU> m_ui_towers;
 
+    ShapeAnimation m_test_anim;
 };

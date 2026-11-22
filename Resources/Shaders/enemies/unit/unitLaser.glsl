@@ -89,7 +89,7 @@ void updateLaserUnit(inout UnitGpu unit, inout Agent agent, uint agent_id, uint 
             new_beam.start_pos          = start_pos + agent_orient * agent_radius * 1.2;
             new_beam.dir                = dir;
             new_beam.beam_length        = 0.;
-            new_beam.entity_id          = agent_id;
+            new_beam.owner_agent_id     = agent_id;
             new_beam.width              = CONFIG_TILE_DIM;
             new_beam.status             = 0;
             new_beam.team_id            = getTeamId(agent);

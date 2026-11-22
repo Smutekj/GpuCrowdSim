@@ -350,7 +350,7 @@ void Game::initializeLayers()
     s_timings["Agents Cpu"];  //.query.init();
     s_timings["Draw Cpu"];    //.query.init();
     s_timings["Frame Total"]; //.query.init();
-    render::init(m_assets, width, height);
+    render::init(m_assets, width, height, map_size);
     agents::init(m_assets, map_size);
     particles::init(m_assets);
     pathfinding::init(map_size.x, map_size.y);
@@ -874,6 +874,26 @@ void Game::update(float dt)
 {
     Vec2 mouse_pos = getMousePos();
     moveCamera(dt);
+    
+    ShapeCompressed shape;
+    setType(shape, CROSS_SHAPE_TYPE);
+    setCornerRadius(shape, 0.0);
+    setPos(shape, Vec2{0.0, 0.0});
+    setScale(shape, Vec2{0.8, 0.4});
+    setAngle(shape, 0.);
+    m_test_anim.anim_t = (mouse_pos.x - (m_camera.getView().getCenter().x - m_camera.getView().getScale().x))/m_camera.getView().getSize().x;
+    m_test_anim.pos = {mouse_pos};
+    m_test_anim.scale = {3*TILE_DIM};
+    m_test_anim.angle = 0.f;
+    m_test_anim.color = Color{0., 0., 0., 1.};
+    m_test_anim.outline_color = Color{1.};
+    setOutlineWidth(m_test_anim, m_test_anim.scale.x * 0.1);
+    setSmoothWidth(m_test_anim, m_test_anim.scale.x * 0.05);
+    m_test_anim.shape1 = shape;
+    setType(shape, HEART_SHAPE_TYPE);
+    setScale(shape, Vec2{0.8, 0.8});
+    setCornerRadius(shape, 0.5);
+    m_test_anim.shape2 = shape;
 
     dt *= m_time_slow_factor * g_game_settings.speed;
     m_dt = dt;
@@ -1185,6 +1205,8 @@ void Game::draw(Renderer &window)
     s_timings.at("Draw Agents").query.begin();
     agents::draw(m_window, m_layers, m_assets, view_proj);
     agents::drawSelection(m_selection, m_window, view_proj);
+    agents::insertShapeAnimation(m_test_anim);
+    agents::drawAnimatedShapes(view_proj);
     s_timings.at("Draw Agents").query.end();
 
     drawPlayerUI();
@@ -1942,6 +1964,12 @@ EntityId Game::createTower(TileCoord grid_pos, BuildingType type, TeamId team_id
 
     TowerGPU tower;
     tower.status = agents::g_buildings_common[(uint32_t)type].tower_status;
+    if(!is_on_ground)
+    {
+        //! high ground towers do not care about walls
+        tower.status |= (1u << TOWER_STATUS_SEES_THROUGH_WALLS);
+    }
+
     AgentGPU agent;
     uint32_t agent_type = agents::g_buildings_common[(uint32_t)type].agent_type;
     setType(agent, agent_type);
