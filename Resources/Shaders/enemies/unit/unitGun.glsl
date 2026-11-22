@@ -185,7 +185,7 @@ void drawGunUnit(in UnitGpu unit, in Agent agent)
     shapes_alive_in[new_slot] = unit_va;
 
     //! unit itself
-    unit_va.pos = agent.pos + vec2(0., agent_radius);
+    unit_va.pos = agent.pos + vec2(0., 0.33*agent_radius);
     unit_va.outline_color = gun_colors;
     unit_va.color = vec4(gun_colors.rgb*0.03, 1.0);
     unit_va.depth = getDepth(agent.pos, u_depth_scale);

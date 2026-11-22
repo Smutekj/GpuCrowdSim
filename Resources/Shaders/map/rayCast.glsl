@@ -95,6 +95,11 @@ RayCast lineOfSight(vec2 start, vec2 end)
     {
         return result;
     }
+    if(!isNavigable(mapTileAtCoord(end_grid_coords)))
+    {
+        result.hit_tile_id = TILE_TYPE_ROCK;
+        return result;
+    }
 
     int dx = dir.x > 0. ? 1 : -1;
     int dy = dir.y > 0. ? 1 : -1;
@@ -120,7 +125,7 @@ RayCast lineOfSight(vec2 start, vec2 end)
         
         Tile tile = mapTileAtCoord(tile_coords);
         uint tile_type = getType(tile);
-        if(tile_type != TILE_TYPE_NONE && tile_type != TILE_TYPE_BUILDING)
+        if(!isNavigable(tile))
         {
             if(abs(step_x) < abs(step_y))
             {

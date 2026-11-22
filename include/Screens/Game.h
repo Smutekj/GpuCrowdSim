@@ -456,10 +456,10 @@ public:
 
     std::vector<std::vector<Vec2>> m_borders;
     std::vector<std::vector<Vertex>> m_border_verts;
-    float m_border_width = 0.003;
-    float m_border_width_shader = 0.002;
+    float m_border_width = 0.01;
+    float m_border_width_shader = 0.005;
     float m_border_radius = m_border_width;
-    float m_border_smooth_width = m_border_width_shader * 1.00f;
+    float m_border_smooth_width = m_border_width_shader * 0.50f;
     // Color m_border_color1 = {0, 19.6, 60.6, 1};
     // Color m_border_color2 = {0, 19.6, 60.6, 1};
     Color m_border_color1 = {0, 1.6, 1.1, 1};

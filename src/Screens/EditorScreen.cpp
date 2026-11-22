@@ -1631,7 +1631,7 @@ void EditorScreen::extractEdgesAndInitializeHeight(Map &map)
                                      map.tileAt(coord).dir == TileDir::Center;
                 if (not_navigable)
                 {
-                    return (1u << TILE_IS_SOLID_BIT_OFFSET) | (1u << TILE_BLOCKS_FLOWFIELD_BIT_OFFSET) | (1u << TILE_BLOCKS_UNITS_BIT_OFFSET); 
+                    return (1u << TILE_IS_SOLID_BIT_OFFSET) | (1u << TILE_BLOCKS_FLOWFIELD_BIT_OFFSET) | (1u << TILE_BLOCKS_UNITS_BIT_OFFSET);
                 }
                 return 0u;
             };
@@ -1645,13 +1645,30 @@ void EditorScreen::extractEdgesAndInitializeHeight(Map &map)
     auto set_corner_tile_navigability = [&](TileCoord coord)
     {
         Tile &tile = map.tileAt(coord);
-        if (tile.dir == TileDir::Center)
+        if (tile.dir == TileDir::Center && tile.type == TileType::Rock)
         {
+            map.tileAt(coord).navigable = (1u << TILE_IS_SOLID_BIT_OFFSET);
             return;
         }
         map.tileAt(coord).navigable = (1u << TILE_IS_SOLID_BIT_OFFSET);
     };
     std::for_each(begin(edge_tiles), end(edge_tiles), set_corner_tile_navigability);
+
+    auto make_walls_solid = [&](Map& map, TileCoord coord)
+    {
+        Tile &tile = map.tileAt(coord);
+        if (tile.dir == TileDir::Center && tile.type == TileType::Rock)
+        {
+            map.tileAt(coord).navigable = (1u << TILE_IS_SOLID_BIT_OFFSET) |
+                                          (1u << TILE_BLOCKS_FLOWFIELD_BIT_OFFSET) |
+                                          (1u << TILE_BLOCKS_UNITS_BIT_OFFSET);
+            return;
+        }else if(tile.dir != TileDir::Center && tile.type == TileType::Rock)
+        {
+            map.tileAt(coord).navigable = (1u << TILE_IS_SOLID_BIT_OFFSET);
+        }
+    };
+    forEachTile(map, make_walls_solid);
 }
 
 void EditorScreen::createBorders()

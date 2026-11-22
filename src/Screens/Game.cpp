@@ -1207,6 +1207,7 @@ void Game::draw(Renderer &window)
     {
         m_assets.shaders.getShader(ShaderId::Border).setUniform("u_thickness", m_border_width_shader);
         m_assets.shaders.getShader(ShaderId::Border).setUniform("u_antialias", m_border_smooth_width);
+        m_assets.shaders.getShader(ShaderId::Border).setUniform("u_y_tex_max", m_border_width);
         m_assets.shaders.getShader(ShaderId::Border).setUniform("u_color", m_border_color1);
         m_assets.shaders.getShader(ShaderId::Border).setUniform("u_center_color", m_border_color2);
         m_assets.shaders.getShader(ShaderId::Border).setUniform("u_view_projection", view_proj);
@@ -2943,6 +2944,7 @@ void Game::loadGame(GameData &data)
             uint32_t new_cpu_id = agents::insertTowerCPU(agent.pos, TOWER_TYPE_SPAWNER, TILE_DIM / 2.f);
             agents::g_units.buildings.at(new_cpu_id).grid_pos = tower.grid_pos;
             agents::g_units.buildings.at(new_cpu_id).grid_size = tower.grid_size;
+            agents::g_units.buildings.at(new_cpu_id).type  = (uint32_t)BuildingType::Spawner;
             SpawnerGPU spawner;
             spawner.spawn_rate = 1;
             spawner.lifetime = 100.f;
