@@ -21,7 +21,7 @@ void Statistics::addNumber(double num)
 
     max = *std::max_element(begin(data), end(data));
 }
-double Statistics::getAverage()
+double Statistics::getAverage() const
 {
     return avg;
 }
@@ -29,13 +29,15 @@ void Statistics::reset()
 {
     max = std::numeric_limits<double>::min();
 }
-double Statistics::getVariance()
+double Statistics::getVariance() const
 {
-    auto avg2 = std::accumulate(data.begin(), data.end(), 0., [](double sum_2, double datum){ return sum_2 + datum*datum;}) / data.size();
+    auto avg2 = std::accumulate(data.begin(), data.end(), 0., [](double sum_2, double datum)
+                                { return sum_2 + datum * datum; }) /
+                data.size();
     return avg2 - avg * avg;
 }
 
-double Statistics::getMax()
+double Statistics::getMax() const
 {
     return max;
 }

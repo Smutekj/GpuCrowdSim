@@ -12,6 +12,7 @@
 #include "Window.h"
 #include "EnemySystemGPU.h"
 #include "PathfindingGPU.h"
+#include "TimingsTree.h"
 
 namespace devui
 {
@@ -146,36 +147,55 @@ namespace devui
     {
         ImGui::Text("Timers");
 
-if (ImGui::BeginTable("timers", 3, ImGuiTableFlags_SizingStretchProp))
-{
-    ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);
-    ImGui::TableSetupColumn("Avg",  ImGuiTableColumnFlags_WidthFixed, 80.0f);
-    ImGui::TableSetupColumn("Max",  ImGuiTableColumnFlags_WidthFixed, 80.0f);
+        g_timings.updateTimings();
 
-    for (auto &[name, timings] : s_timings)
-    {
-        ImGui::TableNextRow();
+        static std::unordered_map<std::string, bool> node_expanded;
 
-        ImGui::TableNextColumn();
-        ImGui::TextUnformatted(name.c_str());
+        auto draw_table_row = [&](const TimingsNode &node) -> bool
+        {
+            bool is_leaf = node.children.empty();
+            ImGui::TableNextRow();
+            if (!node_expanded.contains(node.name))
+            {
+                node_expanded[node.name] = false;
+            }
 
-        // Right-align within the column
-        ImGui::TableNextColumn();
-        char buf[32];
-        snprintf(buf, sizeof(buf), "Avg: %.1f", timings.stats.getAverage());
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetColumnWidth()
-                             - ImGui::CalcTextSize(buf).x - ImGui::GetStyle().CellPadding.x);
-        ImGui::TextUnformatted(buf);
+            ImGui::TableNextColumn();
+            ImGuiDir dir = node_expanded.at(node.name) ? ImGuiDir_Down : ImGuiDir_Up;
+            if(!is_leaf && ImGui::ArrowButton((node.name + "#001").c_str(), dir))
+            {
+                node_expanded[node.name] = !node_expanded[node.name];
+            }
 
-        ImGui::TableNextColumn();
-        snprintf(buf, sizeof(buf), "Max: %.1f", timings.stats.getMax());
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetColumnWidth()
-                             - ImGui::CalcTextSize(buf).x - ImGui::GetStyle().CellPadding.x);
-        ImGui::TextUnformatted(buf);
-    }
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(node.name.c_str());
 
-    ImGui::EndTable();
-}
+            // Right-align within the column
+            ImGui::TableNextColumn();
+            char buf[32];
+            snprintf(buf, sizeof(buf), "Avg: %.1f", node.stats.getAverage());
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetColumnWidth() - ImGui::CalcTextSize(buf).x - ImGui::GetStyle().CellPadding.x);
+            ImGui::TextUnformatted(buf);
+
+            ImGui::TableNextColumn();
+            snprintf(buf, sizeof(buf), "Max: %.1f", node.stats.getMax());
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetColumnWidth() - ImGui::CalcTextSize(buf).x - ImGui::GetStyle().CellPadding.x);
+            ImGui::TextUnformatted(buf);
+
+            return node_expanded.at(node.name);
+        };
+
+        if (ImGui::BeginTable("timers", 4, ImGuiTableFlags_SizingStretchProp))
+        {
+            ImGui::TableSetupColumn("V", ImGuiTableColumnFlags_WidthFixed, 20.f);
+            ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);
+            ImGui::TableSetupColumn("Avg", ImGuiTableColumnFlags_WidthFixed, 80.0f);
+            ImGui::TableSetupColumn("Max", ImGuiTableColumnFlags_WidthFixed, 80.0f);
+
+            g_timings.walkTree(draw_table_row, [](const auto &) { });
+
+            ImGui::EndTable();
+        }
     }
     static void drawMapGenerationUI(Game &m_game)
     {
@@ -439,7 +459,6 @@ if (ImGui::BeginTable("timers", 3, ImGuiTableFlags_SizingStretchProp))
                 window_pos.y += height;
             }
         }
-
 
         ImGui::Render();
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());

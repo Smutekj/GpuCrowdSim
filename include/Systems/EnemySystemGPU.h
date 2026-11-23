@@ -2,6 +2,7 @@
 
 #include <array>
 #include <string_view>
+#include <functional>
 
 #include <better-enums/enum.h>
 
@@ -664,6 +665,7 @@ struct Timings
 {
     Statistics stats;
     TimerQuery query;
+    uint32_t max_frame_id = 0;
 };
 
 namespace agents
@@ -738,4 +740,3 @@ namespace agents
 
 } //! namespace enemies
 
-extern std::unordered_map<std::string, Timings> s_timings;

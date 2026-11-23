@@ -36,9 +36,9 @@ struct Statistics
     void addNumber(double num);
 
 
-    double getAverage();
-    double getVariance();
-    double getMax();
+    double getAverage()const;
+    double getVariance()const;
+    double getMax()const;
 
     void reset();
 

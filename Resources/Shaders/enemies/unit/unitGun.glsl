@@ -75,6 +75,11 @@ void updateGunUnitAnim(inout UnitGpu unit, uint requested_anim_state, float anim
     unit.anim_scale  = mix(unit.anim_scale_at_change, target.scale,  t);
 }
 
+float rand(vec2 seed)
+{
+    return fract(sin(dot(seed, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
 void spawnParticlesOnShootingGun(Agent agent)
 {
     vec2 radius_angle = getRadiusAngle(agent);
@@ -122,10 +127,13 @@ void updateGunUnit(inout UnitGpu unit, inout Agent agent, uint agent_id, uint ta
 
             vec2 target_dr = normalize(agents[target_agent_index].pos - agent.pos);
             
+            float angle = 0.2*(2.*rand(vec2(dot(agent.pos, agent.vel), u_time))-1.);
+            mat2 rot = mat2(cos(angle), sin(angle), -sin(angle), cos(angle));
+            
             float projectile_speed = 0.6;
             Projectile new_projectile;
             new_projectile.pos            = agent.pos;
-            new_projectile.vel            = target_dr * projectile_speed;
+            new_projectile.vel            = (rot*target_dr) * projectile_speed;
             new_projectile.shooter_agent_id  = agent_id;
             new_projectile.target_id      = encodeId(target_agent_index, getGeneration(agents[target_agent_index]));
             new_projectile.status         = 0u;

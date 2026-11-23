@@ -31,6 +31,7 @@
 #include "Bones.h"
 #include "EnemySystemGPU.h"
 #include "PathfindingGPU.h"
+#include "TimingsTree.h"
 #include "../Resources/Shaders/enemies/commonCombat.h"
 #include "Agent.h"
 
@@ -309,7 +310,7 @@ void Game::initializeAgentData()
     agents::g_agent_bases.at(AGENT_TYPE_EXPLODER_ENEMY) = {
         .attack_speed = 1.0,
         .damage = 50.,
-        .health = 50,
+        .health = 200,
         .armor = 0,
         .range = 0.5 * TILE_DIM,
         .speed = TILE_DIM * 4,
@@ -319,7 +320,7 @@ void Game::initializeAgentData()
     agents::g_agent_bases.at(AGENT_TYPE_GUNNER_ENEMY) = {
         .attack_speed = 1.5,
         .damage = 10.,
-        .health = 100,
+        .health = 500,
         .armor = 0,
         .range = 0.5 * TILE_DIM,
         .speed = TILE_DIM * 4,
@@ -327,6 +328,38 @@ void Game::initializeAgentData()
         .logic_type = 1,
     };
 }
+
+static void initTimings()
+{
+    TimingsNodeId update_id = g_timings.insert(0, "Update");
+    TimingsNodeId readback_id = g_timings.insert(0, "Readback");
+    TimingsNodeId post_update_id = g_timings.insert(0, "PostUpdate");
+    TimingsNodeId pre_update_id = g_timings.insert(0, "PreUpdate");
+    TimingsNodeId draw_id = g_timings.insert(0, "Draw");
+    TimingsNodeId pathfinding_id = g_timings.insert(0, "Pathfinding");
+    TimingsNodeId draw_sim_id = g_timings.insert(draw_id, "Draw Sim");
+    g_timings.insert(draw_id, "Draw Map");
+    g_timings.insert(draw_id, "Draw Shadows");
+    g_timings.insert(draw_id, "Draw Lights");
+    g_timings.insert(draw_id, "Draw Bloom");
+    g_timings.insert(draw_id, "Draw Particles");
+    
+    g_timings.insert(draw_sim_id, "Draw Shapes");
+    g_timings.insert(draw_sim_id, "Sort Shapes");
+
+    g_timings.insert(update_id, "Update Agents");
+    g_timings.insert(update_id, "Update Area Effects");
+    g_timings.insert(update_id, "Update Projectiles");
+    g_timings.insert(update_id, "Update Towers");
+    g_timings.insert(update_id, "Update Statuses");
+    g_timings.initQueries();
+
+    // s_timings["Update Cpu"];
+    // s_timings["Agents Cpu"];  //.query.init();
+    // s_timings["Draw Cpu"];    //.query.init();
+    // s_timings["Frame Total"]; //.query.init();
+}
+
 void Game::initializeLayers()
 {
     initializeAgentData();
@@ -336,20 +369,7 @@ void Game::initializeLayers()
 
     utils::Vector2u map_size = g_map.map_size;
 
-    s_timings["Draw Ground"].query.init();
-    s_timings["Draw Shadows"].query.init();
-    s_timings["Draw Lights"].query.init();
-    s_timings["Pathfinding"].query.init();
-    s_timings["Draw UI"].query.init();
-    s_timings["Draw Bloom"].query.init();
-    s_timings["Update Particles"].query.init();
-    s_timings["Draw Particles"].query.init();
-    // s_timings["Update Agents"].query.init();
-    s_timings["Draw Agents"].query.init();
-    s_timings["Update Cpu"];  //.query.init();
-    s_timings["Agents Cpu"];  //.query.init();
-    s_timings["Draw Cpu"];    //.query.init();
-    s_timings["Frame Total"]; //.query.init();
+    initTimings();
     render::init(m_assets, width, height, map_size);
     agents::init(m_assets, map_size);
     particles::init(m_assets);
@@ -513,7 +533,7 @@ void Game::handleEvent(const SDL_Event &event)
     }
     if (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP)
     {
-       onKeyboardEvent(event.key);
+        onKeyboardEvent(event.key);
     }
 }
 
@@ -874,16 +894,16 @@ void Game::update(float dt)
 {
     Vec2 mouse_pos = getMousePos();
     moveCamera(dt);
-    
+
     ShapeCompressed shape;
     setType(shape, CROSS_SHAPE_TYPE);
     setCornerRadius(shape, 0.0);
     setPos(shape, Vec2{0.0, 0.0});
     setScale(shape, Vec2{0.8, 0.4});
     setAngle(shape, 0.);
-    m_test_anim.anim_t = (mouse_pos.x - (m_camera.getView().getCenter().x - m_camera.getView().getScale().x))/m_camera.getView().getSize().x;
+    m_test_anim.anim_t = (mouse_pos.x - (m_camera.getView().getCenter().x - m_camera.getView().getScale().x)) / m_camera.getView().getSize().x;
     m_test_anim.pos = {mouse_pos};
-    m_test_anim.scale = {3*TILE_DIM};
+    m_test_anim.scale = {3 * TILE_DIM};
     m_test_anim.angle = 0.f;
     m_test_anim.color = Color{0., 0., 0., 1.};
     m_test_anim.outline_color = Color{1.};
@@ -969,9 +989,11 @@ void Game::update(float dt)
     };
     std::apply(update_system, m_systems);
 
-    s_timings.at("Update Particles").query.begin();
-    m_particles_manager.update(dt, m_world.getEntities());
-    s_timings.at("Update Particles").query.end();
+    {
+
+        // TimingsBlock block{g_timings, "Update Particles"};
+        m_particles_manager.update(dt, m_world.getEntities());
+    }
 
     agents::preUpdate(dt, mouse_pos);
     agents::update(dt, mouse_pos);
@@ -980,9 +1002,8 @@ void Game::update(float dt)
     static bool first = true;
     if (first || m_continous_flowfield_update)
     {
-        s_timings.at("Pathfinding").query.begin();
+        TimingsBlock block{g_timings, "Pathfinding"};
         pathfinding::update();
-        s_timings.at("Pathfinding").query.end();
         first = false;
     }
     SoundSystem::setMaxDistance(m_camera.getView().getScale().y * 2.f);
@@ -1036,7 +1057,7 @@ void Game::update(float dt)
             // m_money += 1;
             break;
         case AGENT_TYPE_GUNNER_ENEMY:
-            m_money += 3;
+            // m_money += 3;
             break;
         default:
             break;
@@ -1067,7 +1088,6 @@ void Game::update(float dt)
     m_ui.applyLayout(dt);
 
     s_update_time = utils::getDt(utils::timeNow(), tic);
-    s_timings.at("Update Cpu").stats.addNumber(s_update_time);
 }
 
 static Vec2 projectToView(Vec2 pos, const View &view, float padding)
@@ -1118,8 +1138,6 @@ void Game::draw(Renderer &window)
     m_layers.clearAllLayers();
     m_layers.setView(m_camera.getView());
 
-    // if (m_draw_shadow)
-    // {
     Vec2 camera_size = m_camera.getView().getSize();
     float r = glm::length(glm::vec2(camera_size.x, camera_size.y)) + m_max_caster_height;
     float dist = m_light_dist_factor * r;
@@ -1128,26 +1146,26 @@ void Game::draw(Renderer &window)
     glm::mat4 light_proj = glm::ortho(-r, r, -r, r, 0.f, 2.1f * dist);
     glm::mat4 light_view = glm::lookAt(m_light_pos, light_target, glm::vec3(0.f, 0.f, 1.f));
     glm::mat4 light_vp = light_proj * light_view;
-    s_timings.at("Draw Shadows").query.begin();
-    render::renderMapShadow(g_map, m_window, m_assets, light_vp);
-    s_timings.at("Draw Shadows").query.end();
-    // m_draw_shadow = false;
-    // }
+    {
+        TimingsBlock block{g_timings, "Draw Shadows"};
+        render::renderMapShadow(g_map, m_window, m_assets, light_vp);
+    }
 
-    s_timings.at("Draw Ground").query.begin();
-    render::renderMap(g_map,
-                      Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x, m_camera.getPostition().y - m_camera.getView().getScale().y, m_camera.getView().getSize().x, m_camera.getView().getSize().y},
-                      m_window,
-                      m_assets,
-                      view_proj,
-                      light_vp);
-    render::drawTiles(g_map,
-                      Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x, m_camera.getPostition().y - m_camera.getView().getScale().y, m_camera.getView().getSize().x, m_camera.getView().getSize().y},
-                      m_window,
-                      m_assets,
-                      view_proj,
-                      light_vp);
-    s_timings.at("Draw Ground").query.end();
+    {
+        TimingsBlock block{g_timings, "Draw Map"};
+        render::renderMap(g_map,
+                          Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x, m_camera.getPostition().y - m_camera.getView().getScale().y, m_camera.getView().getSize().x, m_camera.getView().getSize().y},
+                          m_window,
+                          m_assets,
+                          view_proj,
+                          light_vp);
+        render::drawTiles(g_map,
+                          Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x, m_camera.getPostition().y - m_camera.getView().getScale().y, m_camera.getView().getSize().x, m_camera.getView().getSize().y},
+                          m_window,
+                          m_assets,
+                          view_proj,
+                          light_vp);
+    }
 
     auto draw_particles = [this](ParticleEffectData &data)
     {
@@ -1202,43 +1220,46 @@ void Game::draw(Renderer &window)
 
     m_window.m_blend_factors = {BlendFactor::One, BlendFactor::OneMinusSrcAlpha};
     agents::setView(view_proj);
-    s_timings.at("Draw Agents").query.begin();
-    agents::draw(m_window, m_layers, m_assets, view_proj);
-    agents::drawSelection(m_selection, m_window, view_proj);
-    agents::insertShapeAnimation(m_test_anim);
-    agents::drawAnimatedShapes(view_proj);
-    s_timings.at("Draw Agents").query.end();
+    {
+        TimingsBlock block{g_timings, "Draw Sim"};
+        agents::draw(m_window, m_layers, m_assets, view_proj);
+        agents::drawSelection(m_selection, m_window, view_proj);
+
+        // agents::insertShapeAnimation(m_test_anim);
+        agents::drawAnimatedShapes(view_proj);
+    }
 
     drawPlayerUI();
 
     // if (s_code_blocks.at("Draw Lights").active)
     {
-        s_timings.at("Draw Lights").query.begin();
         agents::drawLights(view_proj);
-        s_timings.at("Draw Lights").query.end();
     }
 
-    s_timings.at("Draw Particles").query.begin();
-    m_particles_manager.draw(m_window, m_assets, view_proj);
-    s_timings.at("Draw Particles").query.end();
-
-    s_timings.at("Draw Bloom").query.begin();
-    m_layers.getCanvas("Bloom").getTarget().bind();
-    // m_window.getTarget().bind();
-    if (s_border_vertices_vao.getHandle() != 0)
     {
-        m_assets.shaders.getShader(ShaderId::Border).setUniform("u_thickness", m_border_width_shader);
-        m_assets.shaders.getShader(ShaderId::Border).setUniform("u_antialias", m_border_smooth_width);
-        m_assets.shaders.getShader(ShaderId::Border).setUniform("u_y_tex_max", m_border_width);
-        m_assets.shaders.getShader(ShaderId::Border).setUniform("u_color", m_border_color1);
-        m_assets.shaders.getShader(ShaderId::Border).setUniform("u_center_color", m_border_color2);
-        m_assets.shaders.getShader(ShaderId::Border).setUniform("u_view_projection", view_proj);
-        m_assets.shaders.getShader(ShaderId::Border).use();
-        s_border_vertices_vao.bind();
-        glDrawArrays(GL_TRIANGLES, 0, s_border_vertices_vbo.size() / sizeof(Vertex));
+        TimingsBlock block{g_timings, "Draw Particles"};
+        m_particles_manager.draw(m_window, m_assets, view_proj);
     }
-    m_layers.drawInto(m_window, view_proj);
-    s_timings.at("Draw Bloom").query.end();
+
+    {
+        TimingsBlock block{g_timings, "Draw Bloom"};
+
+        m_layers.getCanvas("Bloom").getTarget().bind();
+        // m_window.getTarget().bind();
+        if (s_border_vertices_vao.getHandle() != 0)
+        {
+            m_assets.shaders.getShader(ShaderId::Border).setUniform("u_thickness", m_border_width_shader);
+            m_assets.shaders.getShader(ShaderId::Border).setUniform("u_antialias", m_border_smooth_width);
+            m_assets.shaders.getShader(ShaderId::Border).setUniform("u_y_tex_max", m_border_width);
+            m_assets.shaders.getShader(ShaderId::Border).setUniform("u_color", m_border_color1);
+            m_assets.shaders.getShader(ShaderId::Border).setUniform("u_center_color", m_border_color2);
+            m_assets.shaders.getShader(ShaderId::Border).setUniform("u_view_projection", view_proj);
+            m_assets.shaders.getShader(ShaderId::Border).use();
+            s_border_vertices_vao.bind();
+            glDrawArrays(GL_TRIANGLES, 0, s_border_vertices_vbo.size() / sizeof(Vertex));
+        }
+        m_layers.drawInto(m_window, view_proj);
+    }
 
     if (m_show_flowfield)
     {
@@ -1256,9 +1277,10 @@ void Game::draw(Renderer &window)
 
     render::s_light_properties.hardness = m_day_cycle.getHardness(m_time);
     render::s_light_properties.ambient_light = m_day_cycle.getColor(m_time);
-    s_timings.at("Draw Lights").query.begin();
     if (m_render_lights)
     {
+        TimingsBlock block{g_timings, "Draw Lights"};
+
         RectangleSimple r;
         r.setPosition(m_window.m_view.getCenter());
         r.setScale(2.f * m_window.m_view.getScale());
@@ -1271,10 +1293,8 @@ void Game::draw(Renderer &window)
                              view_proj,
                              m_assets);
     }
-    s_timings.at("Draw Lights").query.end();
     g_map.changed_chunk_ids.clear();
 
-    s_timings.at("Draw UI").query.begin();
     //! draw events
     for (GameplayEvent &event : m_game_data.events)
     {
@@ -1316,7 +1336,6 @@ void Game::draw(Renderer &window)
     m_window.m_view = old_view;
 
     drawGameUI();
-    s_timings.at("Draw UI").query.end();
 
     s_frame_id++;
     if (s_frame_id % 300 == 0)
@@ -1327,8 +1346,8 @@ void Game::draw(Renderer &window)
     s_draw_time = utils::getDt(utils::timeNow(), tic);
     s_max_frame_time = std::max(s_draw_time, s_max_frame_time);
 
-    s_timings.at("Draw Cpu").stats.addNumber(s_draw_time);
-    s_timings.at("Frame Total").stats.addNumber(s_frame_time);
+    // s_timings.at("Draw Cpu").stats.addNumber(s_draw_time);
+    // s_timings.at("Frame Total").stats.addNumber(s_frame_time);
 }
 
 void Game::registerSystems()
@@ -1348,7 +1367,6 @@ void Game::drawUI()
 
     m_window.m_view = m_window.getDefaultView();
 
-    s_timings.at("Frame Total").stats.addNumber(s_frame_time);
     Text fps("Frame: " + std::to_string(s_frame_time));
     fps.setScale(0.5, 0.5);
     fps.setFont(m_assets.fonts.at("Arial").get());
@@ -1964,7 +1982,7 @@ EntityId Game::createTower(TileCoord grid_pos, BuildingType type, TeamId team_id
 
     TowerGPU tower;
     tower.status = agents::g_buildings_common[(uint32_t)type].tower_status;
-    if(!is_on_ground)
+    if (!is_on_ground)
     {
         //! high ground towers do not care about walls
         tower.status |= (1u << TOWER_STATUS_SEES_THROUGH_WALLS);
@@ -2264,9 +2282,9 @@ void Game::updateAgents(float dt)
         UnitCPU &unit = agents::g_units.units[cpu_id];
         Vec2 target = unit.next_path_pos;
         //! I remember tile coord in buildings, if it changes -> I tell the flowfield to recalculate
-        TileCoord& old_tile_coord = agents::g_units.buildings.at(cpu_id).grid_pos;
+        TileCoord &old_tile_coord = agents::g_units.buildings.at(cpu_id).grid_pos;
         TileCoord new_tile_coord = tileCoordAt(unit.pos);
-        if(old_tile_coord != new_tile_coord)
+        if (old_tile_coord != new_tile_coord)
         {
             pathfinding::eraseFlowfieldTarget(old_tile_coord, 0u);
             pathfinding::insertFlowfieldTarget(new_tile_coord, 0u);
@@ -2555,8 +2573,6 @@ void Game::updateAgents(float dt)
             unsetStatusBit(agents::g_units.gpu[cpu_id].status, UNIT_MOVING_STATUS_BIT_OFFSET);
         }
     }
-
-    s_timings.at("Agents Cpu").stats.addNumber(utils::getDt(utils::timeNow(), tic));
 }
 
 void Game::updateSpawners(float dt)
@@ -2972,7 +2988,7 @@ void Game::loadGame(GameData &data)
             uint32_t new_cpu_id = agents::insertTowerCPU(agent.pos, TOWER_TYPE_SPAWNER, TILE_DIM / 2.f);
             agents::g_units.buildings.at(new_cpu_id).grid_pos = tower.grid_pos;
             agents::g_units.buildings.at(new_cpu_id).grid_size = tower.grid_size;
-            agents::g_units.buildings.at(new_cpu_id).type  = (uint32_t)BuildingType::Spawner;
+            agents::g_units.buildings.at(new_cpu_id).type = (uint32_t)BuildingType::Spawner;
             SpawnerGPU spawner;
             spawner.spawn_rate = 1;
             spawner.lifetime = 100.f;

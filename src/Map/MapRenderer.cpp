@@ -29,7 +29,7 @@ namespace render
     Color g_wall_color = {0.2, 0.2, 0.3};
     //! light stuff
     LightProperties s_light_properties;
-    inline constexpr static int LIGHT_TILES_PER_CHUNK_TILE = 1;
+    inline constexpr static int LIGHT_TILES_PER_CHUNK_TILE = 2;
     inline constexpr static float LIGHT_GRID_TILE_DIM = TILE_DIM / LIGHT_TILES_PER_CHUNK_TILE;
     inline constexpr static ChunkId LIGHT_CHUNK_COUNT = CHUNKS_IN_MAP_COUNT;
     inline constexpr static ChunkId LIGHT_GRID_SIZE = LIGHT_TILES_PER_CHUNK_TILE * CHUNK_SIZE * LIGHT_CHUNK_COUNT;
@@ -224,13 +224,13 @@ namespace render
             //! dropdown shadow of the map
             glActiveTexture(GL_TEXTURE0 + 0);
             glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
-            // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_color_factor", g_shadow_color_factor);
-            // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_wall_color", g_wall_color);
-            // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, 0.f});
-            // // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
-            // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_map_size", map.map_size);
-            // s_shaders.getShader(MapShaderId::Tiles).use();
-            // glDrawArraysInstanced(GL_TRIANGLES, 0, 6, map.tilesCount());
+            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_color_factor", g_shadow_color_factor);
+            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_wall_color", g_wall_color);
+            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, 0.f});
+            // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
+            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_map_size", map.map_size);
+            s_shaders.getShader(MapShaderId::Tiles).use();
+            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, map.tilesCount());
             // glCheckError();
         // }
 
