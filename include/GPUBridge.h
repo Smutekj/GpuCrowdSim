@@ -134,6 +134,7 @@ enum class BuildingType
     Light = TOWER_TYPE_LIGHT,
     LightningTower = TOWER_TYPE_LIGHTNING,
     FreezeTower = TOWER_TYPE_FREEZE,
+    ForceTower = TOWER_TYPE_FORCE,
     Spawner = TOWER_TYPE_SPAWNER,
     RocketTower = TOWER_TYPE_ROCKET,
     Count = TOWER_TYPES_COUNT

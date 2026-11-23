@@ -27,6 +27,7 @@ uniform float u_depth_scale = 1.f;
 #include "towerGun.glsl"
 #include "towerFlame.glsl"
 #include "towerFreeze.glsl"
+#include "towerForce.glsl"
 #include "towerLight.glsl"
 #include "towerLightning.glsl"
 #include "towerLaser.glsl"
@@ -81,6 +82,10 @@ void main()
         case TOWER_TYPE_FREEZE:
             updateFreezeTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             drawFreezeTower(tower, agent_pos, agent_radius, agent_angle);
+            break;
+        case TOWER_TYPE_FORCE:
+            updateForceTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
+            drawForceTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_ROCKET:
             updateRocketTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);

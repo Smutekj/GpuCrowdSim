@@ -80,7 +80,8 @@
 #define AGENT_TYPE_ROCKET_UNIT          19
 #define AGENT_TYPE_LASER_UNIT           20
 #define AGENT_TYPE_LIGHTNING_UNIT       21
-#define AGENT_TYPES_COUNT               22
+#define AGENT_TYPE_FORCE_TOWER          22
+#define AGENT_TYPES_COUNT               23
 
 
 #define WEAPON_TYPE_GUN     0
@@ -100,7 +101,8 @@
 #define TOWER_TYPE_SPAWNER 8
 #define TOWER_TYPE_ROCKET 9 
 #define TOWER_TYPE_LIGHTNING 10
-#define TOWER_TYPES_COUNT 11
+#define TOWER_TYPE_FORCE 11
+#define TOWER_TYPES_COUNT 12
 
 #define TOWER_STATUS_TURNS_IDLE         0
 #define TOWER_STATUS_TURNS_TO_ENEMY     1
@@ -117,15 +119,16 @@
 #define UNIT_MOVING_STATUS_BIT_OFFSET       2 //! t
                                          
 
-#define FREEZE_AREA_EFFECT_TYPE             0
-#define BURN_AREA_EFFECT_TYPE               1
-#define STUN_AREA_EFFECT_TYPE               2
-#define SLOW_AREA_EFFECT_TYPE               3
-#define ATTACK_SPEED_AREA_EFFECT_TYPE       4
-#define MOVE_SPEED_AREA_EFFECT_TYPE         5
-#define DAMAGE_AREA_EFFECT_TYPE             6
-#define HEALTH_AREA_EFFECT_TYPE             7
-#define FORCE_FIELD_AREA_EFFECT_TYPE        8
+#define FREEZE_AREA_EFFECT_TYPE                     0
+#define BURN_AREA_EFFECT_TYPE                       1
+#define STUN_AREA_EFFECT_TYPE                       2
+#define SLOW_AREA_EFFECT_TYPE                       3
+#define ATTACK_SPEED_AREA_EFFECT_TYPE               4
+#define MOVE_SPEED_AREA_EFFECT_TYPE                 5
+#define DAMAGE_AREA_EFFECT_TYPE                     6
+#define HEALTH_AREA_EFFECT_TYPE                     7
+#define FORCE_FIELD_AREA_EFFECT_TYPE                8
+#define RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE         9
 
 #define ALIVE_DEATH_REASON          0
 #define KILLED_DEATH_REASON         1

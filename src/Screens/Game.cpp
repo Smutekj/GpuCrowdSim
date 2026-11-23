@@ -154,6 +154,12 @@ void Game::initializeAgentData()
         .grid_size = {2, 2},
         .price = 200,
     };
+    agents::g_buildings_common[(uint32_t)BuildingType::ForceTower] = {
+        .angle_spread = 2.f * std::numbers::pi_v<float>,
+        .agent_type = AGENT_TYPE_FORCE_TOWER,
+        .grid_size = {2, 2},
+        .price = 300,
+    };
     agents::g_buildings_common[(uint32_t)BuildingType::Wall] = {
         .angle_spread = 2.f * std::numbers::pi_v<float>,
         .agent_type = AGENT_TYPE_WALL_TOWER,
@@ -255,6 +261,15 @@ void Game::initializeAgentData()
         .health = 1000,
         .armor = 0,
         .range = 6 * TILE_DIM,
+        .speed = 0.,
+        .damage_armor_type = 0,
+    };
+    agents::g_agent_bases.at(AGENT_TYPE_FORCE_TOWER) = {
+        .attack_speed = 0.4,
+        .damage = 10.,
+        .health = 1000,
+        .armor = 0,
+        .range = 4 * TILE_DIM,
         .speed = 0.,
         .damage_armor_type = 0,
     };
@@ -1481,6 +1496,7 @@ void Game::initializeUI()
         BuildingsUIData{800, BuildingType::FlameTower, Text{ui_font, "Flame"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
         BuildingsUIData{800, BuildingType::LaserTower, Text{ui_font, "Laser"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
         BuildingsUIData{1000, BuildingType::FreezeTower, Text{ui_font, "Freeze"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+        BuildingsUIData{1000, BuildingType::ForceTower, Text{ui_font, "Force"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
         BuildingsUIData{1000, BuildingType::RocketTower, Text{ui_font, "Rocket"}, m_assets.atlases.getSpriteDrawable("Station")},
         BuildingsUIData{500, BuildingType::LightningTower, Text{ui_font, "Lightning"}, m_assets.atlases.getSpriteDrawable("Station")},
         BuildingsUIData{800, BuildingType::Healer, Text{ui_font, "Repair"}, m_assets.atlases.getSpriteDrawable("LaserGun")},

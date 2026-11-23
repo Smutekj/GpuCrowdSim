@@ -20,6 +20,7 @@ struct TimingsNode
     Statistics stats;
     TimerQuery query;
     std::size_t max_value_frame_id = 0;
+    bool measured = false; // true if a TimingsBlock was ever used for this node
 };
 struct TimingsTree
 {
@@ -31,6 +32,7 @@ public:
     {
         m_nodes.resize(1);
         m_name_node_ids["App"] = 0;
+        m_nodes.back().name = "App";
         m_root_id = 0;
     }
     TimingsNodeId insert(TimingsNodeId parent, const std::string &name)
@@ -47,58 +49,9 @@ public:
         return new_node_id;
     }
 
-    void initQueries()
-    {
-        //! construct a vector of leaf nodes, which containt the OpenGL queries
-        if (m_root_id == NULL_TIMING)
-        {
-            return;
-        }
-
-        m_leaf_node_ids.clear();
-
-        std::vector<TimingsNodeId> to_visit = {m_root_id};
-        while (!to_visit.empty())
-        {
-            TimingsNodeId curr_id = to_visit.back();
-            to_visit.pop_back();
-
-            //! init queries for leaf nodes
-            if (isLeaf(curr_id))
-            {
-                m_nodes.at(curr_id).query.init();
-                m_leaf_node_ids.push_back(curr_id);
-            }
-
-            for (TimingsNodeId child_id : m_nodes.at(curr_id).children)
-            {
-                to_visit.push_back(child_id);
-            }
-        }
-    }
-
-    void begin(const std::string &timing_name)
-    {
-        TimingsNodeId node_id = m_name_node_ids.at(timing_name);
-        if (!isLeaf(node_id))
-        {
-            return;
-        }
-        m_nodes.at(node_id).query.begin();
-    }
-
     bool isLeaf(TimingsNodeId node_id) const
     {
         return m_nodes.at(node_id).children.empty();
-    }
-    void end(const std::string &timing_name)
-    {
-        TimingsNodeId node_id = m_name_node_ids.at(timing_name);
-        if (!isLeaf(node_id))
-        {
-            return;
-        }
-        m_nodes.at(node_id).query.end();
     }
 
     void updateTimings()
@@ -109,7 +62,7 @@ public:
     template <class Fn, class Fn2>
     void dfs(TimingsNodeId curr_id, Fn callback, Fn2 callback_after)
     {
-        if(!callback(m_nodes.at(curr_id)))
+        if (!callback(m_nodes.at(curr_id)))
         {
             return;
         }
@@ -126,34 +79,35 @@ public:
     {
         dfs(m_root_id, callback, callback_after);
     }
-    double propagateTimings(TimingsNodeId curr_id)
+
+    void initQueries()
     {
-        //! if node is a leaf, we query the result, otherwise get the result from subtree via dfs
-        Statistics &stats = m_nodes.at(curr_id).stats;
-
-        if (isLeaf(curr_id))
+        if (m_root_id == NULL_TIMING)
         {
-            TimerQuery &query = m_nodes.at(curr_id).query;
-            double result = 0.;
-            if (query.queryResult(result))
+            return;
+        }
+
+        m_leaf_node_ids.clear();
+        for (TimingsNodeId id = 0; id < m_nodes.size(); ++id)
+        {
+            m_nodes[id].query.init();
+            if (isLeaf(id))
             {
-                if (result > stats.getMax())
-                {
-                    m_nodes.at(curr_id).max_value_frame_id = m_current_frame_id;
-                }
-                stats.addNumber(result);
+                m_leaf_node_ids.push_back(id);
             }
-            return result;
         }
+    }
 
-        double subtree_sum = 0.f;
-        for (TimingsNodeId child_id : m_nodes.at(curr_id).children)
-        {
-            subtree_sum += propagateTimings(child_id);
-        }
+    void begin(const std::string &timing_name)
+    {
+        TimingsNode &node = m_nodes.at(m_name_node_ids.at(timing_name));
+        node.measured = true;
+        node.query.begin();
+    }
 
-        stats.addNumber(subtree_sum);
-        return subtree_sum;
+    void end(const std::string &timing_name)
+    {
+        m_nodes.at(m_name_node_ids.at(timing_name)).query.end();
     }
 
     void clear()
@@ -162,6 +116,38 @@ public:
         m_leaf_node_ids.clear();
         m_name_node_ids.clear();
         m_root_id = NULL_TIMING;
+    }
+
+private:
+    double propagateTimings(TimingsNodeId curr_id)
+    {
+        // always recurse so children get their stats updated and their query rings advanced
+        double subtree_sum = 0.;
+        for (TimingsNodeId child_id : m_nodes.at(curr_id).children)
+        {
+            subtree_sum += propagateTimings(child_id);
+        }
+
+        TimingsNode &node = m_nodes.at(curr_id);
+        Statistics &stats = node.stats;
+
+        if (node.measured)
+        {
+            double result = 0.;
+            if (node.query.queryResult(result))
+            {
+                if (result > stats.getMax())
+                {
+                    node.max_value_frame_id = m_current_frame_id;
+                }
+                stats.addNumber(result);
+            }
+            return result;
+        }
+
+        // no block measured this node: fall back to sum of children
+        stats.addNumber(subtree_sum);
+        return subtree_sum;
     }
 
 private:

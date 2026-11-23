@@ -134,6 +134,11 @@ void main() {
                             agents[curr].vel += vec2(effect.status_effect_value1, effect.status_effect_value2) * u_dt;
                             applies_status_effect = false;
                             break;
+                        case RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE:
+                            vec2 dir = normalize(agents[curr].pos - effect.pos);
+                            agents[curr].vel += dir * effect.status_effect_value1 * u_dt;
+                            applies_status_effect = false;
+                            break;
                     }
 
                     if(applies_status_effect)

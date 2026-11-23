@@ -36,6 +36,7 @@ uniform float u_depth_scale = 6250.f;  //! 100000 / 256 *CONFIG_TILE_DIM  (maxim
 #include "towerMain.glsl"
 #include "towerGun.glsl"
 #include "towerFlame.glsl"
+#include "towerForce.glsl"
 #include "towerRocket.glsl"
 #include "towerLaser.glsl"
 #include "towerLight.glsl"
@@ -85,6 +86,10 @@ void main() {
         case TOWER_TYPE_FLAME:
             updateFlameTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             drawFlameTower(tower, agent_pos, agent_radius, agent_angle);
+            break;
+        case TOWER_TYPE_FORCE:
+            updateForceTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
+            drawForceTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_FREEZE:
             updateFreezeTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);

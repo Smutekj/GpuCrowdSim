@@ -151,48 +151,80 @@ namespace devui
 
         static std::unordered_map<std::string, bool> node_expanded;
 
+        int depth = 0;
+        std::vector<ImU32> group_colors; // color for the children of each currently open parent
+
+        constexpr float INDENT = 16.f;
+
         auto draw_table_row = [&](const TimingsNode &node) -> bool
         {
-            bool is_leaf = node.children.empty();
+            const bool is_leaf = node.children.empty();
+            const bool expanded = node_expanded[node.name];
+
             ImGui::TableNextRow();
-            if (!node_expanded.contains(node.name))
+
+            // This row is a child of the innermost open parent -> use that parent's color
+            if (!group_colors.empty())
             {
-                node_expanded[node.name] = false;
+                ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, group_colors.back());
             }
 
+            // Name column: indent + arrow (or spacer) + name
             ImGui::TableNextColumn();
-            ImGuiDir dir = node_expanded.at(node.name) ? ImGuiDir_Down : ImGuiDir_Up;
-            if(!is_leaf && ImGui::ArrowButton((node.name + "#001").c_str(), dir))
+            ImGui::Indent(depth * INDENT);
+            if (!is_leaf)
             {
-                node_expanded[node.name] = !node_expanded[node.name];
+                const ImGuiDir dir = expanded ? ImGuiDir_Down : ImGuiDir_Right;
+                if (ImGui::ArrowButton((node.name + "#001").c_str(), dir))
+                {
+                    node_expanded[node.name] = !expanded;
+                }
             }
-
-            ImGui::TableNextColumn();
+            else
+            {
+                // ImGui::Dummy(ImVec2(ImGui::GetFrameHeight(), ImGui::GetFrameHeight()));
+            }
+            ImGui::SameLine();
+            ImGui::AlignTextToFramePadding();
             ImGui::TextUnformatted(node.name.c_str());
+            ImGui::Unindent(depth * INDENT);
 
-            // Right-align within the column
+            // Avg
             ImGui::TableNextColumn();
             char buf[32];
             snprintf(buf, sizeof(buf), "Avg: %.1f", node.stats.getAverage());
             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetColumnWidth() - ImGui::CalcTextSize(buf).x - ImGui::GetStyle().CellPadding.x);
             ImGui::TextUnformatted(buf);
 
+            // Max
             ImGui::TableNextColumn();
             snprintf(buf, sizeof(buf), "Max: %.1f", node.stats.getMax());
             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetColumnWidth() - ImGui::CalcTextSize(buf).x - ImGui::GetStyle().CellPadding.x);
             ImGui::TextUnformatted(buf);
 
-            return node_expanded.at(node.name);
+            if (expanded && !is_leaf)
+            {
+                // Children of this node share one color, derived from the parent's name
+                const float hue = (std::hash<std::string>{}(node.name) % 360) / 360.f;
+                ImColor color = ImColor::HSV(hue, 0.45f, 0.6f, 0.35f);
+                group_colors.push_back(ImGui::GetColorU32(color, 1.f));
+                return true;
+            }
+            return false;
         };
 
-        if (ImGui::BeginTable("timers", 4, ImGuiTableFlags_SizingStretchProp))
+        auto after_row = [&](const TimingsNode &)
         {
-            ImGui::TableSetupColumn("V", ImGuiTableColumnFlags_WidthFixed, 20.f);
+            group_colors.pop_back();
+        };
+
+        if (ImGui::BeginTable("timers", 3, ImGuiTableFlags_SizingStretchProp))
+        {
             ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);
             ImGui::TableSetupColumn("Avg", ImGuiTableColumnFlags_WidthFixed, 80.0f);
             ImGui::TableSetupColumn("Max", ImGuiTableColumnFlags_WidthFixed, 80.0f);
 
-            g_timings.walkTree(draw_table_row, [](const auto &) { });
+            g_timings.walkTree(draw_table_row, after_row);
 
             ImGui::EndTable();
         }

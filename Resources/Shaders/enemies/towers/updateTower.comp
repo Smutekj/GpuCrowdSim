@@ -42,6 +42,7 @@ uniform float u_turn_speed = 3.f;
 #include "target.glsl"
 #include "towerGun.glsl"
 #include "towerFlame.glsl"
+#include "towerForce.glsl"
 #include "towerFreeze.glsl"
 #include "towerLight.glsl"
 #include "towerLightning.glsl"
@@ -224,6 +225,9 @@ void main() {
             break;
         case TOWER_TYPE_FLAME:
             updateFlameTower(tower, agent, target_agent_index, u_dt);
+            break;
+        case TOWER_TYPE_FORCE:
+            updateForceTower(tower, agent, target_agent_index, u_dt);
             break;
         case TOWER_TYPE_FREEZE:
             updateFreezeTower(tower, agent, tower.agent_id, target_agent_index, u_dt);
