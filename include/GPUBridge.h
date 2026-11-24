@@ -43,7 +43,7 @@ using vec4 = Color;
     }
 
 #define MAKE_GETSET(Type, Name, value_name, bit_offset, bit_count, scale) \
-    MAKE_GETSET2(Type, Name, value_name, bit_offset, bit_count, 0., scale)
+    MAKE_GETSET2(Type, Name, value_name, bit_offset, bit_count, 0.f, scale)
 
 constexpr uint32_t bitfieldExtract(uint32_t value, uint32_t offset, uint32_t bits)
 {
@@ -249,3 +249,61 @@ struct ShapeAnimation
 
 MAKE_GETSET2(ShapeAnimation, OutlineWidth, outline_width_smooth_factor, 0, 16, 0.f, 1.f);
 MAKE_GETSET2(ShapeAnimation, SmoothWidth, outline_width_smooth_factor, 16, 16, 0.f, 1.f);
+
+struct AreaEffectApplier
+{
+    uint applier_agent_id;
+    uint damage_instant_damage;
+    uint duration_type_team_id;
+    uint value1_value2;
+};
+MAKE_GETSET(AreaEffectApplier, Damage, damage_instant_damage, 0, 16, 1000.f);
+MAKE_GETSET(AreaEffectApplier, InstantDamge, damage_instant_damage, 16, 16, 5000.f);
+MAKE_GETSET_UINT(AreaEffectApplier, TeamId, duration_type_team_id, 0, 2);
+MAKE_GETSET_UINT(AreaEffectApplier, Type, duration_type_team_id, 2, 10);
+MAKE_GETSET(AreaEffectApplier, Duration, duration_type_team_id, 12, 20, 1000.f);
+MAKE_GETSET(AreaEffectApplier, StatusValue1, value1_value2, 0, 16, 10.f);
+MAKE_GETSET(AreaEffectApplier, StatusValue2, value1_value2, 16, 16, 10.f);
+
+struct RadialAreaEffect
+{
+    alignas(16) vec2 pos;
+
+    uint radius_angle;
+    uint radius_speed_max_radius;
+    uint angle_spread_max_angle;
+    uint angle_speed_min_angle;
+
+    uint lifetime_status_type;
+    uint owner_agent_id;
+    
+    AreaEffectApplier applier;
+};
+MAKE_GETSET2(RadialAreaEffect, RadiusSpeed, radius_speed_max_radius,      0, 16, -10.f, 10.f);
+MAKE_GETSET(RadialAreaEffect, MaxRadius,    radius_speed_max_radius,      16, 16, 10.f);
+MAKE_GETSET(RadialAreaEffect, Radius,       radius_angle,           0, 16, 50.f);
+MAKE_GETSET(RadialAreaEffect, Angle,        radius_angle,           16, 16, 10.f);
+MAKE_GETSET2(RadialAreaEffect, AngleSpeed,  angle_speed_min_angle,  0, 16, -100.f, 100.f);
+MAKE_GETSET(RadialAreaEffect, MinAngle,     angle_speed_min_angle,  16, 16, 10.f);
+MAKE_GETSET(RadialAreaEffect, MaxAngle,     angle_spread_max_angle, 16, 16, 10.f);
+MAKE_GETSET(RadialAreaEffect, AngleSpread,  angle_spread_max_angle, 0, 16, 10.f);
+MAKE_GETSET(RadialAreaEffect, Lifetime,     lifetime_status_type,  0, 20, 1000.f);
+MAKE_GETSET_UINT(RadialAreaEffect, Status,  lifetime_status_type,    20, 12);
+
+constexpr void setStatusBit(RadialAreaEffect& effect, uint offset)
+{
+    uint status = getStatus(effect);
+    status |= (1u << offset);
+    setStatus(effect, status);
+}
+constexpr void unsetStatusBit(RadialAreaEffect& effect, uint offset)
+{
+    uint status = getStatus(effect);
+    status &= (~(1u << offset));
+    setStatus(effect, status);
+}
+constexpr bool isStatusSet(const RadialAreaEffect& effect, uint offset)
+{
+    uint status = getStatus(effect);
+    return (status & (1u << offset)) != 0u ;
+}

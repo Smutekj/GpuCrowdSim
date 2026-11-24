@@ -147,8 +147,6 @@ namespace devui
     {
         ImGui::Text("Timers");
 
-        g_timings.updateTimings();
-
         static std::unordered_map<std::string, bool> node_expanded;
 
         int depth = 0;

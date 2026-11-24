@@ -2,9 +2,9 @@
 
 precision highp float;
 
+#include "commonBindings.h"
 layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
-#include "commonBindings.h"
 #include "agent.glsl"
 #include "entity.glsl"
 #include "combatGrid.glsl"
@@ -14,35 +14,21 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "status/statusEffect.glsl"
 #include "bufferMacros.glsl"
 #include "map/mapTiles.glsl"
+#include "commandBuffers.glsl"
+
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IN_BUFFER(beam, Beam, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_ALIVE_OUT_BUFFER(beam, Beam, ALIVE_OUT_BUFFER_BINDING, );
+MAKE_ALIVE_OUT_BUFFER(collider, CollisionPart, PROJECTILES_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_OUT_BUFFER(draw_beam, BeamVertexAttribute, SPRITES_ALIVE_IN_BUFFER_BINDING, );
-MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, );
-MAKE_AGENT_DEATH_BUFFER(NEW_PROJECTILES_BUFFER_BINDING, writeonly);
-MAKE_AGENT_MODIFIERS(NEW_AGENTS_BUFFER_BINDING, );
 
 uniform float u_dt;
 
 #line 28 0
 
-bool intersectsBeam(in Agent agent, vec2 beam_start, vec2 beam_end, float beam_width) 
-{
-    vec2 beam_dir = beam_end - beam_start;
-    vec2 dr1 = agent.pos - beam_start;
-    vec2 dr2 = agent.pos - beam_end;
-    float dr1_dot_t = dot(dr1, beam_dir);
-    float dr2_dot_t = dot(dr2, beam_dir);
-    
-    vec2 vec_to_beam = dr1 - beam_dir * (dr1_dot_t / dot(beam_dir, beam_dir)); 
-    float dist2_to_beam = dot(vec_to_beam, vec_to_beam);
-    return  dr1_dot_t >= 0. &&
-            dr2_dot_t <= 0. &&
-            dist2_to_beam < (beam_width * beam_width) * 0.25;
-}
 
-void collideWithBeam(inout Beam beam)
+void collideWithBeam(uint beam_id, inout Beam beam)
 {
     //! raycast until we hit a wall 
 
@@ -73,20 +59,12 @@ void collideWithBeam(inout Beam beam)
         {
             prev_combat_grid_id = combat_grid_id;
 
-            uint curr = combat_grid[combat_grid_id].heads[1 - beam.team_id];         
-            while(curr != NULL_AGENT_ID)
-            {
-                if(intersectsBeam(agents[curr], beam.start_pos, end_pos, beam.width))
-                {
-                    atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(beam.damage*u_dt));
-                }
-                if(agents[curr].health <= beam.damage * u_dt)
-                {
-                    agent_deaths[curr].reason           = KILLED_DEATH_REASON;
-                    // agent_deaths[curr].killer_agent_id  = beam.
-                }
-                curr = agents[curr].next_list_item;
-            }
+            //! append to collider list and update command buffer
+            CollisionPart new_collider;
+            new_collider.collider_id = beam_id;
+            new_collider.grid_id = combat_grid_id;
+            uint new_collider_slot = atomicAdd(colliders_alive_out_count, 1u);
+            colliders_alive_out[new_collider_slot] = new_collider;
         }
 
         //! make next step
@@ -112,15 +90,18 @@ void collideWithBeam(inout Beam beam)
             }else{
                 beam.beam_length = distance(beam.start_pos, vec2(start.x + step_y / dir.y, tile_center.y + 0.5 * float(dy)*u_tile_dim));
             }
-            return; 
+            return ; 
         }
     }
 }
 
-
 void main()
 {
     uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= beams_alive_in_count)
+    {
+        return;
+    }
     
     Beam beam = beams_alive_in[invocation_id];
     EntityId owner_id  = decodeId(beam.owner_agent_id);
@@ -138,17 +119,18 @@ void main()
         return; 
     }
     
-    
     beam.age += u_dt;
     beam.beam_length += beam.length_grow_speed * u_dt;
     beam.beam_length = min(beam.beam_length, beam.max_beam_length);
     
-    collideWithBeam(beam);
+    //! populate colliders buffer where the actual collisions will be resolved
+    collideWithBeam(invocation_id, beam);
 
     // add to alive indices 
     uint new_slot = atomicAdd(beams_alive_out_count, 1u);
     beams_alive_out[new_slot] = beam;
     
+    //! submit draw of the beam
     new_slot = atomicAdd(draw_beams_alive_out_count, 1u);
     BeamVertexAttribute draw_beam;
     // draw_beam.color = vec4(5., 0.1, 10., 0.6);;

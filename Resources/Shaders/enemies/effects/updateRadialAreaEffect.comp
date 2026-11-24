@@ -1,0 +1,124 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonBindings.h"
+#include "agent.glsl"
+#include "entity.glsl"
+#include "combatGrid.glsl"
+#include "commandBuffers.glsl"
+#include "areaEffect.glsl"
+#include "status/statusEffect.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IN_BUFFER(area_effect, RadialAreaEffect, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_OUT_BUFFER(area_effect, RadialAreaEffect, ALIVE_OUT_BUFFER_BINDING, );
+MAKE_ALIVE_OUT_BUFFER(collider, CollisionPart, PROJECTILES_ARRAY_BUFFER_BINDING, );
+
+
+uniform float u_dt;
+
+#line 25 0
+//! populate colliders buffer with pairs - [area_effect_id, grid_id]
+//! update the area effect geometry + lifetime
+void main()
+{
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= area_effects_alive_in_count)
+    {
+        return;
+    }
+    
+    uint area_effect_id = invocation_id;
+    RadialAreaEffect effect = area_effects_alive_in[invocation_id];
+    EntityId owner_agent_id  = decodeId(effect.owner_agent_id);
+    uint owner_agent_index = owner_agent_id.id;
+
+    bool dies_with_owner = isStatusSet(effect, DIES_WITH_OWNER_AREA_STATUS_BIT);
+    if( owner_agent_index != NULL_AGENT_ID &&
+        dies_with_owner &&
+        owner_agent_id.generation != getGeneration(agents[owner_agent_index]))
+    {
+        //! owner containing this component is dead or has been reused
+        return; 
+    }
+
+    float lifetime = getLifetime(effect);
+    bool has_lifetime = true;
+    if(has_lifetime && lifetime < 0.f)
+    {
+        return; 
+    }
+    lifetime -= float(has_lifetime) * u_dt;
+    setLifetime(effect, lifetime);
+
+    if(!isInCombatGrid(effect.pos))
+    {
+        return;
+    }
+    
+    bool moves_with_owner = isStatusSet(effect, MOVES_WITH_OWNER_AREA_STATUS_BIT);
+    if( owner_agent_index != NULL_AGENT_ID && moves_with_owner)
+    {
+        effect.pos = agents[owner_agent_index].pos;
+    }
+    
+    bool damage_not_applied = !isStatusSet(effect, DAMAGE_APPLIED_AREA_STATUS_BIT);
+    setStatus(effect, DAMAGE_APPLIED_AREA_STATUS_BIT);
+
+    //! ---------------
+    //! update geometry
+    //! ---------------
+    float radius                   = getRadius(effect);
+    float max_radius               = getMaxRadius(effect);
+    float angle                    = getAngle(effect);
+    float min_angle                = getMinAngle(effect);
+    float max_angle                = getMaxAngle(effect);
+    float radius_speed             = getRadiusSpeed(effect);
+    float angle_speed              = getAngleSpeed(effect);
+    
+    bool radius_flips              = isStatusSet(effect, RADIUS_FLIPS_ON_LIMIT_AREA_STATUS_BIT);
+    bool angle_flips               = isStatusSet(effect, ANGLE_FLIPS_ON_LIMIT_AREA_STATUS_BIT);
+    
+    radius = min(max_radius, radius + radius_speed * u_dt);
+    angle += angle_speed * u_dt;
+    if(angle_flips && (angle > max_angle || angle < min_angle))
+    {
+        setAngleSpeed(effect, -angle_speed);
+    }
+    setAngle(effect, clamp(angle, min_angle, max_angle));
+    setRadius(effect, clamp(angle, 0., max_radius));
+
+    //! ---------------------------------------------------------------
+    //! apply the effect to all agents of the opposing team on the grid 
+    //! ---------------------------------------------------------------
+    float max_distance = radius;
+    ivec2 grid_cell_coord = combatGridCoord(effect.pos);
+    int max_delta_ind = int(ceil(max_distance/combat_grid_dim));
+    for(int diy = -max_delta_ind; diy <= max_delta_ind; ++diy) 
+    {
+        for(int dix = -max_delta_ind; dix <= max_delta_ind; ++dix) 
+        {
+            ivec2 neighbour_cell_coord = ivec2(grid_cell_coord.x + dix, grid_cell_coord.y + diy);                      
+            
+            if(!isInCombatGrid(neighbour_cell_coord))
+            {
+                continue;
+            }
+            uint grid_cell_id = combatGridCoordToId(neighbour_cell_coord);
+
+            CollisionPart collider;
+            collider.collider_id    = area_effect_id;
+            collider.grid_id        = grid_cell_id;
+            uint new_collider_slot = atomicAdd(colliders_alive_out_count, 1u);
+            colliders_alive_out[new_collider_slot] = collider;
+        }
+    }
+
+    // add to alive indices 
+    uint new_id = atomicAdd(area_effects_alive_out_count, 1);
+    area_effects_alive_out[new_id] = effect;
+}

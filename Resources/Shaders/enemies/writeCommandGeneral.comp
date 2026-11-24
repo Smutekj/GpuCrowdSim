@@ -1,0 +1,37 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+struct ComputeDispatchIndirectCommand {
+    uint num_groups_x;
+    uint num_groups_y;
+    uint num_groups_z;
+};
+
+layout(std430, binding = 0)buffer DispatchCommandBuffer
+{
+    ComputeDispatchIndirectCommand dispatch_command[];
+};
+
+layout(std430, binding = 1) readonly buffer Data
+{
+    uint global_input_count; 
+    uint data[];
+};
+
+layout (std140, binding = 11) uniform CommandBufferId
+{
+    uint u_command_buffer_id;
+    uint u_local_size_x;
+    uint padding1;
+    uint padding22;
+};
+
+void main()
+{
+    dispatch_command[u_command_buffer_id].num_groups_x = (global_input_count + u_local_size_x - 1)/u_local_size_x;
+    dispatch_command[u_command_buffer_id].num_groups_y = 1;
+    dispatch_command[u_command_buffer_id].num_groups_z = 1;
+}

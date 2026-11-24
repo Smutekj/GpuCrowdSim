@@ -103,7 +103,6 @@ void makeExplosion(vec2 pos, float radius, float damage, uint team_id)
     area.radius_angle = vec2(radius, 0.);
     area.instant_damage = damage;
     area.damage = 0.;
-    area.time = 0.;
     area.lifetime = 0.;
     area.scale = vec2(radius);
     area.status = 0;

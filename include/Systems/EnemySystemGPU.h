@@ -32,6 +32,7 @@ static inline constexpr TeamId PLAYER_TEAM_ID = 0u;
 namespace agents
 {
     constexpr std::array SHADER_IDS = {
+        "WriteCommandGeneral",
         (const char *)"ScatterCellIds",
         "WriteCommandRadix",
         "RadixSortCount",
@@ -94,16 +95,16 @@ namespace agents
         "KillTowers",
         "SpawnTowers",
 
-        "WriteCommandWeapons",
-
-        "WriteCommandAreaEffects",
         "SpawnAreaEffect",
         "UpdateAreaEffect",
+        "CollideAreaEffect",
+        "UpdateRadialAreaEffect",
+        "CollideRadialAreaEffect",
 
         "UpdateChain",
 
-        "WriteCommandBeams",
         "UpdateBeam",
+        "CollideBeam",
 
         "WriteCommandSpawners",
         "UpdateSpawnerAgentLinks",
@@ -497,7 +498,7 @@ struct AreaEffectGPU
     Vec2 scale;
     Vec2 radius_angle;
 
-    float time;
+    float radius_speed;
     float lifetime;
     float damage;
     float instant_damage;
@@ -511,9 +512,9 @@ struct AreaEffectGPU
     float status_effect_duration;
     float status_effect_value1;
     float status_effect_value2;
-
-    uint32_t padding1;
-    uint32_t padding2;
+     
+    uint padding1;
+    uint padding2;
 };
 
 struct ProjectileGPU

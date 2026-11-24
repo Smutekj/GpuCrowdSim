@@ -2,11 +2,19 @@
 #define AREA_EFFECT_H
 
 #include "../commonBindings.h"
+#include "getSetMacros.glsl"
+
+#line 7 50
+
+struct CollisionPart
+{
+    uint collider_id;
+    uint grid_id;
+};
 
 #define DIES_WITH_OWNER_AREA_STATUS_BIT    0
 #define MOVES_WITH_OWNER_AREA_STATUS_BIT   1
 #define DAMAGE_APPLIED_AREA_STATUS_BIT     2
-#define OWNER_IS_PROJECTILE_AREA_STATUS_BIT 3
 
 struct AreaEffect
 {
@@ -14,8 +22,9 @@ struct AreaEffect
     vec2 scale;
     vec2 radius_angle;
     
-    float time;
+    uint radius_max_radius;
     float lifetime;
+
     float damage;
     float instant_damage;
 
@@ -32,6 +41,110 @@ struct AreaEffect
     uint padding1;
     uint padding2;
 };
+
+#define DIES_WITH_OWNER_AREA_STATUS_BIT             0
+#define MOVES_WITH_OWNER_AREA_STATUS_BIT            1
+#define DAMAGE_APPLIED_AREA_STATUS_BIT              2
+#define ANGLE_FLIPS_ON_LIMIT_AREA_STATUS_BIT        3
+#define ANGLE_IS_LIMITED_AREA_STATUS_BIT            4
+#define RADIUS_FLIPS_ON_LIMIT_AREA_STATUS_BIT       5
+
+//! holds data that applies changes to affected agents
+struct AreaEffectApplier
+{
+    uint applier_agent_id;
+    uint damage_instant_damage;
+    uint duration_type_team_id;
+    uint value1_value2;
+};
+
+MAKE_GETSET(AreaEffectApplier, Damage, damage_instant_damage, 0, 16, 1000.);
+MAKE_GETSET(AreaEffectApplier, InstantDamage, damage_instant_damage, 16, 16, 5000.);
+MAKE_GETSET_UINT(AreaEffectApplier, TeamId, duration_type_team_id, 0, 2);
+MAKE_GETSET_UINT(AreaEffectApplier, Type, duration_type_team_id, 2, 10);
+MAKE_GETSET(AreaEffectApplier, Duration, duration_type_team_id, 12, 20, 1000.);
+MAKE_GETSET(AreaEffectApplier, StatusValue1, value1_value2, 0, 16, 10.);
+MAKE_GETSET(AreaEffectApplier, StatusValue2, value1_value2, 16, 16, 10.);
+
+struct RadialAreaEffect
+{
+    vec2 pos;
+
+    uint radius_angle;
+    uint radius_speed_max_radius;
+    uint angle_spread_max_angle;
+    uint angle_speed_min_angle;
+
+    uint lifetime_status_type;
+    uint owner_agent_id;
+    
+    AreaEffectApplier applier;
+};
+
+MAKE_GETSET2(RadialAreaEffect, RadiusSpeed,  radius_speed_max_radius,      0, 16, -10., 10.);
+MAKE_GETSET(RadialAreaEffect, MaxRadius,    radius_speed_max_radius,      16, 16, 10.);
+MAKE_GETSET(RadialAreaEffect, Radius,       radius_angle,           0, 16, 50.);
+MAKE_GETSET(RadialAreaEffect, Angle,        radius_angle,           16, 16, 10.);
+MAKE_GETSET2(RadialAreaEffect, AngleSpeed,  angle_speed_min_angle,  0, 16, -100., 100.);
+MAKE_GETSET(RadialAreaEffect, MinAngle,     angle_speed_min_angle,  16, 16, 10.);
+MAKE_GETSET(RadialAreaEffect, MaxAngle,     angle_spread_max_angle, 16, 16, 10.);
+MAKE_GETSET(RadialAreaEffect, AngleSpread,  angle_spread_max_angle, 0, 16, 10.);
+MAKE_GETSET(RadialAreaEffect, Lifetime,  lifetime_status_type,  0, 20, 1000.);
+MAKE_GETSET_UINT(RadialAreaEffect, Status,  lifetime_status_type,    20, 12);
+
+void setStatusBit(inout RadialAreaEffect effect, uint offset)
+{
+    uint status = getStatus(effect);
+    status |= (1u << offset);
+    setStatus(effect, status);
+}
+void unsetStatusBit(inout RadialAreaEffect effect, uint offset)
+{
+    uint status = getStatus(effect);
+    status &= (~(1u << offset));
+    setStatus(effect, status);
+}
+bool isStatusSet(in RadialAreaEffect effect, uint offset)
+{
+    uint status = getStatus(effect);
+    return (status & (1u << offset)) != 0u ;
+}
+
+bool isInEffect(in vec2 pos, in float radius, in RadialAreaEffect effect)
+{
+    float effect_radius = getRadius(effect);
+    float angle         = getAngle(effect);
+    float angle_spread  = getAngleSpread(effect);
+    vec2 effect_pos     = effect.pos;
+    vec2 dr             = pos - effect.pos;
+    
+    float collision_radius = effect_radius + radius;
+
+    float dist_sq = dot(pos - effect_pos, pos - effect_pos) ;
+    if (dist_sq >= collision_radius * collision_radius)
+    {
+        return false;
+    }
+    // Inside the origin: direction is undefined, so count it as in effect
+    if(dist_sq <= 1e-12)
+    {
+        return true;
+    }
+
+    vec2  dir  = vec2(cos(angle), sin(angle));
+    float angle_diff = atan(dr.y * dir.x - dr.x * dir.y, dot(dir, dr));
+    return abs(angle_diff) < angle_spread;
+}
+
+// MAKE_GETSET(AreaEffect, TeamId, padding1, 0, 16, 10.);
+// MAKE_GETSET(AreaEffect, Type, padding1, 0, 16, 10.);
+// MAKE_GETSET(AreaEffect, Value1, padding1, 0, 16, 10.);
+// MAKE_GETSET(AreaEffect, Value2, padding1, 16, 16, 10.);
+
+// MAKE_GETSET(AreaEffect, MaxSizeX, padding1, 0, 16, 10.);
+// MAKE_GETSET(AreaEffect, MaxSizeY, padding1, 16, 16, 10.);
+// MAKE_GETSET(AreaEffect, SizeSpeedX, padding2, 0, 16, 10.);
+// MAKE_GETSET(AreaEffect, SizeSpeedY, padding2, 16, 16, 10.);
 
 #define BEAM_STATUS_ENTITY_DIES_WITH_BEAM_BIT_OFFSET    1
 #define BEAM_STATUS_BOUNCES_AT_WALL_BIT_OFFSET          2

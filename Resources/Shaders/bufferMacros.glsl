@@ -38,7 +38,7 @@ layout(std430, binding = binding_point) specifiers buffer Type##AliveIn         
     uint name##s_alive_in_count;                                                        \
     uint name##s_alive_in_padding1;                                                        \
     uint name##s_alive_in_padding2;                                                        \
-    uint name##s_alive_inpadding3;                                                        \
+    uint name##s_alive_in_padding3;                                                        \
     Type name##s_alive_in[];                                                            \
 };
 

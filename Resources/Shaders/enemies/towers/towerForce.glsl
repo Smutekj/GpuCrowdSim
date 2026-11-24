@@ -103,17 +103,17 @@ void updateForceTower(inout Tower tower, inout Agent agent, uint target_agent_in
         freeze.pos = agent.pos;
         freeze.scale = vec2(range);
         freeze.radius_angle = vec2(getRange(agent), 0.);
-        freeze.time = 0.;
         freeze.lifetime = 0.50;
         freeze.damage = 0.;
         freeze.instant_damage = getDamage(agent);
-        freeze.status = setBit(0u, DIES_WITH_OWNER_AREA_STATUS_BIT);
+        freeze.status = 0u; //setBit(0u, DIES_WITH_OWNER_AREA_STATUS_BIT);
         freeze.type = RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE;
         freeze.team_id = getTeamId(agent);
         freeze.status_effect_duration = 1.5;
         freeze.status_effect_value1 = 0.5f;
         freeze.status_effect_value2 = 0.f;
         freeze.applier_agent_id = tower.agent_id;
+        freeze.owner_agent_id   = tower.agent_id;
         
         uint new_area_slot = atomicAdd(new_area_effects_count, 1u);
         new_area_effects[new_area_slot] = freeze;
@@ -130,7 +130,7 @@ void updateForceTower(inout Tower tower, inout Agent agent, uint target_agent_in
 #endif //UPDATE
 
 #ifdef DRAW
-#line 165 35 
+#line 133 35 
 void drawForceTower(in Tower tower, in vec2 agent_pos, in float agent_radius, in float agent_angle)
 {
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));

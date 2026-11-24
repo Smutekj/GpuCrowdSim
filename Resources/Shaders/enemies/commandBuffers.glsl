@@ -14,11 +14,11 @@ struct DrawArraysIndirectCommand {
     uint base_instance;
 };
 
-layout(std430, binding = AGENT_DRAW_DISPATCH_BUFFER_BINDING )buffer DrawCommandBuffer {
+layout(std430, binding = AGENT_DRAW_DISPATCH_BUFFER_BINDING)buffer DrawCommandBuffer {
     DrawArraysIndirectCommand draw_command[DRAW_DISPATCH_BUFFER_SIZE];
 };
 
-layout(std430, binding = AGENT_COMMAND_DISPATCH_BUFFER_BINDING )buffer DispatchCommandBuffer
+layout(std430, binding = AGENT_COMMAND_DISPATCH_BUFFER_BINDING)buffer DispatchCommandBuffer
 {
     ComputeDispatchIndirectCommand dispatch_command[COMMAND_DISPATCH_BUFFER_SIZE];
 };

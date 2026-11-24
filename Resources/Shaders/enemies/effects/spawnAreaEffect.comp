@@ -61,7 +61,6 @@ void main()
     //     }
     // }
 
-    new_effect.time = 0.;
     uint new_slot  = atomicAdd(area_effects_alive_out_count, 1);
     area_effects_alive_out[new_slot] = new_effect;
 }

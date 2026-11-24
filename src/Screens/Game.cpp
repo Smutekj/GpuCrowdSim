@@ -355,24 +355,31 @@ static void initTimings()
     TimingsNodeId draw_sim_id = g_timings.insert(draw_id, "Draw Sim");
     g_timings.insert(draw_id, "Draw Map");
     g_timings.insert(draw_id, "Draw Shadows");
-    g_timings.insert(draw_id, "Draw Lights");
     g_timings.insert(draw_id, "Draw Bloom");
     g_timings.insert(draw_id, "Draw Particles");
-    
+    g_timings.insert(draw_id, "Draw Swarmers");
+    // g_timings.insert(draw_id, "Submit Draw");
+    TimingsNodeId lights_draw_id = g_timings.insert(draw_id, "Draw Lights");
+    g_timings.insert(lights_draw_id, "Simulate Lights");
+
     g_timings.insert(draw_sim_id, "Draw Shapes");
     g_timings.insert(draw_sim_id, "Sort Shapes");
+    g_timings.insert(draw_sim_id, "Draw Projectiles");
+    g_timings.insert(draw_sim_id, "Draw Beams");
+    g_timings.insert(draw_sim_id, "Minimap");
 
-    g_timings.insert(update_id, "Update Agents");
+    TimingsNodeId agents_id = g_timings.insert(update_id, "Update Agents");
+    g_timings.insert(agents_id, "Find Target");
+    g_timings.insert(agents_id, "Sort Agents");
+    g_timings.insert(agents_id, "Simulate Agents");
+    g_timings.insert(agents_id, "Update Enemies");
+
+    g_timings.insert(update_id, "Update Spawners");
     g_timings.insert(update_id, "Update Area Effects");
     g_timings.insert(update_id, "Update Projectiles");
     g_timings.insert(update_id, "Update Towers");
     g_timings.insert(update_id, "Update Statuses");
     g_timings.initQueries();
-
-    // s_timings["Update Cpu"];
-    // s_timings["Agents Cpu"];  //.query.init();
-    // s_timings["Draw Cpu"];    //.query.init();
-    // s_timings["Frame Total"]; //.query.init();
 }
 
 void Game::initializeLayers()
@@ -685,7 +692,6 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             effect.scale = {4. * TILE_DIM, 1. * TILE_DIM};
             effect.radius_angle = {0.f, angle};
             effect.lifetime = 0.1f;
-            effect.time = 0.f;
             effect.damage = 0.f;
             effect.instant_damage = 5.f;
             effect.type = FORCE_FIELD_AREA_EFFECT_TYPE;
@@ -1122,6 +1128,7 @@ static Vec2 projectToView(Vec2 pos, const View &view, float padding)
 };
 void Game::draw(Renderer &window)
 {
+    g_timings.begin("Draw");
 
     auto tic = utils::timeNow();
     auto old_view = m_camera.getView();
@@ -1147,7 +1154,10 @@ void Game::draw(Renderer &window)
         // window.drawAll();
     }
 
-    agents::drawWorld(m_dt);
+    {
+        // TimingsBlock block{g_timings, "Submit Draw"};
+        agents::drawWorld(m_dt);
+    }
 
     m_window.m_view = m_camera.getView();
     m_layers.clearAllLayers();
@@ -1292,21 +1302,22 @@ void Game::draw(Renderer &window)
 
     render::s_light_properties.hardness = m_day_cycle.getHardness(m_time);
     render::s_light_properties.ambient_light = m_day_cycle.getColor(m_time);
-    if (m_render_lights)
     {
         TimingsBlock block{g_timings, "Draw Lights"};
-
-        RectangleSimple r;
-        r.setPosition(m_window.m_view.getCenter());
-        r.setScale(2.f * m_window.m_view.getScale());
-        r.m_color = m_light_mask_color;
-        m_window.drawRectangle(r);
-        m_window.drawAll();
-        render::renderLights(g_map,
-                             m_player.pos,
-                             m_window,
-                             view_proj,
-                             m_assets);
+        if (m_render_lights)
+        {
+            RectangleSimple r;
+            r.setPosition(m_window.m_view.getCenter());
+            r.setScale(2.f * m_window.m_view.getScale());
+            r.m_color = m_light_mask_color;
+            m_window.drawRectangle(r);
+            m_window.drawAll();
+            render::renderLights(g_map,
+                                 m_player.pos,
+                                 m_window,
+                                 view_proj,
+                                 m_assets);
+        }
     }
     g_map.changed_chunk_ids.clear();
 
@@ -1361,8 +1372,8 @@ void Game::draw(Renderer &window)
     s_draw_time = utils::getDt(utils::timeNow(), tic);
     s_max_frame_time = std::max(s_draw_time, s_max_frame_time);
 
-    // s_timings.at("Draw Cpu").stats.addNumber(s_draw_time);
-    // s_timings.at("Frame Total").stats.addNumber(s_frame_time);
+    g_timings.end("Draw");
+    g_timings.updateTimings();
 }
 
 void Game::registerSystems()

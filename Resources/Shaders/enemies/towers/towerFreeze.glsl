@@ -132,7 +132,6 @@ void updateFreezeTower(inout Tower tower, inout Agent agent, uint agent_id, uint
         freeze.pos = agent.pos;
         freeze.scale = vec2(range);
         freeze.radius_angle = vec2(getRange(agent), 0.);
-        freeze.time = 0.;
         freeze.lifetime = 0.50;
         freeze.damage = 0.;
         freeze.instant_damage = 0.;

@@ -7,6 +7,7 @@
 #include <PostEffects.h>
 #include <Rectangle.h>
 
+#include "Utils/TimingsTree.h"
 #include "Assets.h"
 #include "Camera3D.h"
 #include "serializers.h"
@@ -20,7 +21,6 @@ namespace render
     GLuint s_tileset_ubo = 0;
 
     std::array<Rectf, (int)TileType::Count> g_tile_atlas;
-
 
     //! shadows
     float g_drop_shadow_offset = TILE_DIM * 0.00f;
@@ -113,14 +113,14 @@ namespace render
         //     {
         //         continue;
         //     }
-            s_shaders.getShader(MapShaderId::TilesShadow).setUniform("u_map_size", map.map_size);
-            s_shaders.getShader(MapShaderId::TilesShadow).use();
-            glActiveTexture(GL_TEXTURE0 + 0);
-            glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
-            glCheckError();
-            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, map.tilesCount());
-            glCheckError();
-            count++;
+        s_shaders.getShader(MapShaderId::TilesShadow).setUniform("u_map_size", map.map_size);
+        s_shaders.getShader(MapShaderId::TilesShadow).use();
+        glActiveTexture(GL_TEXTURE0 + 0);
+        glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
+        glCheckError();
+        glDrawArraysInstanced(GL_TRIANGLES, 0, 6, map.tilesCount());
+        glCheckError();
+        count++;
         // }
 
         glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -221,17 +221,17 @@ namespace render
         //     {
         //         continue;
         //     }
-            //! dropdown shadow of the map
-            glActiveTexture(GL_TEXTURE0 + 0);
-            glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
-            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_color_factor", g_shadow_color_factor);
-            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_wall_color", g_wall_color);
-            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, 0.f});
-            // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
-            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_map_size", map.map_size);
-            s_shaders.getShader(MapShaderId::Tiles).use();
-            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, map.tilesCount());
-            // glCheckError();
+        //! dropdown shadow of the map
+        glActiveTexture(GL_TEXTURE0 + 0);
+        glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
+        s_shaders.getShader(MapShaderId::Tiles).setUniform("u_color_factor", g_shadow_color_factor);
+        s_shaders.getShader(MapShaderId::Tiles).setUniform("u_wall_color", g_wall_color);
+        s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, 0.f});
+        // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
+        s_shaders.getShader(MapShaderId::Tiles).setUniform("u_map_size", map.map_size);
+        s_shaders.getShader(MapShaderId::Tiles).use();
+        glDrawArraysInstanced(GL_TRIANGLES, 0, 6, map.tilesCount());
+        // glCheckError();
         // }
 
         glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -267,16 +267,16 @@ namespace render
         //         continue;
         //     }
 
-            glActiveTexture(GL_TEXTURE0 + 0);
-            glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
-            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_color_factor", 1.0f);
-            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, g_drop_shadow_offset});
-            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_wall_color", g_wall_color);
-            // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
-            s_shaders.getShader(MapShaderId::Tiles).setUniform("u_map_size", map.map_size);
-            s_shaders.getShader(MapShaderId::Tiles).use();
-            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, map.tilesCount());
-            glCheckError();
+        glActiveTexture(GL_TEXTURE0 + 0);
+        glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
+        s_shaders.getShader(MapShaderId::Tiles).setUniform("u_color_factor", 1.0f);
+        s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, g_drop_shadow_offset});
+        s_shaders.getShader(MapShaderId::Tiles).setUniform("u_wall_color", g_wall_color);
+        // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
+        s_shaders.getShader(MapShaderId::Tiles).setUniform("u_map_size", map.map_size);
+        s_shaders.getShader(MapShaderId::Tiles).use();
+        glDrawArraysInstanced(GL_TRIANGLES, 0, 6, map.tilesCount());
+        glCheckError();
         // }
     }
 
@@ -351,20 +351,23 @@ namespace render
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, 0);
         //! draw light sources
 
-        PUSH_DEBUG_LITERAL_GL(0, "Lights Simulate");
-        //! simulate light evolution
-        auto &light_sim_shader = s_shaders.getShader(MapShaderId::LightSimulation);
-        light_sim_shader.setUniform("u_diffusivity", s_light_properties.diffusivity);
-        light_sim_shader.setUniform("u_absorptivity", s_light_properties.absorptivity);
-        light_sim_shader.setUniform("u_cutoff", s_light_properties.cutoff);
         BlendParams blend = {BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha, BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha};
-        setBlendParams(blend);
-        for (int i = 0; i < s_light_properties.simulation_iterations; ++i)
         {
-            s_screen_sprite->draw(*s_light_buffer2, light_sim_shader, TextureArray{s_light_buffer1->getHandle(), s_environment_buffer->getHandle()});
-            std::swap(s_light_buffer1, s_light_buffer2);
+            TimingsBlock block{g_timings, "Simulate Lights"};
+            PUSH_DEBUG_LITERAL_GL(0, "Lights Simulate");
+            //! simulate light evolution
+            auto &light_sim_shader = s_shaders.getShader(MapShaderId::LightSimulation);
+            light_sim_shader.setUniform("u_diffusivity", s_light_properties.diffusivity);
+            light_sim_shader.setUniform("u_absorptivity", s_light_properties.absorptivity);
+            light_sim_shader.setUniform("u_cutoff", s_light_properties.cutoff);
+            setBlendParams(blend);
+            for (int i = 0; i < s_light_properties.simulation_iterations; ++i)
+            {
+                s_screen_sprite->draw(*s_light_buffer2, light_sim_shader, TextureArray{s_light_buffer1->getHandle(), s_environment_buffer->getHandle()});
+                std::swap(s_light_buffer1, s_light_buffer2);
+            }
+            POP_DEBUG_GL();
         }
-        POP_DEBUG_GL();
 
         PUSH_DEBUG_LITERAL_GL(0, "Lights Combine");
         //! multiply scene in window by light values
@@ -499,7 +502,7 @@ namespace render
         shadow_options.data_type = TextureDataTypes::Float;
         shadow_options.mag_param = TexMappingParam::Linear;
         shadow_options.min_param = TexMappingParam::Linear;
-        s_shadow_buffer = std::make_unique<FrameBuffer>( width, width, shadow_options, 1, true);
+        s_shadow_buffer = std::make_unique<FrameBuffer>(width, width, shadow_options, 1, true);
     }
 
     void loadShaders()

@@ -54,7 +54,6 @@ void main() {
         force_field.radius_angle = vec2(new_projectile.radius, 0.f);
         force_field.type = FORCE_FIELD_AREA_EFFECT_TYPE;
         force_field.lifetime = new_projectile.lifetime;
-        force_field.time = 0.;
         force_field.team_id = new_projectile.team_id;
         force_field.instant_damage = 0.f;
         force_field.damage = 0.f;

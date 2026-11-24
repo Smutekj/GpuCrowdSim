@@ -16,21 +16,23 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IN_BUFFER(area_effect, AreaEffect, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_ALIVE_OUT_BUFFER(area_effect, AreaEffect, ALIVE_OUT_BUFFER_BINDING, );
-MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, );
-MAKE_AGENT_DEATH_BUFFER(NEW_AGENTS_BUFFER_BINDING, writeonly);
-MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
+MAKE_ALIVE_OUT_BUFFER(collider, CollisionPart, PROJECTILES_ARRAY_BUFFER_BINDING, );
 
 
 uniform float u_dt;
 
-#line 28 0
-void main() {
+#line 25 0
+//! populate colliders buffer with pairs - [area_effect_id, grid_id]
+//! update the area effect geometry + lifetime
+void main()
+{
     uint invocation_id = gl_GlobalInvocationID.x;
     if(invocation_id >= area_effects_alive_in_count)
     {
         return;
     }
     
+    uint area_effect_id = invocation_id;
     AreaEffect effect = area_effects_alive_in[invocation_id];
     EntityId owner_agent_id  = decodeId(effect.owner_agent_id);
     uint owner_agent_index = owner_agent_id.id;
@@ -41,26 +43,22 @@ void main() {
         owner_agent_id.generation != getGeneration(agents[owner_agent_index]))
     {
         //! owner containing this component is dead or has been reused
-        return; 
+        // return; 
     }
 
-    if(effect.lifetime >= 0.f && effect.time > effect.lifetime)
+    bool has_lifetime = true;
+    if(has_lifetime && effect.lifetime <= 0.f)
     {
-        return; 
+        // return; 
     }
+    effect.lifetime -= float(has_lifetime) * u_dt;
 
-    if(!isInCombatGrid(effect.pos))
-    {
-        return;
-    }
     
     bool moves_with_owner = getBit(effect.status, MOVES_WITH_OWNER_AREA_STATUS_BIT);
     if( owner_agent_index != NULL_AGENT_ID && moves_with_owner)
     {
         effect.pos = agents[owner_agent_index].pos;
     }
-    
-    effect.time += u_dt;
     
     bool damage_not_applied = !isStatusSet(effect, DAMAGE_APPLIED_AREA_STATUS_BIT);
     setStatus(effect, DAMAGE_APPLIED_AREA_STATUS_BIT);
@@ -83,78 +81,13 @@ void main() {
             {
                 continue;
             }
-            uint neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
-            uint curr = combat_grid[neighbour_cell_id].heads[team_id];
-            while(curr != NULL_AGENT_ID)
-            {
-                if(isInEffect(agents[curr].pos, getRadius(agents[curr]), effect))
-                {
-                    atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(float(damage_not_applied) * effect.instant_damage));
-                    atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(effect.damage * u_dt));
-                    
-                    EntityId enemy_id;
-                    enemy_id.id = curr;
-                    StatusEffect status_effect;
-                    status_effect.applier_agent_id = effect.applier_agent_id;
-                    status_effect.entity_id = encodeId(curr, getGeneration(agents[curr]));
-                    status_effect.total_duration = effect.status_effect_duration;
-                    status_effect.value1 = effect.status_effect_value1;
-                    status_effect.value2 = effect.status_effect_value2;
-                    bool applies_status_effect = true;
-                    switch(effect.type)
-                    {
-                        case FREEZE_AREA_EFFECT_TYPE:
-                            status_effect.type = FREEZE_STATUS_TYPE;
-                            break;
-                        case BURN_AREA_EFFECT_TYPE:
-                            status_effect.type = BURN_STATUS_TYPE;
-                            break;
-                        case STUN_AREA_EFFECT_TYPE:
-                            status_effect.type = STUN_STATUS_TYPE;
-                            break;
-                        case SLOW_AREA_EFFECT_TYPE:
-                            status_effect.type = SLOW_STATUS_TYPE;
-                            break;
-                        case ATTACK_SPEED_AREA_EFFECT_TYPE:
-                            applies_status_effect = false;
-                            break;
-                        case MOVE_SPEED_AREA_EFFECT_TYPE:
-                            applies_status_effect = false;
-                            break;
-                        case DAMAGE_AREA_EFFECT_TYPE:
-                            float center_distance = distance(agents[curr].pos , effect.pos) + CONFIG_TILE_DIM;
-                            agents[curr].vel += 10.12 * (agents[curr].pos - effect.pos);
-                            atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(2.625/center_distance));
-                            applies_status_effect = false;
-                            break;
-                        case HEALTH_AREA_EFFECT_TYPE:
-                            applies_status_effect = false;
-                            break;
-                        case FORCE_FIELD_AREA_EFFECT_TYPE:
-                            agents[curr].vel += vec2(effect.status_effect_value1, effect.status_effect_value2) * u_dt;
-                            applies_status_effect = false;
-                            break;
-                        case RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE:
-                            vec2 dir = normalize(agents[curr].pos - effect.pos);
-                            agents[curr].vel += dir * effect.status_effect_value1 * u_dt;
-                            applies_status_effect = false;
-                            break;
-                    }
+            uint grid_cell_id = combatGridCoordToId(neighbour_cell_coord);
 
-                    if(applies_status_effect)
-                    {
-                        uint new_slot = atomicAdd(new_status_effects_count, 1u);
-                        new_status_effects[new_slot] = status_effect;
-                    }
-                }
-
-                if(agents[curr].health <= 0.f)
-                {
-                    agent_deaths[curr].reason           = KILLED_DEATH_REASON;
-                    // agent_deaths[curr].killer_agent_id  = beam.
-                }
-                curr = agents[curr].next_list_item;
-            }
+            CollisionPart collider;
+            collider.collider_id    = area_effect_id;
+            collider.grid_id        = grid_cell_id;
+            uint new_collider_slot = atomicAdd(colliders_alive_out_count, 1u);
+            colliders_alive_out[new_collider_slot] = collider;
         }
     }
 
