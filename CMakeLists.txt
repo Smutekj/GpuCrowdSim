@@ -55,7 +55,7 @@ add_subdirectory(${CMAKE_SOURCE_DIR}/external/SDL_net)
 add_subdirectory(${CMAKE_SOURCE_DIR}/external/NVTX)
 
 
-file(GLOB SRC
+file(GLOB SRC CONFIGURE_DEPENDS
         "src/*.cpp"
         "src/Settings.cpp"
         # "src/Benchmarks/main.cpp"
