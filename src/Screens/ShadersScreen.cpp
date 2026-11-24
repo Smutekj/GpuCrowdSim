@@ -635,7 +635,7 @@ void ShadersScreen::makeUI()
             .name = "Back",
             .on_click = [](ShadersScreen &screen)
             {
-                screen.m_messenger.send(StateChangeEvent{.type = StateChangeEventType::Resume});
+                screen.m_messenger.send(StateChangeEvent{ResumeStateEvent{}});
             }},
         UIWindowState{
             .name = "Shaders",

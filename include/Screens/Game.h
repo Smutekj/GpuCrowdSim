@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <tuple>
 
 #include "DrawLayer.h"
@@ -151,7 +152,8 @@ public:
     Game(Renderer &window,
          KeyBindings &bindings,
          Assets &assets,
-         PostOffice &messenger);
+         PostOffice &messenger,
+         const std::filesystem::path &save_file);
 
     void update(float dt) override;
     void activate() override;
@@ -224,7 +226,8 @@ public:
     void moveCamera(float dt);
 
 public:
-    PostOffice &m_messenger;
+    PostOffice m_game_messenger;
+    PostOffice &m_application_messenger;
 
     Camera m_camera;
     Renderer &m_window;
@@ -518,4 +521,6 @@ public:
     std::vector<TowerGPU> m_ui_towers;
 
     ShapeAnimation m_test_anim;
+    
+    std::filesystem::path m_savefile_path;
 };

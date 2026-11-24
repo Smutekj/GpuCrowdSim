@@ -49,31 +49,33 @@ using namespace utils;
 Game::Game(Renderer &window,
            KeyBindings &bindings,
            Assets &assets,
-           PostOffice &messenger)
-    : m_messenger(messenger),
+           PostOffice &application_messenger,
+           const std::filesystem::path &save_file)
+    : m_application_messenger(application_messenger),
       m_window(window),
       m_key_binding(bindings),
-      m_world(messenger),
+      m_world(m_game_messenger),
       m_assets(assets),
       m_camera({0.f, 0.f},
                {1.f, 1.f},
-               m_messenger),
+               m_game_messenger),
       m_player({}),
       m_systems(
           SpriteSystem{m_layers},
           RectSystem{m_layers},
           MotionSystem{},
           ParentOffsetSystem{},
-          LifetimeSystem{messenger},
+          LifetimeSystem{m_game_messenger},
           AnimationSystem{m_layers, m_assets},
           IntegrationSystem{},
           LightSourceSystem{m_assets},
           MagnetSystem{},
-          TimedEventSystem{messenger, m_scheduler}),
-      m_collision_system(m_messenger, m_world.getComponents<CollisionComponent>(), m_world.getComponents<PhysicsComponent>()),
+          TimedEventSystem{m_game_messenger, m_scheduler}),
+      m_collision_system(m_game_messenger, m_world.getComponents<CollisionComponent>(), m_world.getComponents<PhysicsComponent>()),
       m_mining_particles(100),
       m_ui(m_window.getTarget()),
-      m_particles_manager(m_assets)
+      m_particles_manager(m_assets),
+      m_savefile_path(save_file)
 {
     // SoundSystem::setMasterVolume(0.f);
     LOGD("WINDOW SIZE %d : %d", window.getTargetSize().x, window.getTargetSize().y);
@@ -82,21 +84,25 @@ Game::Game(Renderer &window,
     srand(seed);
     utils::seed(seed);
 
-    // loadMap(g_map, "map0.dat");
     m_scheduler.clear();
 
-    std::filesystem::path savefile_dir = std::filesystem::path{RESOURCES_DIR} / "../WorldState/";
-    nlohmann::json game_json_data = utils::loadJson(std::filesystem::path{savefile_dir / "game0.gamedat"}.c_str());
+    nlohmann::json game_json_data = utils::loadJson(save_file.c_str());
     m_game_data = importGameData(game_json_data);
     g_map = m_game_data.map;
     m_buildable_tiles.map_size = g_map.map_size;
     m_buildings_grid.map_size = g_map.map_size;
 
+    initializeAgentData();
     initializeLayers();
     registerSystems();
 
     initializeGameListeners();
     restartGame();
+    
+    loadGame(m_game_data);
+    render::onMapSizeChanged(g_map.map_size);
+    agents::onMapSizeChanged(g_map.map_size);
+    pathfinding::onMapSizeChanged(g_map.map_size);
 
     // ! add solid edge around the border of the map
     for (int ix = 0; ix < g_map.map_size.x; ++ix)
@@ -114,8 +120,6 @@ Game::Game(Renderer &window,
         g_map.changed_chunk_ids.push_back(chunk_id);
     }
     createBorders();
-
-    loadGame(m_game_data);
 }
 
 void Game::initializeAgentData()
@@ -344,58 +348,16 @@ void Game::initializeAgentData()
     };
 }
 
-static void initTimings()
-{
-    TimingsNodeId update_id = g_timings.insert(0, "Update");
-    TimingsNodeId readback_id = g_timings.insert(0, "Readback");
-    TimingsNodeId post_update_id = g_timings.insert(0, "PostUpdate");
-    TimingsNodeId pre_update_id = g_timings.insert(0, "PreUpdate");
-    TimingsNodeId draw_id = g_timings.insert(0, "Draw");
-    TimingsNodeId pathfinding_id = g_timings.insert(0, "Pathfinding");
-    TimingsNodeId draw_sim_id = g_timings.insert(draw_id, "Draw Sim");
-    g_timings.insert(draw_id, "Draw Map");
-    g_timings.insert(draw_id, "Draw Shadows");
-    g_timings.insert(draw_id, "Draw Bloom");
-    g_timings.insert(draw_id, "Draw Particles");
-    g_timings.insert(draw_id, "Draw Swarmers");
-    // g_timings.insert(draw_id, "Submit Draw");
-    TimingsNodeId lights_draw_id = g_timings.insert(draw_id, "Draw Lights");
-    g_timings.insert(lights_draw_id, "Simulate Lights");
-
-    g_timings.insert(draw_sim_id, "Draw Shapes");
-    g_timings.insert(draw_sim_id, "Sort Shapes");
-    g_timings.insert(draw_sim_id, "Draw Projectiles");
-    g_timings.insert(draw_sim_id, "Draw Beams");
-    g_timings.insert(draw_sim_id, "Minimap");
-
-    TimingsNodeId agents_id = g_timings.insert(update_id, "Update Agents");
-    g_timings.insert(agents_id, "Find Target");
-    g_timings.insert(agents_id, "Sort Agents");
-    g_timings.insert(agents_id, "Simulate Agents");
-    g_timings.insert(agents_id, "Update Enemies");
-
-    g_timings.insert(update_id, "Update Spawners");
-    g_timings.insert(update_id, "Update Area Effects");
-    g_timings.insert(update_id, "Update Projectiles");
-    g_timings.insert(update_id, "Update Towers");
-    g_timings.insert(update_id, "Update Statuses");
-    g_timings.initQueries();
-}
 
 void Game::initializeLayers()
 {
-    initializeAgentData();
 
     auto width = m_window.getTargetSize().x;
     auto height = m_window.getTargetSize().y;
 
     utils::Vector2u map_size = g_map.map_size;
 
-    initTimings();
-    render::init(m_assets, width, height, map_size);
-    agents::init(m_assets, map_size);
-    particles::init(m_assets);
-    pathfinding::init(map_size.x, map_size.y);
+
     std::get<LightSourceSystem>(m_systems).initializeBuffer(render::getLightBuffer());
     m_collision_grid.resize(WORLD_SIZE / 2 * WORLD_SIZE / 2);
     m_collision_grid_size = {WORLD_SIZE / 2, WORLD_SIZE / 2};
@@ -483,7 +445,7 @@ void Game::initializeGameListeners()
         std::visit(message_visitor, event);
     };
     m_message_listener =
-        std::make_unique<PostBox<MessageEvent>>(m_messenger, on_message);
+        std::make_unique<PostBox<MessageEvent>>(m_game_messenger, on_message);
 
     auto on_timed_component_destroyed = [this](const ComponentErasedEvent<TimedEventComponent> &event)
     {
@@ -492,11 +454,11 @@ void Game::initializeGameListeners()
             m_scheduler.cancelEvent(event.data.event_id);
         }
     };
-    m_timer_destroyed_listener = std::make_unique<PostBox<ComponentErasedEvent<TimedEventComponent>>>(m_messenger, on_timed_component_destroyed);
+    m_timer_destroyed_listener = std::make_unique<PostBox<ComponentErasedEvent<TimedEventComponent>>>(m_game_messenger, on_timed_component_destroyed);
 
     auto initialize_system = [this](auto &...system)
     {
-        ((system.initialize(m_messenger)), ...);
+        ((system.initialize(m_game_messenger)), ...);
     };
     std::apply(initialize_system, m_systems);
 }
@@ -706,7 +668,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
     {
         if (key_up)
         {
-            m_messenger.send(StateChangeEvent{.type = StateChangeEventType::Editor});
+            m_application_messenger.send(StateChangeEvent{EditSaveStateEvent{m_savefile_path}});
         }
     }
 
@@ -714,7 +676,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
     {
         if (key_sym == SDLK_ESCAPE)
         {
-            m_messenger.send(StateChangeEvent{.type = StateChangeEventType::Pause});
+            m_application_messenger.send(StateChangeEvent{PauseStateEvent{}});
             if (m_control_state == ControlState::Building)
             {
                 m_control_state = ControlState::Playing;
@@ -1098,7 +1060,7 @@ void Game::update(float dt)
     m_world.checkEntities();
 
     m_scheduler.update(dt);
-    m_messenger.distributeMessages();
+    m_game_messenger.distributeMessages();
     m_world.checkEntities();
 
     m_world.insertQueuedEntities();
@@ -3017,11 +2979,11 @@ void Game::loadGame(GameData &data)
             agents::g_units.buildings.at(new_cpu_id).grid_size = tower.grid_size;
             agents::g_units.buildings.at(new_cpu_id).type = (uint32_t)BuildingType::Spawner;
             SpawnerGPU spawner;
-            spawner.spawn_rate = 1;
+            spawner.spawn_rate = 25;
             spawner.lifetime = 100.f;
             spawner.timer = 0.f;
             spawner.alive_count = 0;
-            spawner.max_alive_count = 20;
+            spawner.max_alive_count = 200;
             spawner.damage = 50.f;
             spawner.attack_speed = 1.f;
             spawner.enemy_type = AGENT_TYPE_EXPLODER_ENEMY;
@@ -3037,8 +2999,8 @@ void Game::loadGame(GameData &data)
 
             spawner.enemy_type = AGENT_TYPE_GUNNER_ENEMY;
             spawner.range = TILE_DIM * 3.f;
-            spawner.max_alive_count = 1;
-            spawner.spawn_rate = 1;
+            spawner.max_alive_count = 20;
+            spawner.spawn_rate = 5;
             spawners.push_back(spawner);
             agents::insertSpawner(spawners, agent, tower, new_cpu_id);
             // };

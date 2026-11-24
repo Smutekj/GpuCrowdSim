@@ -30,10 +30,7 @@ private:
 public:
     TimingsTree()
     {
-        m_nodes.resize(1);
-        m_name_node_ids["App"] = 0;
-        m_nodes.back().name = "App";
-        m_root_id = 0;
+        clear();
     }
     TimingsNodeId insert(TimingsNodeId parent, const std::string &name)
     {
@@ -112,10 +109,12 @@ public:
 
     void clear()
     {
-        m_nodes.clear();
         m_leaf_node_ids.clear();
         m_name_node_ids.clear();
-        m_root_id = NULL_TIMING;
+        m_nodes.resize(1);
+        m_name_node_ids["App"] = 0;
+        m_nodes.back().name = "App";
+        m_root_id = 0;
     }
 
 private:
@@ -152,7 +151,7 @@ private:
 
 private:
     std::size_t m_current_frame_id = 0;
-    std::size_t m_timings_report_frame_period = 180;
+    std::size_t m_timings_report_frame_period = 1080;
     std::unordered_map<std::string, TimingsNodeId> m_name_node_ids;
     std::vector<TimingsNodeId> m_leaf_node_ids;
     std::vector<TimingsNode> m_nodes;

@@ -43,7 +43,7 @@ void main() {
     for (int iters = 0;
          iters < MAX_ITERS_COUNT &&
          curr_id != prev_id &&
-         path_size < 4u * WORLD_SIZE &&
+         path_size < 4u * 1024 &&
          isNavigable(bfs_grid[curr_id]);
          ++iters)
     {

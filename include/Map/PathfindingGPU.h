@@ -34,7 +34,9 @@ struct FlowfieldTargetGPU
 };
 namespace pathfinding
 {
-    void init(uint32_t map_width, uint32_t map_height);
+    void init();
+    void onMapSizeChanged(utils::Vector2u map_size);
+    void deinit();
 
     void reset();
     void update();

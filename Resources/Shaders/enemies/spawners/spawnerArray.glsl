@@ -53,11 +53,13 @@ uint insertSpawner(Spawner new_spawner)
     return new_index;
 }
 
+#define GENERATION_BIT_COUNT 4
 void eraseSpawner(uint id) 
 {
     uint index = decodeId(id).id;
     uint gen =  spawners[index].generation;
-    spawners[index].generation = ((gen == 255u) ? 0u : gen + 1u);
+    const uint max_generation = ((1u << GENERATION_BIT_COUNT) - 1u);
+    spawners[index].generation = ((gen == max_generation) ? 0u : gen + 1u);
 
     pushSpawnerFreelist(index);
     atomicAdd(spawners_count, -1u);

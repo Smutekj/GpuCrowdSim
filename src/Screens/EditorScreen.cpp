@@ -189,7 +189,8 @@ static bool drawUI(Type &params)
 
 EditorScreen::EditorScreen(Renderer &window,
                            Assets &assets,
-                           PostOffice &messenger)
+                           PostOffice &messenger,
+                           const std::filesystem::path &game_save_file)
     : m_messenger(messenger),
       m_assets(assets),
       m_window(window),
@@ -222,14 +223,21 @@ EditorScreen::EditorScreen(Renderer &window,
     bloom_params.mip_count = 2;
     bloom_layer.addEffect(std::make_unique<BloomPhysical>(win_size.x, win_size.y, bloom_tex_options));
 
-    std::filesystem::path savefile_dir = std::filesystem::path{RESOURCES_DIR} / "../WorldState/";
-    nlohmann::json game_json_data = utils::loadJson(std::filesystem::path{savefile_dir / "game0.gamedat"}.c_str());
+    m_game_savefile_name = game_save_file.stem().string();
+    m_game_savefile_path = game_save_file;
+    nlohmann::json game_json_data = utils::loadJson(game_save_file.c_str());
     data = importGameData(game_json_data);
 
     m_camera.setSize(Vec2{data.map.dim().x / 2.f, data.map.dim().x / 2.f * window.getTarget().getAspect()});
     m_camera.setPostition(data.map.center());
 
     makeUI();
+
+    agents::onMapSizeChanged(data.map.map_size);
+    render::onMapSizeChanged(data.map.map_size);
+    pathfinding::onMapSizeChanged(data.map.map_size);
+    render::updateTileMapOnGpu(data.map);
+    data.map.updateOnGpu();
 }
 
 void clampCameraScale(Camera &camera, float max_size_x)
@@ -329,7 +337,6 @@ void EditorScreen::handleEvent(const SDL_Event &event)
     }
     case SDL_MOUSEMOTION:
     {
-
         handleMouseMotion(event.motion);
         break;
     }
@@ -357,10 +364,10 @@ void EditorScreen::handleMouseMotion(const SDL_MouseMotionEvent &motion)
 
 void EditorScreen::handleMouseUpEvent(const SDL_MouseButtonEvent &mouse)
 {
-    Vec2 mouse_pos = m_window.getMouseInWorld();
     if (mouse.button == SDL_BUTTON_LEFT)
     {
         s_left_button_held = false;
+        m_dragging_spawn_wave_event = false;
     }
     if (mouse.button == SDL_BUTTON_RIGHT)
     {
@@ -376,6 +383,15 @@ void EditorScreen::handleMouseDownEvent(const SDL_MouseButtonEvent &mouse)
         s_left_button_held = true;
 
         m_selected_map_slot_id = selectMapSlot(mouse_pos);
+        if(m_selected_map_slot_id != NULL_MAP_SLOT)
+        {
+            return;
+        }
+        if (selectSpawnWaveEventAt(getMousePos()))
+        {
+            return;
+        }
+
         if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_H])
         {
             data.map = world_gen::removeInside(data.map, tileCoordAt(mouse_pos), 1);
@@ -399,6 +415,148 @@ void EditorScreen::handleMouseDownEvent(const SDL_MouseButtonEvent &mouse)
         }
     }
 }
+
+bool EditorScreen::selectSpawnWaveEventAt(Vec2 mouse_pos)
+{
+    TileCoord clicked_coord = tileCoordAt(mouse_pos);
+    std::size_t clicked_event_index = NULL_EVENT_INDEX;
+    const float marker_hit_radius = TILE_DIM * 0.4f;
+    auto eventMarkerHit = [&](std::size_t event_index)
+    {
+        const GameplayEvent &event = data.events.at(event_index);
+        if (!std::holds_alternative<SpawnEnemiesEvent>(event.data))
+        {
+            return false;
+        }
+        Vec2 marker_pos = event.icon_position;
+        Vec2 displacement = mouse_pos - marker_pos;
+        return utils::dot(displacement, displacement) <= marker_hit_radius * marker_hit_radius;
+    };
+    auto eventHasSpawnTile = [&](std::size_t event_index)
+    {
+        const GameplayEvent &event = data.events.at(event_index);
+        if (!std::holds_alternative<SpawnEnemiesEvent>(event.data))
+        {
+            return false;
+        }
+        const auto &tile_coords = std::get<SpawnEnemiesEvent>(event.data).tile_coords;
+        return std::find(begin(tile_coords), end(tile_coords), clicked_coord) != end(tile_coords);
+    };
+
+    if (eventSelected() && eventMarkerHit(m_selected_event_index))
+    {
+        clicked_event_index = m_selected_event_index;
+    }
+    else
+    {
+        for (std::size_t event_index = data.events.size(); event_index > 0; --event_index)
+        {
+            std::size_t candidate_index = event_index - 1;
+            if (eventMarkerHit(candidate_index))
+            {
+                clicked_event_index = candidate_index;
+                break;
+            }
+        }
+    }
+
+    m_dragging_spawn_wave_event = clicked_event_index != NULL_EVENT_INDEX;
+    if (clicked_event_index == NULL_EVENT_INDEX)
+    {
+        if (eventSelected() && eventHasSpawnTile(m_selected_event_index))
+        {
+            clicked_event_index = m_selected_event_index;
+        }
+        else
+        {
+            for (std::size_t event_index = data.events.size(); event_index > 0; --event_index)
+            {
+                std::size_t candidate_index = event_index - 1;
+                if (eventHasSpawnTile(candidate_index))
+                {
+                    clicked_event_index = candidate_index;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (clicked_event_index == NULL_EVENT_INDEX)
+    {
+        return false;
+    }
+
+    m_selected_event_index = clicked_event_index;
+    m_control_state = ControlState::Event;
+    m_selected_map_slot_id = NULL_MAP_SLOT;
+    if (m_dragging_spawn_wave_event)
+    {
+        m_spawn_wave_drag_offset = data.events.at(clicked_event_index).icon_position - mouse_pos;
+    }
+    else
+    {
+        s_left_button_held = false;
+    }
+    return true;
+}
+
+void EditorScreen::updateSpawnWaveEventDrag(Vec2 mouse_pos)
+{
+    if (!m_dragging_spawn_wave_event || !s_left_button_held || !eventSelected() ||
+        !std::holds_alternative<SpawnEnemiesEvent>(data.events.at(m_selected_event_index).data))
+    {
+        return;
+    }
+
+    GameplayEvent &event = data.events.at(m_selected_event_index);
+    auto &tile_coords = std::get<SpawnEnemiesEvent>(event.data).tile_coords;
+    Vec2 old_marker_pos = event.icon_position;
+    Vec2 new_marker_pos = mouse_pos + m_spawn_wave_drag_offset;
+    Vec2 map_size = data.map.dim();
+    new_marker_pos.x = std::clamp(new_marker_pos.x, TILE_DIM / 2.f, map_size.x - TILE_DIM / 2.f);
+    new_marker_pos.y = std::clamp(new_marker_pos.y, TILE_DIM / 2.f, map_size.y - TILE_DIM / 2.f);
+
+    TileCoord old_marker_tile = tileCoordAt(old_marker_pos);
+    TileCoord new_marker_tile = tileCoordAt(new_marker_pos);
+    int32_t delta_x = static_cast<int32_t>(new_marker_tile.x) - static_cast<int32_t>(old_marker_tile.x);
+    int32_t delta_y = static_cast<int32_t>(new_marker_tile.y) - static_cast<int32_t>(old_marker_tile.y);
+
+    if (!tile_coords.empty())
+    {
+        uint32_t min_x = tile_coords.front().x;
+        uint32_t max_x = tile_coords.front().x;
+        uint32_t min_y = tile_coords.front().y;
+        uint32_t max_y = tile_coords.front().y;
+        for (TileCoord coord : tile_coords)
+        {
+            min_x = std::min(min_x, coord.x);
+            max_x = std::max(max_x, coord.x);
+            min_y = std::min(min_y, coord.y);
+            max_y = std::max(max_y, coord.y);
+        }
+
+        delta_x = std::clamp(delta_x,
+                             -static_cast<int32_t>(min_x),
+                             static_cast<int32_t>(data.map.map_size.x - 1u - max_x));
+        delta_y = std::clamp(delta_y,
+                             -static_cast<int32_t>(min_y),
+                             static_cast<int32_t>(data.map.map_size.y - 1u - max_y));
+
+        for (TileCoord &coord : tile_coords)
+        {
+            coord.x = static_cast<uint32_t>(static_cast<int32_t>(coord.x) + delta_x);
+            coord.y = static_cast<uint32_t>(static_cast<int32_t>(coord.y) + delta_y);
+        }
+        new_marker_pos.x += TILE_DIM * static_cast<float>(delta_x -
+                                                          (static_cast<int32_t>(new_marker_tile.x) -
+                                                           static_cast<int32_t>(old_marker_tile.x)));
+        new_marker_pos.y += TILE_DIM * static_cast<float>(delta_y -
+                                                          (static_cast<int32_t>(new_marker_tile.y) -
+                                                           static_cast<int32_t>(old_marker_tile.y)));
+    }
+    event.icon_position = new_marker_pos;
+}
+
 void EditorScreen::handleKeyDownEvent(const SDL_KeyboardEvent &key)
 {
     Vec2 mouse_pos = m_window.getMouseInWorld();
@@ -581,7 +739,10 @@ void EditorScreen::update(float dt)
     Vec2 mouse_pos = getMousePos();
     TileCoord mouse_coord = tileCoordAt(mouse_pos);
 
-    if (m_event_pos_selecting && m_selected_event_index != NULL_EVENT_INDEX && s_left_button_held)
+    updateSpawnWaveEventDrag(mouse_pos);
+
+    if (m_event_pos_selecting && m_selected_event_index != NULL_EVENT_INDEX && s_left_button_held &&
+        !m_dragging_spawn_wave_event)
     {
         data.events.at(m_selected_event_index).icon_position = mouse_pos;
     }
@@ -593,7 +754,7 @@ void EditorScreen::update(float dt)
         pathfinding::insertFlowfieldTarget(mouse_coord, m_selected_flowfield_id);
     }
 
-    if (m_selected_event_index != NULL_EVENT_INDEX)
+    if (m_selected_event_index != NULL_EVENT_INDEX && !m_dragging_spawn_wave_event)
     {
         //! add tiles to event if the type is suitable
         auto event_visitor = [=, this](auto &&event_data)
@@ -606,6 +767,10 @@ void EditorScreen::update(float dt)
                                        { return coord == mouse_coord; });
                 if (it == end(event_tile_coords) && s_left_button_held)
                 {
+                    if (event_tile_coords.empty())
+                    {
+                        data.events.at(m_selected_event_index).icon_position = centerPos(mouse_coord);
+                    }
                     event_tile_coords.push_back(mouse_coord);
                 }
                 if (it != end(event_tile_coords) && s_right_button_held)
@@ -641,7 +806,10 @@ void EditorScreen::update(float dt)
                 }
             }
         };
-        std::visit(event_visitor, data.events.at(m_selected_event_index).data);
+        if(m_control_state == ControlState::Event)
+        {
+            std::visit(event_visitor, data.events.at(m_selected_event_index).data);
+        }
     }
 
     TileCoord brush_lower_left = {
@@ -833,20 +1001,6 @@ void EditorScreen::drawEventControlState(Renderer &window)
 
     GameplayEvent &event = data.events.at(m_selected_event_index);
 
-    if (std::holds_alternative<SpawnEnemiesEvent>(event.data))
-    {
-        const SpawnEnemiesEvent &enemies_event = std::get<SpawnEnemiesEvent>(event.data);
-        for (TileCoord coord : enemies_event.tile_coords)
-        {
-            Vec2 rect_tile_pos = Vec2{coord.x, coord.y};
-            BlurredRect rect;
-            rect.pos = TILE_DIM * rect_tile_pos + Vec2{TILE_DIM / 2.f};
-            rect.scale = TILE_DIM / 2.f;
-            rect.corner_radius = 0.f;
-            rect.fill_color = {0.3, 0.5, 0.1, 0.3};
-            window.drawBatched(rect);
-        }
-    }
     if (std::holds_alternative<ChangeFlowfieldTargetsEvent>(event.data))
     {
         const auto &enemies_event = std::get<ChangeFlowfieldTargetsEvent>(event.data);
@@ -860,6 +1014,54 @@ void EditorScreen::drawEventControlState(Renderer &window)
             rect.fill_color = {0.3, 0.5, 0.1, 0.3};
             window.drawBatched(rect);
         }
+    }
+}
+
+void EditorScreen::drawSpawnWaveEvents(Renderer &window)
+{
+    auto draw_event = [&](std::size_t event_index, bool selected)
+    {
+        const GameplayEvent &event = data.events.at(event_index);
+        const auto &tile_coords = std::get<SpawnEnemiesEvent>(event.data).tile_coords;
+        for (TileCoord coord : tile_coords)
+        {
+            BlurredRect rect;
+            rect.pos = Vec2{coord} * TILE_DIM + Vec2{TILE_DIM / 2.f};
+            rect.scale = TILE_DIM / 2.f;
+            rect.corner_radius = 0.f;
+            rect.fill_color = selected ? Color{1.f, 0.65f, 0.f, 0.45f} : Color{0.1f, 0.65f, 1.f, 0.25f};
+            if (selected)
+            {
+                rect.outline_color = {1.f, 0.9f, 0.2f, 1.f};
+                rect.outline_width = TILE_DIM * 0.06f;
+                rect.depth = 1.f;
+            }
+            window.drawBatched(rect);
+        }
+
+        BlurredRect marker;
+        marker.pos = event.icon_position;
+        marker.scale = TILE_DIM * 0.32f;
+        marker.corner_radius = 0.5f;
+        marker.fill_color = selected ? Color{1.f, 0.55f, 0.f, 0.9f} : Color{0.1f, 0.65f, 1.f, 0.75f};
+        marker.outline_color = selected ? Color{1.f, 0.95f, 0.35f, 1.f} : Color{0.7f, 0.9f, 1.f, 1.f};
+        marker.outline_width = TILE_DIM * 0.08f;
+        marker.depth = 2.f;
+        window.drawBatched(marker);
+    };
+
+    for (std::size_t event_index = 0; event_index < data.events.size(); ++event_index)
+    {
+        if (std::holds_alternative<SpawnEnemiesEvent>(data.events.at(event_index).data) &&
+            event_index != m_selected_event_index)
+        {
+            draw_event(event_index, false);
+        }
+    }
+
+    if (eventSelected() && std::holds_alternative<SpawnEnemiesEvent>(data.events.at(m_selected_event_index).data))
+    {
+        draw_event(m_selected_event_index, true);
     }
 }
 
@@ -965,6 +1167,7 @@ void EditorScreen::drawWorld(Renderer &window)
         tile_rect.depth = 0;
         m_window.drawBatched(tile_rect);
     }
+    drawSpawnWaveEvents(window);
     window.drawAll();
 
     //! draw border
@@ -1055,7 +1258,6 @@ void EditorScreen::draw(Renderer &window)
 
 void EditorScreen::makeUI()
 {
-
     struct BuildingsUIData
     {
         BuildingType index;
@@ -1169,11 +1371,11 @@ void EditorScreen::drawImGuiUI()
     ImGui_ImplSDL2_NewFrame();
     ImGui::NewFrame();
 
-    auto drawLoadUI = [this]()
+    auto drawFileUI = [this]()
     {
         ImGui::InputText("Save Filename", &m_game_savefile_name);
 
-        fs::path savefile_path = s_save_dir / fs::path{m_game_savefile_name};
+        fs::path savefile_path = s_save_dir / (m_game_savefile_name + ".gamedat");
         bool selected_file_exists = fs::exists(savefile_path);
         if (selected_file_exists && ImGui::Button("Load File"))
         {
@@ -1190,6 +1392,7 @@ void EditorScreen::drawImGuiUI()
                 if (ImGui::Selectable(path.filename().c_str(), is_selected))
                 {
                     m_game_savefile_name = path.filename().string();
+                    m_game_savefile_path = path;
                 }
                 if (is_selected)
                 {
@@ -1197,6 +1400,23 @@ void EditorScreen::drawImGuiUI()
                 }
             }
             ImGui::EndListBox();
+        }
+
+        if (ImGui::Button("Resume"))
+        {
+            m_messenger.send(StateChangeEvent{ResumeStateEvent{}});
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Menu"))
+        {
+            m_messenger.send(StateChangeEvent{SelectGameStateEvent{}});
+        }
+
+        ImGui::SameLine();
+        bool savefile_exists = fs::exists(m_game_savefile_path);
+        if (savefile_exists && ImGui::Button("Play"))
+        {
+            m_messenger.send(StateChangeEvent{StartGameStateEvent{m_game_savefile_path}});
         }
     };
 
@@ -1230,6 +1450,10 @@ void EditorScreen::drawImGuiUI()
                     m_selected_gameplay_event_type_index = i;
                     GameplayEvent new_event;
                     new_event.data = variantFromIndex<GameplayEventData>(i);
+                    if (std::holds_alternative<SpawnEnemiesEvent>(new_event.data))
+                    {
+                        new_event.icon_position = getMousePos();
+                    }
                     m_selected_event_index = data.events.size();
                     data.events.push_back(new_event);
                 }
@@ -1450,14 +1674,8 @@ void EditorScreen::drawImGuiUI()
     };
     static std::array s_windows = {
         UIWindowState{
-            .name = "Play",
-            .on_click = [](EditorScreen &screen)
-            {
-                screen.m_messenger.send(StateChangeEvent{.type = StateChangeEventType::Resume});
-            }},
-        UIWindowState{
-            .name = "Save / Load",
-            .draw = drawLoadUI,
+            .name = "File",
+            .draw = drawFileUI,
         },
         UIWindowState{
             .name = "Map",
@@ -1532,6 +1750,7 @@ void EditorScreen::activate()
 
 std::size_t EditorScreen::selectMapSlot(Vec2 pos)
 {
+    //! selects clicked map slot and changes control state if succesfull
     TileCoord mouse_coord = tileCoordAt(pos);
 
     std::size_t slot_id = 0;
@@ -1543,6 +1762,7 @@ std::size_t EditorScreen::selectMapSlot(Vec2 pos)
         if (oneOfInRect(data.map, slot.grid_pos, slot.grid_size, is_in_slot))
         {
             m_selected_building_type = slot.building_type;
+            m_control_state = ControlState::Map;
             return slot_id;
         }
 
@@ -1654,7 +1874,7 @@ void EditorScreen::extractEdgesAndInitializeHeight(Map &map)
     };
     std::for_each(begin(edge_tiles), end(edge_tiles), set_corner_tile_navigability);
 
-    auto make_walls_solid = [&](Map& map, TileCoord coord)
+    auto make_walls_solid = [&](Map &map, TileCoord coord)
     {
         Tile &tile = map.tileAt(coord);
         if (tile.dir == TileDir::Center && tile.type == TileType::Rock)
@@ -1663,7 +1883,8 @@ void EditorScreen::extractEdgesAndInitializeHeight(Map &map)
                                           (1u << TILE_BLOCKS_FLOWFIELD_BIT_OFFSET) |
                                           (1u << TILE_BLOCKS_UNITS_BIT_OFFSET);
             return;
-        }else if(tile.dir != TileDir::Center && tile.type == TileType::Rock)
+        }
+        else if (tile.dir != TileDir::Center && tile.type == TileType::Rock)
         {
             map.tileAt(coord).navigable = (1u << TILE_IS_SOLID_BIT_OFFSET);
         }

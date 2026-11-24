@@ -40,6 +40,7 @@ namespace render
     std::unique_ptr<FrameBuffer> s_shadow_buffer;
 
     std::unique_ptr<ScreenSprite> s_screen_sprite;
+    static bool s_map_initialized = false;
 
     ShaderProgramHolder s_shaders = ShaderProgramHolder(
         {
@@ -58,22 +59,68 @@ namespace render
     {
     }
 
-    static void initTileMap(Assets &assets, int width, int height);
-    static void initLight(Assets &assets, int width, int height, utils::Vector2u map_size);
+    static void initTileMap(Assets &assets);
+    static void initLight( utils::Vector2u map_size);
     static void loadShaders();
     static bool isVisible(ChunkId chunk_id, const glm::mat4 &view_proj);
 
-    void init(Assets &assets, int width, int height, utils::Vector2u map_size)
+    void onMapSizeChanged(utils::Vector2u map_size)
     {
+        initLight(map_size);
+    }
+
+    void init(Assets &assets, utils::Vector2u window_size)
+    {
+        if (s_map_initialized)
+        {
+            return;
+        }
         loadShaders();
+        initTileMap(assets);
 
-        initTileMap(assets, width, height);
+        //! init shadows
+        TextureOptions shadow_options;
+        shadow_options.wrap_x = TexWrapParam::ClampEdge;
+        shadow_options.wrap_y = TexWrapParam::ClampEdge;
+        shadow_options.internal_format = TextureFormat::Depth24;
+        shadow_options.format = TextureFormat::Depth;
+        shadow_options.data_type = TextureDataTypes::Float;
+        shadow_options.mag_param = TexMappingParam::Linear;
+        shadow_options.min_param = TexMappingParam::Linear;
+        s_shadow_buffer = std::make_unique<FrameBuffer>(window_size.x, window_size.y, shadow_options, 1, true);
 
-        initLight(assets, width, height, map_size);
+        s_map_initialized = true;
     }
 
     void deinit()
     {
+        s_environment_buffer.reset();
+        s_light_buffer1.reset();
+        s_light_buffer2.reset();
+        s_shadow_buffer.reset();
+        s_screen_sprite.reset();
+
+        if (s_map_ssbo != 0)
+        {
+            glDeleteBuffers(1, &s_map_ssbo);
+            s_map_ssbo = 0;
+        }
+        if (s_tile_vbo != 0)
+        {
+            glDeleteBuffers(1, &s_tile_vbo);
+            s_tile_vbo = 0;
+        }
+        if (s_tile_vao != 0)
+        {
+            glDeleteVertexArrays(1, &s_tile_vao);
+            s_tile_vao = 0;
+        }
+        if (s_tileset_ubo != 0)
+        {
+            glDeleteBuffers(1, &s_tileset_ubo);
+            s_tileset_ubo = 0;
+        }
+        s_map_initialized = false;
     }
 
     void renderMapShadow(const Map &map,
@@ -402,7 +449,7 @@ namespace render
         glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
     }
 
-    static void initTileMap(Assets &assets, int width, int height)
+    static void initTileMap(Assets &assets)
     {
 
         struct TileData
@@ -471,11 +518,11 @@ namespace render
         glCheckError();
     }
 
-    void initLight(Assets &assets, int width, int height, utils::Vector2u map_size)
+    void initLight(utils::Vector2u map_size)
     {
-        map_size *= (uint32_t)LIGHT_TILES_PER_CHUNK_TILE;
+        utils::Vector2u light_buffer_size = map_size * (uint32_t)LIGHT_TILES_PER_CHUNK_TILE;
         // static int s_light_buffer_size = CHUNK_SIZE * CHUNKS_IN_MAP_COUNT;
-        s_environment_buffer = std::make_unique<FrameBuffer>(map_size.x, map_size.y, TextureOptions{});
+        s_environment_buffer = std::make_unique<FrameBuffer>(light_buffer_size.x, light_buffer_size.y, TextureOptions{});
 
         TextureOptions light_options;
         light_options.wrap_x = TexWrapParam::ClampEdge;
@@ -486,23 +533,13 @@ namespace render
         light_options.mag_param = TexMappingParam::Linear;
         light_options.min_param = TexMappingParam::Linear;
         light_options.mipmap_levels = 0;
-        s_light_buffer1 = std::make_unique<FrameBuffer>(map_size.x, map_size.y, light_options);
-        s_light_buffer2 = std::make_unique<FrameBuffer>(map_size.x, map_size.y, light_options);
+        s_light_buffer1 = std::make_unique<FrameBuffer>(light_buffer_size.x, light_buffer_size.y, light_options);
+        s_light_buffer2 = std::make_unique<FrameBuffer>(light_buffer_size.x, light_buffer_size.y, light_options);
 
         s_screen_sprite = std::make_unique<ScreenSprite>();
 
         s_light_buffer1->clear({0, 0, 0, 0});
         s_light_buffer2->clear({0, 0, 0, 0});
-
-        TextureOptions shadow_options;
-        shadow_options.wrap_x = TexWrapParam::ClampEdge;
-        shadow_options.wrap_y = TexWrapParam::ClampEdge;
-        shadow_options.internal_format = TextureFormat::Depth24;
-        shadow_options.format = TextureFormat::Depth;
-        shadow_options.data_type = TextureDataTypes::Float;
-        shadow_options.mag_param = TexMappingParam::Linear;
-        shadow_options.min_param = TexMappingParam::Linear;
-        s_shadow_buffer = std::make_unique<FrameBuffer>(width, width, shadow_options, 1, true);
     }
 
     void loadShaders()

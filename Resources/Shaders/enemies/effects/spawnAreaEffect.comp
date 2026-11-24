@@ -33,33 +33,9 @@ void main()
     float angle = radius_angle.y;
     
     //! apply instant damage
-    uint team_id = 1 - new_effect.team_id;
     //! apply the effect to all agents of the opposing team on the grid 
     ivec2 grid_cell_coord = combatGridCoord(new_effect.pos);
     int max_delta_ind = int(ceil(radius/combat_grid_dim));
-    // for(int diy = -max_delta_ind; diy <= max_delta_ind; ++diy) 
-    // {
-    //     for(int dix = -max_delta_ind; dix <= max_delta_ind; ++dix) 
-    //     {
-    //         ivec2 neighbour_cell_coord = ivec2(grid_cell_coord.x + dix, grid_cell_coord.y + diy);                      
-            
-    //         if(!isInCombatGrid(neighbour_cell_coord))
-    //         {
-    //             continue;
-    //         }
-
-    //         uint neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
-    //         uint curr = combat_grid[neighbour_cell_id].heads[team_id];
-    //         while(curr != NULL_AGENT_ID)
-    //         {
-    //             if(isInEffect(agents[curr].pos, getRadius(agents[curr]), new_effect))
-    //             {
-    //                 atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(new_effect.instant_damage));
-    //             }
-    //             curr = agents[curr].next_list_item;
-    //         }
-    //     }
-    // }
 
     uint new_slot  = atomicAdd(area_effects_alive_out_count, 1);
     area_effects_alive_out[new_slot] = new_effect;

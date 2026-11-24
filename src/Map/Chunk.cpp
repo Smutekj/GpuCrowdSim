@@ -63,4 +63,5 @@ void loadMap(Map &map, std::string map_filename)
     file.read((char *)&map.map_size, sizeof(map.map_size));
     file.read((char *)map.chunks.data(), sizeof(map.chunks));
     file.close();
+    map.updateOnGpu();
 }

@@ -47,17 +47,6 @@ GameData importGameData(const nlohmann::json &data)
     for (const nlohmann::json &event_data : data.value("events", nlohmann::json::array_t{}))
     {
         GameplayEvent event = deserializeEvent(event_data);
-        if(std::holds_alternative<SpawnEnemiesEvent>(event.data))
-        {
-            event.show_icon = true; 
-            const std::vector<TileCoord>& tile_coords = std::get<SpawnEnemiesEvent>(event.data).tile_coords;
-            auto sum_tile_pos = [](Vec2 sum, const TileCoord& coord)->Vec2
-            {
-                return sum + centerPos(coord);
-            };
-            Vec2 avg_pos = std::accumulate(begin(tile_coords), end(tile_coords), Vec2{0.f}, sum_tile_pos);
-            event.icon_position = avg_pos / tile_coords.size();
-        }
         game.events.push_back(event);
     }
     std::sort(begin(game.events), end(game.events),
@@ -101,6 +90,10 @@ nlohmann::json serialize(const GameplayEvent &event)
     std::size_t type_index = event.data.index();
     json_data["type_index"] = type_index;
     json_data["time_stamp"] = event.time_stamp;
+    if (std::holds_alternative<SpawnEnemiesEvent>(event.data))
+    {
+        json_data["icon_position"] = toJson(event.icon_position);
+    }
 
     auto event_visitor = [&](auto &&event_data)
     {
@@ -127,6 +120,28 @@ GameplayEvent deserializeEvent(const nlohmann::json &json_data)
         event.data = deserialize<T>(json_data[GAME_EVENT_NAMES[type_index]]);
     };
     std::visit(event_visitor, event.data);
+
+    if (std::holds_alternative<SpawnEnemiesEvent>(event.data))
+    {
+        event.show_icon = true;
+        if (json_data.contains("icon_position"))
+        {
+            event.icon_position = fromJson<utils::Vector2f>(json_data.at("icon_position"));
+        }
+        else
+        {
+            const auto &tile_coords = std::get<SpawnEnemiesEvent>(event.data).tile_coords;
+            if (!tile_coords.empty())
+            {
+                auto sum_tile_pos = [](Vec2 sum, const TileCoord &coord)
+                {
+                    return sum + centerPos(coord);
+                };
+                Vec2 avg_pos = std::accumulate(begin(tile_coords), end(tile_coords), Vec2{0.f}, sum_tile_pos);
+                event.icon_position = avg_pos / static_cast<float>(tile_coords.size());
+            }
+        }
+    }
 
     return event;
 }

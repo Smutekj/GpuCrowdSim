@@ -90,7 +90,7 @@ void main()
         setAngleSpeed(effect, -angle_speed);
     }
     setAngle(effect, clamp(angle, min_angle, max_angle));
-    setRadius(effect, clamp(angle, 0., max_radius));
+    setRadius(effect, clamp(radius, 0., max_radius));
 
     //! ---------------------------------------------------------------
     //! apply the effect to all agents of the opposing team on the grid 

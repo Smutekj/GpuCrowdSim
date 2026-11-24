@@ -17,3 +17,17 @@ public:
 public:
     bool active = true;
 };
+
+
+enum class ScreenId
+{
+    Loading,
+    Game,
+    Pause,
+    Shaders,
+    Animations,
+    Editor,
+    Settings,
+    SaveSelection,
+    Count
+};

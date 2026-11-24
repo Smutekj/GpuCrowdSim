@@ -121,6 +121,7 @@ public:
     ~GPUParticlesManager();
 
     void initialize(Assets &assets);
+    void deinit();
 
     void insert(EntityId owner_id, GPUParticleEmitter particles);
     bool erase(EntityId owner_id);
@@ -140,15 +141,14 @@ private:
 
     Components<GPUParticleEmitter, 1000> m_emitters; //! emitters are owned by the CPU
 
-    //! opengl buffer handles
-    GLuint m_particles_in_ssbo;                       //! binding 2
-    GLuint m_particles_out_ssbo;                      //! binding 3
-    GLuint m_particles_emitted_ssbo;                  //! binding 4
-    GLuint m_indirect_draw_command_buffer;            //! binding 5
-    GLuint m_indirect_dispatch_update_command_buffer; //! binding 6
+    GlBuffer m_particles_in_ssbo;                       //! binding 2
+    GlBuffer m_particles_out_ssbo;                      //! binding 3
+    GlBuffer m_particles_emitted_ssbo;                  //! binding 4
+    GlBuffer m_indirect_draw_command_buffer;            //! binding 5
+    GlBuffer m_indirect_dispatch_update_command_buffer; //! binding 6
 
     GLuint m_particles_vao;
-    GLuint m_particles_vbo;
+    GlBuffer m_particles_vbo;
 
     GlBuffer m_tex_atlases_ubo;
     TextureArray m_textures = {};
@@ -158,6 +158,7 @@ namespace particles
 {
 
     void init(Assets &assets);
+    void deinit();
     
     void setOwners(ParticleOwnersStorage& particles);
 

@@ -216,6 +216,8 @@ namespace devui
             group_colors.pop_back();
         };
 
+        ImGui::Text("Enemy count: %lu", agents::g_entity_count);
+        ImGui::NewLine();
         if (ImGui::BeginTable("timers", 3, ImGuiTableFlags_SizingStretchProp))
         {
             ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);

@@ -32,7 +32,6 @@ static inline constexpr TeamId PLAYER_TEAM_ID = 0u;
 namespace agents
 {
     constexpr std::array SHADER_IDS = {
-        "WriteCommandGeneral",
         (const char *)"ScatterCellIds",
         "WriteCommandRadix",
         "RadixSortCount",
@@ -71,7 +70,6 @@ namespace agents
         "ZeroGrid",
         "ZeroCombatGrid",
 
-        "WriteCommand",
         "DistributeOnGrid",
         "FindTarget",
         "KillAgents",
@@ -80,15 +78,12 @@ namespace agents
         "SpawnAgents",
         "InitFreelist",
 
-        "WriteCommandLights",
         "UpdateLights",
         "SpawnLights",
 
-        "WriteCommandProjectiles",
         "UpdateProjectiles",
         "SpawnProjectiles",
 
-        "WriteCommandTowers",
         "UpdateTowers",
         "DrawTowers",
         "AnimateTowersUI",
@@ -106,23 +101,19 @@ namespace agents
         "UpdateBeam",
         "CollideBeam",
 
-        "WriteCommandSpawners",
         "UpdateSpawnerAgentLinks",
         "UpdateSpawners",
         "ActivateSpawners",
         "SpawnSpawners",
 
-        "WriteCommandSprites",
         "UpdateSprite",
 
-        "WriteCommandStatusEffects",
         "FilterNewStatusEffects",
         "SpawnStatusEffects",
         "ResetStatusEffectList",
         "UpdateStatusEffect",
         "ConstructStatusEffectList",
 
-        "WriteCommandUnits",
         "UpdateUnits",
         "DrawUnits",
         "KillUnits",
@@ -671,7 +662,9 @@ struct Timings
 
 namespace agents
 {
-    void init(Assets &assets, utils::Vector2u map_size);
+    void init(Assets &assets);
+    void onMapSizeChanged(utils::Vector2u map_size);
+    void deinit();
 
     void preUpdate(float dt, Vec2 mouse_pos);
     void update(float dt, Vec2 mouse_pos);
@@ -740,4 +733,3 @@ namespace agents
     void initializeUITowers(const std::vector<TowerGPU> &ui_towers);
 
 } //! namespace enemies
-

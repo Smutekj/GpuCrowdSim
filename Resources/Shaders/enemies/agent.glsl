@@ -354,7 +354,7 @@ struct Target
 Target getTarget(uint target_id)
 {
     Target target;
-    target.generation = bitfieldExtract(target_id, 24, 8);
+    target.generation = bitfieldExtract(target_id, 24, 4);
     target.entity_id = bitfieldExtract(target_id, 0, 24);
     return target;
 }

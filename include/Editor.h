@@ -75,7 +75,7 @@ inline SpawnerGPU makeSpawner(SpawnerTemplate spawner)
     spawner_gpu.radius = spawner.spawnee.radius;
     spawner_gpu.max_alive_count = spawner.max_alive_count;
     spawner_gpu.lifetime = spawner.lifetime;
-    spawner_gpu.spawn_rate = spawner.lifetime;
+    spawner_gpu.spawn_rate = spawner.spawn_rate;
     spawner_gpu.day_spawn_rate_factor = spawner.day_spawn_rate_factor;
     spawner_gpu.night_spawn_rate_factor = spawner.night_spawn_rate_factor;
     return spawner_gpu;

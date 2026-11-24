@@ -110,7 +110,7 @@ void SettingsScreen::makeUI()
                    m_assets.atlases.getSprite("PlayIcon"),
                    [this]()
                    {
-                       m_messenger.send(StateChangeEvent{.type = StateChangeEventType::Resume});
+                       m_messenger.send(StateChangeEvent{ResumeStateEvent{}});
                    }},
     };
 

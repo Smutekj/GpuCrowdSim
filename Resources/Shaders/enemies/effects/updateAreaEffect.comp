@@ -43,13 +43,13 @@ void main()
         owner_agent_id.generation != getGeneration(agents[owner_agent_index]))
     {
         //! owner containing this component is dead or has been reused
-        // return; 
+        return; 
     }
 
     bool has_lifetime = true;
     if(has_lifetime && effect.lifetime <= 0.f)
     {
-        // return; 
+        return;
     }
     effect.lifetime -= float(has_lifetime) * u_dt;
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <unordered_set>
 
 #include "VertexArrayObject.h"
@@ -39,7 +40,8 @@ class EditorScreen : public Screen
 public:
     EditorScreen(Renderer &window,
                  Assets &assets,
-                 PostOffice &messenger);
+                 PostOffice &messenger,
+                 const std::filesystem::path &game_save_file);
 
     void handleEvent(const SDL_Event &event) final;
     void update(float dt) final;
@@ -52,6 +54,8 @@ private:
 
     void handleMouseUpEvent(const SDL_MouseButtonEvent &mouse);
     void handleMouseDownEvent(const SDL_MouseButtonEvent &mouse);
+    bool selectSpawnWaveEventAt(Vec2 mouse_pos);
+    void updateSpawnWaveEventDrag(Vec2 mouse_pos);
     void handleMouseMotion(const SDL_MouseMotionEvent &motion);
     void handleKeyDownEvent(const SDL_KeyboardEvent &key);
     void handleKeyUpEvent(const SDL_KeyboardEvent &key);
@@ -59,6 +63,7 @@ private:
 
     void drawWorld(Renderer &window);
     void drawEventControlState(Renderer &window);
+    void drawSpawnWaveEvents(Renderer &window);
     void drawMapControlState(Renderer &window);
     void drawMapGrid(Renderer &window);
 
@@ -85,6 +90,7 @@ private:
 
     std::string m_map_filename = "map0.dat";
     std::string m_game_savefile_name = "game0";
+    std::filesystem::path m_game_savefile_path;
 
     std::size_t m_selected_map_slot_id = 0;
     std::size_t m_selected_map_unit_id = 0;
@@ -122,6 +128,8 @@ private:
     std::size_t m_selected_gameplay_event_type_index = 0lu;
     GameplayEvent m_new_event;
     bool m_event_pos_selecting = false;
+    bool m_dragging_spawn_wave_event = false;
+    Vec2 m_spawn_wave_drag_offset = {0.f};
 
     std::unordered_set<uint32_t> m_selected_tile_ids;
 

@@ -44,6 +44,7 @@ namespace pathfinding
     };
     static std::array<PathfindingTaskBuffers, MAX_FLOWFIELDS_COUNT> s_buffers;
     static GlBuffer s_pathfinding_grid_ssbo;
+    static bool s_initialized = false;
 
     static GlBuffer s_command_buffer_ssbo;
     static GlBuffer s_path_ssbo;
@@ -148,19 +149,49 @@ namespace pathfinding
         }
     }
 
-    void init(uint32_t map_width, uint32_t map_height)
+    void onMapSizeChanged(utils::Vector2u map_size)
     {
+        s_map_size = map_size;
+ 
+        //! set grid dimensions data
+        Vec2 grid_lower_left = {0.f};
+        GridDimensions grid_dims = {
+            .lower_left = grid_lower_left,
+            .size = (uint32_t)s_map_size.x,
+            .dim = TILE_DIM,
+        };
+        s_grid_ubo.bind(GlBufferType::UBO, BFS_GRID_DIMENSIONS_UNIFORM_BINDING);
+        s_grid_ubo.setData(sizeof(GridDimensions), &grid_dims, 0);
+        glCheckError();
+        
+        uint32_t dispatch_local_size[3] = {
+            (s_map_size.x + 15u) / 16u,
+            (s_map_size.y + 15u) / 16u,
+            0u};
+        agents::s_indirect_dispatch_update_command_buffer.bind(GlBufferType::SSBO, AGENT_COMMAND_DISPATCH_BUFFER_BINDING);
+        agents::s_indirect_dispatch_update_command_buffer.setData(
+            sizeof(dispatch_local_size),
+            dispatch_local_size,
+            12 * RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID);
+        glCheckError();
+    }
+
+    void init()
+    {
+        if (s_initialized)
+        {
+            return;
+        }
         glCheckError();
         loadShaders();
         initVertexArray();
 
-        s_map_size = {map_width, map_height};
-
-        std::size_t pathfinding_grid_size_bytes = (std::size_t)(map_width * map_height) * sizeof(PathfindingCellGpu);
+        constexpr uint32_t MAX_MAP_TILES_COUNT = WORLD_SIZE * WORLD_SIZE;
+        std::size_t pathfinding_grid_size_bytes = (std::size_t)(MAX_MAP_TILES_COUNT) * sizeof(PathfindingCellGpu);
         s_pathfinding_grid_ssbo.initialize(GlBufferType::SSBO, pathfinding_grid_size_bytes);
 
-        std::size_t bfs_grid_size_bytes = (std::size_t)(map_width * map_height) * sizeof(BfsGridCellGPU);
-        std::size_t frontier_capacity = (std::size_t)(map_width * map_height);
+        std::size_t bfs_grid_size_bytes = (std::size_t)(MAX_MAP_TILES_COUNT) * sizeof(BfsGridCellGPU);
+        std::size_t frontier_capacity = (std::size_t)(MAX_MAP_TILES_COUNT);
         std::size_t frontier_size_bytes = 16 + frontier_capacity * sizeof(FrontierEntryGPU);
         for (auto &buffers : s_buffers)
         {
@@ -169,7 +200,7 @@ namespace pathfinding
             buffers.frontier_out_ssbo.initialize(GlBufferType::SSBO, frontier_size_bytes);
             buffers.flowfield_targets_ubo.initialize(GlBufferType::UBO, 16 + MAX_FLOWFIELD_TARGETS_COUNT * sizeof(FlowfieldTargetGPU));
         }
-
+        
         s_grid_ubo.initialize(GlBufferType::UBO, sizeof(GridDimensions));
         s_flowfield_targets_ubo.initialize(GlBufferType::UBO, 16 + 64 * sizeof(FlowfieldTargetGPU));
         s_path_ssbo.initialize(GlBufferType::SSBO, 16 + 4 * WORLD_SIZE * sizeof(Vec2));
@@ -184,26 +215,37 @@ namespace pathfinding
                                       &default_command,
                                       sizeof(ComputeDispatchIndirectCommand) * SET_TARGETS_COMMAND_DISPATCH_ID);
 
-        //! set grid dimensions data
-        Vec2 grid_lower_left = {0.f};
-        GridDimensions grid_dims = {
-            .lower_left = grid_lower_left,
-            .size = (uint32_t)s_map_size.x,
-            .dim = TILE_DIM,
-        };
-        s_grid_ubo.bind(GlBufferType::UBO, BFS_GRID_DIMENSIONS_UNIFORM_BINDING);
-        s_grid_ubo.setData(sizeof(GridDimensions), &grid_dims, 0);
-
-        uint32_t dispatch_local_size[3] = {
-            (s_map_size.x + 15u) / 16u,
-            (s_map_size.y + 15u) / 16u,
-            0u};
-        agents::s_indirect_dispatch_update_command_buffer.bind(GlBufferType::SSBO, AGENT_COMMAND_DISPATCH_BUFFER_BINDING);
-        agents::s_indirect_dispatch_update_command_buffer.setData(
-            sizeof(dispatch_local_size),
-            dispatch_local_size,
-            12 * RESET_PATHFINDING_COMMAND_DISPATCH_BUFFER_ID);
         glCheckError();
+        s_initialized = true;
+    }
+
+    void deinit()
+    {
+        s_pathfinding_grid_ssbo.release();
+        s_command_buffer_ssbo.release();
+        s_path_ssbo.release();
+        s_grid_ubo.release();
+        s_flowfield_targets_ubo.release();
+        for (auto &buffers : s_buffers)
+        {
+            buffers.frontier_in_ssbo.release();
+            buffers.frontier_out_ssbo.release();
+            buffers.bfs_grid_ssbo.release();
+            buffers.flowfield_targets_ubo.release();
+        }
+        if (s_particles_vbo != 0)
+        {
+            glDeleteBuffers(1, &s_particles_vbo);
+            s_particles_vbo = 0;
+        }
+        if (s_particles_vao != 0)
+        {
+            glDeleteVertexArrays(1, &s_particles_vao);
+            s_particles_vao = 0;
+        }
+        s_flowfield_targets_count.fill(0);
+        s_map_size = {};
+        s_initialized = false;
     }
 
     static void reset(uint32_t flowfield_id)

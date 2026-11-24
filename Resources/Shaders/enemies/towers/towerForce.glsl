@@ -92,31 +92,39 @@ void updateForceTower(inout Tower tower, inout Agent agent, uint target_agent_in
         return;
     }
 
-    //! shoot projectile
+    //! make attack projectile
     float attack_speed = getAttackSpeed(agent);
     float attack_cooldown = 1. / attack_speed;
     if(agent.action_time < u_dt/2.)
     {
         float range = getRange(agent);
        
-        AreaEffect freeze;
+        RadialAreaEffect freeze;
         freeze.pos = agent.pos;
-        freeze.scale = vec2(range);
-        freeze.radius_angle = vec2(getRange(agent), 0.);
-        freeze.lifetime = 0.50;
-        freeze.damage = 0.;
-        freeze.instant_damage = getDamage(agent);
-        freeze.status = 0u; //setBit(0u, DIES_WITH_OWNER_AREA_STATUS_BIT);
-        freeze.type = RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE;
-        freeze.team_id = getTeamId(agent);
-        freeze.status_effect_duration = 1.5;
-        freeze.status_effect_value1 = 0.5f;
-        freeze.status_effect_value2 = 0.f;
-        freeze.applier_agent_id = tower.agent_id;
         freeze.owner_agent_id   = tower.agent_id;
+        float lifetime = 0.3f;
+        setLifetime(freeze, lifetime);
+        setMaxRadius(freeze, getRange(agent));
+        setRadius(freeze, 0.);
+        setRadiusSpeed(freeze, getRange(agent)/lifetime);
+        setAngle(freeze, 0.);
+        setAngleSpeed(freeze, 0.);
+        setMinAngle(freeze, -3.14159265359);
+        setMaxAngle(freeze, 3.14159265359);
+        setAngleSpread(freeze, 3.14159265359);
+        setStatus(freeze, 0u); 
+        setStatusBit(freeze, DIES_WITH_OWNER_AREA_STATUS_BIT); 
+        setDamage(freeze.applier, getDamage(agent)/lifetime);
+        setInstantDamage(freeze.applier, 0.);
+        setType(freeze.applier, RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE);
+        setTeamId(freeze.applier, getTeamId(agent));
+        setDuration(freeze.applier, 0.0);
+        setStatusValue1(freeze.applier, 5.5);
+        setStatusValue2(freeze.applier, 0.);
+        freeze.applier.applier_agent_id = tower.agent_id;
         
-        uint new_area_slot = atomicAdd(new_area_effects_count, 1u);
-        new_area_effects[new_area_slot] = freeze;
+        uint new_area_slot = atomicAdd(radial_area_effects_alive_out_count, 1u);
+        radial_area_effects_alive_out[new_area_slot] = freeze;
     }
 
     agent.action_time += dt;

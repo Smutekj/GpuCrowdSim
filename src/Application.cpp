@@ -1,6 +1,7 @@
 #include "Application.h"
 
 #include <thread>
+#include <type_traits>
 
 #include <SDL2/SDL_timer.h>
 
@@ -15,17 +16,22 @@
 #include "serializers.h"
 #include "Network.h"
 #include "Bindings/Bridge.h"
+#include "MapRenderer.h"
+#include "PathfindingGPU.h"
+#include "EnemySystemGPU.h"
+#include "ParticleSystemGPU.h"
+#include "TimingsTree.h"
 
 #ifndef RESOURCES_DIR
 static_assert(false, "RESOURCES_DIR MACRO NEEDS TO BE DEFINED!");
 #endif
 
+static void initTimings();
+
 Application::Application(int width, int height)
     : m_window(width, height),
       m_window_canvas(m_window)
 {
-    network::init();
-    devui::init(m_window);
 
 #if defined(DEBUG)
     SDL_LogSetPriority(SDL_LogCategory::SDL_LOG_CATEGORY_APPLICATION, SDL_LogPriority::SDL_LOG_PRIORITY_DEBUG);
@@ -57,45 +63,36 @@ Application::Application(int width, int height)
 
     auto on_state_change = [this](const StateChangeEvent &event)
     {
-        switch (event.type)
-        {
-        case StateChangeEventType::Resume:
-        {
-            popScreen();
-            break;
-        }
-        case StateChangeEventType::Resurrect:
-        {
-            break;
-        }
-        case StateChangeEventType::Settings:
-        {
-            break;
-        }
-        case StateChangeEventType::Exit:
-        {
-            break;
-        }
-        case StateChangeEventType::Shaders:
-        {
-            pushScreen(ScreenId::Shaders);
-            break;
-        }
-        case StateChangeEventType::Animations:
-        {
-            pushScreen(ScreenId::Animations);
-            break;
-        }
-        case StateChangeEventType::Editor:
-        {
-            pushScreen(ScreenId::Editor);
-            break;
-        }
-        case StateChangeEventType::Pause:
-        {
-            break;
-        }
-        };
+        std::visit(
+            [this](const auto &state_event)
+            {
+                using T = std::decay_t<decltype(state_event)>;
+                if constexpr (std::is_same_v<T, ResumeStateEvent>)
+                {
+                    popScreen();
+                }
+                else if constexpr (std::is_same_v<T, StartGameStateEvent>)
+                {
+                    startGame(state_event.savefile_path, ScreenId::Game);
+                }
+                else if constexpr (std::is_same_v<T, SelectGameStateEvent>)
+                {
+                    activateScreen(ScreenId::SaveSelection);
+                }
+                else if constexpr (std::is_same_v<T, EditSaveStateEvent>)
+                {
+                    startGame(state_event.savefile_path, ScreenId::Editor);
+                }
+                else if constexpr (std::is_same_v<T, EditorStateEvent>)
+                {
+                    pushScreen(ScreenId::Editor);
+                }
+                else if constexpr (std::is_same_v<T, PlayStateEvent>)
+                {
+                    activateScreen(ScreenId::Game);
+                }
+            },
+            event);
     };
     m_state_change_listener.subscribe(
         m_messenger,
@@ -104,6 +101,10 @@ Application::Application(int width, int height)
 
 Application::~Application()
 {
+    particles::deinit();
+    pathfinding::deinit();
+    agents::deinit();
+    render::deinit();
     network::deinit();
     devui::deinit();
 }
@@ -114,21 +115,24 @@ void Application::run()
 
     loadAssets();
 
-    m_screens[(int)ScreenId::Game] = std::make_unique<Game>(m_window_canvas,
-                                                            m_bindings,
-                                                            m_assets,
-                                                            m_messenger);
-    // m_screens[(int)ScreenId::Shaders] = std::make_unique<ShadersScreen>(m_window_canvas,
-    //                                                                     m_assets,
-    //                                                                     m_messenger);
-    // m_screens[(int)ScreenId::Animations] = std::make_unique<AnimationEditorScreen>(m_window_canvas,
-    //                                                                                m_assets,
-    //                                                                                m_messenger);
-    m_screens[(int)ScreenId::Editor] = std::make_unique<EditorScreen>(m_window_canvas,
-                                                                                   m_assets,
-                                                                                   m_messenger);
+    //! init subsystems
+    initTimings();
+    network::init();
+    devui::init(m_window);
+    render::init(m_assets, m_window.getSize());
+    agents::init(m_assets);
+    particles::init(m_assets);
+    pathfinding::init();
 
-    activateScreen(ScreenId::Game);
+    const std::filesystem::path save_directory =
+        std::filesystem::path{RESOURCES_DIR} / "../WorldState/";
+    m_screens[(int)ScreenId::SaveSelection] = std::make_unique<SaveSelectionScreen>(
+        save_directory,
+        [this](const std::filesystem::path &save_file)
+        { m_messenger.send(StateChangeEvent{StartGameStateEvent{save_file}}); },
+        [this](const std::filesystem::path &save_file)
+        { m_messenger.send(StateChangeEvent{EditSaveStateEvent{save_file}}); });
+    activateScreen(ScreenId::SaveSelection);
 
 #if defined(EMSCRIPTEN)
     int fps = 0; // Use browser's requestAnimationFrame
@@ -140,6 +144,22 @@ void Application::run()
     }
 #endif
     LOGI("WINDOW EXITED!");
+}
+
+void Application::startGame(const std::filesystem::path &save_file, ScreenId active_id)
+{
+    m_screens[(int)ScreenId::Editor] = std::make_unique<EditorScreen>(
+        m_window_canvas,
+        m_assets,
+        m_messenger,
+        save_file);
+    m_screens[(int)ScreenId::Game] = std::make_unique<Game>(
+        m_window_canvas,
+        m_bindings,
+        m_assets,
+        m_messenger,
+        save_file);
+    activateScreen(active_id);
 }
 
 void Application::close()
@@ -175,10 +195,11 @@ void Application::iterate()
     }
     Screen &active_screen = *m_screens.at((int)m_active_screen);
     active_screen.update(m_dt);
-    m_messenger.distributeMessages();
 
     m_window_canvas.clear({0, 0, 0, 1});
     active_screen.draw(m_window_canvas);
+
+    m_messenger.distributeMessages();
 
     SDL_GL_SwapWindow(m_window.getHandle());
 
@@ -539,7 +560,7 @@ void Application::loadAssets()
 }
 void Application::activateScreen(ScreenId target_screen)
 {
-    m_screen_history.clear();
+    m_screen_history = {ScreenId::SaveSelection};
     pushScreen(target_screen);
 }
 
@@ -559,4 +580,43 @@ void Application::popScreen()
     m_active_screen = m_screen_history.back();
 
     m_screens.at((int)m_active_screen)->activate();
+}
+
+static void initTimings()
+{
+    g_timings.clear();
+    TimingsNodeId update_id = g_timings.insert(0, "Update");
+    TimingsNodeId readback_id = g_timings.insert(0, "Readback");
+    TimingsNodeId post_update_id = g_timings.insert(0, "PostUpdate");
+    TimingsNodeId pre_update_id = g_timings.insert(0, "PreUpdate");
+    TimingsNodeId draw_id = g_timings.insert(0, "Draw");
+    TimingsNodeId pathfinding_id = g_timings.insert(0, "Pathfinding");
+    TimingsNodeId draw_sim_id = g_timings.insert(draw_id, "Draw Sim");
+    g_timings.insert(draw_id, "Draw Map");
+    g_timings.insert(draw_id, "Draw Shadows");
+    g_timings.insert(draw_id, "Draw Bloom");
+    g_timings.insert(draw_id, "Draw Particles");
+    g_timings.insert(draw_id, "Draw Swarmers");
+    // g_timings.insert(draw_id, "Submit Draw");
+    TimingsNodeId lights_draw_id = g_timings.insert(draw_id, "Draw Lights");
+    g_timings.insert(lights_draw_id, "Simulate Lights");
+
+    g_timings.insert(draw_sim_id, "Draw Shapes");
+    g_timings.insert(draw_sim_id, "Sort Shapes");
+    g_timings.insert(draw_sim_id, "Draw Projectiles");
+    g_timings.insert(draw_sim_id, "Draw Beams");
+    g_timings.insert(draw_sim_id, "Minimap");
+
+    TimingsNodeId agents_id = g_timings.insert(update_id, "Update Agents");
+    g_timings.insert(agents_id, "Find Target");
+    g_timings.insert(agents_id, "Sort Agents");
+    g_timings.insert(agents_id, "Simulate Agents");
+    g_timings.insert(agents_id, "Update Enemies");
+
+    g_timings.insert(update_id, "Update Spawners");
+    g_timings.insert(update_id, "Update Area Effects");
+    g_timings.insert(update_id, "Update Projectiles");
+    g_timings.insert(update_id, "Update Towers");
+    g_timings.insert(update_id, "Update Statuses");
+    g_timings.initQueries();
 }

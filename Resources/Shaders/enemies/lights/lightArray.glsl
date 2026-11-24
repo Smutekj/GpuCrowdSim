@@ -41,6 +41,7 @@ uint insertLight(Light new_value)
     {
         new_id = atomicAdd(lights_max_count, 1u) + 1u;
     }
+    
     lights[new_id] = new_value;
     atomicAdd(lights_count, 1u);
 

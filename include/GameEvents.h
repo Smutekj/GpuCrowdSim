@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <variant>
 
 #include <View.h>
@@ -78,22 +79,59 @@ struct GameOverEvent
     Stats stats;
 };
 
-enum class StateChangeEventType 
+struct ResumeStateEvent
 {
-    Resume,
-    Resurrect,
-    Settings,
-    Exit,
-    Shaders,
-    Animations,
-    Editor,
-    Pause
 };
 
-struct StateChangeEvent
+struct SelectGameStateEvent
 {
-    StateChangeEventType type;
 };
+
+struct ResurrectStateEvent
+{
+};
+
+struct StartGameStateEvent
+{
+    std::filesystem::path savefile_path;
+};
+
+struct EditSaveStateEvent
+{
+    std::filesystem::path savefile_path;
+};
+
+struct SettingsStateEvent
+{
+};
+
+struct ExitStateEvent
+{
+};
+
+struct EditorStateEvent
+{
+};
+
+struct PauseStateEvent
+{
+};
+
+struct PlayStateEvent
+{
+};
+
+using StateChangeEvent = std::variant<
+    ResumeStateEvent,
+    ResurrectStateEvent,
+    StartGameStateEvent,
+    SelectGameStateEvent,
+    EditSaveStateEvent,
+    SettingsStateEvent,
+    ExitStateEvent,
+    EditorStateEvent,
+    PauseStateEvent,
+    PlayStateEvent>;
 
 
 struct KillEntityMessage

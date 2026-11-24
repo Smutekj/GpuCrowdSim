@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <vector>
 #include <deque>
 #include <numeric>
@@ -26,20 +27,9 @@
 #include "Screens/ShadersScreen.h"
 #include "Screens/SettingsScreen.h"
 #include "Screens/EditorScreen.h"
+#include "Screens/SaveSelectionScreen.h"
 
 void gameLoop(void *mainLoopArg);
-
-enum class ScreenId
-{
-    Loading,
-    Game,
-    Pause,
-    Shaders,
-    Animations,
-    Editor,
-    Settings,
-    Count
-};
 
 struct ScreenStackAction
 {
@@ -73,6 +63,7 @@ public:
 
 private:
     void handleEvents();
+    void startGame(const std::filesystem::path &save_file, ScreenId active_id);
 
 public:
     Window m_window;

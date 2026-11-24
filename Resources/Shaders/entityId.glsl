@@ -10,7 +10,7 @@ struct EntityId
 EntityId decodeId(uint entity_id)
 {
     EntityId id; 
-    id.generation = bitfieldExtract(entity_id, 24, 8);
+    id.generation = bitfieldExtract(entity_id, 24, 4);
     id.id = bitfieldExtract(entity_id, 0, 24);
     return id;
 }
