@@ -81,6 +81,8 @@ namespace agents
 
     uint32_t insertTowerCPU(Vec2 pos, uint32_t type, float radius);
     uint32_t insertUnitCPU(Vec2 pos, uint32_t type, float radius);
+    uint32_t popUnitCpuId();
+    void pushUnitCpuId(uint32_t cpu_id);
 
     struct EnemySimulationProperties
     {

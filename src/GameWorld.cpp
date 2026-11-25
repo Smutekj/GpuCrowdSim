@@ -9,6 +9,17 @@
 
 #include "PostOffice.h"
 
+constexpr void setGeneration(Entity &entity, Generation generation)
+{
+    entity.generation = generation;
+}
+constexpr void updateGeneration(Entity &entity)
+{
+    Generation old_gen = getGeneration(entity);
+    Generation new_gen = old_gen == std::numeric_limits<Generation>::max() ? 0u : old_gen + 1;
+    setGeneration(entity, new_gen);
+}
+
 GameWorld::GameWorld(PostOffice &messenger)
     : m_messenger(messenger)
 {
@@ -75,6 +86,7 @@ void GameWorld::putOnFreeList(EntityId id)
     m_entities.at(id).child = NULL_ENTITY;
     m_entities.at(id).prev = NULL_ENTITY;
     m_entities.at(id).next = m_freelist_head;
+    updateGeneration(m_entities[id]);
     m_freelist_head = id;
 }
 

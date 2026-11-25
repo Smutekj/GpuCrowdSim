@@ -2936,9 +2936,16 @@ namespace agents
         s_new_agents_gpu_data.count++;
     }
 
-    AgentId insertTower(TowerGPU tower, AgentGPU agent)
+    AgentId insertTower(uint32_t cpu_id, TowerGPU tower, AgentGPU agent)
     {
-        uint32_t cpu_id = insertTowerCPU(agent.pos, tower.type, getRadius(agent));
+        g_units.alive_tower_cpu_ids[g_units.towers_count] = cpu_id;
+        g_units.towers_count++;
+
+        g_units.gpu[cpu_id].pos = agent.pos;
+        g_units.gpu[cpu_id].vel = {0.f};
+        g_units.gpu[cpu_id].focus_center = agent.pos;
+        g_units.gpu[cpu_id].radius = getRadius(agent);
+        g_units.gpu[cpu_id].status = 0;
         tower.cpu_id = cpu_id;
 
         s_new_towers_gpu_data.new_towers[s_new_towers_gpu_data.count] = {
@@ -2966,9 +2973,21 @@ namespace agents
         glCheckError();
     }
 
-    AgentId insertUnit(AgentGPU agent, UnitGpu unit)
+    AgentId insertUnit(uint32_t cpu_id, AgentGPU agent, UnitGpu unit)
     {
-        uint32_t cpu_id = insertUnitCPU(agent.pos, 0, getRadius(agent));
+        Vec2 pos = agent.pos;
+        float radius = getRadius(agent);
+
+        g_units.alive_cpu_ids[g_units.agents_count] = cpu_id;
+        g_units.agents_count++;
+
+        g_units.units[cpu_id].pos = pos;
+        g_units.units[cpu_id].radius = radius;
+
+        g_units.gpu[cpu_id].pos = pos;
+        g_units.gpu[cpu_id].vel = {0.f};
+        g_units.gpu[cpu_id].radius = radius;
+
 
         s_new_units_gpu_data.new_units[s_new_units_gpu_data.count] = {
             .agent = agent,

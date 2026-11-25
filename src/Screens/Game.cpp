@@ -98,7 +98,7 @@ Game::Game(Renderer &window,
 
     initializeGameListeners();
     restartGame();
-    
+
     loadGame(m_game_data);
     render::onMapSizeChanged(g_map.map_size);
     agents::onMapSizeChanged(g_map.map_size);
@@ -348,7 +348,6 @@ void Game::initializeAgentData()
     };
 }
 
-
 void Game::initializeLayers()
 {
 
@@ -356,7 +355,6 @@ void Game::initializeLayers()
     auto height = m_window.getTargetSize().y;
 
     utils::Vector2u map_size = g_map.map_size;
-
 
     std::get<LightSourceSystem>(m_systems).initializeBuffer(render::getLightBuffer());
     m_collision_grid.resize(WORLD_SIZE / 2 * WORLD_SIZE / 2);
@@ -922,10 +920,12 @@ void Game::update(float dt)
     if (m_control_state == ControlState::Paused)
     {
         agents::preUpdate(dt, mouse_pos);
+        agents::update(0.f, mouse_pos);
         agents::postUpdate(dt, mouse_pos);
         return;
     }
     updateAgents(dt);
+    updatePickups(dt);
 
     m_window.m_view = m_camera.getView();
     glm::mat3 world = glm::mat3(1);
@@ -1038,7 +1038,13 @@ void Game::update(float dt)
         switch ((uint32_t)type)
         {
         case AGENT_TYPE_EXPLODER_ENEMY:
-            // m_money += 1;
+            if (utils::randi(0, 10) == 0)
+            {
+                Pickup coin;
+                coin.value = 2;
+                coin.type = PickupType::Coin;
+                insertPickup(pos, {0.}, TILE_DIM * 0.1f, coin);
+            }
             break;
         case AGENT_TYPE_GUNNER_ENEMY:
             // m_money += 3;
@@ -1401,16 +1407,35 @@ void Game::initializeUI()
     {
         uint32_t amount = m_money;
 
+        SpriteDrawable icon = m_assets.atlases.getSpriteDrawable("CoinGold");
+        float icon_size = el.getContentHeight() * 0.6;
+        icon.trans = el.getCenter() - Vec2{el.getContentWidth() / 2.f + icon_size / 2., 0.f};
+        icon.scale = Vec2{icon_size / 2.};
+        icon.depth = params.depth;
+        params.canvas.drawBatched(icon, m_assets.atlases.getTextures("CoinGold"));
+
         std::string amount_string = std::to_string(amount);
         Text amount_text{m_assets.fonts.begin()->second.get(), amount_string};
-        amount_text.setPosition(el.getCenter());
+        amount_text.setPosition(icon.trans + icon.scale + 10.f);
+        amount_text.centerAroundY(el.getCenter().y);
         params.canvas.drawText2(amount_text);
     };
 
     auto [gold, gold_id] = m_ui.addElementToBack2(resources_bar_id);
+    // auto [gold_text, gold_text_id] = m_ui.addElementToBack2(gold_id);
+    // auto [gold_icon, gold_icon_id] = m_ui.addElementToBack2(gold_id);
+    // gold.size_strategy_x = ui::WrapContent{};
     gold.size_strategy_x = 200.f;
-    gold.size_strategy_y = 50.f;
+    gold.size_strategy_y = 35.f;
+    gold.layout.arrangement = ui::Arrangement::Front;
+    gold.layout.margin = {5.f};
     gold.draw = draw_resource_amount;
+    // gold_icon.strategy_y = ui::ParentHeightRatio{1.f};
+    // gold_icon.strategy_x = ui::ParentHeightRatio{1.f};
+    // gold_text.strategy_y = ui::ParentHeightRatio{1.f};
+    // gold_text.strategy_x = 400.f;
+    // gold_icon.draw = draw_resource_icon;
+    // gold_text.draw = draw_resource_amount;
 
     struct BuildingsUIData
     {
@@ -1928,7 +1953,9 @@ uint32_t Game::createUnit(Vec2 pos, uint32_t type)
     setType(agent, type);
     agent.health = agents::g_agent_bases.at(type).health;
     agent.max_health = agent.health;
-    uint32_t cpu_id = agents::insertUnit(agent, UnitGpu{});
+
+    uint32_t cpu_id = agents::popUnitCpuId();
+    cpu_id = agents::insertUnit(cpu_id, agent, UnitGpu{});
 
     agents::g_units.units.at(cpu_id).radius = getRadius(agent);
     return cpu_id;
@@ -1992,7 +2019,8 @@ EntityId Game::createTower(TileCoord grid_pos, BuildingType type, TeamId team_id
     setTeamId(agent, team_id);
     agent.pos = Vec2{grid_pos} * TILE_DIM + Vec2{grid_size} * TILE_DIM / 2.f;
 
-    uint32_t new_cpu_id = agents::insertTower(tower, agent);
+    uint32_t cpu_id = agents::popUnitCpuId();
+    uint32_t new_cpu_id = agents::insertTower(cpu_id, tower, agent);
 
     if (type == BuildingType::Light || type == BuildingType::MainBuilding)
     {
@@ -2063,7 +2091,7 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
     agent.health = 2000;
     agent.max_health = 2000;
 
-    uint32_t new_cpu_id = agents::insertTowerCPU(pos, TOWER_TYPE_SPAWNER, TILE_DIM / 2.f);
+    uint32_t new_cpu_id = agents::insertTowerCPU(pos, TOWER_TYPE_SPAWNER, 3. * TILE_DIM / 2.f);
     agents::g_units.buildings.at(new_cpu_id).grid_pos = tower.grid_pos;
     agents::g_units.buildings.at(new_cpu_id).grid_size = tower.grid_size;
     agents::g_units.buildings.at(new_cpu_id).type = TOWER_TYPE_SPAWNER;
@@ -2226,6 +2254,28 @@ void Game::updateAgents(float dt)
         m_nav_jobs.erase(nav_goal_id);
     }
 
+    //! collect pickups
+    for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
+    {
+        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
+        UnitCPU &unit = agents::g_units.units[cpu_id];
+
+        ConvexPolygon collider = ConvexPolygon{std::size_t{4}};
+        collider.setPosition(unit.pos);
+        collider.setScale(10. * unit.radius, 10. * unit.radius);
+
+        std::vector<int> collidee_ids = m_collision_system.findIntersectionsEntities({ResolverType::Pickup}, collider);
+        for (EntityId id : collidee_ids)
+        {
+            Pickup &pickup = m_pickups.at(m_pickup_ids.at(id));
+            if (pickup.magnet_agent_id == NULL_AGENT_ID)
+            {
+                pickup.magnet_agent_id = cpu_id;
+                m_world.eraseComponent<CollisionComponent>(id);
+            }
+        }
+    }
+
     //! create force by navigating
     float slow_factor = agents::s_simulation_properties.m_cpu_unit_slow;
 
@@ -2264,7 +2314,6 @@ void Game::updateAgents(float dt)
         }
     }
 
-    pathfinding::clearFlowfieldTargets(0u);
     // update orientation/find
     for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
     {
@@ -2276,8 +2325,8 @@ void Game::updateAgents(float dt)
         TileCoord new_tile_coord = tileCoordAt(unit.pos);
         if (old_tile_coord != new_tile_coord)
         {
-            pathfinding::eraseFlowfieldTarget(old_tile_coord, 0u);
-            pathfinding::insertFlowfieldTarget(new_tile_coord, 0u);
+            // pathfinding::eraseFlowfieldTarget(old_tile_coord, 0u);
+            // pathfinding::insertFlowfieldTarget(new_tile_coord, 0u);
             old_tile_coord = new_tile_coord;
         }
         if (unit.motion_state == UnitMotionState::Navigating)
@@ -2968,14 +3017,14 @@ void Game::loadGame(GameData &data)
             agent.pos = Vec2{slot.grid_pos} * TILE_DIM + Vec2{TILE_DIM / 2.f};
             agent.health = 1000.f;
             agent.max_health = 1000.f;
-            setRadius(agent, TILE_DIM / 2.f);
+            setRadius(agent, 3. * TILE_DIM / 2.f);
             setTeamId(agent, slot.agent_data.team_id);
             TowerGPU tower;
             tower.grid_pos = slot.grid_pos;
             tower.grid_size = {3u, 3u};
             tower.type = TOWER_TYPE_SPAWNER;
 
-            uint32_t new_cpu_id = agents::insertTowerCPU(agent.pos, TOWER_TYPE_SPAWNER, TILE_DIM / 2.f);
+            uint32_t new_cpu_id = agents::insertTowerCPU(agent.pos, TOWER_TYPE_SPAWNER, 3. * TILE_DIM / 2.f);
             agents::g_units.buildings.at(new_cpu_id).grid_pos = tower.grid_pos;
             agents::g_units.buildings.at(new_cpu_id).grid_size = tower.grid_size;
             agents::g_units.buildings.at(new_cpu_id).type = (uint32_t)BuildingType::Spawner;
@@ -2984,7 +3033,7 @@ void Game::loadGame(GameData &data)
             spawner.lifetime = 100.f;
             spawner.timer = 0.f;
             spawner.alive_count = 0;
-            spawner.max_alive_count = 200;
+            spawner.max_alive_count = 2000;
             spawner.damage = 50.f;
             spawner.attack_speed = 1.f;
             spawner.enemy_type = AGENT_TYPE_EXPLODER_ENEMY;
@@ -2998,9 +3047,10 @@ void Game::loadGame(GameData &data)
             // setStatusBit(spawner.type, ACTIVATE_ON_DAMAGE_SPAWNER_BIT_OFFSET);
             spawners.push_back(spawner);
 
-            spawner.enemy_type = AGENT_TYPE_GUNNER_ENEMY;
-            spawner.range = TILE_DIM * 3.f;
-            spawner.max_alive_count = 20;
+            spawner.enemy_type = AGENT_TYPE_EXPLODER_ENEMY;
+            spawner.range = TILE_DIM * 1.f;
+            spawner.max_alive_count = 200;
+            spawner.radius = TILE_DIM / 2.f;
             spawner.spawn_rate = 5;
             spawners.push_back(spawner);
             agents::insertSpawner(spawners, agent, tower, new_cpu_id);
@@ -3189,4 +3239,102 @@ void Game::performEvent(const ChangeFlowfieldTargetsEvent &flowfield_change)
     {
         pathfinding::insertFlowfieldTarget(flowfield_target, flowfield_change.flowfield_id);
     }
+}
+
+void Game::updatePickups(float dt)
+{
+    std::size_t i = 0;
+    std::vector<std::size_t> to_erase;
+    for (Pickup &pickup : m_pickups)
+    {
+        if (pickup.generation != m_world.get(pickup.entity_id).generation)
+        {
+            to_erase.push_back(i);
+            i++;
+            continue;
+        }
+        i++;
+
+        Entity &trans = m_world.get(pickup.entity_id);
+        Vec2 old_vel = trans.vel;
+        bool is_being_pulled = pickup.magnet_agent_id != NULL_AGENT_ID;
+        if (is_being_pulled)
+        {
+            //! pickup is being pulled towards some unit
+            Vec2 dr = agents::g_units.units.at(pickup.magnet_agent_id).pos - trans.pos;
+            float dist = utils::norm(dr) + 0.00001f;
+            old_vel += dr / dist * TILE_DIM * 14.f * dt;
+
+            if (dist < 2. * trans.scale.x)
+            {
+                m_money += pickup.value;
+                m_world.eraseEnqueue(pickup.entity_id);                
+            }
+        }
+
+        //! make it bounce
+        constexpr float MAX_JUMP_OFFSET = TILE_DIM * 0.2f;
+        constexpr float JUMP_TIME = 0.5f;
+        constexpr float GRAVITY = 2. * MAX_JUMP_OFFSET / (JUMP_TIME * JUMP_TIME);
+        pickup.age += dt;
+        pickup.jump_vel -= GRAVITY * dt;
+        pickup.jump_offset += pickup.jump_vel * dt;
+        if (pickup.jump_offset < 0.)
+        {
+            pickup.jump_vel = std::abs(pickup.jump_vel);
+        }
+        pickup.jump_offset = is_being_pulled ? 0. : pickup.jump_offset; 
+
+        trans.vel = old_vel;
+
+        SpriteDrawable coin_sprite = m_assets.atlases.getSpriteDrawable("CoinGold");
+        coin_sprite.trans = m_world.get(pickup.entity_id).pos + Vec2{0., pickup.jump_offset};
+        coin_sprite.scale = m_world.get(pickup.entity_id).scale;
+
+        m_layers.getCanvas("Unit").drawBatched(coin_sprite, m_assets.atlases.getTextures("CoinGold"));
+    }
+
+    while (!to_erase.empty())
+    {
+        std::size_t erased_index = to_erase.back();
+        to_erase.pop_back();
+        if (erased_index == m_pickups.size() - 1u)
+        {
+            continue;
+        }
+        std::swap(m_pickups.at(erased_index), m_pickups.back());
+    }
+
+    i = 0;
+    for (const Pickup &pickup : m_pickups)
+    {
+        m_pickup_ids.at(pickup.entity_id) = i;
+        i++;
+    }
+}
+
+EntityId Game::insertPickup(Vec2 pos, Vec2 init_vel, float radius, Pickup pickup)
+{
+    EntityId id = m_world.insertEntity();
+    m_world.get(id).pos = pos;
+    m_world.get(id).vel = init_vel;
+    m_world.get(id).scale = Vec2{radius};
+
+    MotionComponent m_comp;
+    m_comp.max_vel = 5.;
+    m_comp.max_acc = 5.;
+    m_comp.break_factor = 1.f;
+    
+
+    CollisionComponent c_comp = {ResolverType::Pickup, 4};
+    c_comp.collides_with_walls = false;
+
+    m_world.insertComponent(id, c_comp, m_comp, IntegrationComponent{});
+    pickup.entity_id = id;
+    pickup.generation = getGeneration(m_world.get(id));
+    pickup.jump_vel = JUMP_TIME * GRAVITY;
+    m_pickup_ids.at(pickup.entity_id) = m_pickups.size();
+    m_pickups.push_back(pickup);
+
+    return id;
 }

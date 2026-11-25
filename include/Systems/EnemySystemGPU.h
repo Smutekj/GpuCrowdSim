@@ -699,9 +699,8 @@ namespace agents
                      std::function<void(EnemyType, Vec2)> on_swarm_agent_death);
 
     void insertEnemy(AgentGPU agent);
-    AgentId insertTower(TowerGPU tower, AgentGPU agent);
-    AgentId insertTower(TowerGPU tower, AgentGPU agent);
-    AgentId insertUnit(AgentGPU agent, UnitGpu unit = {});
+    AgentId insertTower(uint32_t cpu_id, TowerGPU tower, AgentGPU agent);
+    AgentId insertUnit(uint32_t cpu_id, AgentGPU agent, UnitGpu unit = {});
     void eraseUnits(std::vector<AgentId> cpu_ids);
     void insertSpawner(std::vector<SpawnerGPU> spawners, AgentGPU agent, TowerGPU tower, uint32_t cpu_id);
 

@@ -46,7 +46,6 @@ namespace collisions
     using CollisionCallbackT = std::function<void(EntityId, EntityId, CollisionData)>;
     class CollisionSystem
     {
-
     public:
         CollisionSystem(PostOffice &m_messenger,
                         CompsHolder<CollisionComponent> &comps,

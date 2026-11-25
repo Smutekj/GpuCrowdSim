@@ -23,5 +23,13 @@ struct Entity
     EntityId child = NULL_ENTITY;
     EntityId next = NULL_ENTITY;
     EntityId prev = NULL_ENTITY;
+
+    uint8_t generation = 0u;
 };
+
+using Generation = uint8_t;
+constexpr Generation getGeneration(const Entity &entity)
+{
+    return entity.generation;
+}
 using EntityArray = std::array<Entity, MAX_ENTITY_COUNT + 1>;

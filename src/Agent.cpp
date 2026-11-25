@@ -27,9 +27,6 @@ namespace agents
     {
     }
 
-    static uint32_t popUnitCpuId();
-    static void pushUnitCpuId(uint32_t cpu_id);
-
     uint32_t insertTowerCPU(Vec2 pos, uint32_t type, float radius)
     {
         uint32_t new_cpu_id = popUnitCpuId();
@@ -54,13 +51,6 @@ namespace agents
         uint32_t new_cpu_id = popUnitCpuId();
         g_units.alive_cpu_ids[g_units.agents_count] = new_cpu_id;
         g_units.agents_count++;
-
-        g_units.units[new_cpu_id].pos = pos;
-        g_units.units[new_cpu_id].radius = radius;
-
-        g_units.gpu[new_cpu_id].pos = pos;
-        g_units.gpu[new_cpu_id].vel = {0.f};
-        g_units.gpu[new_cpu_id].radius = radius;
 
         return new_cpu_id;
     }
@@ -104,7 +94,7 @@ namespace agents
     {
         assert(g_units.towers_count > 0);
 
-        TileCoord grid_pos = g_units.buildings.at(cpu_id).grid_pos;
+        TileCoord grid_pos  = g_units.buildings.at(cpu_id).grid_pos;
         TileCoord grid_size = g_units.buildings.at(cpu_id).grid_size;
         for (uint32_t diy = 0; diy < grid_size.y; ++diy)
         {

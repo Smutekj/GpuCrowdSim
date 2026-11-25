@@ -222,7 +222,7 @@ public:
     void performEvent(const ChangeFlowfieldTargetsEvent &flowfield_change);
     void performEvent(const SpawnBuildingEvent &building) {}
     void performEvent(const ChangeMapEvent &map_change) {}
-    
+
     void moveCamera(float dt);
 
 public:
@@ -498,7 +498,7 @@ public:
 
     bool m_draw_shadow = true;
     float m_max_caster_height = 10.f * TILE_DIM;
-    
+
     struct FlyingText
     {
         SpriteDrawable icon;
@@ -509,11 +509,11 @@ public:
         Vec2 pos;
     };
     utils::ArrayList<FlyingText, uint32_t, 5000> m_flying_texts;
-    
+
     //! data that we send to Tower animation shaders on gpu and are owned by a UI element
     struct TowerUIElement
     {
-        AgentGPU* p_transform;
+        AgentGPU *p_transform;
         uint32_t index;
         uint32_t tower_type;
     };
@@ -521,6 +521,33 @@ public:
     std::vector<TowerGPU> m_ui_towers;
 
     ShapeAnimation m_test_anim;
-    
+
     std::filesystem::path m_savefile_path;
+
+    enum class PickupType
+    {
+        Coin = 0,
+        Count,
+    };
+
+    inline static constexpr float MAX_JUMP_OFFSET = TILE_DIM * 0.2f;
+    inline static constexpr float JUMP_TIME = 0.5f;
+    inline static constexpr float GRAVITY = 2. * MAX_JUMP_OFFSET / (JUMP_TIME * JUMP_TIME);
+    struct Pickup
+    {
+        float slow_factor = 1.f;
+        PickupType type;
+        uint32_t value;
+        EntityId entity_id;
+        float jump_offset = 0.f;
+        float jump_vel  = 1.f;
+        float age = 0.f;
+        float lifetime;
+        AgentId magnet_agent_id = NULL_AGENT_ID;
+        Generation generation;
+    };
+    EntityId insertPickup(Vec2 pos, Vec2 init_vel, float radius, Pickup pickup);
+    void updatePickups(float dt);
+    std::array<std::size_t, MAX_ENTITY_COUNT> m_pickup_ids;
+    std::vector<Pickup> m_pickups;
 };
