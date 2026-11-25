@@ -527,9 +527,9 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
 
     if (button.type == SDL_MOUSEBUTTONDOWN && button.button == SDL_BUTTON_RIGHT)
     {
-        if (m_control_state == ControlState::Building)
+        if (m_is_building)
         {
-            m_control_state = ControlState::Playing;
+            m_is_building = false;
         }
         if (m_control_state == ControlState::Playing)
         {
@@ -541,11 +541,11 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
     {
         m_player_holds_left = true;
 
-        if (m_control_state == ControlState::Building)
+        if (m_is_building)
         {
         }
 
-        if (m_control_state == ControlState::Playing)
+        if (!m_is_building)
         {
             m_selecting = true;
             m_selection_pivot = mouse_pos;
@@ -561,7 +561,7 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
     {
         m_player_holds_left = false;
 
-        if (m_control_state == ControlState::Playing && m_selecting)
+        if (m_selecting)
         {
             finishSelection(mouse_pos);
             m_selecting = false;
@@ -656,8 +656,8 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             effect.lifetime = 0.1f;
             effect.damage = 0.f;
             effect.instant_damage = 5.f;
-            effect.type = FORCE_FIELD_AREA_EFFECT_TYPE;
-            effect.status_effect_duration = 0.f;
+            effect.type = FREEZE_AREA_EFFECT_TYPE;
+            effect.status_effect_duration = 3.5f;
             effect.status_effect_value1 = push_force * std::cos(angle);
             effect.status_effect_value2 = push_force * std::sin(angle);
             agents::insertAreaEffect(effect);
@@ -677,7 +677,8 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         if (key_sym == SDLK_ESCAPE)
         {
             m_application_messenger.send(StateChangeEvent{PauseStateEvent{}});
-            if (m_control_state == ControlState::Building)
+            m_is_building = false;
+            if (m_control_state == ControlState::Paused)
             {
                 m_control_state = ControlState::Playing;
             }
@@ -731,7 +732,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         }
         if (key_sym == SDLK_b)
         {
-            m_control_state = ControlState::Building;
+            m_is_building = true;
         }
         if (key_sym == SDLK_c)
         {
@@ -903,7 +904,7 @@ void Game::update(float dt)
 
     updateBuildingTiles(dt);
 
-    if (m_control_state == ControlState::Building && m_player_holds_left)
+    if (m_is_building && m_player_holds_left)
     {
         BuildCommandResult build_result = buildBuilding(mouse_pos, m_selected_building_type);
         if (build_result.status == BuildStatus::Success)
@@ -1161,7 +1162,7 @@ void Game::draw(Renderer &window)
     m_particles.forEach(draw_particles);
 
     Vec2 mouse_pos = getMousePos();
-    if (m_control_state == ControlState::Building && m_selected_building_type != BuildingType::Count)
+    if (m_is_building && m_selected_building_type != BuildingType::Count)
     {
         TileCoord grid_size = agents::g_buildings_common[(uint32_t)m_selected_building_type].grid_size;
         TileCoord grid_pos = tileCoordAt(mouse_pos);
@@ -1521,7 +1522,7 @@ void Game::initializeUI()
         auto on_tower_ui_clicked = [this, &data](Vec2 click_pos)
         {
             m_selected_building_type = data.index;
-            m_control_state = ControlState::Building;
+            m_is_building = true;
         };
         m_ui.addClickCallback(holder_id, on_tower_ui_clicked);
 
@@ -2047,7 +2048,7 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
     spawner.enemy_type = AGENT_TYPE_GUNNER_ENEMY;
     spawner.range = TILE_DIM * 3.f;
     spawner.max_alive_count = 10;
-    spawner.spawn_rate = 1;
+    spawner.spawn_rate = 0;
     spawners.push_back(spawner);
 
     AgentGPU agent;
@@ -2057,7 +2058,7 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
     setType(agent, AGENT_TYPE_SPAWNER_TOWER);
     TowerGPU tower;
     tower.grid_pos = coords;
-    tower.grid_size = {1u, 1u};
+    tower.grid_size = {3u, 3u};
     tower.type = TOWER_TYPE_MAIN_BUILDING;
     agent.health = 2000;
     agent.max_health = 2000;
@@ -2971,7 +2972,7 @@ void Game::loadGame(GameData &data)
             setTeamId(agent, slot.agent_data.team_id);
             TowerGPU tower;
             tower.grid_pos = slot.grid_pos;
-            tower.grid_size = {1u, 1u};
+            tower.grid_size = {3u, 3u};
             tower.type = TOWER_TYPE_SPAWNER;
 
             uint32_t new_cpu_id = agents::insertTowerCPU(agent.pos, TOWER_TYPE_SPAWNER, TILE_DIM / 2.f);
@@ -3059,7 +3060,7 @@ void Game::updateBuildingTiles(float dt)
 
         if (unit.type == UnitType::Commander)
         {
-            float build_radius = TILE_DIM * 6.f;
+            float build_radius = TILE_DIM * 12.f;
             TileCoord rect_size = tileCoordAt(build_radius * 2.);
             TileCoord ll = tileCoordAt(unit.pos - Vec2{build_radius});
             auto make_tile_buildable = [=, this](auto &build_map, TileCoord coord)
@@ -3114,7 +3115,7 @@ void Game::updateBuildingTiles(float dt)
 
         if (building_type == BuildingType::MainBuilding || building_type == BuildingType::Light)
         {
-            float build_radius = TILE_DIM * 12.f;
+            float build_radius = TILE_DIM * 15.f;
             TileCoord rect_size = tileCoordAt(build_radius * 2.);
             TileCoord ll = tileCoordAt(unit.pos - Vec2{build_radius});
             auto make_tile_buildable = [=, this](auto &build_map, TileCoord coord)

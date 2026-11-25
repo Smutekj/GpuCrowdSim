@@ -261,11 +261,11 @@ public:
     enum class ControlState
     {
         Paused,
-        Building,
         Playing,
         Briefing,
         Editing,
     };
+    bool m_is_building = false;
     ControlState m_control_state = ControlState::Playing;
     ControlState m_prev_control_state = ControlState::Playing;
 

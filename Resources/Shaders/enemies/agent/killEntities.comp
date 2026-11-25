@@ -17,6 +17,7 @@ MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_FREE_IDS_BUFFER(agent, Agent, PROJECTILES_ARRAY_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, );
 MAKE_AGENT_DEATH_BUFFER(NEW_AREA_EFFECTS_BUFFER_BINDING, );
+MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
 
 #include "agentArray.glsl"
 
@@ -82,6 +83,7 @@ void main() {
     if(agent.health <= 0.f || death_info.reason != ALIVE_DEATH_REASON)
     {
         eraseAgent(agent_index);
+        agent_modifiers[agent_index].status_effects_list_head = NULL_EFFECT_ID;
  
         ParticleSpawner spawner;
         if(getStatusBit(agent, LIVING_STATUS_BIT_OFFSET))

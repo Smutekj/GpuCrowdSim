@@ -36,10 +36,12 @@ void main() {
     }
     
     uint curr = agent_modifiers[agent_index].status_effects_list_head;
-    while(curr != NULL_EFFECT_ID)
+    int attempts = 0;
+    while(curr != NULL_EFFECT_ID )
     {
+        attempts++;
         StatusEffect curr_effect = status_effects[curr];
-        if(curr_effect.type == new_effect.type)
+        if(curr_effect.type == new_effect.type && curr_effect.applier_agent_id == new_effect.applier_agent_id)
         {
             //! effect by this applier already exists
             //! only reapply the duration

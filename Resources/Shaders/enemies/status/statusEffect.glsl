@@ -13,7 +13,7 @@ struct StatusEffect{
     uint applier_agent_id; //! who applied the effect
     
     uint type;              //! what the effect is
-    uint generation;              //! what the effect is
+    uint generation;              //! 
 
     //! contains necessary values to apply the effect 
     float value1;           

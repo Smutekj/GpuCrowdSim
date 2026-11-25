@@ -123,6 +123,7 @@ struct AgentModifiers
     
     uint damage_received;
     uint health_healed;
+
     uint status_effects_list_head;
     float damage_received_timer;
 };

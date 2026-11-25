@@ -2,9 +2,9 @@
 
 precision highp float;
 
-layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
-
 #include "commonBindings.h"
+layout(local_size_x = STATUS_EFFECTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
 #include "agent.glsl"
 #include "statusEffect.glsl"
 #include "commandBuffers.glsl"
@@ -13,6 +13,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
 MAKE_ARRAY_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_IN_BUFFER(status_effect, StatusEffect, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_FREE_IDS_BUFFER(status_effect, StatusEffect, PROJECTILES_ARRAY_BUFFER_BINDING, )
 MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
 MAKE_AGENT_BASES(AGENT_BASES_UNIFORM_BINDING);
 
@@ -24,6 +25,10 @@ uniform float u_dt;
 void main() 
 {
     uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= status_effects_alive_in_count)
+    {
+        return;
+    }
     
     uint comp_id =  status_effects_alive_in[invocation_id];
     StatusEffect effect =  status_effects[comp_id];
@@ -34,8 +39,8 @@ void main()
     if(id.generation != getGeneration(agent))
     {
         //! entity containing this component is dead or has been reused
-        pushStatusEffectFreelist(comp_id);
-        atomicAdd(status_effects_count, -1u);
+        //! this shouldn't happen but I keep it here to prevent applying status effect to another entity
+        //! constructStatusEffectList.comp does cleanup
         return; 
     }
 

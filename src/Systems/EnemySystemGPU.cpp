@@ -417,6 +417,7 @@ namespace agents
     static GlBuffer s_alive_projectiles_out_ssbo;
 
     static GlBuffer s_status_effects_array_ssbo;
+    static GlBuffer s_status_effects_free_ids_ssbo;
     static GlBuffer s_new_status_effects_ssbo;
     static GlBuffer s_filtered_new_status_effects_ssbo;
     static GlBuffer s_status_effects_alive_in_ssbo;
@@ -615,6 +616,7 @@ namespace agents
         RELEASE_BUFFER(s_alive_projectiles_in_ssbo);
         RELEASE_BUFFER(s_alive_projectiles_out_ssbo);
         RELEASE_BUFFER(s_status_effects_array_ssbo);
+        RELEASE_BUFFER(s_status_effects_free_ids_ssbo);
         RELEASE_BUFFER(s_new_status_effects_ssbo);
         RELEASE_BUFFER(s_filtered_new_status_effects_ssbo);
         RELEASE_BUFFER(s_status_effects_alive_in_ssbo);
@@ -793,6 +795,7 @@ namespace agents
         s_alive_projectiles_out_ssbo.initialize(GlBufferType::SSBO, 4 * sizeof(uint32_t) + MAX_PROJECTILES_COUNT * sizeof(ProjectileGPU));
 
         s_status_effects_array_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_STATUS_EFFECTS_COUNT * sizeof(StatusEffectGPU));
+        s_status_effects_free_ids_ssbo.initialize(GlBufferType::SSBO, 4 + MAX_STATUS_EFFECTS_COUNT * sizeof(uint32_t));
         s_new_status_effects_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_STATUS_EFFECTS_COUNT * sizeof(StatusEffectGPU));
         s_filtered_new_status_effects_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_STATUS_EFFECTS_COUNT * sizeof(StatusEffectGPU));
         s_status_effects_alive_in_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) + MAX_STATUS_EFFECTS_COUNT * sizeof(uint32_t));
@@ -1002,6 +1005,7 @@ namespace agents
         LABEL_AND_ZERO_BUFFER(s_alive_projectiles_in_ssbo);
         LABEL_AND_ZERO_BUFFER(s_alive_projectiles_out_ssbo);
         LABEL_AND_ZERO_BUFFER(s_status_effects_array_ssbo);
+        LABEL_AND_ZERO_BUFFER(s_status_effects_free_ids_ssbo);
         LABEL_AND_ZERO_BUFFER(s_new_status_effects_ssbo);
         LABEL_AND_ZERO_BUFFER(s_filtered_new_status_effects_ssbo);
         LABEL_AND_ZERO_BUFFER(s_status_effects_alive_in_ssbo);
@@ -1009,6 +1013,8 @@ namespace agents
         LABEL_AND_ZERO_BUFFER(s_new_area_effects_ssbo);
         LABEL_AND_ZERO_BUFFER(s_area_effects_alive_in_ssbo);
         LABEL_AND_ZERO_BUFFER(s_area_effects_alive_out_ssbo);
+        LABEL_AND_ZERO_BUFFER(s_radial_area_effects_alive_in_ssbo);
+        LABEL_AND_ZERO_BUFFER(s_radial_area_effects_alive_out_ssbo);
         LABEL_AND_ZERO_BUFFER(s_new_towers_ssbo);
         LABEL_AND_ZERO_BUFFER(s_towers_alive_in_ssbo);
         LABEL_AND_ZERO_BUFFER(s_towers_alive_out_ssbo);
@@ -1053,6 +1059,14 @@ namespace agents
         glDispatchCompute(MAX_AGENTS_COUNT, 1, 1);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
         glCheckError();
+
+        s_status_effects_free_ids_ssbo.bind(0);
+        s_status_effects_free_ids_ssbo.setData(4, &ZERO, 0);
+        s_shaders.getShader(index_of<"InitFreelist">()).use();
+        glDispatchCompute(MAX_STATUS_EFFECTS_COUNT, 1, 1);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        glCheckError();
+
         s_initialized = true;
     }
 
@@ -1584,7 +1598,7 @@ namespace agents
         gpu_utils::writeCommand(s_indirect_dispatch_update_command_buffer,
                                 s_status_effects_alive_in_ssbo,
                                 STATUS_EFFECTS_COMMAND_DISPATCH_BUFFER_ID,
-                                1);
+                                STATUS_EFFECTS_LOCAL_SIZE_X);
         s_status_effects_alive_out_ssbo.bind(STATUS_EFFECTS_ALIVE_OUT_BUFFER_BINDING);
         s_status_effects_alive_out_ssbo.setData(4, &ZERO, 0);
     }
@@ -1772,6 +1786,7 @@ namespace agents
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_agent_modifiers_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
         s_agent_bases_ubo.bind(AGENT_BASES_UNIFORM_BINDING);
+        s_status_effects_free_ids_ssbo.bind(PROJECTILES_ARRAY_BUFFER_BINDING);
         s_status_effects_array_ssbo.bind(STATUS_EFFECTS_ARRAY_BUFFER_BINDING);
         s_status_effects_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
         s_shaders.getShader(index_of<"UpdateStatusEffect">()).setUniform("u_dt", dt);
@@ -1786,6 +1801,7 @@ namespace agents
     {
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_agent_modifiers_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
+        s_status_effects_free_ids_ssbo.bind(PROJECTILES_ARRAY_BUFFER_BINDING);
         s_status_effects_array_ssbo.bind(STATUS_EFFECTS_ARRAY_BUFFER_BINDING);
         s_status_effects_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
         s_status_effects_alive_out_ssbo.bind(ALIVE_OUT_BUFFER_BINDING);
@@ -1819,6 +1835,7 @@ namespace agents
 
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_agent_modifiers_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
+        s_status_effects_free_ids_ssbo.bind(PROJECTILES_ARRAY_BUFFER_BINDING);
         s_status_effects_array_ssbo.bind(STATUS_EFFECTS_ARRAY_BUFFER_BINDING);
         s_status_effects_alive_out_ssbo.bind(ALIVE_OUT_BUFFER_BINDING);
         s_filtered_new_status_effects_ssbo.bind(STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING);
@@ -2078,6 +2095,7 @@ namespace agents
         nvtx3::push_range("Kill Agents");
         s_agents_free_ids_ssbo.bind(PROJECTILES_ARRAY_BUFFER_BINDING);
         s_agents_deaths_ssbo.bind(NEW_AREA_EFFECTS_BUFFER_BINDING);
+        s_agent_modifiers_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
         s_alive_out_ssbo.bind(ALIVE_OUT_BUFFER_BINDING);
