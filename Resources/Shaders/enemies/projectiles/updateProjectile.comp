@@ -14,6 +14,7 @@ layout(local_size_x = PROJECTILES_LOCAL_SIZE_X, local_size_y = 1, local_size_z =
 #include "effects/areaEffect.glsl"
 #include "status/statusEffect.glsl"
 #include "bufferMacros.glsl"
+#include "damageEvent.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IN_BUFFER(projectile, Projectile, ALIVE_IN_BUFFER_BINDING, readonly);
@@ -22,7 +23,7 @@ MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUF
 MAKE_NEW_OBJECTS_BUFFER(area_effect, AreaEffect, NEW_AREA_EFFECTS_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, );
 MAKE_AGENT_DEATH_BUFFER(SPRITE_COMPS_ARRAY_BUFFER_BINDING, writeonly);
-MAKE_DAMAGE_EVENTS_BUFFER(PROJECTILES_ARRAY_BUFFER_BINDING, );
+MAKE_DAMAGE_EVENTS_BUFFER(DAMAGE_EVENTS_BUFFER_BINDING);
 MAKE_AGENT_MODIFIERS(NEW_AGENTS_BUFFER_BINDING, );
 MAKE_FREE_IDS_BUFFER(agent, Agent, SPRITES_ALIVE_IN_BUFFER_BINDING, );
 
@@ -97,7 +98,7 @@ void applyEffectToAllInArea(vec2 pos, float radius, uint team_id, StatusEffect e
     }
 }
 
-void makeExplosion(vec2 pos, float radius, float damage, uint team_id)
+void makeExplosion(vec2 pos, float radius, float damage, uint team_id, uint applier_agent_id)
 {
     AreaEffect area;
     area.pos = pos;
@@ -109,8 +110,16 @@ void makeExplosion(vec2 pos, float radius, float damage, uint team_id)
     area.status = 0;
     area.team_id = team_id;
     area.type = DAMAGE_AREA_EFFECT_TYPE;
+    area.applier_agent_id = applier_agent_id;
     
     uint slot = atomicAdd(new_area_effects_count, 1u);
+    new_area_effects[slot] = area;
+    
+    area.type = RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE;
+    area.status_effect_value1 = 2.;
+    area.lifetime = 0.15;
+    area.instant_damage = 0.f;
+    slot = atomicAdd(new_area_effects_count, 1u);
     new_area_effects[slot] = area;
 }
 
@@ -137,7 +146,11 @@ void onProjectileDeath(in Projectile projectile)
     {
         float explosion_radius = getExplosionRadius(projectile);
         float explosion_damage = getExplosionDamage(projectile);
-        makeExplosion(projectile.pos, explosion_radius, explosion_damage, projectile.team_id);
+        makeExplosion(projectile.pos,
+                      explosion_radius,
+                      explosion_damage,
+                      projectile.team_id,
+                      projectile.shooter_agent_id);
     }
     
     Projectile new_projectile = projectile;
@@ -170,7 +183,11 @@ void onKillingBlow(in Projectile projectile, in Agent killed_agent)
     {
         float explosion_radius = getExplosionRadius(projectile);
         float explosion_damage = getExplosionDamage(projectile);
-        makeExplosion(projectile.pos, explosion_radius, projectile.damage, projectile.team_id);
+        makeExplosion(projectile.pos,
+                      explosion_radius,
+                      projectile.damage,
+                      projectile.team_id,
+                      projectile.shooter_agent_id);
     }
     bool projectile_slows = getBit(projectile.status, SLOW_ON_KILL_PROJECTILE_STATUS_BIT);
     if(projectile_slows)
@@ -277,12 +294,9 @@ void collideProjectile(inout Projectile projectile)
                     
                     onHit(projectile, agents[curr]);
                     
-                    DamageEvent event;
-                    event.damage = projectile.damage;
-                    event.applier_agent_id = projectile.applier_agent_id;
-                    event.receiver_agent_id = curr;
-                    event.damage_type = 0u;
-                    pushDamageEvent(event);
+                    pushDamageEvent(projectile.damage,
+                                    projectile.shooter_agent_id,
+                                    encodeId(curr, getGeneration(agents[curr])));
                     agents[curr].vel  += float(pushes_enemies) * dr/ (normalize(dr) + 0.01*CONFIG_TILE_DIM) * push_force; 
 
                     if(agents[curr].health <= projectile.damage)

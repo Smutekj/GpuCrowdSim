@@ -24,6 +24,7 @@ MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, SPRITE_COMPS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_OUT_BUFFER(swarm_agent, SwarmAgent, NEW_PROJECTILES_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_OUT_BUFFER(simulated_agent, SimulatedAgent, NEW_AGENTS_BUFFER_BINDING, );
 MAKE_AGENT_DEATH_BUFFER(NEW_LIGHTS_BUFFER_BINDING, writeonly);
+MAKE_AGENT_BASES(AGENT_BASES_UNIFORM_BINDING)
 
 #include "agentArray.glsl"
 #include "spawnerArray.glsl"
@@ -34,21 +35,22 @@ float rand(vec2 co){
 }
 Agent spawnAgent(Agent spawner_entity, Spawner spawner, uint index)
 {
+    AgentBase base = agent_bases[spawner.enemy_type];
     Agent new_agent; 
     float angle = rand(vec2(index, 1.4214*float(index)));
     new_agent.pos = spawner_entity.pos + 0.0625 * vec2(cos(angle), sin(angle));
     new_agent.vel = vec2(0., 0.);
-    setRadiusAngle(new_agent, spawner.radius, 0.0);
+    setRadiusAngle(new_agent, base.radius, 0.0);
     setTeamId(new_agent, getTeamId(spawner_entity));
     new_agent.health = spawner.health;
     new_agent.max_health = spawner.health;
     new_agent.target_id = NULL_AGENT_ID;
     new_agent.goal_id = spawner.flowfield_id;
-    setAttackSpeed(new_agent, spawner.attack_speed);
-    setDamage(new_agent, spawner.damage);
-    setMaxSpeed(new_agent, spawner.speed);
+    setAttackSpeed(new_agent, base.attack_speed);
+    setDamage(new_agent, base.damage);
+    setMaxSpeed(new_agent, base.speed);
     setSpeed(new_agent, 0.0);
-    setInvMass(new_agent, spawner.inv_mass);
+    setInvMass(new_agent, base.inv_mass);
     setType(new_agent, spawner.enemy_type);
     new_agent.status = setMotionState(0u, AGENT_STATE_CHASING);
     new_agent.action_time = 0.;

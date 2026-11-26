@@ -132,6 +132,7 @@ void updateRocketUnitGpu(inout UnitGpu tower, inout Agent agent, in uint agent_i
             new_projectile.team_id        = getTeamId(agent);
             new_projectile.damage         = getDamage(agent);
             new_projectile.radius         = getRadius(agent)*0.08f;
+            new_projectile.shooter_agent_id = agent_id;
             setHitPoints(new_projectile, 1u);
             setSplitCount(new_projectile, 0u);
             setStatus(new_projectile, EXPLODE_ON_DEATH_PROJECTILE_STATUS_BIT);

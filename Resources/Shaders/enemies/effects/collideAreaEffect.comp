@@ -12,13 +12,14 @@ layout(local_size_x = BEAMS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
 #include "areaEffect.glsl"
 #include "status/statusEffect.glsl"
 #include "bufferMacros.glsl"
+#include "damageEvent.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_AGENT_DEATH_BUFFER(NEW_AGENTS_BUFFER_BINDING, writeonly);
-MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
 MAKE_ALIVE_IN_BUFFER(area_effect, AreaEffect, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, );
 MAKE_ALIVE_IN_BUFFER(collider, CollisionPart, PROJECTILES_ARRAY_BUFFER_BINDING, readonly);
+MAKE_DAMAGE_EVENTS_BUFFER(DAMAGE_EVENTS_BUFFER_BINDING);
 
 uniform float u_dt;
 
@@ -51,8 +52,7 @@ void main()
     {
         if(isInEffect(agents[curr].pos, getRadius(agents[curr]), effect))
         {
-            atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(float(damage_not_applied) * effect.instant_damage));
-            atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(effect.damage * u_dt));
+            float damage = float(damage_not_applied) * effect.instant_damage + effect.damage * u_dt;
             
             EntityId enemy_id;
             enemy_id.id = curr;
@@ -86,7 +86,7 @@ void main()
                 case DAMAGE_AREA_EFFECT_TYPE:
                     float center_distance = distance(agents[curr].pos , effect.pos) + CONFIG_TILE_DIM;
                     agents[curr].vel += 10.12 * (agents[curr].pos - effect.pos);
-                    atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(2.625/center_distance));
+                    damage += 2.625 / center_distance;
                     applies_status_effect = false;
                     break;
                 case HEALTH_AREA_EFFECT_TYPE:
@@ -101,6 +101,13 @@ void main()
                     agents[curr].vel += dir * effect.status_effect_value1 * u_dt;
                     applies_status_effect = false;
                     break;
+            }
+
+            if(damage > 0.)
+            {
+                pushDamageEvent(damage,
+                                effect.applier_agent_id,
+                                encodeId(curr, getGeneration(agents[curr])));
             }
 
             if(applies_status_effect)

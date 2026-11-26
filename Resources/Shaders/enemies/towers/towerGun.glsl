@@ -128,12 +128,14 @@ void updateGunTower(inout Tower tower, inout Agent agent, uint target_agent_inde
             new_projectile.team_id        = getTeamId(agent);
             new_projectile.damage         = getDamage(agent);
             new_projectile.radius         = getRadius(agent)*0.08f;
+            new_projectile.shooter_agent_id = tower.agent_id;
             setHitPoints(new_projectile, 20u);
             setSplitCount(new_projectile, 3u);
             setStatus(new_projectile, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
             setStatus(new_projectile, HAS_TARGET_AGENT_PROJECTILE_STATUS_BIT);
             setStatus(new_projectile, STEERS_TO_TARGET_PROJECTILE_STATUS_BIT);
             setStatus(new_projectile, PASSES_WALLS_PROJECTILE_STATUS_BIT);
+            
             new_projectile.type           = BASIC_PROJECTILE_TYPE;
             new_projectile.lifetime       = getRange(agent) / projectile_speed;
             

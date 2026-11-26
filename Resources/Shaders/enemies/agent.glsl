@@ -128,7 +128,6 @@ struct AgentModifiers
     float damage_received_timer;
 };
 
-#define LOG_SCALE  65536.0   // 16.16 fixed point
 int encodeLog(float factor)
 {
     factor = max(factor, 1e-3);                   // avoid log2(0) = -inf
@@ -139,7 +138,6 @@ float decodeLog(int log_fixed)
     return exp2(float(log_fixed) / LOG_SCALE);
 }
 
-#define HP_SCALE 100.0   // 1/1024 hp resolution
 int encodeDamage(float dmg)
 {
     return int(round(dmg * HP_SCALE));
@@ -377,31 +375,9 @@ struct AgentStats
 #define MAKE_AGENT_STATS(binding_point, specifiers)                          \
 layout(std430, binding = binding_point) specifiers buffer StatsTable                 \
 {                                                                                       \
-    AgentStats agent_stats[];                                                         \
+    AgentStats stats[];                                                                   \
 };
 
-struct DamageEvent
-{
-    float damage;
-    uint damage_type;
-    uint applier_agent_id;
-    uint receiver_agent_id;
-};
-#define MAKE_DAMAGE_EVENTS_BUFFER(binding_point, specifiers)                          \
-layout(std430, binding = binding_point) specifiers buffer DamageEvents                 \
-{                                                                                       \
-    uint damage_events_count;                                                           \
-    uint damage_events_padding1;                                                           \
-    uint damage_events_padding2;                                                           \
-    uint damage_events_padding3;                                                           \
-    DamageEvent damage_events[];                                                         \
-};
-
-void pushDamageEvent(DamageEvent event)
-{
-    uint new_slot =  atomicAdd(damage_events_count, 1u);
-    damage_events[new_slot] = event;
-}
 
 
 

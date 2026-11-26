@@ -144,6 +144,7 @@ void updateLightningTower(inout Tower tower, inout Agent agent, in uint agent_id
                 link.lifetime = 2.f;
                 link.agent_id =  encodeId(found_agent_index, getGeneration(agents[found_agent_index]));
                 link.prev_agent_id = prev_agent_id;
+                link.applier_agent_id = agent_id;
                 link.value1 = getDamage(agent);
                 link.value3 = found_count;
                 

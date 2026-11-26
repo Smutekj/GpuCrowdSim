@@ -14,6 +14,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "status/statusEffect.glsl"
 #include "bufferMacros.glsl"
 #include "chain.glsl"
+#include "damageEvent.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IN_BUFFER(chain_link, ChainLink, ALIVE_IN_BUFFER_BINDING, readonly);
@@ -21,7 +22,7 @@ MAKE_ALIVE_OUT_BUFFER(chain_link, ChainLink, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(area_effect, AreaEffect, NEW_AREA_EFFECTS_BUFFER_BINDING, );
 MAKE_ALIVE_IN_BUFFER(beam, BeamVertexAttribute, NEW_AGENTS_BUFFER_BINDING, );
-MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
+MAKE_DAMAGE_EVENTS_BUFFER(DAMAGE_EVENTS_BUFFER_BINDING);
 
 #line 27 0
 //! simulation parameters
@@ -30,9 +31,11 @@ uniform float u_dt = 0.016;
 
 bool agentDied(uint agent_id)
 {
+    EntityId id = decodeId(agent_id);
+    uint agent_index = id.id; 
+    uint generation = id.generation;
     //! id is null or the generation of the agent in agents array has changed
-    return agent_id == NULL_AGENT_ID || 
-            (decodeId(agent_id).generation != getGeneration(agents[decodeId(agent_id).id]));
+    return agent_index == NULL_AGENT_ID || (generation != getGeneration(agents[agent_index]));
 }
 
 void main() {
@@ -64,6 +67,7 @@ void main() {
     {
         //! do not proceed with update but keep the link alive?
         link.pos = agents[agent_index].pos;    
+        pushDamageEvent(link.value1, link.applier_agent_id, link.agent_id);
     }
 
     uint prev_agent_index = decodeId(link.prev_agent_id).id;
@@ -72,11 +76,6 @@ void main() {
         link.prev_pos = agents[prev_agent_index].pos;    
     }
 
-    if(agent_is_alive)
-    {
-        atomicAdd(agent_modifiers[agent_index].damage_received, encodeDamage(link.value1));
-    }
-    
     //! draw the link
     BeamVertexAttribute beam;
     beam.color = vec4(0.,1.,10.,0.8);;

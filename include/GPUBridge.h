@@ -323,3 +323,12 @@ struct AgentStats
     uint kill_count;
     uint healing_done;
 };
+
+constexpr int encodeDamage(float dmg)
+{
+    return int(std::round(dmg * HP_SCALE));
+}
+constexpr float decodeDamage(int fx)
+{
+    return float(fx) / HP_SCALE;
+}

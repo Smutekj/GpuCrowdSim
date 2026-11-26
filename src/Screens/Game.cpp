@@ -279,7 +279,7 @@ void Game::initializeAgentData()
     };
     agents::g_agent_bases.at(AGENT_TYPE_ROCKET_TOWER) = {
         .attack_speed = 0.5,
-        .damage = 100.,
+        .damage = 300.,
         .health = 500,
         .armor = 4,
         .range = 10. * TILE_DIM,
@@ -327,22 +327,25 @@ void Game::initializeAgentData()
         .damage_armor_type = 0,
     };
     agents::g_agent_bases.at(AGENT_TYPE_EXPLODER_ENEMY) = {
-        .attack_speed = 1.0,
+        .attack_speed = 0.5,
         .damage = 50.,
         .health = 200,
         .armor = 0,
         .range = 0.5 * TILE_DIM,
-        .speed = TILE_DIM * 4,
+        .speed = TILE_DIM * 2,
+        .radius = TILE_DIM * 0.1,
         .damage_armor_type = 0,
         .logic_type = 0,
     };
-    agents::g_agent_bases.at(AGENT_TYPE_GUNNER_ENEMY) = {
-        .attack_speed = 1.5,
-        .damage = 10.,
-        .health = 500,
+    agents::g_agent_bases.at(AGENT_TYPE_RUNNER_ENEMY) = {
+        .attack_speed = 0.1,
+        .damage = 30.,
+        .health = 100,
         .armor = 0,
         .range = 0.5 * TILE_DIM,
         .speed = TILE_DIM * 4,
+        .radius = TILE_DIM * 0.15,
+        .inv_mass = 3.,
         .damage_armor_type = 0,
         .logic_type = 1,
     };
@@ -463,7 +466,7 @@ void Game::initializeGameListeners()
 
 void Game::restartGame()
 {
-
+    agents::resetStats();
     m_tower_stats.fill(TowerStats{0u, 0u});
     Vec2 win_size = m_window.getTargetSize();
 
@@ -924,6 +927,8 @@ void Game::update(float dt)
         agents::preUpdate(dt, mouse_pos);
         agents::update(0.f, mouse_pos);
         agents::postUpdate(dt, mouse_pos);
+        updateAgents(0.);
+        updatePickups(0.);
         return;
     }
     updateAgents(dt);
@@ -1048,7 +1053,7 @@ void Game::update(float dt)
                 insertPickup(pos, {0.}, TILE_DIM * 0.1f, coin);
             }
             break;
-        case AGENT_TYPE_GUNNER_ENEMY:
+        case AGENT_TYPE_RUNNER_ENEMY:
             // m_money += 3;
             break;
         default:
@@ -1719,9 +1724,11 @@ void Game::initializeUI()
     auto draw_kill_count = [this](const ui::UIElement &el, ui::DrawParams &params)
     {
         BuildingType type = ((UnitStatsUI *)(el.content))->type;
-        uint32_t kill_count = m_tower_stats.at(type).kill_count;
-        
-        stat_number.setText(std::to_string(kill_count));
+        uint32_t agent_type_index = agents::g_buildings_common.at(type).agent_type;
+        float damage = decodeDamage(agents::g_agent_stats.at(agent_type_index).damage_dealt);
+        uint32_t damage_thousands = (uint32_t)std::round(damage / 1000.f);
+
+        stat_number.setText(std::to_string(damage_thousands) + "k");
         stat_number.centerAround(el.getCenter());
         m_window.drawText2(stat_number);
     };
@@ -1750,14 +1757,14 @@ void Game::initializeUI()
         row.layout.direction = ui::LayoutDirection::Row;
         row.layout.arrangement = ui::Arrangement::Front;
         row.size_strategy_y = 30.f;
-        
+
         auto [icon, icon_id] = m_ui.addElementToBack2(row_id);
         icon.size_strategy_x = 30.f;
         icon.size_strategy_y = 30.f;
         icon.layout.margin.x = 10.f;
         icon.content = &stat_row_ui_data.ui_element;
         icon.draw = draw_tower;
-        
+
         TowerGPU tower_ui;
         tower_ui.agent_id = m_ui_transforms_for_gpu.size();
         tower_ui.type = (uint32_t)stat_row_ui_data.type;
@@ -1765,13 +1772,13 @@ void Game::initializeUI()
         stat_row_ui_data.ui_element.p_transform = &m_ui_transforms_for_gpu.back();
         stat_row_ui_data.ui_element.tower_type = (uint32_t)stat_row_ui_data.type;
         m_ui_towers.push_back(tower_ui);
-        
+
         auto [text, text_id] = m_ui.addElementToBack2(row_id);
         text.size_strategy_x = 160.f;
-        text.content  = &stat_row_ui_data.type;
+        text.content = &stat_row_ui_data.type;
         text.draw = draw_kill_count;
     }
-    
+
     agents::initializeUITowers(m_ui_towers);
 }
 
@@ -2146,7 +2153,7 @@ EntityId Game::createBuilding(Vec2 pos, uint8_t team_id)
     setStatusBit(spawner.type, DIE_AFTER_SPAWNING_AGENTS_BIT_OFFSET);
     spawners.push_back(spawner);
 
-    spawner.enemy_type = AGENT_TYPE_GUNNER_ENEMY;
+    spawner.enemy_type = AGENT_TYPE_RUNNER_ENEMY;
     spawner.range = TILE_DIM * 3.f;
     spawner.max_alive_count = 10;
     spawner.spawn_rate = 0;
@@ -2878,7 +2885,7 @@ void Game::spawnEnemies(Vec2 pos)
         if (utils::randi(0, 20) == 0)
         {
             //! gunner
-            setType(a, AGENT_TYPE_GUNNER_ENEMY);
+            setType(a, AGENT_TYPE_RUNNER_ENEMY);
             setInvMass(a, 1.f);
             setRadius(a, m_new_enemy_radius * 2.0f);
         }
@@ -3323,26 +3330,25 @@ auto makeTimerBlock(const char *message)
 
 void Game::updatePickups(float dt)
 {
-
-    std::vector<std::size_t> to_erase;
-    std::size_t i = 0;
     {
         // auto block = makeTimerBlock("Updating Pickups");
         for (Pickup &pickup : m_pickups)
         {
             if (pickup.generation != m_world.get(pickup.entity_id).generation)
             {
-                to_erase.push_back(i);
-                i++;
                 continue;
             }
-            i++;
 
             Entity &trans = m_world.get(pickup.entity_id);
 
             bool is_being_pulled = pickup.magnet_agent_id != NULL_AGENT_ID;
 
-            AgentId magnetting_unit_id = m_magnetting_units_grid.tileAt(tileCoordAt(trans.pos));
+            TileCoord pickup_tile_coord = tileCoordAt(trans.pos);
+            if (!g_map.isInside(pickup_tile_coord))
+            {
+                continue;
+            }
+            AgentId magnetting_unit_id = m_magnetting_units_grid.tileAt(pickup_tile_coord);
             if (!is_being_pulled && magnetting_unit_id != NULL_AGENT_ID)
             {
                 pickup.magnet_agent_id = magnetting_unit_id;
@@ -3356,7 +3362,7 @@ void Game::updatePickups(float dt)
                 float unit_radius = agents::g_units.units.at(pickup.magnet_agent_id).radius;
                 Vec2 dr = agents::g_units.units.at(pickup.magnet_agent_id).pos - trans.pos;
                 float dist = utils::norm(dr) + 0.00001f;
-                old_vel += dr / dist * TILE_DIM * 14.f * dt;
+                old_vel += dr / dist * TILE_DIM * 20.f * std::min(dt, 0.032f);
 
                 if (dist < unit_radius + trans.scale.x)
                 {
@@ -3371,12 +3377,12 @@ void Game::updatePickups(float dt)
             constexpr float GRAVITY = 2. * MAX_JUMP_OFFSET / (JUMP_TIME * JUMP_TIME);
             pickup.age += dt;
             pickup.jump_vel -= GRAVITY * dt;
+            pickup.jump_vel = is_being_pulled ? 0. : pickup.jump_vel;
             pickup.jump_offset += pickup.jump_vel * dt;
             if (pickup.jump_offset < 0.)
             {
                 pickup.jump_vel = std::abs(pickup.jump_vel);
             }
-            pickup.jump_offset = is_being_pulled ? 0. : pickup.jump_offset;
 
             trans.vel = old_vel;
 
@@ -3395,18 +3401,10 @@ void Game::updatePickups(float dt)
                      { chunk.fill(NULL_AGENT_ID); });
     }
 
-    while (!to_erase.empty())
-    {
-        std::size_t erased_index = to_erase.back();
-        to_erase.pop_back();
-        if (erased_index == m_pickups.size() - 1u)
-        {
-            continue;
-        }
-        std::swap(m_pickups.at(erased_index), m_pickups.back());
-    }
+    std::erase_if(m_pickups, [this](const Pickup &pickup)
+                  { return pickup.generation != m_world.get(pickup.entity_id).generation; });
 
-    i = 0;
+    std::size_t i = 0;
     for (const Pickup &pickup : m_pickups)
     {
         m_pickup_ids.at(pickup.entity_id) = i;

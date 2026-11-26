@@ -68,7 +68,7 @@
 #define AGENT_TYPE_FREEZE_TOWER         7
 #define AGENT_TYPE_SPAWNER_TOWER        8
 #define AGENT_TYPE_EXPLODER_ENEMY       9
-#define AGENT_TYPE_GUNNER_ENEMY         10
+#define AGENT_TYPE_RUNNER_ENEMY         10
 #define AGENT_TYPE_TANK_ENEMY           11 
 #define AGENT_TYPE_RAM_ENEMY            12
 #define AGENT_TYPE_SIEGE_ENEMY          13
@@ -152,5 +152,8 @@
 #define SPRITE_SHAPE_TYPE   8
 #define AGENT_SHAPE_TYPE    9
 
+//! for fixed float conversions of damage and modifiers
+#define LOG_SCALE  65536.0   // 16.16 fixed point
+#define HP_SCALE 1024.0   // 1/1024 hp resolution
 
 #endif //!COMMON_COMBAT_H

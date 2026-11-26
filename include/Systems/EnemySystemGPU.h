@@ -698,6 +698,7 @@ namespace agents
                      Vec2 view_center,
                      std::function<void(AgentId)> on_unit_erased,
                      std::function<void(EnemyType, Vec2, AgentId)> on_swarm_agent_death);
+    void resetStats();
 
     void insertEnemy(AgentGPU agent);
     AgentId insertTower(uint32_t cpu_id, TowerGPU tower, AgentGPU agent);
@@ -725,6 +726,7 @@ namespace agents
     extern glm::vec3 g_ambient_color;
     extern glm::vec3 g_sun_color;
     extern glm::vec3 g_sun_pos;
+    extern std::array<AgentStats, AGENT_TYPES_COUNT> g_agent_stats;
 
     //! this is data I use to draw same things with animations as in the simulation but for UI
     //! ui_agents contain transformation data that the ui layout produces (changes every frame)

@@ -114,23 +114,26 @@ void updateRocketTower(inout Tower tower, inout Agent agent, in uint agent_id, u
     bool is_building = isStatusSet(tower, TOWER_STATUS_BUILDING);
     bool is_fighting = !is_building && getMotionState(agent.status) == AGENT_STATE_FIGHTING;
 
-    float attack_speed = getAttackSpeed(agent);
+    float agent_angle = getRadiusAngle(agent).y;
+    float attack_speed = 2.*getAttackSpeed(agent);
     if(is_fighting)
     {
         if(agent.action_time < dt/2.)
         {
             vec2 target_dr = normalize(agents[target_agent_index].pos - agent.pos);
+            vec2 dir = vec2(cos(agent_angle), sin(agent_angle));
             
             float projectile_speed = 0.6;
             Projectile new_projectile;
             new_projectile.pos            = agent.pos;
-            new_projectile.vel            = vec2(1,0)* projectile_speed;
+            new_projectile.vel            = dir * projectile_speed;
             new_projectile.target_id      = encodeId(target_agent_index, getGeneration(agents[target_agent_index]));
             new_projectile.target_pos     = agents[target_agent_index].pos;
             new_projectile.status         = 0u;
             new_projectile.team_id        = getTeamId(agent);
-            new_projectile.damage         = getDamage(agent);
+            new_projectile.damage         = 1000.*getDamage(agent);
             new_projectile.radius         = getRadius(agent)*0.08f;
+            new_projectile.shooter_agent_id = agent_id;
             setHitPoints(new_projectile, 1u);
             setSplitCount(new_projectile, 0u);
             setStatus(new_projectile, EXPLODE_ON_DEATH_PROJECTILE_STATUS_BIT);
@@ -141,7 +144,7 @@ void updateRocketTower(inout Tower tower, inout Agent agent, in uint agent_id, u
             setExplosionRadius(new_projectile, 2.*CONFIG_TILE_DIM);
             setExplosionDamage(new_projectile, getDamage(agent));
             new_projectile.type           = ROCKET_PROJECTILE_TYPE;
-            new_projectile.lifetime       = getRange(agent) / projectile_speed;
+            new_projectile.lifetime       = 1.5*getRange(agent) / projectile_speed;
             
             
             uint new_proj_id = atomicAdd(new_projectiles_count, 1u);

@@ -9,6 +9,7 @@ layout(local_size_x = STATUS_EFFECTS_LOCAL_SIZE_X, local_size_y = 1, local_size_
 #include "statusEffect.glsl"
 #include "commandBuffers.glsl"
 #include "bufferMacros.glsl"
+#include "damageEvent.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
 MAKE_ARRAY_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ARRAY_BUFFER_BINDING, );
@@ -16,6 +17,7 @@ MAKE_ALIVE_IDS_IN_BUFFER(status_effect, StatusEffect, ALIVE_IN_BUFFER_BINDING, r
 MAKE_FREE_IDS_BUFFER(status_effect, StatusEffect, PROJECTILES_ARRAY_BUFFER_BINDING, )
 MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
 MAKE_AGENT_BASES(AGENT_BASES_UNIFORM_BINDING);
+MAKE_DAMAGE_EVENTS_BUFFER(DAMAGE_EVENTS_BUFFER_BINDING);
 
 #include "statusEffectArray.glsl"
 
@@ -62,7 +64,7 @@ void main()
         case BURN_STATUS_TYPE: 
             if(floor(effect.duration + u_dt) - floor(effect.duration) != 0)
             {
-                atomicAdd(agent_modifiers[agent_index].damage_received, encodeDamage(effect.value1));
+                pushDamageEvent(effect.value1, effect.applier_agent_id, effect.entity_id);
             }
             break;
         case ROOT_STATUS_TYPE:                       

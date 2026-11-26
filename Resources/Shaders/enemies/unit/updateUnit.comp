@@ -16,6 +16,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "unit.glsl"
 #include "render/renderComp.glsl"
 #include "bufferMacros.glsl"
+#include "eventQueue.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, readonly);
@@ -27,6 +28,7 @@ MAKE_NEW_OBJECTS_BUFFER(area_effect, AreaEffect, NEW_AREA_EFFECTS_BUFFER_BINDING
 MAKE_ALIVE_OUT_BUFFER(chain_link, ChainLink, SPRITES_ALIVE_OUT_BUFFER_BINDING, );
 MAKE_ALIVE_OUT_BUFFER(beam, Beam, NEW_AGENTS_BUFFER_BINDING, );
 MAKE_AGENT_MODIFIERS(SPRITES_ALIVE_IN_BUFFER_BINDING, );
+MAKE_EVENT_QUEUE(EVENT_QUEUE_BUFFER_BINDING);
 
 uniform float u_dt;
 uniform float u_time;
@@ -35,7 +37,6 @@ uniform float u_time;
 #define GLSL 
 // #include "upgrades.h"
 #include "animUtils.glsl"
-#include "eventQueue.glsl"
 #include "target.glsl"
 #include "unitGun.glsl"
 #include "unitLaser.glsl"

@@ -14,6 +14,7 @@ layout(local_size_x = BEAMS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
 #include "status/statusEffect.glsl"
 #include "bufferMacros.glsl"
 #include "map/mapTiles.glsl"
+#include "damageEvent.glsl"
 
 struct CollisionPart
 {
@@ -24,9 +25,7 @@ struct CollisionPart
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IN_BUFFER(beam, Beam, ALIVE_IN_BUFFER_BINDING, );
 MAKE_ALIVE_IN_BUFFER(collider, CollisionPart, PROJECTILES_ARRAY_BUFFER_BINDING, readonly);
-MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, );
-MAKE_AGENT_DEATH_BUFFER(NEW_PROJECTILES_BUFFER_BINDING, writeonly);
-MAKE_AGENT_MODIFIERS(NEW_AGENTS_BUFFER_BINDING, );
+MAKE_DAMAGE_EVENTS_BUFFER(DAMAGE_EVENTS_BUFFER_BINDING);
 
 uniform float u_dt;
 
@@ -69,12 +68,9 @@ void main()
     {
         if(intersectsBeam(agents[curr], beam.start_pos, end_pos, beam.width))
         {
-            atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(beam.damage*u_dt));
-        }
-        if(agents[curr].health <= beam.damage * u_dt)
-        {
-            agent_deaths[curr].reason           = KILLED_DEATH_REASON;
-            // agent_deaths[curr].killer_agent_id  = beam.
+            pushDamageEvent(beam.damage * u_dt,
+                            beam.owner_agent_id,
+                            encodeId(curr, getGeneration(agents[curr])));
         }
         curr = agents[curr].next_list_item;
     }

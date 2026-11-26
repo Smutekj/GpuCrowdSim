@@ -1,0 +1,163 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = PROJECTILES_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonCombat.h"
+#include "agent.glsl"
+#include "projectile.glsl"
+#include "combatGrid.glsl"
+#include "effects/areaEffect.glsl"
+#include "status/statusEffect.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IN_BUFFER(projectile, Projectile, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_OUT_BUFFER(projectile, Projectile, ALIVE_OUT_BUFFER_BINDING, );
+MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, );
+MAKE_NEW_OBJECTS_BUFFER(area_effect, AreaEffect, NEW_AREA_EFFECTS_BUFFER_BINDING, );
+MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, );
+MAKE_FREE_IDS_BUFFER(agent, Agent, SPRITES_ALIVE_IN_BUFFER_BINDING, );
+
+#include "agentArray.glsl"
+
+#line 27 0
+//! simulation parameters
+uniform float u_dt = 0.016;
+
+void applyEffectToAllInArea(vec2 pos, float radius, uint team_id, StatusEffect effect)
+{
+    ivec2 grid_cell_coord = combatGridCoord(pos);
+
+    //! find closest agent on the combat grid
+    float min_dist = combat_grid_dim*combat_grid_size.x;
+    int max_delta_ind = int(ceil(radius/combat_grid_dim));
+    for(int diy = -max_delta_ind; diy <= max_delta_ind; ++diy) 
+    {
+        for(int dix = -max_delta_ind; dix <= max_delta_ind; ++dix) 
+        {
+            ivec2 neighbour_cell_coord = ivec2(grid_cell_coord.x + dix, grid_cell_coord.y + diy);                      
+            if(!isInCombatGrid(neighbour_cell_coord))
+            {
+                continue;
+            }
+            
+            uint neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
+            uint curr = combat_grid[neighbour_cell_id].heads[team_id];
+            while(curr != NULL_AGENT_ID)
+            {
+                float dist2 = dot(agents[curr].pos- pos, agents[curr].pos - pos);
+                if(dist2 < radius * radius)
+                {
+                    EntityId id;
+                    id.generation = getGeneration(agents[curr]);
+                    id.id = curr;
+                    effect.applier_agent_id = 0u;
+                    effect.entity_id = encodeId(id);
+
+                    uint new_count = atomicAdd(new_status_effects_count, 1);
+                    new_status_effects[new_count] = effect;
+                }
+                curr = agents[curr].next_list_item;
+            }
+        }
+    }
+}
+
+void makeExplosion(vec2 pos, float radius, float damage, uint team_id, uint applier_agent_id)
+{
+    AreaEffect area;
+    area.pos = pos;
+    area.radius_angle = vec2(radius, 0.);
+    area.instant_damage = damage;
+    area.damage = 0.;
+    area.lifetime = 0.;
+    area.scale = vec2(radius);
+    area.status = 0;
+    area.team_id = team_id;
+    area.type = DAMAGE_AREA_EFFECT_TYPE;
+    area.applier_agent_id = applier_agent_id;
+    
+    uint slot = atomicAdd(new_area_effects_count, 1u);
+    new_area_effects[slot] = area;
+}
+
+void onProjectileDeath(in Projectile projectile)
+{
+    if(projectile.type == BASIC_PROJECTILE_TYPE)
+    {
+        //! make explosion around projectiles pos        
+    }
+    if(projectile.type == FIRE_PROJECTILE_TYPE)
+    {
+        //! apply slow status effects to all enemies in area 
+        StatusEffect slow_effect;
+        slow_effect.type = BURN_STATUS_TYPE;
+        slow_effect.duration = 0.f;
+        slow_effect.total_duration = 3.f;
+        slow_effect.value1 = 20.0f;
+        slow_effect.applier_agent_id = 1;
+        applyEffectToAllInArea(projectile.pos, u_tile_dim * 0.5f, 1 - projectile.team_id, slow_effect);
+    }
+    
+    bool projectile_explodes = getBit(projectile.status, EXPLODE_ON_DEATH_PROJECTILE_STATUS_BIT);
+    if(projectile_explodes)
+    {
+        float explosion_radius = getExplosionRadius(projectile);
+        float explosion_damage = getExplosionDamage(projectile);
+        makeExplosion(projectile.pos,
+                      explosion_radius,
+                      explosion_damage,
+                      projectile.team_id,
+                      projectile.shooter_agent_id);
+    }
+    
+    Projectile new_projectile = projectile;
+    new_projectile.lifetime  = 2.;
+    setHitPoints(new_projectile, 1u);
+    setSplitCount(new_projectile, 0u);
+    uint split_count = 0*getSplitCount(projectile);
+    for(uint new_proj_i = 0u; new_proj_i < split_count; ++new_proj_i)
+    {
+        float angle_spread = (2*int(new_proj_i) - int(split_count)/2)*30.f * 3.141592/180.;
+        mat2 rot = mat2(
+            vec2(cos(angle_spread), sin(angle_spread)),
+            vec2(-sin(angle_spread), cos(angle_spread))
+        );
+        new_projectile.vel = rot * projectile.vel;
+    
+        uint new_projectile_slot = atomicAdd(new_projectiles_count, 1u);  
+        new_projectiles[new_projectile_slot] = new_projectile;
+    }
+}
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+
+    if(invocation_id >= projectiles_alive_in_count)
+    {
+        return;
+    }
+
+    Projectile projectile = projectiles_alive_in[invocation_id];
+
+
+    projectile.lifetime -= u_dt;
+    if(getHitPoints(projectile) == 0u || projectile.lifetime <= 0.f)
+    {
+        //! projectile died
+        onProjectileDeath(projectile);
+        
+        if(projectile.entity_id != NULL_AGENT_ID) 
+        {
+            eraseAgent(projectile.entity_id);
+        }
+
+        return;
+    }
+    
+    uint new_slot= atomicAdd(projectiles_alive_out_count, 1);
+    projectiles_alive_out[new_slot] = projectile;
+}

@@ -8,14 +8,15 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "entity.glsl"
 #include "agent.glsl"
 #include "bufferMacros.glsl"
+#include "damageEvent.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_AGENT_DEATH_BUFFER(NEW_AREA_EFFECTS_BUFFER_BINDING, writeonly);
 MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
-MAKE_DAMAGE_EVENTS_BUFFER(ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_DAMAGE_EVENTS_BUFFER(DAMAGE_EVENTS_BUFFER_BINDING);
 MAKE_AGENT_STATS(PROJECTILES_ARRAY_BUFFER_BINDING, );
 
-
+#line 21 0
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     if(invocation_id >= damage_events_count)
@@ -25,8 +26,17 @@ void main() {
     
     DamageEvent event = damage_events[invocation_id];
     
-    uint receiver_agent_index = decodeId(event.receiver_agent_id).id;
-    uint applier_agent_index = decodeId(event.receiver_agent_id);
+    EntityId receiver_id = decodeId(event.receiver_agent_id);
+    EntityId applier_id = decodeId(event.applier_agent_id);
+    uint receiver_agent_index = receiver_id.id;
+    uint applier_agent_index = applier_id.id;
+    if(receiver_agent_index >= MAX_AGENTS_COUNT ||
+       applier_agent_index >= MAX_AGENTS_COUNT ||
+       receiver_id.generation != getGeneration(agents[receiver_agent_index]) ||
+       applier_id.generation != getGeneration(agents[applier_agent_index]))
+    {
+        return;
+    }
     uint applier_type = getType(agents[applier_agent_index]);
 
     float receiver_health = agents[receiver_agent_index].health;
@@ -36,7 +46,7 @@ void main() {
     int actual_health = int(encodeDamage(receiver_health)) - int(old_damage_received);
     
     //! change stats damage
-    atomicAdd(agent_stats[applier_type].damage, encodeDamage(event.damage));
+    atomicAdd(stats[applier_type].damage_dealt, encodeDamage(event.damage));
 
     if(actual_health > int(encodeDamage(event.damage))) 
     {
@@ -52,8 +62,7 @@ void main() {
         agent_deaths[receiver_agent_index].killer_agent_id = applier_agent_index;
     }
     
-
     //! update overkill stats 
     uint overkill_damage = encodeDamage(event.damage) - uint(max(actual_health, 0));
-    atomicAdd(agent_stats[applier_type].overkill_damage, overkill_damage);
+    atomicAdd(stats[applier_type].overkill_damage, overkill_damage);
 }

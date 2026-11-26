@@ -158,27 +158,6 @@ void main() {
             agents[target_agent_index].health -= damage;
             agent_deaths[agent_index].reason = KILLED_DEATH_REASON;
         }
-        if(agent_type == AGENT_TYPE_GUNNER_ENEMY)
-        {
-            target_dr = normalize(target_dr);
-            
-            Projectile new_projectile;
-            new_projectile.pos            = agent.pos;
-            new_projectile.vel            = target_dr * CONFIG_TILE_DIM * 6.;
-            new_projectile.target_id      = NULL_AGENT_ID;
-            new_projectile.status         = 0u;
-            new_projectile.team_id        = getTeamId(agent);
-            new_projectile.damage         = damage;
-            new_projectile.radius         = agent_radius*0.05f;
-            setHitPoints(new_projectile, 1u);
-            setSplitCount(new_projectile, 0u);
-            setStatus(new_projectile, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
-            new_projectile.type           = ENEMY_PROJECTILE_TYPE;
-            new_projectile.lifetime       = 5.f;
-            
-            uint new_proj_id = atomicAdd(new_projectiles_count, 1);
-            new_projectiles[new_proj_id] = new_projectile;
-        }
     }
     
     //! turn towards it's nav position 
