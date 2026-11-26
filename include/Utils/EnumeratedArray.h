@@ -21,7 +21,7 @@ namespace utils
         {
             return m_data[(std::size_t)index];
         }
-        
+
         T &operator[](std::size_t index)
         {
             return m_data[index];
@@ -40,6 +40,11 @@ namespace utils
         std::size_t size() const
         {
             return MAX_COUNT;
+        }
+
+        void fill(const T &value)
+        {
+            m_data.fill(value);
         }
 
     private:

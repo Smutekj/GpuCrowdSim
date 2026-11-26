@@ -69,8 +69,8 @@ using namespace gpu_utils;
 #define SWAP_BUFFERS(buffer_name) swapBuffers(s_##buffer_name##_alive_in_ssbo, s_##buffer_name##_alive_out_ssbo)
 
 #define LABEL_BUFFER(buffer_name) \
-    glObjectLabel(GL_BUFFER, buffer_name.getHandle(), sizeof(STRINGIFY2(buffer_name)), STRINGIFY2(buffer_name)); 
-#define LABEL_AND_ZERO_BUFFER(buffer_name) \
+    glObjectLabel(GL_BUFFER, buffer_name.getHandle(), sizeof(STRINGIFY2(buffer_name)), STRINGIFY2(buffer_name));
+#define LABEL_AND_ZERO_BUFFER(buffer_name)                                                                       \
     glObjectLabel(GL_BUFFER, buffer_name.getHandle(), sizeof(STRINGIFY2(buffer_name)), STRINGIFY2(buffer_name)); \
     glClearNamedBufferData(buffer_name.getHandle(), GL_R8UI, GL_RED_INTEGER, GL_UNSIGNED_BYTE, &ZERO);
 
@@ -351,6 +351,7 @@ namespace agents
         uint32_t last;
         uint32_t swarm_agents_alive_count;
         uint32_t padding2;
+        std::array<AgentStats, AGENT_TYPES_COUNT> stats;
         std::array<EventGPU, MAX_EVENT_QUEUE_SIZE_GPU> events;
     };
     static GLsync s_readback_fence = nullptr;
@@ -404,6 +405,8 @@ namespace agents
     static GlBuffer s_agent_modifiers_ssbo;
     static GlBuffer s_agent_bases_ubo;
     GlBuffer s_agents_deaths_ssbo;
+    
+    static GlBuffer s_damage_events_ssbo;
 
     static GlBuffer s_projectiles_array_ssbo;
     static GlBuffer s_combat_grid_ssbo;
@@ -453,7 +456,6 @@ namespace agents
     static GlBuffer s_towers_alive_out_ssbo;
     static GlBuffer s_alive_repairers_in_ssbo;
     static GlBuffer s_alive_repairers_out_ssbo;
-
 
     static GlBuffer s_units_array_ssbo;
     static GlBuffer s_unit_to_agents_ssbo;
@@ -603,6 +605,7 @@ namespace agents
         RELEASE_BUFFER(s_agents_array_ssbo);
         RELEASE_BUFFER(s_agents_free_ids_ssbo);
         RELEASE_BUFFER(s_agent_modifiers_ssbo);
+        RELEASE_BUFFER(s_damage_events_ssbo);
         RELEASE_BUFFER(s_agent_bases_ubo);
         RELEASE_BUFFER(s_agents_deaths_ssbo);
         RELEASE_BUFFER(s_projectiles_array_ssbo);
@@ -788,6 +791,9 @@ namespace agents
         s_alive_out_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) + MAX_AGENTS_COUNT * sizeof(uint32_t));
         s_swarm_agents_alive_in_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) + MAX_AGENTS_COUNT * sizeof(uint32_t));
         s_swarm_agents_alive_out_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) + MAX_AGENTS_COUNT * sizeof(uint32_t));
+        
+        s_damage_events_ssbo.initialize(GlBufferType::SSBO, 16 + 40000 * sizeof(DamageEvent));
+        s_unit_stats_ssbo.initialize(GlBufferType::SSBO, AGENT_TYPES_COUNT * sizeof(AgentStats));
 
         s_projectiles_array_ssbo.initialize(GlBufferType::SSBO, sizeof(ProjectilesDataGPU));
         s_new_projectiles_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_PROJECTILES_COUNT * sizeof(ProjectileGPU));
@@ -837,7 +843,6 @@ namespace agents
         s_units_alive_out_ssbo.initialize(GlBufferType::SSBO, 4 * sizeof(uint32_t) + MAX_UNITS_COUNT * sizeof(UnitGpu));
         s_new_units_ssbo.initialize(GlBufferType::SSBO, sizeof(NewUnitsGPU));
         s_selected_units_ssbo.initialize(GlBufferType::SSBO, 4 + MAX_UNITS_COUNT * sizeof(uint32_t));
-
 
         s_sprite_comps_array_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_SPRITE_COMPS_COUNT * sizeof(SpriteGPU));
         s_sprite_comps_alive_in_ssbo.initialize(GlBufferType::SSBO, sizeof(uint32_t) + MAX_SPRITE_COMPS_COUNT * sizeof(uint32_t));
@@ -1051,7 +1056,8 @@ namespace agents
         LABEL_AND_ZERO_BUFFER(s_simulated_agents_alive_out_ssbo);
         LABEL_AND_ZERO_BUFFER(s_swarm_agents_alive_in_ssbo);
         LABEL_AND_ZERO_BUFFER(s_swarm_agents_alive_out_ssbo);
-
+        LABEL_AND_ZERO_BUFFER(s_damage_events_ssbo);
+        LABEL_AND_ZERO_BUFFER(s_unit_stats_ssbo);
 
         s_agents_free_ids_ssbo.bind(0);
         s_agents_free_ids_ssbo.setData(4, &ZERO, 0);
@@ -1169,6 +1175,9 @@ namespace agents
         };
         pipelines[index_of<"ApplyAgentModifiers">()] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"agent/applyAgentModifiers.comp"}},
+        };
+        pipelines[index_of<"ParseDamageEvents">()] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"unit/parseDamageEvents.comp"}},
         };
         pipelines[index_of<"ApplyHealthModifiers">()] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"agent/applyHealthModifiers.comp"}},
@@ -2076,6 +2085,24 @@ namespace agents
     {
         //! bind the command dispatch buffer containing alive agents count
         glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_indirect_dispatch_update_command_buffer.getHandle());
+
+        gpu_utils::writeCommand(s_indirect_dispatch_update_command_buffer,
+                                s_damage_events_ssbo,
+                                DAMAGE_EVENTS_COMMAND_DISPATCH_BUFFER_ID,
+                                1);
+
+        PUSH_DEBUG_LITERAL_GL(0, "Parse Damage Events");
+        s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
+        s_damage_events_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
+        s_unit_stats_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING)
+        s_agent_modifiers_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
+        s_agents_deaths_ssbo.bind(NEW_AGENTS_BUFFER_BINDING);
+        s_agent_bases_ubo.bind(AGENT_BASES_UNIFORM_BINDING);
+        s_shaders.getShader(index_of<"ParseDamageEvents">()).setUniform("u_dt", dt);
+        s_shaders.getShader(index_of<"ParseDamageEvents">()).use();
+        glDispatchComputeIndirect(DAMAGE_EVENTS_COMMAND_DISPATCH_BUFFER_OFFSET);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        s_damage_events_ssbo.setData(sizeof(ZERO), &ZERO, 0);
 
         PUSH_DEBUG_LITERAL_GL(0, "Apply Health Modifiers");
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
@@ -2988,7 +3015,6 @@ namespace agents
         g_units.gpu[cpu_id].vel = {0.f};
         g_units.gpu[cpu_id].radius = radius;
 
-
         s_new_units_gpu_data.new_units[s_new_units_gpu_data.count] = {
             .agent = agent,
             .unit = unit,
@@ -3074,7 +3100,7 @@ namespace agents
         GameWorld &world,
         Vec2 view_center,
         std::function<void(AgentId)> on_unit_erased,
-        std::function<void(EnemyType, Vec2)> on_swarm_agent_death)
+        std::function<void(EnemyType, Vec2, AgentId)> on_swarm_agent_death)
     {
         // --------------------------------
         // Submit readback
@@ -3135,7 +3161,7 @@ namespace agents
             EventGPU event = event_queue.events[i];
             if (event.type == SWARM_AGENT_DIED_EVENT_TYPE)
             {
-                on_swarm_agent_death((EnemyType)event.data1, event.pos);
+                on_swarm_agent_death((EnemyType)event.data1, event.pos, event.killer_cpu_id);
             }
             if (event.type == UNIT_DIED_EVENT_TYPE)
             {
@@ -3152,6 +3178,8 @@ namespace agents
                 SoundSystem::play("EnergyShot2", utils::dist(event.pos, view_center));
             }
         }
+
+        event_queue.stats.at(AGENT_TYPE_FLAME_TOWER);
         g_entity_count = event_queue.swarm_agents_alive_count;
         event_queue.first = event_queue.last;
     }

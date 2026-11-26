@@ -463,6 +463,8 @@ void Game::initializeGameListeners()
 
 void Game::restartGame()
 {
+
+    m_tower_stats.fill(TowerStats{0u, 0u});
     Vec2 win_size = m_window.getTargetSize();
 
     bridge::notifySyncPlayer();
@@ -892,7 +894,7 @@ void Game::update(float dt)
     setOutlineWidth(m_test_anim, m_test_anim.scale.x * 0.1);
     setSmoothWidth(m_test_anim, m_test_anim.scale.x * 0.05);
     m_test_anim.shape1 = shape;
-    setType(shape, HEART_SHAPE_TYPE);
+    setType(shape, BLOB_SHAPE_TYPE);
     setScale(shape, Vec2{0.8, 0.8});
     setCornerRadius(shape, 0.5);
     m_test_anim.shape2 = shape;
@@ -1028,7 +1030,7 @@ void Game::update(float dt)
             unit.nav_goal_id = NULL_NAV_GOAL;
         }
     };
-    m_on_swarm_enemy_death = [this](EnemyType type, Vec2 pos)
+    auto on_swarm_enemy_death = [this](EnemyType type, Vec2 pos, AgentId killer_cpu_id)
     {
         Vec2 view_center = m_camera.getView().getCenter();
 
@@ -1052,8 +1054,14 @@ void Game::update(float dt)
         default:
             break;
         }
+
+        auto type_index = (BuildingType)agents::g_units.buildings.at(killer_cpu_id).type;
+        if (type_index != BuildingType::Count)
+        {
+            m_tower_stats.at(type_index).kill_count++;
+        }
     };
-    agents::parseEvents(m_world, m_camera.getView().getCenter(), on_unit_erased, m_on_swarm_enemy_death);
+    agents::parseEvents(m_world, m_camera.getView().getCenter(), on_unit_erased, on_swarm_enemy_death);
 
     //! post update
     auto postupdate_system = [dt, this](auto &...system)
@@ -1573,7 +1581,6 @@ void Game::initializeUI()
         label.content = &data.name;
         label.draw = draw_text;
     }
-    agents::initializeUITowers(m_ui_towers);
 
     struct UnitUIData
     {
@@ -1700,6 +1707,72 @@ void Game::initializeUI()
     minimap.draw = draw_minimap;
     m_ui.addClickCallback(minimap_id, on_minimap_click);
     m_ui.addListener(minimap_id, on_mouse_motion_event);
+
+    static Text stat_number = Text{m_assets.fonts.at("MoonhouseTiny").get()};
+    struct UnitStatsUI
+    {
+        BuildingType type;
+        uint64_t damage = 0u;
+        uint32_t kill_count = 0;
+        TowerUIElement ui_element;
+    };
+    auto draw_kill_count = [this](const ui::UIElement &el, ui::DrawParams &params)
+    {
+        BuildingType type = ((UnitStatsUI *)(el.content))->type;
+        uint32_t kill_count = m_tower_stats.at(type).kill_count;
+        
+        stat_number.setText(std::to_string(kill_count));
+        stat_number.centerAround(el.getCenter());
+        m_window.drawText2(stat_number);
+    };
+    //! draw tower statistics (dmg)
+    static std::array s_tower_stats_data = {
+        UnitStatsUI{BuildingType::GunTower},
+        UnitStatsUI{BuildingType::FlameTower},
+        UnitStatsUI{BuildingType::LaserTower},
+        UnitStatsUI{BuildingType::FreezeTower},
+        UnitStatsUI{BuildingType::ForceTower},
+        UnitStatsUI{BuildingType::RocketTower},
+        UnitStatsUI{BuildingType::LightningTower}};
+
+    auto [stats_table, stats_table_id] = m_ui.addElementToBack2(0u);
+    stats_table.layout.direction = ui::LayoutDirection::Column;
+    stats_table.layout.arrangement = ui::Arrangement::Front;
+    stats_table.size_strategy_x = 200.f;
+    stats_table.size_strategy_y = ui::WrapContent{};
+    stats_table.position = ui::ParentAnchor{.type = ui::AnchorPosition::TopLeft};
+
+    float row_height = 30.f;
+    for (auto &stat_row_ui_data : s_tower_stats_data)
+    {
+
+        auto [row, row_id] = m_ui.addElementToBack2(stats_table_id);
+        row.layout.direction = ui::LayoutDirection::Row;
+        row.layout.arrangement = ui::Arrangement::Front;
+        row.size_strategy_y = 30.f;
+        
+        auto [icon, icon_id] = m_ui.addElementToBack2(row_id);
+        icon.size_strategy_x = 30.f;
+        icon.size_strategy_y = 30.f;
+        icon.layout.margin.x = 10.f;
+        icon.content = &stat_row_ui_data.ui_element;
+        icon.draw = draw_tower;
+        
+        TowerGPU tower_ui;
+        tower_ui.agent_id = m_ui_transforms_for_gpu.size();
+        tower_ui.type = (uint32_t)stat_row_ui_data.type;
+        m_ui_transforms_for_gpu.push_back({});
+        stat_row_ui_data.ui_element.p_transform = &m_ui_transforms_for_gpu.back();
+        stat_row_ui_data.ui_element.tower_type = (uint32_t)stat_row_ui_data.type;
+        m_ui_towers.push_back(tower_ui);
+        
+        auto [text, text_id] = m_ui.addElementToBack2(row_id);
+        text.size_strategy_x = 160.f;
+        text.content  = &stat_row_ui_data.type;
+        text.draw = draw_kill_count;
+    }
+    
+    agents::initializeUITowers(m_ui_towers);
 }
 
 void Game::activate()
@@ -2260,20 +2333,18 @@ void Game::updateAgents(float dt)
         uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
         UnitCPU &unit = agents::g_units.units[cpu_id];
 
-        ConvexPolygon collider = ConvexPolygon{std::size_t{4}};
-        collider.setPosition(unit.pos);
-        collider.setScale(10. * unit.radius, 10. * unit.radius);
-
-        std::vector<int> collidee_ids = m_collision_system.findIntersectionsEntities({ResolverType::Pickup}, collider);
-        for (EntityId id : collidee_ids)
+        float magnet_radius = TILE_DIM * 2.f;
+        TileCoord rect_size = tileCoordAt(magnet_radius * 2.);
+        TileCoord ll = tileCoordAt(unit.pos - Vec2{magnet_radius});
+        auto make_tile_magneted = [=, this](auto &magnet_map, TileCoord coord)
         {
-            Pickup &pickup = m_pickups.at(m_pickup_ids.at(id));
-            if (pickup.magnet_agent_id == NULL_AGENT_ID)
+            if (utils::dist(centerPos(coord), unit.pos) > magnet_radius)
             {
-                pickup.magnet_agent_id = cpu_id;
-                m_world.eraseComponent<CollisionComponent>(id);
+                return;
             }
-        }
+            magnet_map[coord] = cpu_id;
+        };
+        forEachInRect(m_magnetting_units_grid, ll, rect_size, make_tile_magneted);
     }
 
     //! create force by navigating
@@ -3241,57 +3312,87 @@ void Game::performEvent(const ChangeFlowfieldTargetsEvent &flowfield_change)
     }
 }
 
+auto makeTimerBlock(const char *message)
+{
+    auto reporter = [=](double dt) -> void
+    {
+        LOGI("%s, took: %f", message, dt);
+    };
+    return utils::TimeBlockCpu{reporter};
+}
+
 void Game::updatePickups(float dt)
 {
-    std::size_t i = 0;
+
     std::vector<std::size_t> to_erase;
-    for (Pickup &pickup : m_pickups)
+    std::size_t i = 0;
     {
-        if (pickup.generation != m_world.get(pickup.entity_id).generation)
+        // auto block = makeTimerBlock("Updating Pickups");
+        for (Pickup &pickup : m_pickups)
         {
-            to_erase.push_back(i);
-            i++;
-            continue;
-        }
-        i++;
-
-        Entity &trans = m_world.get(pickup.entity_id);
-        Vec2 old_vel = trans.vel;
-        bool is_being_pulled = pickup.magnet_agent_id != NULL_AGENT_ID;
-        if (is_being_pulled)
-        {
-            //! pickup is being pulled towards some unit
-            Vec2 dr = agents::g_units.units.at(pickup.magnet_agent_id).pos - trans.pos;
-            float dist = utils::norm(dr) + 0.00001f;
-            old_vel += dr / dist * TILE_DIM * 14.f * dt;
-
-            if (dist < 2. * trans.scale.x)
+            if (pickup.generation != m_world.get(pickup.entity_id).generation)
             {
-                m_money += pickup.value;
-                m_world.eraseEnqueue(pickup.entity_id);                
+                to_erase.push_back(i);
+                i++;
+                continue;
             }
+            i++;
+
+            Entity &trans = m_world.get(pickup.entity_id);
+
+            bool is_being_pulled = pickup.magnet_agent_id != NULL_AGENT_ID;
+
+            AgentId magnetting_unit_id = m_magnetting_units_grid.tileAt(tileCoordAt(trans.pos));
+            if (!is_being_pulled && magnetting_unit_id != NULL_AGENT_ID)
+            {
+                pickup.magnet_agent_id = magnetting_unit_id;
+                is_being_pulled = true;
+            }
+
+            Vec2 old_vel = trans.vel;
+            if (is_being_pulled)
+            {
+                //! pickup is being pulled towards some unit
+                float unit_radius = agents::g_units.units.at(pickup.magnet_agent_id).radius;
+                Vec2 dr = agents::g_units.units.at(pickup.magnet_agent_id).pos - trans.pos;
+                float dist = utils::norm(dr) + 0.00001f;
+                old_vel += dr / dist * TILE_DIM * 14.f * dt;
+
+                if (dist < unit_radius + trans.scale.x)
+                {
+                    m_money += pickup.value;
+                    m_world.eraseEnqueue(pickup.entity_id);
+                }
+            }
+
+            //! make it bounce
+            constexpr float MAX_JUMP_OFFSET = TILE_DIM * 0.2f;
+            constexpr float JUMP_TIME = 0.5f;
+            constexpr float GRAVITY = 2. * MAX_JUMP_OFFSET / (JUMP_TIME * JUMP_TIME);
+            pickup.age += dt;
+            pickup.jump_vel -= GRAVITY * dt;
+            pickup.jump_offset += pickup.jump_vel * dt;
+            if (pickup.jump_offset < 0.)
+            {
+                pickup.jump_vel = std::abs(pickup.jump_vel);
+            }
+            pickup.jump_offset = is_being_pulled ? 0. : pickup.jump_offset;
+
+            trans.vel = old_vel;
+
+            SpriteDrawable coin_sprite = m_assets.atlases.getSpriteDrawable("CoinGold");
+            coin_sprite.trans = m_world.get(pickup.entity_id).pos + Vec2{0., pickup.jump_offset};
+            coin_sprite.scale = m_world.get(pickup.entity_id).scale;
+
+            m_layers.getCanvas("Unit").drawBatched(coin_sprite, m_assets.atlases.getTextures("CoinGold"));
         }
+    }
 
-        //! make it bounce
-        constexpr float MAX_JUMP_OFFSET = TILE_DIM * 0.2f;
-        constexpr float JUMP_TIME = 0.5f;
-        constexpr float GRAVITY = 2. * MAX_JUMP_OFFSET / (JUMP_TIME * JUMP_TIME);
-        pickup.age += dt;
-        pickup.jump_vel -= GRAVITY * dt;
-        pickup.jump_offset += pickup.jump_vel * dt;
-        if (pickup.jump_offset < 0.)
-        {
-            pickup.jump_vel = std::abs(pickup.jump_vel);
-        }
-        pickup.jump_offset = is_being_pulled ? 0. : pickup.jump_offset; 
-
-        trans.vel = old_vel;
-
-        SpriteDrawable coin_sprite = m_assets.atlases.getSpriteDrawable("CoinGold");
-        coin_sprite.trans = m_world.get(pickup.entity_id).pos + Vec2{0., pickup.jump_offset};
-        coin_sprite.scale = m_world.get(pickup.entity_id).scale;
-
-        m_layers.getCanvas("Unit").drawBatched(coin_sprite, m_assets.atlases.getTextures("CoinGold"));
+    {
+        // auto block = makeTimerBlock("Resetting Magnet Grid");
+        //! reset magnetting grid
+        forEachChunk(m_magnetting_units_grid, [](auto &chunk)
+                     { chunk.fill(NULL_AGENT_ID); });
     }
 
     while (!to_erase.empty())
@@ -3324,12 +3425,8 @@ EntityId Game::insertPickup(Vec2 pos, Vec2 init_vel, float radius, Pickup pickup
     m_comp.max_vel = 5.;
     m_comp.max_acc = 5.;
     m_comp.break_factor = 1.f;
-    
 
-    CollisionComponent c_comp = {ResolverType::Pickup, 4};
-    c_comp.collides_with_walls = false;
-
-    m_world.insertComponent(id, c_comp, m_comp, IntegrationComponent{});
+    m_world.insertComponent(id, m_comp, IntegrationComponent{});
     pickup.entity_id = id;
     pickup.generation = getGeneration(m_world.get(id));
     pickup.jump_vel = JUMP_TIME * GRAVITY;

@@ -214,7 +214,7 @@ constexpr void setPos(ShapeCompressed &shape, vec2 pos)
     setPosY(shape, pos.y);
 }
 constexpr vec2 getPos(const ShapeCompressed &shape)
-{        
+{
     return vec2{
         getPosX(shape),
         getPosY(shape)};
@@ -276,34 +276,50 @@ struct RadialAreaEffect
 
     uint lifetime_status_type;
     uint owner_agent_id;
-    
+
     AreaEffectApplier applier;
 };
-MAKE_GETSET2(RadialAreaEffect, RadiusSpeed, radius_speed_max_radius,      0, 16, -10.f, 10.f);
-MAKE_GETSET(RadialAreaEffect, MaxRadius,    radius_speed_max_radius,      16, 16, 10.f);
-MAKE_GETSET(RadialAreaEffect, Radius,       radius_angle,           0, 16, 50.f);
-MAKE_GETSET(RadialAreaEffect, Angle,        radius_angle,           16, 16, 10.f);
-MAKE_GETSET2(RadialAreaEffect, AngleSpeed,  angle_speed_min_angle,  0, 16, -100.f, 100.f);
-MAKE_GETSET(RadialAreaEffect, MinAngle,     angle_speed_min_angle,  16, 16, 10.f);
-MAKE_GETSET(RadialAreaEffect, MaxAngle,     angle_spread_max_angle, 16, 16, 10.f);
-MAKE_GETSET(RadialAreaEffect, AngleSpread,  angle_spread_max_angle, 0, 16, 10.f);
-MAKE_GETSET(RadialAreaEffect, Lifetime,     lifetime_status_type,  0, 20, 1000.f);
-MAKE_GETSET_UINT(RadialAreaEffect, Status,  lifetime_status_type,    20, 12);
+MAKE_GETSET2(RadialAreaEffect, RadiusSpeed, radius_speed_max_radius, 0, 16, -10.f, 10.f);
+MAKE_GETSET(RadialAreaEffect, MaxRadius, radius_speed_max_radius, 16, 16, 10.f);
+MAKE_GETSET(RadialAreaEffect, Radius, radius_angle, 0, 16, 50.f);
+MAKE_GETSET(RadialAreaEffect, Angle, radius_angle, 16, 16, 10.f);
+MAKE_GETSET2(RadialAreaEffect, AngleSpeed, angle_speed_min_angle, 0, 16, -100.f, 100.f);
+MAKE_GETSET(RadialAreaEffect, MinAngle, angle_speed_min_angle, 16, 16, 10.f);
+MAKE_GETSET(RadialAreaEffect, MaxAngle, angle_spread_max_angle, 16, 16, 10.f);
+MAKE_GETSET(RadialAreaEffect, AngleSpread, angle_spread_max_angle, 0, 16, 10.f);
+MAKE_GETSET(RadialAreaEffect, Lifetime, lifetime_status_type, 0, 20, 1000.f);
+MAKE_GETSET_UINT(RadialAreaEffect, Status, lifetime_status_type, 20, 12);
 
-constexpr void setStatusBit(RadialAreaEffect& effect, uint offset)
+constexpr void setStatusBit(RadialAreaEffect &effect, uint offset)
 {
     uint status = getStatus(effect);
     status |= (1u << offset);
     setStatus(effect, status);
 }
-constexpr void unsetStatusBit(RadialAreaEffect& effect, uint offset)
+constexpr void unsetStatusBit(RadialAreaEffect &effect, uint offset)
 {
     uint status = getStatus(effect);
     status &= (~(1u << offset));
     setStatus(effect, status);
 }
-constexpr bool isStatusSet(const RadialAreaEffect& effect, uint offset)
+constexpr bool isStatusSet(const RadialAreaEffect &effect, uint offset)
 {
     uint status = getStatus(effect);
-    return (status & (1u << offset)) != 0u ;
+    return (status & (1u << offset)) != 0u;
 }
+
+struct DamageEvent
+{
+    float damage;
+    uint damage_type;
+    uint applier_agent_id;
+    uint receiver_agent_id;
+};
+
+struct AgentStats
+{
+    uint damage_dealt;    
+    uint overkill_damage;
+    uint kill_count;
+    uint healing_done;
+};

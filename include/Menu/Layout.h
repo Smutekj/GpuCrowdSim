@@ -344,8 +344,8 @@ namespace ui
 
         utils::Vector2f scroll_offset = {0.f};
 
-        SizeStrategy size_strategy_x = None{};
-        SizeStrategy size_strategy_y = None{};
+        SizeStrategy size_strategy_x = ParentWidthRatio{1.f};
+        SizeStrategy size_strategy_y = ParentHeightRatio{1.f};
 
         utils::Vector2f padding = {0.f};
 

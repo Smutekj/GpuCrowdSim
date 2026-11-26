@@ -3,7 +3,10 @@
 precision highp float;
 
 #include "render/renderComp.glsl"
-#line 7 0
+#include "lygia/generative/random.glsl"
+#include "lygia/generative/snoise.glsl"
+
+#line 8 0
 
 in vec2 v_resolution;
 in vec2 v_uv; 
@@ -18,6 +21,7 @@ in flat ShapeCompressed v_shape2;
 out vec4 FragColor;
 
 uniform sampler2D u_texture;
+uniform float u_time;
 
 vec4 makeShape(float sdf, float outline_width, float smooth_width)
 {
@@ -27,6 +31,29 @@ vec4 makeShape(float sdf, float outline_width, float smooth_width)
     float combined_shape = min(1., shape + outline_shape); 
     return vec4(shape, outline_shape, combined_shape, sdf);
 }
+
+float hash11(float n)
+{
+    return fract(sin(n * 127.1) * 43758.5453);
+}
+
+float sdCircle(in vec2 p, in vec2 pos, in float radius)
+{
+    return distance(p, pos) - radius;
+}
+
+float sdBlob(in vec2 p, in float radius)
+{
+    float freq = 1.5;
+    // radius = radius * (1. + 0.1 * snoise(p * 10. - vec2(u_time*freq, 0.)));
+    float angle = atan(p.y, p.x);
+    float a = 0.2*snoise(vec2(1.5*sin(angle*1.), u_time*freq));
+    float b = 0.1*snoise(vec2(1.*cos(angle*2.), 0.5151*u_time*freq));
+    radius = radius * (1. + a *  sin(angle*3) + b*cos(angle*7));
+
+    return distance(p, vec2(0.)) - radius;
+}
+
 float sdTriangle( in vec2 p, in vec2 p0, in vec2 p1, in vec2 p2 )
 {
     vec2 e0 = p1-p0, e1 = p2-p1, e2 = p0-p2;
@@ -44,6 +71,7 @@ float sdTriangleIsosceles( in vec2 p, in vec2 q, float corner_radius)
 {
 	return sdTriangle(p, vec2(-q.x/2., -q.y/2.), vec2(-q.x/2., q.y/2.), vec2(q.x/2., 0.)) - corner_radius;
 }
+
 
 float sdRoundedBox(vec2 p, vec2 size, float radius) {
     vec2 d = abs(p) - size + radius;
@@ -108,6 +136,9 @@ float calculateSdf(in Shape shape, vec2 uv_world)
         case TRI_SHAPE_TYPE:
             sdf = sdTriangleIsosceles(uv_world, scale_world, corner_radius_world);
             break;
+        case BLOB_SHAPE_TYPE:
+            sdf = sdBlob(uv_world, corner_radius_world);
+            break;
         case OCTAGON_SHAPE_TYPE:
             sdf = sdOctogon(uv_world, scale_world.x) - corner_radius_world;
             break;
@@ -145,3 +176,4 @@ void main()
 
     FragColor = vec4(color * alpha , alpha);
 }
+

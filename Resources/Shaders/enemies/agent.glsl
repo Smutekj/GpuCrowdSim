@@ -121,8 +121,8 @@ struct AgentModifiers
     int armor;
     int damage_log;
     
-    uint damage_received;
-    uint health_healed;
+    int damage_received;
+    int health_healed;
 
     uint status_effects_list_head;
     float damage_received_timer;
@@ -365,19 +365,43 @@ uint targetId(Target target)
     return (target.generation << 24) | target.entity_id;
 }
 
+//! 
+struct AgentStats
+{
+    uint damage_dealt;    
+    uint overkill_damage;
+    uint kill_count;
+    uint healing_done;
+};
+
+#define MAKE_AGENT_STATS(binding_point, specifiers)                          \
+layout(std430, binding = binding_point) specifiers buffer StatsTable                 \
+{                                                                                       \
+    AgentStats agent_stats[];                                                         \
+};
+
 struct DamageEvent
 {
-    float base_damage;
+    float damage;
     uint damage_type;
-    uint dealer_agent_id;
+    uint applier_agent_id;
     uint receiver_agent_id;
 };
 #define MAKE_DAMAGE_EVENTS_BUFFER(binding_point, specifiers)                          \
 layout(std430, binding = binding_point) specifiers buffer DamageEvents                 \
 {                                                                                       \
     uint damage_events_count;                                                           \
+    uint damage_events_padding1;                                                           \
+    uint damage_events_padding2;                                                           \
+    uint damage_events_padding3;                                                           \
     DamageEvent damage_events[];                                                         \
 };
+
+void pushDamageEvent(DamageEvent event)
+{
+    uint new_slot =  atomicAdd(damage_events_count, 1u);
+    damage_events[new_slot] = event;
+}
 
 
 

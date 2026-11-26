@@ -23,4 +23,23 @@ namespace utils
     //! returns time interval in milliseconds
     double getDt(TimeType end, TimeType begin);
 
+    template <class Callback>
+    struct TimeBlockCpu
+    {
+        TimeBlockCpu(Callback on_report)
+            : m_on_report(on_report)
+        {
+            m_start_tic = utils::timeNow();
+        }
+
+        ~TimeBlockCpu()
+        {
+            m_on_report(utils::getDt(utils::timeNow(), m_start_tic));
+        }
+
+    private:
+        TimeType m_start_tic;
+        Callback m_on_report;
+    };
+
 } //! namespace utils

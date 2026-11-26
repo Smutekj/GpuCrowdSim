@@ -22,6 +22,7 @@ MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUF
 MAKE_NEW_OBJECTS_BUFFER(area_effect, AreaEffect, NEW_AREA_EFFECTS_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, );
 MAKE_AGENT_DEATH_BUFFER(SPRITE_COMPS_ARRAY_BUFFER_BINDING, writeonly);
+MAKE_DAMAGE_EVENTS_BUFFER(PROJECTILES_ARRAY_BUFFER_BINDING, );
 MAKE_AGENT_MODIFIERS(NEW_AGENTS_BUFFER_BINDING, );
 MAKE_FREE_IDS_BUFFER(agent, Agent, SPRITES_ALIVE_IN_BUFFER_BINDING, );
 
@@ -275,7 +276,13 @@ void collideProjectile(inout Projectile projectile)
 
                     
                     onHit(projectile, agents[curr]);
-                    atomicAdd(agent_modifiers[curr].damage_received, encodeDamage(projectile.damage));
+                    
+                    DamageEvent event;
+                    event.damage = projectile.damage;
+                    event.applier_agent_id = projectile.applier_agent_id;
+                    event.receiver_agent_id = curr;
+                    event.damage_type = 0u;
+                    pushDamageEvent(event);
                     agents[curr].vel  += float(pushes_enemies) * dr/ (normalize(dr) + 0.01*CONFIG_TILE_DIM) * push_force; 
 
                     if(agents[curr].health <= projectile.damage)

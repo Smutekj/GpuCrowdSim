@@ -52,6 +52,7 @@ namespace agents
         "ClearAgentModifiers",
         "ApplyAgentModifiers",
         "ApplyHealthModifiers",
+        "ParseDamageEvents",
 
         "CountingSortCount",
         "CountingSortWriteCommand",
@@ -696,7 +697,7 @@ namespace agents
     void parseEvents(GameWorld &world,
                      Vec2 view_center,
                      std::function<void(AgentId)> on_unit_erased,
-                     std::function<void(EnemyType, Vec2)> on_swarm_agent_death);
+                     std::function<void(EnemyType, Vec2, AgentId)> on_swarm_agent_death);
 
     void insertEnemy(AgentGPU agent);
     AgentId insertTower(uint32_t cpu_id, TowerGPU tower, AgentGPU agent);

@@ -46,7 +46,7 @@ struct UnitCPU
 };
 struct BuildingCPU
 {
-    uint32_t type;
+    uint32_t type = (uint32_t)BuildingType::Count;
     utils::Vector2u grid_pos;
     utils::Vector2u grid_size;
     float timer = 0.f;

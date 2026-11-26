@@ -3,6 +3,7 @@
 
 #include "commonBindings.h"
 #include "commonCombat.h"
+#include "agent.glsl"
 
 struct Event
 {
@@ -21,6 +22,7 @@ layout(std430, binding = EVENT_QUEUE_BUFFER_BINDING) buffer EventQueue
     uint event_queue_last;
     uint swarm_agents_alive_count;
     uint event_queue_padding2;
+    AgentStats stats[AGENT_TYPES_COUNT];
     Event event_queue[];
 };
 

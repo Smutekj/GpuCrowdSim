@@ -470,7 +470,6 @@ public:
 
     float m_unit_turn_speed = 6.f;
 
-    std::function<void(EnemyType, Vec2)> m_on_swarm_enemy_death;
     uint32_t m_selected_team_id = 0u;
     std::size_t m_money = 4000;
 
@@ -535,7 +534,7 @@ public:
     inline static constexpr float GRAVITY = 2. * MAX_JUMP_OFFSET / (JUMP_TIME * JUMP_TIME);
     struct Pickup
     {
-        float slow_factor = 1.f;
+        Vec2 pos;
         PickupType type;
         uint32_t value;
         EntityId entity_id;
@@ -550,4 +549,13 @@ public:
     void updatePickups(float dt);
     std::array<std::size_t, MAX_ENTITY_COUNT> m_pickup_ids;
     std::vector<Pickup> m_pickups;
+    
+    MapT<AgentId> m_magnetting_units_grid; //! each grid cells contains an agent id, that 
+                                           //
+    struct TowerStats
+    {
+        uint64_t damage = 0u;
+        uint64_t kill_count = 0u;
+    };
+    utils::EnumeratedArray<TowerStats, BuildingType, (uint32_t)BuildingType::Count> m_tower_stats;
 };

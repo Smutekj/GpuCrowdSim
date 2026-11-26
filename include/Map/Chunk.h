@@ -55,13 +55,13 @@ struct Tile
     uint8_t navigable = 0u;
 };
 
-inline bool isNavigable(const Tile& tile)
+inline bool isNavigable(const Tile &tile)
 {
-    return (tile.navigable &  (1u << TILE_BLOCKS_UNITS_BIT_OFFSET)) == 0u;
+    return (tile.navigable & (1u << TILE_BLOCKS_UNITS_BIT_OFFSET)) == 0u;
 }
-inline bool isSolid(const Tile& tile)
+inline bool isSolid(const Tile &tile)
 {
-    return (tile.navigable &  (1u << TILE_IS_SOLID_BIT_OFFSET)) != 0u;
+    return (tile.navigable & (1u << TILE_IS_SOLID_BIT_OFFSET)) != 0u;
 }
 
 enum class ChunkState
@@ -402,6 +402,15 @@ void forEachTile(const MapT<MapTileType> &map, Fn callback)
     }
 }
 
+template <class MapTileType, class Fn>
+void forEachChunk(MapT<MapTileType> &map, Fn callback)
+{
+    for (auto &chunk : map.chunks)
+    {
+        callback(chunk.tiles);
+    }
+}
+
 template <class Fn>
 TileCoord findInRect(const Map &map, TileCoord lower_left, TileCoord rect_size, Fn callback)
 {
@@ -422,10 +431,7 @@ TileCoord findInRect(const Map &map, TileCoord lower_left, TileCoord rect_size, 
 void saveMap(const Map &map, std::string map_filename);
 void loadMap(Map &map, std::string map_filename);
 
-
-struct NavCell 
+struct NavCell
 {
-    uint32_t data; 
+    uint32_t data;
 };
-
-
