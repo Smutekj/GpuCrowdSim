@@ -10,7 +10,7 @@
 
 SoundSystem *SoundSystem::p_instance = nullptr;
 
-#define INIT_SOUND 0
+#define INIT_SOUND 1
 
 SoundSystem::SoundSystem()
 {
@@ -33,6 +33,9 @@ SoundSystem::SoundSystem()
     {
         printf("Music decoder: %s\n", Mix_GetMusicDecoder(i));
     }
+
+    int channels_allocated = Mix_AllocateChannels(128);
+    LOGI("Allocated %d channesl", channels_allocated);
 #endif
 }
 
@@ -73,21 +76,21 @@ void SoundSystem::play(const std::string &id, float distance)
     // }
     // last = now;
 
-    int ch = Mix_GroupAvailable(-1); // free channel, or -1
-    if (Mix_Playing(-1) >= MAX_VOICES_COUNT)
-    {
-        int oldest = Mix_GroupOldest(-1);
-        if (oldest >= 0 && Mix_FadingChannel(oldest) != MIX_FADING_OUT)
-        {
-            Mix_FadeOutChannel(oldest, STEAL_FADE_MS_DURATION);
-        }
-    }
+    // int ch = Mix_GroupAvailable(-1); // free channel, or -1
+    // if (Mix_Playing(-1) >= MAX_VOICES_COUNT)
+    // {
+    //     int oldest = Mix_GroupOldest(-1);
+    //     if (oldest >= 0 && Mix_FadingChannel(oldest) != MIX_FADING_OUT)
+    //     {
+    //         Mix_FadeOutChannel(oldest, STEAL_FADE_MS_DURATION);
+    //     }
+    // }
 
     distance = std::clamp(distance, 0.f, sys.m_max_distance);
     Uint8 dist_i = static_cast<Uint8>((distance / sys.m_max_distance) * 255.f);
 
-    Mix_SetDistance(ch, dist_i); // set up BEFORE playing
-    Mix_PlayChannel(ch, it->second, 0);
+    Mix_SetDistance(-1, dist_i); // set up BEFORE playing
+    Mix_PlayChannel(-1, it->second, 0);
 }
 
 void SoundSystem::playMusic(const std::string &id)

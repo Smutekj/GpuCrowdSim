@@ -30,7 +30,8 @@ static void initTimings();
 
 Application::Application(int width, int height)
     : m_window(width, height),
-      m_window_canvas(m_window)
+      m_window_canvas(m_window),
+      m_frame_time_stats(120)
 {
 
 #if defined(DEBUG)
@@ -171,6 +172,8 @@ void Application::restartGame()
 {
 }
 
+Statistics g_frametime_stats;
+
 void Application::iterate()
 {
     auto now = utils::timeNow();
@@ -204,18 +207,18 @@ void Application::iterate()
     SDL_GL_SwapWindow(m_window.getHandle());
 
     //! measure time
-    m_dt = std::min((float)dt_frame / 1000.f, 0.04f);
+    m_dt = std::min((float)dt_frame / 1000.f, 0.03f);
     Shader::m_time += m_dt;
 
-    m_avg_frame_time.addNumber(dt_frame);
+    m_frame_time_stats.addNumber(dt_frame);
+    g_frametime_stats.addNumber(dt_frame);
     m_frame_count++;
-    if (m_frame_count > 100)
+    if (m_frame_count > 120)
     {
-        m_avg_frame_time.averaging_interval = 100;
         LOGI("frame time. avg: %.2f ms, max: %.2f ms",
-             m_avg_frame_time.getAverage(),
-             m_avg_frame_time.getMax());
-        m_avg_frame_time.reset();
+             m_frame_time_stats.getAverage(),
+             m_frame_time_stats.getMax());
+        m_frame_time_stats.reset();
         m_frame_count = 0;
     }
 }
@@ -425,6 +428,10 @@ void Application::loadAssets()
     pipelines[(int)ShaderId::Border] = {
         {ShaderType::Vertex, std::filesystem::path{"general/basictex.vert"}},
         {ShaderType::Fragment, std::filesystem::path{"map/border.frag"}},
+    };
+    pipelines[(int)ShaderId::Spline] = {
+        {ShaderType::Vertex, std::filesystem::path{"general/spline.vert"}},
+        {ShaderType::Fragment, std::filesystem::path{"general/spline.frag"}},
     };
     pipelines[(int)ShaderId::RoundedRect] = {
         {ShaderType::Vertex, std::filesystem::path{"general/blurredRect.vert"}},

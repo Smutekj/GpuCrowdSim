@@ -67,6 +67,8 @@ void spawnParticlesOnHealing(Agent agent)
     vec2 agent_orient = vec2(cos(angle), sin(angle));
 
     ParticleSpawner spawner;
+    setV1(spawner, 0.25);
+    setV2(spawner, 0.0);
     spawner.pos = agent.pos;
     spawner.lifetime = 0.52;
     spawner.particle_lifetime = 0.5;
@@ -74,6 +76,7 @@ void spawnParticlesOnHealing(Agent agent)
     spawner.color1 = vec4(0,1.8,3.5,1);
     spawner.color2 = vec4(0,0,1,1);
     spawner.scale = vec2(agent_radius/4.5f);
+    spawner.size_spread = 0.0;
     spawner.spawn_rate = 100;
     spawner.angle_spread = 3.14f;
     spawner.angle = atan(agent_orient.y, agent_orient.x);

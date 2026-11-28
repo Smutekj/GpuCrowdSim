@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include <Utils/Vector2.h>
 #include <Color.h>
 
@@ -79,7 +81,7 @@ inline float glslMod(float x, float y)
     return x - y * std::floor(x / y);
 }
 
-struct UnitCpu
+struct UnitSentToGpu
 {
     alignas(8) Vec2 focus_center;
     alignas(8) Vec2 focus_dir;
@@ -123,7 +125,7 @@ struct UnitGpu
     uint32_t padding3;
 };
 
-enum class BuildingType
+enum class BuildingType : uint32_t
 {
     Wall = TOWER_TYPE_WALL,
     GunTower = TOWER_TYPE_GUN,
@@ -139,17 +141,6 @@ enum class BuildingType
     RocketTower = TOWER_TYPE_ROCKET,
     Count = TOWER_TYPES_COUNT
 };
-BOOST_DESCRIBE_ENUM(BuildingType,
-                    Wall,
-                    GunTower,
-                    FlameTower,
-                    LaserTower,
-                    Healer,
-                    MainBuilding,
-                    Light,
-                    FreezeTower,
-                    Spawner,
-                    Count)
 
 struct SpawnerGPU
 {
@@ -332,3 +323,52 @@ constexpr float decodeDamage(int fx)
 {
     return float(fx) / HP_SCALE;
 }
+
+struct ProjectileGPU{
+
+    alignas(16) vec2 pos;
+    vec2 vel;
+    vec2 target_pos;
+
+    uint target_id;
+    uint shooter_agent_id;
+    
+    uint status = 0u;
+    uint team_id = 0u;
+    
+    float damage;
+    float radius;
+    uint entity_id; //! id of a dummy agent used to synchronize position with other stuff
+    float lifetime;
+
+    uint type = BASIC_PROJECTILE_TYPE;
+    uint last_hit_agent_index;
+    
+    uint value1 = 0;
+    uint value2 = 0;
+    uint value3 = 0;
+    uint value4 = 0;
+};
+
+constexpr void setStatus(ProjectileGPU& proj, uint bit_position)
+{
+    proj.status |= (1u << bit_position);
+}
+constexpr bool isStatusSet(const ProjectileGPU& proj, uint bit_position)
+{
+    return (proj.status & (1u << bit_position)) != 0u;
+}
+constexpr void unsetStatus(ProjectileGPU& proj, uint bit_position)
+{
+    proj.status &= (~(1u << bit_position));
+}
+MAKE_GETSET(ProjectileGPU, BurnDamage, value1, 0, 16, 100.f)
+MAKE_GETSET(ProjectileGPU, BurnDuration, value1, 16, 16, 10.f)
+MAKE_GETSET(ProjectileGPU, SlowFactor, value2, 0, 8, 1.f)
+MAKE_GETSET(ProjectileGPU, SlowDuration, value2, 8, 8, 10.f)
+MAKE_GETSET(ProjectileGPU, StunDuration, value2, 16, 16, 10.f)
+MAKE_GETSET(ProjectileGPU, ExplosionRadius, value3, 0, 16, CONFIG_TILE_DIM*20.f)
+MAKE_GETSET(ProjectileGPU, ExplosionDamage, value3, 16, 16, 1000.f)
+MAKE_GETSET_UINT(ProjectileGPU, SplitCount, value4, 0, 8)
+MAKE_GETSET_UINT(ProjectileGPU, HitPoints, value4, 8, 16)
+MAKE_GETSET(ProjectileGPU, PushForce, value4, 16, 16, 100.f)

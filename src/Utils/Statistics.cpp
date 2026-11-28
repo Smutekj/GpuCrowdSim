@@ -4,15 +4,15 @@
 #include <numeric>
 #include <cmath>
 
-Statistics::Statistics()
-    : m_hist(101)
+Statistics::Statistics(std::size_t interval)
+    : m_hist(101), m_averaging_interval(interval)
 {
 }
 
 void Statistics::addNumber(double num)
 {
     data.push_back(num);
-    if (data.size() >= averaging_interval)
+    if (data.size() >= m_averaging_interval)
     {
         data.pop_front();
     }

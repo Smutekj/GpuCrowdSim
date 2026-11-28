@@ -43,18 +43,22 @@ Particle spawnParticle(ParticleSpawner spawner, vec2 orient, uint index)
     vec2 dir = rotation * vec2(cos(angle), sin(angle));
 
     // Random speed.
-    float speed = spawner.speed +
-                  (r2 * 2.0 - 1.0) * spawner.speed_spread;
+    float speed = spawner.speed + (r2 * 2.0 - 1.0) * spawner.speed_spread;
 
     // Random lifetime.
     float lifetime = spawner.particle_lifetime +
                      (rand(vec2(spawner.timer * 19.3,
                                 spawner.timer * 3.71)) * 2.0 - 1.0)
                      * spawner.particle_lifetime_spread;
+    float random_size = 2.*rand(vec2(spawner.timer * 29.17, spawner.timer * 17.31 + float(index))) - 1.0;
+    float size_factor = max(0.0, 1.0 + random_size * spawner.size_spread);
 
     p.pos = spawner.pos;
+    p.angle = 0.;
+    setV1(p, getV1(spawner));
+    setV2(p, getV2(spawner));
     p.vel = spawner.vel + dir * max(0.0, speed);
-    p.scale = spawner.scale;
+    p.scale = spawner.scale * size_factor;
     p.age = 0.;
     p.life_time = max(0.0, lifetime);
 
@@ -62,6 +66,7 @@ Particle spawnParticle(ParticleSpawner spawner, vec2 orient, uint index)
     p.color2 = packUnorm4x8(spawner.color2);
 
     p.owner_id = spawner.definition_index;
+    p.type = particle_definitions[spawner.definition_index].type;
 
     return p;
 }
@@ -95,7 +100,7 @@ void main() {
             atomicAdd(particles_out_count, -1u);
             break;
         }
-        particles_out[new_id] = spawnParticle(spawner, orient, i);
+        particles_out[new_id] = spawnParticle(spawner, orient, i + invocation_id);
     }
     spawner.spawned_count += curr_count - last_count;
     

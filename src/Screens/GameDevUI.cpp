@@ -13,6 +13,7 @@
 #include "EnemySystemGPU.h"
 #include "PathfindingGPU.h"
 #include "TimingsTree.h"
+#include "Application.h"
 
 namespace devui
 {
@@ -217,6 +218,7 @@ namespace devui
         };
 
         ImGui::Text("Enemy count: %lu", agents::g_entity_count);
+        ImGui::Text("Frame Avg: %.2f \t Max: %.2f", (float)g_frametime_stats.getAverage(), (float)g_frametime_stats.getMax());
         ImGui::NewLine();
         if (ImGui::BeginTable("timers", 3, ImGuiTableFlags_SizingStretchProp))
         {
@@ -234,9 +236,6 @@ namespace devui
         ImGui::Text("Map");
         bool value_changed = false;
 
-        value_changed |= ImGui::Checkbox("Add Target", &m_game.m_add_flowfield_target);
-        value_changed |= ImGui::InputFloat("Cave Size", &world_gen::g_world_gen_properties.cave_size);
-        value_changed |= ImGui::InputFloat("Threshold", &world_gen::g_world_gen_properties.threshold);
         value_changed |= ImGui::InputFloat("Border Width", &m_game.m_border_width);
         value_changed |= ImGui::InputFloat("Border Width Shader", &m_game.m_border_width_shader);
         value_changed |= ImGui::InputFloat("Border Smooth Width", &m_game.m_border_smooth_width);
@@ -259,11 +258,18 @@ namespace devui
         changed |= ImGui::InputFloat4("target_color1", &data.target_color1.r);
         changed |= ImGui::InputFloat4("target_color2", &data.target_color2.r);
         changed |= ImGui::InputFloat2("force ", &data.force.x);
-        changed |= ImGui::InputFloat2("size_change_speed ", &data.size_change_speed.x);
+        changed |= ImGui::InputFloat2("final_size_factor ", &data.final_size_factor.x);
         changed |= ImGui::InputFloat("slow_factor ", &data.slow_factor);
         changed |= ImGui::InputFloat("alpha_change_speed1 ", &data.alpha_change_speed1);
         changed |= ImGui::InputFloat("alpha_change_speed2 ", &data.alpha_change_speed2);
         changed |= ImGui::InputFloat("angle_vel ", &data.angle_vel);
+        static constexpr const char *particle_types[] = {"Sprite", "RoundedRect", "Triangle"};
+        int selected_type = static_cast<int>(data.type);
+        if (ImGui::Combo("Particle Type", &selected_type, particle_types, 3))
+        {
+            data.type = static_cast<ParticleType>(selected_type);
+            changed = true;
+        }
         return changed;
     }
     static void drawParticlesUI(Game &m_game)

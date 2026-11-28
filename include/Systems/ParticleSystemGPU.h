@@ -6,6 +6,9 @@
 #include <functional>
 #include <string>
 
+#include <algorithm>
+#include <cmath>
+
 #include <Color.h>
 #include <View.h>
 #include <GLTypeDefs.h>
@@ -13,9 +16,17 @@
 
 #include "Entity.h"
 #include "ComponentHolder.h"
+#include "GPUBridge.h"
 #include "../Resources/Shaders/particles/commonBindings.h"
 
 using GPUDataId = uint32_t;
+enum class ParticleType : uint32_t
+{
+    Sprite = PARTICLE_TYPE_SPRITE,
+    RoundedRect = PARTICLE_TYPE_ROUNDED_RECT,
+    Triangle = PARTICLE_TYPE_TRIANGLE,
+};
+
 struct GPUParticle
 {
     alignas(8) Vec2 pos;
@@ -27,14 +38,17 @@ struct GPUParticle
     ColorByte color2;
 
     float angle = 0.f;
-    float v1 = 0.5f;
-    float v2 = 0.2f;
+    uint32_t v1_v2 = 0u;
 
     float life_time = 1.f;
     float age = 0.f;
 
     uint owner_id;
+    ParticleType type = ParticleType::Sprite;
 };
+
+MAKE_GETSET2(GPUParticle, V1, v1_v2, 0, 16, 0.f, 1.f);
+MAKE_GETSET2(GPUParticle, V2, v1_v2, 16, 16, 0.f, 1.f);
 
 struct GPUParticleEmitter
 {
@@ -52,12 +66,13 @@ struct GPUParticleUpdateData
     alignas(16) Color target_color1;
     alignas(16) Color target_color2;
     Vec2 force = {0.f, 0.f};
-    Vec2 size_change_speed = {0.f, 0.f};
+    Vec2 final_size_factor = {0.f, 0.f};
     float slow_factor = 0.f;
     float alpha_change_speed1 = 0.f;
     float alpha_change_speed2 = 0.f;
     float angle_vel = 0.f;
     uint sprite_id = 0;
+    ParticleType type = ParticleType::Sprite;
 };
 
 struct ParticleOwner

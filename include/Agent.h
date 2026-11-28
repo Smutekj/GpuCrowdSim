@@ -7,8 +7,14 @@
 #include <Utils/Vector2.h>
 
 #include "Chunk.h"
+#include "Utils/EnumaredBitfield.h"
 #include "Utils/EnumeratedArray.h"
 #include "GPUBridge.h"
+#include "StaticStack.h"
+
+using AgentId = uint32_t;
+using TeamId = uint32_t;
+static inline constexpr TeamId PLAYER_TEAM_ID = 0u;
 
 enum class UnitMotionState
 {
@@ -25,6 +31,17 @@ enum class UnitType : uint32_t
     Shocker,
 };
 
+enum class UnitFlags : uint32_t
+{
+    Player = 0,         //! is controled by arrows/wasd
+    Selectable = 1,   //! can select it via mouse 
+    Navigable = 2,     //! can issue navigation commands to it
+    Movable  = 3,       
+    Simulated = 4,      //! participates in  physics simulation
+    Building = 5,       //! lives on a grid
+    Focusable = 6,       //! can set focus target to it 
+    Deployable = 7,     //! can be deployed into a immovable tower?
+};
 constexpr uint32_t NULL_NAV_GOAL = -1u;
 struct UnitCPU
 {
@@ -36,13 +53,31 @@ struct UnitCPU
     Vec2 path_pos;
     Vec2 next_path_pos;
     uint32_t nav_goal_id = NULL_NAV_GOAL;
+    uint32_t next_free_id = 0;
     float radius = 0.0625;
     float speed = 0.0625 * 4.f;
     UnitMotionState motion_state = UnitMotionState::Standing;
-    uint32_t status;
+    utils::EnumBitField<UnitFlags> flags;
     UnitType type = UnitType::Commander;
 
     bool needs_next_path = false;
+
+    bool isPlayer() const
+    {
+        return flags.isSet<UnitFlags::Player>();
+    }
+    bool isNavigable() const
+    {
+        return flags.isSet<UnitFlags::Navigable>();
+    }
+    bool isBuilding() const
+    {
+        return flags.isSet<UnitFlags::Building>();
+    }
+    bool isSimulated() const
+    {
+        return flags.isSet<UnitFlags::Simulated>();
+    }
 };
 struct BuildingCPU
 {
@@ -77,7 +112,6 @@ struct UnitCommonData
 namespace agents
 {
     void onUnitErasedOnGpu(uint32_t cpu_id);
-    void onTowerErasedOnGpu(uint32_t cpu_id);
 
     uint32_t insertTowerCPU(Vec2 pos, uint32_t type, float radius);
     uint32_t insertUnitCPU(Vec2 pos, uint32_t type, float radius);
@@ -102,21 +136,28 @@ namespace agents
 
     struct UnitArray
     {
-        uint32_t freelist_head;
-        uint32_t agents_count;
-        uint32_t towers_count;
-        uint32_t max_count;
+        uint32_t freelist_head = 0;
+        uint32_t alive_count = 0;
+        uint32_t player_count = 0;
+        uint32_t buildings_count = 0;
+        uint32_t simulated_count = 0;
+        uint32_t max_count = 0;
+
         static inline constexpr uint32_t MAX_UNITS_COUNT_GPU = MAX_UNITS_COUNT;
         std::array<UnitCPU, MAX_UNITS_COUNT_GPU + 1> units;
-        std::array<UnitCpu, MAX_UNITS_COUNT_GPU + 1> gpu;
+        std::array<UnitSentToGpu, MAX_UNITS_COUNT_GPU + 1> gpu;
         std::array<BuildingCPU, MAX_UNITS_COUNT_GPU + 1> buildings;
         std::array<SpawnerCPU, MAX_UNITS_COUNT_GPU + 1> spawners;
 
-        std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_cpu_ids;
-        std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_tower_cpu_ids;
-        std::array<uint32_t, MAX_UNITS_COUNT_GPU> alive_spawner_cpu_ids;
+        
+        std::array<AgentId, MAX_UNITS_COUNT_GPU> alive_player_cpu_ids{};
+        std::array<AgentId, MAX_UNITS_COUNT_GPU> alive_building_cpu_ids{};
+        std::array<AgentId, MAX_UNITS_COUNT_GPU> alive_simulated_cpu_ids{};
+
+        std::array<AgentId, MAX_UNITS_COUNT_GPU> alive_cpu_ids{};
 
         uint32_t findBuildingAt(TileCoord coord);
+        void registerUnit(AgentId cpu_id);
 
         void clear();
     };
@@ -146,3 +187,15 @@ namespace agents
     extern EnemySimulationProperties s_simulation_properties;
 
 } // namespace agents
+
+BOOST_DESCRIBE_ENUM(BuildingType,
+                    Wall,
+                    GunTower,
+                    FlameTower,
+                    LaserTower,
+                    Healer,
+                    MainBuilding,
+                    Light,
+                    FreezeTower,
+                    Spawner,
+                    Count)

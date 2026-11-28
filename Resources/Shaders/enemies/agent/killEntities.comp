@@ -24,10 +24,13 @@ MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
 #line 23 0 
 #define FIRE_EXPLOSION_SPAWNER_INDEX 0
 #define BLOOD_EXPLOSION_SPAWNER_INDEX 1
+#define BLOB_EXPLOSION_SPAWNER_INDEX 2
 
 ParticleSpawner makeBloodExplosion(in Agent agent)
 {
        ParticleSpawner spawner;
+        setV1(spawner, 0.25);
+        setV2(spawner, 0.0);
         spawner.pos = agent.pos;
         spawner.lifetime = 0.16;
         spawner.particle_lifetime = 2.8f;
@@ -35,6 +38,7 @@ ParticleSpawner makeBloodExplosion(in Agent agent)
         spawner.color1 = vec4(1.0,0.0,0.1,1.0);
         spawner.color2 = vec4(0,0,0,1);
         spawner.scale = vec2(getRadius(agent)*1.f);
+        spawner.size_spread = 0.0;
         spawner.spawn_rate = 4000;
         spawner.angle_spread = 3.45f;
         spawner.angle = 0.0f;
@@ -50,20 +54,48 @@ ParticleSpawner makeBloodExplosion(in Agent agent)
 ParticleSpawner makeFireExplosion(in Agent agent)
 {
    ParticleSpawner spawner;
+    setV1(spawner, 0.25);
+    setV2(spawner, 0.0);
     spawner.pos = agent.pos;
     spawner.lifetime = 0.16;
-    spawner.particle_lifetime = 0.8f;
+    spawner.particle_lifetime = 0.4f;
     spawner.particle_lifetime_spread = 0.3;
     spawner.color1 = vec4(0.6,0.2,0.1,0.8);
     spawner.color2 = vec4(1,0,1,1);
-    spawner.scale = vec2(getRadius(agent)*1.f);
-    spawner.spawn_rate = 200;
+    spawner.scale = vec2(getRadius(agent)*0.5f);
+    spawner.size_spread = 0.0;
+    spawner.spawn_rate = 50;
     spawner.angle_spread = 3.45f;
     spawner.angle = 0.0f;
     spawner.vel = vec2(0.f);
     spawner.speed = 0.025; 
     spawner.speed_spread = 0.0125;
     spawner.definition_index = FIRE_EXPLOSION_SPAWNER_INDEX;
+    spawner.timer = 0.;
+    spawner.entity_id = NULL_ENTITY_ID;
+    return spawner;
+}
+
+ParticleSpawner makeBlobExplosion(in Agent agent)
+{
+    ParticleSpawner spawner;
+    setV1(spawner, 0.5);
+    setV2(spawner, 0.0);
+    spawner.pos = agent.pos;
+    spawner.lifetime = 0.16;
+    spawner.particle_lifetime = 0.4f;
+    spawner.particle_lifetime_spread = 0.3;
+    spawner.color1 = vec4(1.);
+    spawner.color2 = vec4(1,1,1,1);
+    spawner.scale = vec2(getRadius(agent)*0.5f);
+    spawner.size_spread = 0.3;
+    spawner.spawn_rate = 50;
+    spawner.angle_spread = 3.45f;
+    spawner.angle = 0.0f;
+    spawner.vel = vec2(0.f);
+    spawner.speed = 0.085;
+    spawner.speed_spread = 0.0125;
+    spawner.definition_index = BLOB_EXPLOSION_SPAWNER_INDEX;
     spawner.timer = 0.;
     spawner.entity_id = NULL_ENTITY_ID;
     return spawner;
@@ -89,7 +121,7 @@ void main() {
         if(getStatusBit(agent, LIVING_STATUS_BIT_OFFSET))
         {
             // spawner = makeBloodExplosion(agent);
-            spawner = makeFireExplosion(agent);
+            spawner = makeBlobExplosion(agent);
         }else{
             spawner = makeFireExplosion(agent);
         }

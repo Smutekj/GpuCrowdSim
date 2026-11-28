@@ -415,7 +415,7 @@ void GPUParticlesManager::draw(Renderer &canvas, Assets &assets, const glm::mat4
     glCheckError();
 
     using bf = BlendFactor;
-    setBlendParams({bf::One, bf::One, bf::One, bf::OneMinusSrcAlpha});
+    setBlendParams({bf::One, bf::OneMinusSrcAlpha, bf::One, bf::OneMinusSrcAlpha});
     particles::s_shaders.getShader(ParticlesShaderId::DrawParticle).setUniform("u_view_projection", view_proj);
     particles::s_shaders.getShader(ParticlesShaderId::DrawParticle).use();
     glCheckError();

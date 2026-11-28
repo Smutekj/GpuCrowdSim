@@ -21,6 +21,7 @@ out vec4 v_fill_color;
 out vec4 v_outline_color;
 out float v_corner_radius;
 out float v_outline_width;
+flat out uint v_type;
 
 uniform mat4 u_view_projection;
 
@@ -34,7 +35,7 @@ void main()
     
     gl_Position = u_view_projection * vec4(transformed_pos + p.pos, 0.0, 1.0);
     
-    v_resolution = p.scale * 2.0;
+    v_resolution = p.scale*2.;
     v_uv = a_tex_pos;
     
     ParticlesDefinition definition = particle_definitions[p.owner_id];
@@ -45,6 +46,7 @@ void main()
     
     v_fill_color = unpackUnorm4x8(p.color1);
     v_outline_color = unpackUnorm4x8(p.color2);
-    v_corner_radius = p.v1;
-    v_outline_width = p.v2;
+    v_corner_radius = getV1(p);
+    v_outline_width = getV2(p);
+    v_type = p.type;
 }

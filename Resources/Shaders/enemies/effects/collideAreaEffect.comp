@@ -16,7 +16,7 @@ layout(local_size_x = BEAMS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_AGENT_DEATH_BUFFER(NEW_AGENTS_BUFFER_BINDING, writeonly);
-MAKE_ALIVE_IN_BUFFER(area_effect, AreaEffect, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IN_BUFFER(area_effect, AreaEffect, ALIVE_IN_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, );
 MAKE_ALIVE_IN_BUFFER(collider, CollisionPart, PROJECTILES_ARRAY_BUFFER_BINDING, readonly);
 MAKE_DAMAGE_EVENTS_BUFFER(DAMAGE_EVENTS_BUFFER_BINDING);
@@ -39,7 +39,7 @@ void main()
     uint owner_agent_index = owner_agent_id.id;
 
     bool damage_not_applied = !isStatusSet(effect, DAMAGE_APPLIED_AREA_STATUS_BIT);
-    setStatus(effect, DAMAGE_APPLIED_AREA_STATUS_BIT);
+    setStatus(area_effects_alive_in[collider.collider_id], DAMAGE_APPLIED_AREA_STATUS_BIT);
 
     // vec2 scale = unpackHalf2x16(effect.scale);
     vec2 scale = effect.scale;

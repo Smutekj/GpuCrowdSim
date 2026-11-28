@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <tuple>
+#include <vector>
 
 #include "DrawLayer.h"
 
@@ -49,6 +50,22 @@ struct BuildCommandResult
 {
     AgentId building_cpu_id = NULL_AGENT_ID;
     BuildStatus status;
+};
+
+struct SplineVertex
+{
+    Vec2 pos;
+    Vec2 uv;
+    Color color;
+};
+
+struct SplineDrawable
+{
+    std::deque<Vec2> control_points;
+    std::vector<SplineVertex> vertices;
+    float half_width = 1.f;
+    Color color = Color{1.f, 1.f, 1.f, 1.f};
+    uint32_t samples_per_segment = 8;
 };
 
 static Color lerp(const Color &a, const Color &b, float t)
@@ -177,6 +194,12 @@ public:
     void drawUI();
     void drawGameUI();
     void drawPlayerUI();
+    SplineDrawable makeSplineDrawable(const std::deque<Vec2> &control_points,
+                                      float half_width,
+                                      Color color,
+                                      uint32_t samples_per_segment = 8) const;
+    void initSplinesDraw(std::size_t max_vertex_count);
+    void drawSpline(const SplineDrawable &spline, const glm::mat4 &view_projection);
 
     void restartGame();
 
@@ -200,7 +223,7 @@ public:
     EntityId createPickableItem2(GameObjectSpec spec, TileType type);
     EntityId createExplosionEffect(Vec2 pos, float radius, float part_size, float duration, std::size_t max_count);
     EntityId createTower(TileCoord grid_pos, BuildingType type, TeamId team_id);
-    uint32_t createUnit(Vec2 pos, uint32_t type);
+    uint32_t createUnit(Vec2 pos, uint32_t type, bool is_player = false);
     EntityId createBuilding(Vec2 pos, uint8_t team_id);
     BuildCommandResult buildBuilding(Vec2 pos, BuildingType type);
 
@@ -294,8 +317,15 @@ public:
     int m_left_move = 0;
     int m_up_move = 0;
     int m_down_move = 0;
+    
+    struct PlayerUpgrades
+    {
+        float speed = 5.f * TILE_DIM;    
+        float attack_speed_multiplier = 1.;
+    };
+    PlayerUpgrades m_player_data; 
+    std::size_t m_selected_weapon_id = 0u;
 
-    bool m_add_flowfield_target = false;
     bool m_show_flowfield = false;
     uint32_t m_drawn_flowfield_id = 0u;
 
@@ -361,7 +391,7 @@ public:
     int m_new_enemies_count = 500;
     float m_new_enemies_insertion_density = 250;
     float m_new_enemy_speed = TILE_DIM * 3.f;
-    float m_new_enemy_radius = TILE_DIM * 0.25f;
+    float m_new_enemy_radius = TILE_DIM * 0.2f;
     float m_new_enemy_damage = 10.;
     float m_new_enemy_attack_speed = 0.5;
     float m_new_enemy_health = 50;
@@ -460,7 +490,7 @@ public:
     std::vector<std::vector<Vec2>> m_borders;
     std::vector<std::vector<Vertex>> m_border_verts;
     float m_border_width = 0.01;
-    float m_border_width_shader = 0.005;
+    float m_border_width_shader = 0.008;
     float m_border_radius = m_border_width;
     float m_border_smooth_width = m_border_width_shader * 0.50f;
     // Color m_border_color1 = {0, 19.6, 60.6, 1};
@@ -535,6 +565,9 @@ public:
     struct Pickup
     {
         Vec2 pos;
+        Vec2 vel;
+        float radius = TILE_DIM * 0.2;
+        float slow_factor = 1.;
         PickupType type;
         uint32_t value;
         EntityId entity_id;
@@ -543,7 +576,7 @@ public:
         float age = 0.f;
         float lifetime;
         AgentId magnet_agent_id = NULL_AGENT_ID;
-        Generation generation;
+        Generation generation = 0;
     };
     EntityId insertPickup(Vec2 pos, Vec2 init_vel, float radius, Pickup pickup);
     void updatePickups(float dt);
@@ -558,4 +591,9 @@ public:
         uint64_t kill_count = 0u;
     };
     utils::EnumeratedArray<TowerStats, BuildingType, (uint32_t)BuildingType::Count> m_tower_stats;
+    
+    AgentId m_player_unit_id;
+    
+    std::deque<Vec2> m_wave_path;
+    SplineDrawable m_wave_path_spline;
 };

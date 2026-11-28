@@ -135,8 +135,8 @@ void main()
     BeamVertexAttribute draw_beam;
     // draw_beam.color = vec4(5., 0.1, 10., 0.6);;
     // draw_beam.outline_color = vec4(30., 5.1, 0.1, 3.0);
-    draw_beam.color = vec4(5., 0.1, 0., 0.6);;
-    draw_beam.outline_color = vec4(0., 10.1, 0.1, 3.0);
+    draw_beam.color = vec4(1., 0.1, 0., 0.6);;
+    draw_beam.outline_color = vec4(0., 3.1, 5.1, 3.0);
     draw_beam.start_pos = beam.start_pos;
     draw_beam.end_pos = beam.start_pos + beam.beam_length * beam.dir;
     draw_beam.width = 0.5*beam.width;

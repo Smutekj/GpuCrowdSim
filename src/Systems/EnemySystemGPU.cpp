@@ -17,6 +17,7 @@
 
 #include "Utils/Time.h"
 #include "Utils/TimingsTree.h"
+#include "Utils/StaticStack.h"
 #include "Camera3D.h"
 #include "GameWorld.h"
 #include "Assets.h"
@@ -489,13 +490,13 @@ namespace agents
     static VertexArrayObject s_gun_tanks_vertex_array;
 
     constexpr std::size_t MAX_SHAPE_VERTEX_ATTRIBUTES_COUNT = 10000;
-    static StaticStack<ShapeVertexAttributes, MAX_SHAPE_VERTEX_ATTRIBUTES_COUNT> s_draw_shape_instances;
+    static utils::StaticStack<ShapeVertexAttributes, MAX_SHAPE_VERTEX_ATTRIBUTES_COUNT> s_draw_shape_instances;
 
     static GlBuffer s_draw_shape_sorted_indices_buffer;
     GlBuffer s_draw_shape_instances_buffer;
     static VertexArrayObject s_draw_shapes_vertex_array;
 
-    StaticStack<ShapeAnimation, 200> s_animated_shapes;
+    utils::StaticStack<ShapeAnimation, 200> s_animated_shapes;
     GlBuffer s_animated_shape_instances_buffer;
     static VertexArrayObject s_animated_shapes_vertex_array;
 
@@ -879,7 +880,7 @@ namespace agents
         s_towers_alive_in_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_TOWERS_COUNT * sizeof(TowerGPU));
         s_towers_alive_out_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_TOWERS_COUNT * sizeof(TowerGPU));
 
-        s_units_array_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_UNITS_COUNT * sizeof(UnitCpu));
+        s_units_array_ssbo.initialize(GlBufferType::SSBO, 16 + MAX_UNITS_COUNT * sizeof(UnitSentToGpu));
         s_unit_to_agents_ssbo.initialize(GlBufferType::SSBO, 4 + MAX_UNITS_COUNT * sizeof(uint32_t));
         s_units_alive_in_ssbo.initialize(GlBufferType::SSBO, 4 * sizeof(uint32_t) + MAX_UNITS_COUNT * sizeof(UnitGpu));
         s_units_alive_out_ssbo.initialize(GlBufferType::SSBO, 4 * sizeof(uint32_t) + MAX_UNITS_COUNT * sizeof(UnitGpu));
@@ -1236,7 +1237,7 @@ namespace agents
         };
         pipelines[index_of<"DrawProjectile">()] = {
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"projectiles/drawProjectile.vert"}},
-            {ShaderType::Fragment, absolute_path / std::filesystem::path{"agent/drawEnemy.frag"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"projectiles/drawProjectile.frag"}},
         };
 
         //! ##################################
@@ -1687,7 +1688,6 @@ namespace agents
     void updateAreaEffects(float dt)
     {
         glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_indirect_dispatch_update_command_buffer.getHandle());
-        s_damage_events_ssbo.bind(DAMAGE_EVENTS_BUFFER_BINDING);
         //!----------------//!
         //!----RADIALS-----//!
         //!----------------//!
@@ -1714,6 +1714,7 @@ namespace agents
         s_new_status_effects_ssbo.bind(STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING);
         s_combat_grid_ssbo.bind(COMBAT_GRID_BUFFER_BINDING);
         s_agent_modifiers_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
+        s_damage_events_ssbo.bind(DAMAGE_EVENTS_BUFFER_BINDING);
         s_shaders.getShader(index_of<"CollideRadialAreaEffect">()).setUniform("u_dt", dt);
         s_shaders.getShader(index_of<"CollideRadialAreaEffect">()).use();
         glDispatchComputeIndirect(COLLIDERS_COMMAND_DISPATCH_BUFFER_OFFSET);
@@ -1748,6 +1749,7 @@ namespace agents
         s_new_status_effects_ssbo.bind(STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING);
         s_combat_grid_ssbo.bind(COMBAT_GRID_BUFFER_BINDING);
         s_agent_modifiers_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
+        s_damage_events_ssbo.bind(DAMAGE_EVENTS_BUFFER_BINDING);
         s_shaders.getShader(index_of<"CollideAreaEffect">()).setUniform("u_dt", dt);
         s_shaders.getShader(index_of<"CollideAreaEffect">()).use();
         glDispatchComputeIndirect(COLLIDERS_COMMAND_DISPATCH_BUFFER_OFFSET);
@@ -1767,6 +1769,7 @@ namespace agents
         s_grid_colliders_ssbo.bind(PROJECTILES_ARRAY_BUFFER_BINDING);
         s_new_status_effects_ssbo.bind(STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING);
         s_combat_grid_ssbo.bind(COMBAT_GRID_BUFFER_BINDING);
+        s_damage_events_ssbo.bind(DAMAGE_EVENTS_BUFFER_BINDING);
         glCheckError();
         s_shaders.getShader(index_of<"CollideBeam">()).setUniform("u_dt", dt);
         s_shaders.getShader(index_of<"CollideBeam">()).use();
@@ -1932,7 +1935,6 @@ namespace agents
     }
     void postupdateChains(float dt)
     {
-
     }
 
     void preupdateSprites(float dt)
@@ -2114,6 +2116,7 @@ namespace agents
             s_swarm_agents_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
             s_new_projectiles_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
             s_status_effects_array_ssbo.bind(STATUS_EFFECTS_ARRAY_BUFFER_BINDING);
+            s_damage_events_ssbo.bind(DAMAGE_EVENTS_BUFFER_BINDING);
             s_shaders.getShader(index_of<"UpdateAgentsSimple">()).setUniform("u_slow", s_simulation_properties.m_slow);
             s_shaders.getShader(index_of<"UpdateAgentsSimple">()).setUniform("u_dt", dt);
             s_shaders.getShader(index_of<"UpdateAgentsSimple">()).use();
@@ -2495,7 +2498,7 @@ namespace agents
         //! stream data from CPU to GPU
         // +1 in max_count is because 0 index is reserved as NULL;
         s_units_array_ssbo.bind(UNITS_ARRAY_BUFFER_BINDING);
-        s_units_array_ssbo.setData(sizeof(UnitCpu) * (g_units.max_count + 1u), g_units.gpu.data(), 16);
+        s_units_array_ssbo.setData(sizeof(UnitSentToGpu) * (g_units.max_count + 1u), g_units.gpu.data(), 16);
 
         //! bind the command dispatch buffer containing alive agents count
         glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_indirect_dispatch_update_command_buffer.getHandle());
@@ -2640,6 +2643,7 @@ namespace agents
             s_swarm_agents_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
             s_draw_shape_instances_buffer.bind(ALIVE_OUT_BUFFER_BINDING);
             s_agent_modifiers_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
+            s_shaders.getShader(index_of<"DrawSwarmAgents">()).setUniform("u_time", (float)g_time);
             s_shaders.getShader(index_of<"DrawSwarmAgents">()).setUniform("u_dt", dt);
             s_shaders.getShader(index_of<"DrawSwarmAgents">()).setUniform("u_view_projection", s_view_mat);
             s_shaders.getShader(index_of<"DrawSwarmAgents">()).use();
@@ -2721,7 +2725,6 @@ namespace agents
 
         {
             TimingsBlock block{g_timings, "Draw Projectiles"};
-            layers.getCanvas("Bloom").getTarget().bind();
             glCopyNamedBufferSubData(
                 s_alive_projectiles_in_ssbo.getHandle(),
                 s_indirect_draw_command_buffer.getHandle(),
@@ -2739,6 +2742,7 @@ namespace agents
 
         {
             TimingsBlock block{g_timings, "Draw Beams"};
+            layers.getCanvas("Bloom").getTarget().bind();
 
             glCopyNamedBufferSubData(
                 s_towers_alive_in_ssbo.getHandle(),
@@ -3002,10 +3006,9 @@ namespace agents
     }
     void insertProjectiles(const std::vector<ProjectileGPU> &projectiles)
     {
-        std::copy(
-            begin(projectiles),
-            end(projectiles),
-            begin(s_new_projectiles_gpu_data.new_projectiles) + s_new_projectiles_gpu_data.count);
+        std::copy(begin(projectiles),
+                  end(projectiles),
+                  begin(s_new_projectiles_gpu_data.new_projectiles) + s_new_projectiles_gpu_data.count);
         s_new_projectiles_gpu_data.count += projectiles.size();
     }
     void insertEnemy(AgentGPU agent)
@@ -3016,8 +3019,12 @@ namespace agents
 
     AgentId insertTower(uint32_t cpu_id, TowerGPU tower, AgentGPU agent)
     {
-        g_units.alive_tower_cpu_ids[g_units.towers_count] = cpu_id;
-        g_units.towers_count++;
+        UnitCPU &cpu_unit = g_units.units[cpu_id];
+        cpu_unit.pos = agent.pos;
+        cpu_unit.vel = {0.f};
+        cpu_unit.radius = getRadius(agent);
+        cpu_unit.flags.set<UnitFlags::Building>();
+        g_units.registerUnit(cpu_id);
 
         g_units.gpu[cpu_id].pos = agent.pos;
         g_units.gpu[cpu_id].vel = {0.f};
@@ -3056,11 +3063,34 @@ namespace agents
         Vec2 pos = agent.pos;
         float radius = getRadius(agent);
 
-        g_units.alive_cpu_ids[g_units.agents_count] = cpu_id;
-        g_units.agents_count++;
+        g_units.units[cpu_id].pos = pos;
+        g_units.units[cpu_id].radius = radius;
+        g_units.units[cpu_id].flags.set<UnitFlags::Simulated>();
+        g_units.registerUnit(cpu_id);
+
+        g_units.gpu[cpu_id].pos = pos;
+        g_units.gpu[cpu_id].vel = {0.f};
+        g_units.gpu[cpu_id].radius = radius;
+
+        s_new_units_gpu_data.new_units[s_new_units_gpu_data.count] = {
+            .agent = agent,
+            .unit = unit,
+            .cpu_id = cpu_id,
+        };
+        s_new_units_gpu_data.count++;
+
+        return cpu_id;
+    }
+
+    AgentId insertPlayer(uint32_t cpu_id, AgentGPU agent, UnitGpu unit)
+    {
+        Vec2 pos = agent.pos;
+        float radius = getRadius(agent);
 
         g_units.units[cpu_id].pos = pos;
         g_units.units[cpu_id].radius = radius;
+        g_units.units[cpu_id].flags.set<UnitFlags::Player>();
+        g_units.registerUnit(cpu_id);
 
         g_units.gpu[cpu_id].pos = pos;
         g_units.gpu[cpu_id].vel = {0.f};
@@ -3211,6 +3241,8 @@ namespace agents
                      std::function<void(AgentId)> on_unit_erased,
                      std::function<void(EnemyType, Vec2, AgentId)> on_swarm_agent_death)
     {
+        g_timings.begin("Readback");
+
         if (!s_unit_stats_readback_fence)
         {
             s_unit_stats_readback_frame++;
@@ -3228,8 +3260,6 @@ namespace agents
         // --------------------------------
         // Submit readback
         // --------------------------------
-
-        g_timings.begin("Readback");
 
         EventQueueResources &write_resources = s_event_queue_resources[s_gpu_write_queue_index];
 
@@ -3293,12 +3323,12 @@ namespace agents
             }
             else if (event.type == BUILDING_DESTROYED_EVENT_TYPE)
             {
-                onTowerErasedOnGpu(event.data1);
+                onUnitErasedOnGpu(event.data1);
                 on_unit_erased(event.data1);
             }
             else if (event.type == GUN_PROJECTILE_SHOT_EVENT_TYPE)
             {
-                SoundSystem::play("EnergyShot2", utils::dist(event.pos, view_center));
+                // SoundSystem::play("EnergyShot2", utils::dist(event.pos, view_center));
             }
         }
 

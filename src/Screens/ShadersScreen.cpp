@@ -21,7 +21,7 @@
 static std::array<bool, 256> s_key_pushed;
 
 BOOST_DESCRIBE_STRUCT(GPUParticleEmitter, (), (timer, spawn_period, max_spawn_count, spawn_count, periodic, active));
-BOOST_DESCRIBE_STRUCT(GPUParticleUpdateData, (), (sprite_id, target_color1, target_color2, force, size_change_speed, slow_factor, alpha_change_speed1));
+BOOST_DESCRIBE_STRUCT(GPUParticleUpdateData, (), (sprite_id, target_color1, target_color2, force, final_size_factor, slow_factor, alpha_change_speed1));
 
 // BOOST_DESCRIBE_STRUCT(BlurredRect, (), (fill_color, outline_color, outline_width, blur, corner_radius));
 // BOOST_DESCRIBE_STRUCT(SpriteDrawable, (), (color));
@@ -165,8 +165,8 @@ std::function<GPUParticle(Vec2 pos, EntityId owner_id, float time)> ShadersScree
         vel += utils::randf(params.start_vel_min, params.start_vel_max) * utils::angle2dir(utils::randf(params.start_vel_angle_min, params.start_vel_angle_max));
         particle.vel = vel;
 
-        particle.v1 = params.v1;
-        particle.v2 = params.v2;
+        setV1(particle, params.v1);
+        setV2(particle, params.v2);
         particle.life_time = params.life_time + utils::randf(std::max(-params.life_time, -params.life_time_spread / 2.f), params.life_time_spread / 2.f);
         return particle;
     };

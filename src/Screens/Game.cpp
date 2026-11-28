@@ -1,6 +1,7 @@
 #include "Game.h"
 
 #include <algorithm>
+#include <cmath>
 #include <numbers>
 #include <unordered_map>
 
@@ -44,6 +45,12 @@ static bool s_key_pushed[1000];
 
 static GlBuffer s_border_vertices_vbo;
 static VertexArrayObject s_border_vertices_vao;
+
+namespace
+{
+    GlBuffer s_spline_vertices_vbo;
+    VertexArrayObject s_spline_vertices_vao;
+}
 
 using namespace utils;
 Game::Game(Renderer &window,
@@ -97,6 +104,7 @@ Game::Game(Renderer &window,
     registerSystems();
 
     initializeGameListeners();
+    initSplinesDraw(10000);
     restartGame();
 
     loadGame(m_game_data);
@@ -105,21 +113,28 @@ Game::Game(Renderer &window,
     pathfinding::onMapSizeChanged(g_map.map_size);
 
     // ! add solid edge around the border of the map
+    Tile tile;
+    tile.dir = TileDir::Center;
+    tile.type = TileType::Rock;
+    tile.height = 2;
+    tile.navigable = (1u << TILE_BLOCKS_UNITS_BIT_OFFSET) | (1u << TILE_IS_SOLID_BIT_OFFSET);
     for (int ix = 0; ix < g_map.map_size.x; ++ix)
     {
-        g_map.setTileAt(TileCoord{ix, 0}, Tile{TileType::Rock, TileDir::Center});
-        g_map.setTileAt(TileCoord{ix, g_map.map_size.y - 1}, Tile{TileType::Rock, TileDir::Center});
+        g_map.setTileAt(TileCoord{ix, 0}, tile);
+        g_map.setTileAt(TileCoord{ix, g_map.map_size.y - 1}, tile);
     }
     for (int iy = 0; iy < g_map.map_size.y; ++iy)
     {
-        g_map.setTileAt(TileCoord{0, iy}, Tile{TileType::Rock, TileDir::Center});
-        g_map.setTileAt(TileCoord{g_map.map_size.x - 1, iy}, Tile{TileType::Rock, TileDir::Center});
+        g_map.setTileAt(TileCoord{0, iy}, tile);
+        g_map.setTileAt(TileCoord{g_map.map_size.x - 1, iy}, tile);
     }
     for (ChunkId chunk_id = 0; chunk_id < CHUNKS_IN_MAP_COUNT * CHUNKS_IN_MAP_COUNT; ++chunk_id)
     {
         g_map.changed_chunk_ids.push_back(chunk_id);
     }
     createBorders();
+
+    m_player_unit_id = createUnit(g_map.dim() / 2.f, AGENT_TYPE_GUN_UNIT, true);
 }
 
 void Game::initializeAgentData()
@@ -289,7 +304,7 @@ void Game::initializeAgentData()
     };
     agents::g_agent_bases.at(AGENT_TYPE_LIGHTNING_TOWER) = {
         .attack_speed = 0.5,
-        .damage = 1.,
+        .damage = 50.,
         .health = 600,
         .armor = 4,
         .range = 8. * TILE_DIM,
@@ -353,6 +368,26 @@ void Game::initializeAgentData()
 
 void Game::initializeLayers()
 {
+    //! init particle systems
+    GPUParticleUpdateData gpu_data;
+    gpu_data.sprite_id = m_assets.atlases.getSpriteAtlasIndex(spriteId("fire_01"));
+    gpu_data.angle_vel = 10.f;
+    gpu_data.final_size_factor = {0.5, 1.0};
+    gpu_data.alpha_change_speed1 = -1.0;
+    gpu_data.type = ParticleType::RoundedRect;
+    uint32_t fire_owner_id = m_assets.particles.addOwner(gpu_data, "Fire");
+    gpu_data.sprite_id = m_assets.atlases.getSpriteAtlasIndex(spriteId("circle_01"));
+    gpu_data.angle_vel = 0.;
+    gpu_data.slow_factor = 2.5;
+    m_assets.particles.addOwner(gpu_data, "Blood");
+    gpu_data.angle_vel = 0.;
+    gpu_data.slow_factor = 0.0;
+    gpu_data.final_size_factor = {0.0, 1.0};
+    gpu_data.alpha_change_speed1 = -1.0;
+    gpu_data.alpha_change_speed2 = -1.0;
+    gpu_data.type = ParticleType::RoundedRect;
+    m_assets.particles.addOwner(gpu_data, "Blob");
+    particles::setOwners(m_assets.particles);
 
     auto width = m_window.getTargetSize().x;
     auto height = m_window.getTargetSize().y;
@@ -559,6 +594,55 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
     }
     if (button.type == SDL_MOUSEBUTTONUP && button.button == SDL_BUTTON_RIGHT)
     {
+        m_wave_path = resetAndFindNewPath(mouse_pos, g_map.dim() / 2.f);
+        std::deque<Vec2> smooth_path;
+        if (!m_wave_path.empty())
+        {
+            const auto append_distinct = [&smooth_path](const Vec2 &point)
+            {
+                if (smooth_path.empty() || utils::norm(point - smooth_path.back()) > 1e-6f)
+                {
+                    smooth_path.push_back(point);
+                }
+            };
+
+            append_distinct(m_wave_path.front());
+            for (std::size_t i = 1; i + 1 < m_wave_path.size(); ++i)
+            {
+                const Vec2 previous = m_wave_path[i - 1];
+                const Vec2 current = m_wave_path[i];
+                const Vec2 next = m_wave_path[i + 1];
+                Vec2 incoming = current - previous;
+                Vec2 outgoing = next - current;
+                const float incoming_length = utils::norm(incoming);
+                const float outgoing_length = utils::norm(outgoing);
+                if (incoming_length <= 1e-6f || outgoing_length <= 1e-6f)
+                {
+                    continue;
+                }
+
+                incoming /= incoming_length;
+                outgoing /= outgoing_length;
+                const float cross = incoming.x * outgoing.y - incoming.y * outgoing.x;
+                const float dot = incoming.x * outgoing.x + incoming.y * outgoing.y;
+                const float turn_angle = std::atan2(std::abs(cross), dot);
+                if (turn_angle < 1e-3f)
+                {
+                    append_distinct(current);
+                    continue;
+                }
+
+                const float max_trim = std::min(TILE_DIM * 0.45f,
+                                                std::min(incoming_length, outgoing_length) * 0.25f);
+                const float trim = max_trim * std::clamp(turn_angle / (std::numbers::pi_v<float> / 2.f),
+                                                         0.f,
+                                                         1.f);
+                append_distinct(current - incoming * trim);
+                append_distinct(current + outgoing * trim);
+            }
+            append_distinct(m_wave_path.back());
+        }
+        m_wave_path_spline = makeSplineDrawable(smooth_path, TILE_DIM / 8.f, Color{0, 1, 1, 1}, 8);
     }
     if (button.type == SDL_MOUSEBUTTONUP && button.button == SDL_BUTTON_LEFT)
     {
@@ -626,19 +710,19 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         m_player_holds_left_shift = key_down;
     }
 
-    if (key_sym == SDLK_UP)
+    if (key_sym == SDLK_UP || key_sym == SDLK_w)
     {
         m_up_move = key_down ? 1 : 0;
     }
-    if (key_sym == SDLK_DOWN)
+    if (key_sym == SDLK_DOWN || key_sym == SDLK_s)
     {
         m_down_move = key_down ? 1 : 0;
     }
-    if (key_sym == SDLK_RIGHT)
+    if (key_sym == SDLK_RIGHT || key_sym == SDLK_d)
     {
         m_right_move = key_down ? 1 : 0;
     }
-    if (key_sym == SDLK_LEFT)
+    if (key_sym == SDLK_LEFT || key_sym == SDLK_a)
     {
         m_left_move = key_down ? 1 : 0;
     }
@@ -658,11 +742,10 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             effect.radius_angle = {0.f, angle};
             effect.lifetime = 0.1f;
             effect.damage = 0.f;
-            effect.instant_damage = 5.f;
-            effect.type = FREEZE_AREA_EFFECT_TYPE;
+            effect.instant_damage = 10.f;
+            effect.type = BURN_AREA_EFFECT_TYPE;
             effect.status_effect_duration = 3.5f;
-            effect.status_effect_value1 = push_force * std::cos(angle);
-            effect.status_effect_value2 = push_force * std::sin(angle);
+            effect.status_effect_value1 = 20.;
             agents::insertAreaEffect(effect);
         }
         m_player.m_strafing_left = key_down;
@@ -749,7 +832,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
     {
         if (key_sym == SDLK_u)
         {
-            createUnit(mouse_pos, m_selected_unit_type);
+            createUnit(mouse_pos, m_selected_unit_type, false);
         }
         if (key_sym == SDLK_SPACE)
         {
@@ -875,6 +958,34 @@ void Game::moveCamera(float dt)
         m_camera.setPostition(new_pos);
     }
     m_camera3d.target = glm::vec3{m_camera.getPostition().x, m_camera.getPostition().y, 0.};
+
+    UnitCPU &player = agents::g_units.units.at(m_player_unit_id);
+    Vec2 vel = {0.f};
+    float speed = m_player_data.speed;
+    if (m_left_move)
+    {
+        vel += Vec2{-speed, 0.f};
+    }
+    if (m_right_move)
+    {
+        vel += Vec2{+speed, 0.f};
+    }
+    if (m_up_move)
+    {
+        vel += Vec2{0.f, +speed};
+    }
+    if (m_down_move)
+    {
+        vel += Vec2{0.f, -speed};
+    }
+    if (utils::norm(vel) > 0.)
+    {
+        vel *= speed / utils::norm(vel);
+    }
+    collideWithMap(g_map, player.pos, vel, player.radius);
+    player.pos += vel * dt;
+    vel = {0.f};
+    // m_camera.setPostition(player.pos);
 }
 
 void Game::update(float dt)
@@ -928,11 +1039,32 @@ void Game::update(float dt)
         agents::update(0.f, mouse_pos);
         agents::postUpdate(dt, mouse_pos);
         updateAgents(0.);
-        updatePickups(0.);
+        // updatePickups(0.);
         return;
     }
     updateAgents(dt);
-    updatePickups(dt);
+    // updatePickups(dt);
+
+    m_shoot_timer += dt;
+    UnitCPU &player = agents::g_units.units.at(m_player_unit_id);
+    Vec2 dir = player.orient;
+    player.orient = (mouse_pos - player.pos) / (utils::dist(mouse_pos, player.pos) + 0.0000001);
+    if (m_player_holds_left && m_shoot_timer > 0.2f)
+    {
+        m_shoot_timer = 0.f;
+        ProjectileGPU proj;
+        proj.pos = player.pos;
+        proj.vel = player.orient * TILE_DIM * 20.f;
+        proj.damage = 20.f;
+        proj.type = BASIC_PROJECTILE_TYPE;
+        proj.status |= (1u << COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
+        proj.radius = TILE_DIM * 0.1;
+        proj.team_id = 0;
+        proj.lifetime = 2.f;
+        setHitPoints(proj, 1);
+        setPushForce(proj, 10.);
+        agents::insertProjectiles({proj});
+    }
 
     m_window.m_view = m_camera.getView();
     glm::mat3 world = glm::mat3(1);
@@ -1039,8 +1171,8 @@ void Game::update(float dt)
     {
         Vec2 view_center = m_camera.getView().getCenter();
 
-        std::string sound_id = utils::randomValue(std::vector<std::string>{"Death1", "Death2"});
-        // SoundSystem::play(sound_id, utils::dist(pos, view_center));
+        std::string sound_id = utils::randomValue(std::vector<std::string>{"Thump2", "Thump3"});
+        SoundSystem::play(sound_id, utils::dist(pos, view_center));
 
         switch ((uint32_t)type)
         {
@@ -1050,7 +1182,7 @@ void Game::update(float dt)
                 Pickup coin;
                 coin.value = 2;
                 coin.type = PickupType::Coin;
-                insertPickup(pos, {0.}, TILE_DIM * 0.1f, coin);
+                // insertPickup(pos, {0.}, TILE_DIM * 0.1f, coin);
             }
             break;
         case AGENT_TYPE_RUNNER_ENEMY:
@@ -1136,11 +1268,6 @@ void Game::draw(Renderer &window)
         // window.drawAll();
     }
 
-    {
-        // TimingsBlock block{g_timings, "Submit Draw"};
-        agents::drawWorld(m_dt);
-    }
-
     m_window.m_view = m_camera.getView();
     m_layers.clearAllLayers();
     m_layers.setView(m_camera.getView());
@@ -1172,6 +1299,10 @@ void Game::draw(Renderer &window)
                           m_assets,
                           view_proj,
                           light_vp);
+    }
+    {
+        // TimingsBlock block{g_timings, "Submit Draw"};
+        agents::drawWorld(m_dt);
     }
 
     auto draw_particles = [this](ParticleEffectData &data)
@@ -1365,6 +1496,148 @@ void Game::registerSystems()
     animation_system.registerAnimation(atlases.getTexture(TextureId::LongShield),
                                        atlases.getAtlas(TextureId::LongShield),
                                        "LongShield");
+}
+
+SplineDrawable Game::makeSplineDrawable(const std::deque<Vec2> &control_points,
+                                        float half_width,
+                                        Color color,
+                                        uint32_t samples_per_segment) const
+{
+    if (control_points.size() < 2 || half_width <= 0.f || samples_per_segment == 0)
+    {
+        return {};
+    }
+
+    SplineDrawable spline;
+    spline.control_points = control_points;
+    spline.half_width = half_width;
+    spline.color = color;
+    spline.samples_per_segment = samples_per_segment;
+
+    std::vector<Vec2> curve_points;
+    curve_points.reserve((control_points.size() - 1) * samples_per_segment + 1);
+    for (std::size_t segment = 0; segment + 1 < control_points.size(); ++segment)
+    {
+        const Vec2 p0 = control_points[segment == 0 ? segment : segment - 1];
+        const Vec2 p1 = control_points[segment];
+        const Vec2 p2 = control_points[segment + 1];
+        const Vec2 p3 = control_points[std::min(segment + 2, control_points.size() - 1)];
+
+        for (uint32_t sample = 0; sample < samples_per_segment; ++sample)
+        {
+            const float t = static_cast<float>(sample) / static_cast<float>(samples_per_segment);
+            const float t2 = t * t;
+            const float t3 = t2 * t;
+            curve_points.push_back(0.5f * ((2.f * p1) +
+                                           (-p0 + p2) * t +
+                                           (2.f * p0 - 5.f * p1 + 4.f * p2 - p3) * t2 +
+                                           (-p0 + 3.f * p1 - 3.f * p2 + p3) * t3));
+        }
+    }
+    curve_points.push_back(control_points.back());
+
+    std::vector<Vec2> normals(curve_points.size());
+    for (std::size_t i = 0; i < curve_points.size(); ++i)
+    {
+        Vec2 tangent;
+        if (i == 0)
+        {
+            tangent = curve_points[1] - curve_points[0];
+        }
+        else if (i + 1 == curve_points.size())
+        {
+            tangent = curve_points[i] - curve_points[i - 1];
+        }
+        else
+        {
+            tangent = curve_points[i + 1] - curve_points[i - 1];
+        }
+
+        float tangent_length = utils::norm(tangent);
+        if (tangent_length <= 1e-6f)
+        {
+            tangent = i + 1 < curve_points.size()
+                          ? curve_points[i + 1] - curve_points[i]
+                          : curve_points[i] - curve_points[i - 1];
+            tangent_length = utils::norm(tangent);
+        }
+        if (tangent_length > 1e-6f)
+        {
+            tangent /= tangent_length;
+            normals[i] = {-tangent.y, tangent.x};
+        }
+    }
+
+    spline.vertices.reserve((curve_points.size() - 1) * 6);
+    float current_length = 0.f;
+    for (std::size_t i = 0; i + 1 < curve_points.size(); ++i)
+    {
+        if (utils::norm(curve_points[i + 1] - curve_points[i]) <= 1e-6f)
+        {
+            continue;
+        }
+        float segment_length = utils::dist(curve_points[i + 1], curve_points[i]);
+
+        const Vec2 start_left = curve_points[i] + normals[i] * half_width;
+        const Vec2 start_right = curve_points[i] - normals[i] * half_width;
+        const Vec2 end_left = curve_points[i + 1] + normals[i + 1] * half_width;
+        const Vec2 end_right = curve_points[i + 1] - normals[i + 1] * half_width;
+        const Vec2 start_left_uv = Vec2{current_length, -half_width};
+        const Vec2 start_right_uv = Vec2{current_length, +half_width};
+        const Vec2 end_left_uv = Vec2{current_length + segment_length, -half_width};
+        const Vec2 end_right_uv = Vec2{current_length + segment_length, +half_width};
+
+        spline.vertices.insert(spline.vertices.end(), {
+                                                          {start_left, start_left_uv, color},
+                                                          {start_right, start_right_uv, color},
+                                                          {end_left, end_left_uv, color},
+                                                          {end_left, end_left_uv, color},
+                                                          {start_right, start_right_uv, color},
+                                                          {end_right, end_right_uv, color},
+                                                      });
+        current_length += segment_length;
+    }
+    return spline;
+}
+
+void Game::initSplinesDraw(std::size_t max_vertex_count)
+{
+    if (max_vertex_count == 0)
+    {
+        return;
+    }
+
+    const std::size_t bytes_size = max_vertex_count * sizeof(SplineVertex);
+    s_spline_vertices_vbo.initialize(GlBufferType::VBO, bytes_size);
+    if (s_spline_vertices_vao.getHandle() == 0)
+    {
+        VAOId layout;
+        layout.vertex_attirbutes = {makeAttribute<Vec2>(), makeAttribute<Vec2>(), makeAttribute<Color>()};
+        layout.vertex_size = sizeof(SplineVertex);
+        s_spline_vertices_vao.init(layout, 0, s_spline_vertices_vbo.getHandle());
+    }
+}
+
+void Game::drawSpline(const SplineDrawable &spline, const glm::mat4 &view_projection)
+{
+    if (spline.vertices.empty())
+    {
+        return;
+    }
+
+    const std::size_t bytes_size = spline.vertices.size() * sizeof(SplineVertex);
+    if (s_spline_vertices_vbo.getHandle() == 0 || bytes_size > s_spline_vertices_vbo.size())
+    {
+        initSplinesDraw(spline.vertices.size());
+    }
+    s_spline_vertices_vbo.setData(bytes_size, spline.vertices.data(), 0);
+
+    ShaderProgram &shader = m_assets.shaders.getShader(ShaderId::Spline);
+    shader.setUniform("u_view_projection", view_projection);
+    shader.setUniform("u_half_width", spline.half_width);
+    shader.use();
+    s_spline_vertices_vao.bind();
+    glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(spline.vertices.size()));
 }
 
 void Game::drawUI()
@@ -1982,42 +2255,10 @@ EntityId Game::createPlayer()
     m_player.pos = g_map.center();
     m_world.insertComponent(m_player_id, c_comp, light_comp);
 
-    GPUParticleUpdateData gpu_data;
-    gpu_data.sprite_id = m_assets.atlases.getSpriteAtlasIndex(spriteId("fire_01"));
-    gpu_data.angle_vel = 10.f;
-    uint32_t fire_owner_id = m_assets.particles.addOwner(gpu_data, "Fire");
-    gpu_data.sprite_id = m_assets.atlases.getSpriteAtlasIndex(spriteId("circle_01"));
-    gpu_data.angle_vel = 0.;
-    gpu_data.slow_factor = 2.5;
-    m_assets.particles.addOwner(gpu_data, "Blood");
-    particles::setOwners(m_assets.particles);
-    GPUParticleEmitter emitter;
-
-    emitter.spawn_period = 0.01f;
-    emitter.emitter = [=, this](Vec2 pos, EntityId owner_id, float time)
-    {
-        GPUParticle particle;
-        const Entity &entity = m_world.get(owner_id);
-
-        particle.pos = pos - entity.orient * 1.3f * entity.scale.x;
-        particle.color1 = ColorByte{250, 155, 10, 25};
-        particle.color2 = ColorByte{0, 0, 20, 0};
-        particle.size = {TILE_DIM * 0.20f};
-        particle.angle = utils::randf(0, 6.f);
-        particle.vel = 0.8f * entity.vel + utils::randf(1 * TILE_DIM, TILE_DIM * 2.f) * utils::rotate(-entity.orient, utils::randf(-3.14f / 4.f, 3.14f / 4.f));
-        particle.v1 = 0.5;
-        particle.v2 = particle.size.x * 0.1f;
-        particle.life_time = 0.4f;
-        particle.owner_id = fire_owner_id;
-        return particle;
-    };
-    emitter.spawn_period = 0.002;
-    m_particles_manager.insert(m_player_id, emitter);
-
     return m_player_id;
 }
 
-uint32_t Game::createUnit(Vec2 pos, uint32_t type)
+uint32_t Game::createUnit(Vec2 pos, uint32_t type, bool is_player)
 {
     uint32_t price = type == AGENT_TYPE_LASER_UNIT ? 200 : 100;
     if (m_money < price)
@@ -2035,7 +2276,13 @@ uint32_t Game::createUnit(Vec2 pos, uint32_t type)
     agent.max_health = agent.health;
 
     uint32_t cpu_id = agents::popUnitCpuId();
-    cpu_id = agents::insertUnit(cpu_id, agent, UnitGpu{});
+    if (cpu_id == NULL_UNIT_ID)
+    {
+        return NULL_AGENT_ID;
+    }
+    cpu_id = is_player
+                 ? agents::insertPlayer(cpu_id, agent, UnitGpu{})
+                 : agents::insertUnit(cpu_id, agent, UnitGpu{});
 
     agents::g_units.units.at(cpu_id).radius = getRadius(agent);
     return cpu_id;
@@ -2335,9 +2582,9 @@ void Game::updateAgents(float dt)
     }
 
     //! collect pickups
-    for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
+    for (uint32_t i = 0; i < agents::g_units.player_count; ++i)
     {
-        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
+        uint32_t cpu_id = agents::g_units.alive_player_cpu_ids[i];
         UnitCPU &unit = agents::g_units.units[cpu_id];
 
         float magnet_radius = TILE_DIM * 2.f;
@@ -2357,9 +2604,9 @@ void Game::updateAgents(float dt)
     //! create force by navigating
     float slow_factor = agents::s_simulation_properties.m_cpu_unit_slow;
 
-    for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
+    for (uint32_t i = 0; i < agents::g_units.simulated_count; ++i)
     {
-        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
+        uint32_t cpu_id = agents::g_units.alive_simulated_cpu_ids[i];
         UnitCPU &unit = agents::g_units.units[cpu_id];
         if (unit.motion_state == UnitMotionState::Navigating)
         {
@@ -2393,9 +2640,9 @@ void Game::updateAgents(float dt)
     }
 
     // update orientation/find
-    for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
+    for (uint32_t i = 0; i < agents::g_units.simulated_count; ++i)
     {
-        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
+        uint32_t cpu_id = agents::g_units.alive_simulated_cpu_ids[i];
         UnitCPU &unit = agents::g_units.units[cpu_id];
         Vec2 target = unit.next_path_pos;
         //! I remember tile coord in buildings, if it changes -> I tell the flowfield to recalculate
@@ -2420,9 +2667,9 @@ void Game::updateAgents(float dt)
         }
     }
 
-    for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
+    for (uint32_t i = 0; i < agents::g_units.simulated_count; ++i)
     {
-        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
+        uint32_t cpu_id = agents::g_units.alive_simulated_cpu_ids[i];
         UnitCPU &unit = agents::g_units.units[cpu_id];
         if (!unit.needs_next_path)
         {
@@ -2439,9 +2686,9 @@ void Game::updateAgents(float dt)
     m_collision_data.clear();
     m_collision_data_prev.clear();
     std::fill(begin(m_collision_grid), end(m_collision_grid), CollisionGridCell{.count = 0u, .list_head = NULL_ENTITY});
-    for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
+    for (uint32_t i = 0; i < agents::g_units.simulated_count; ++i)
     {
-        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
+        uint32_t cpu_id = agents::g_units.alive_simulated_cpu_ids[i];
         UnitCPU &unit = agents::g_units.units[cpu_id];
 
         uint32_t collision_index = m_collision_data.size();
@@ -2575,9 +2822,9 @@ void Game::updateAgents(float dt)
     };
 
     auto &units = agents::g_units.units;
-    std::vector<Vec2> predicted_pos(agents::g_units.alive_cpu_ids.size());
-    std::span alive_ids = {agents::g_units.alive_cpu_ids.begin(),
-                           agents::g_units.alive_cpu_ids.begin() + agents::g_units.agents_count};
+    std::vector<Vec2> predicted_pos(agents::g_units.alive_simulated_cpu_ids.size());
+    std::span alive_ids = {agents::g_units.alive_simulated_cpu_ids.begin(),
+                           agents::g_units.alive_simulated_cpu_ids.begin() + agents::g_units.simulated_count};
     for (AgentId i : alive_ids)
     {
         predicted_pos[i] = units[i].pos + units[i].vel * dt;
@@ -2655,16 +2902,16 @@ void Game::updateAgents(float dt)
     }
 
     //! constraint walls
-    for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
+    for (uint32_t i = 0; i < agents::g_units.simulated_count; ++i)
     {
-        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
+        uint32_t cpu_id = agents::g_units.alive_simulated_cpu_ids[i];
         UnitCPU &unit = agents::g_units.units[cpu_id];
         collideWithMap(g_map, unit.pos, unit.vel, Vec2{unit.radius});
     }
 
-    for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
+    for (uint32_t i = 0; i < agents::g_units.simulated_count; ++i)
     {
-        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
+        uint32_t cpu_id = agents::g_units.alive_simulated_cpu_ids[i];
         UnitCPU &unit = agents::g_units.units[cpu_id];
         //! integrate
         if (unit.motion_state != UnitMotionState::Navigating)
@@ -2678,9 +2925,6 @@ void Game::updateAgents(float dt)
         }
         unit.pos += unit.vel * dt;
 
-        agents::g_units.gpu[cpu_id].pos = unit.pos;
-        agents::g_units.gpu[cpu_id].vel = unit.vel;
-        agents::g_units.gpu[cpu_id].orient = unit.orient;
         if (unit.motion_state == UnitMotionState::Navigating)
         {
             setStatusBit(agents::g_units.gpu[cpu_id].status, UNIT_MOVING_STATUS_BIT_OFFSET);
@@ -2690,14 +2934,24 @@ void Game::updateAgents(float dt)
             unsetStatusBit(agents::g_units.gpu[cpu_id].status, UNIT_MOVING_STATUS_BIT_OFFSET);
         }
     }
+    //! update data to be streamed to GPU
+    for (uint32_t i = 0; i < agents::g_units.alive_count; ++i)
+    {
+        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
+        UnitCPU &unit = agents::g_units.units[cpu_id];
+
+        agents::g_units.gpu[cpu_id].pos = unit.pos;
+        agents::g_units.gpu[cpu_id].vel = unit.vel;
+        agents::g_units.gpu[cpu_id].orient = unit.orient;
+    }
 }
 
 void Game::updateSpawners(float dt)
 {
 
-    for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
+    for (uint32_t i = 0; i < agents::g_units.simulated_count; ++i)
     {
-        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
+        uint32_t cpu_id = agents::g_units.alive_simulated_cpu_ids[i];
         // SpawnerGPU &spawner = agents::g_units.spawners_gpu[cpu_id];
     }
 }
@@ -2872,16 +3126,23 @@ void Game::drawPlayerUI()
 
 void Game::spawnEnemies(Vec2 pos)
 {
+    TileCoord target_rect_size = TileCoord{3};
+    TileCoord ll = tileCoordAt(pos - Vec2{TILE_DIM * 3.f});
+    pathfinding::clearFlowfieldTargets(1);
+    forEachInRect(g_map, ll, target_rect_size, [](auto &map, TileCoord coord)
+                  { pathfinding::insertFlowfieldTarget(coord, 1); });
+    Vec2 agent_spawn_pos = g_map.dim() / 2.;
     AgentGPU a;
-    setTeamId(a, 1u);
+    setTeamId(a, 0u);
     setMaxSpeed(a, m_new_enemy_speed);
     a.health = m_new_enemy_health;
     a.max_health = m_new_enemy_health;
-    setMotionState(a, AGENT_STATE_IDLE);
+    a.goal_id = 1;
+    setMotionState(a, AGENT_STATE_CHASING);
     float region_size = std::sqrt(m_new_enemies_count / m_new_enemies_insertion_density);
     for (int i = 0; i < m_new_enemies_count; ++i)
     {
-        a.pos = pos + utils::randomPosInBox({-region_size / 2.f}, {region_size});
+        a.pos = agent_spawn_pos + utils::randomPosInBox({-region_size / 2.f}, {region_size});
         if (utils::randi(0, 20) == 0)
         {
             //! gunner
@@ -3028,9 +3289,9 @@ void Game::setFocusToSelectedBuildings(Vec2 focus_pos)
 void Game::selectBuildingOnClick(Vec2 click_pos)
 {
     m_selected_buildings.clear();
-    for (uint32_t i = 0; i < agents::g_units.towers_count; i++)
+    for (uint32_t i = 0; i < agents::g_units.buildings_count; i++)
     {
-        AgentId cpu_id = agents::g_units.alive_tower_cpu_ids[i];
+        AgentId cpu_id = agents::g_units.alive_building_cpu_ids[i];
         Vec2 pos = agents::g_units.units[cpu_id].pos;
         float radius = agents::g_units.units[cpu_id].radius;
         if (utils::dist(pos, click_pos) < radius)
@@ -3048,9 +3309,9 @@ void Game::finishSelection(Vec2 selection_end_pos)
         std::abs(m_selection_pivot.x - selection_end_pos.x),
         std::abs(m_selection_pivot.y - selection_end_pos.y)};
     m_selection.clear();
-    for (uint32_t i = 0; i < agents::g_units.agents_count; i++)
+    for (uint32_t i = 0; i < agents::g_units.simulated_count; i++)
     {
-        AgentId cpu_id = agents::g_units.alive_cpu_ids[i];
+        AgentId cpu_id = agents::g_units.alive_simulated_cpu_ids[i];
         UnitCPU unit = agents::g_units.units[cpu_id];
         Rectf unit_rect = {unit.pos.x - unit.radius, unit.pos.y - unit.radius,
                            unit.radius, unit.radius};
@@ -3067,9 +3328,9 @@ void Game::finishSelection(Vec2 selection_end_pos)
     }
 
     m_selected_buildings.clear();
-    for (uint32_t i = 0; i < agents::g_units.towers_count; i++)
+    for (uint32_t i = 0; i < agents::g_units.buildings_count; i++)
     {
-        AgentId cpu_id = agents::g_units.alive_tower_cpu_ids[i];
+        AgentId cpu_id = agents::g_units.alive_building_cpu_ids[i];
         UnitCPU unit = agents::g_units.units[cpu_id];
         Rectf unit_rect = {unit.pos.x - unit.radius, unit.pos.y - unit.radius,
                            2.f * unit.radius, 2.f * unit.radius};
@@ -3175,18 +3436,25 @@ void Game::updateBuildingTiles(float dt)
 {
     m_buildable_tile_list.clear();
     //! reset each frame and repopulate based on existing units/buildings
-    forEachTile(m_buildable_tiles, [](auto &map, TileCoord coord)
-                { map.setTileAt(coord, BuildTile::Empty); });
+    forEachTile(m_buildable_tiles, [this](auto &map, TileCoord coord)
+                { 
+                    if(!isNavigable(g_map.tileAt(coord)))
+                    {
+                         map.setTileAt(coord, BuildTile::Buildable);                       
+                        m_buildable_tile_list.insert(g_map.tileId(coord));
+                    }else{
+                        map.setTileAt(coord, BuildTile::Empty);                       
+                    } });
     forEachTile(m_buildings_grid, [](auto &map, TileCoord coord)
                 { map.setTileAt(coord, BuildingCell{}); });
 
     //! make tiles around commander buildable
-    for (uint32_t i = 0; i < agents::g_units.agents_count; ++i)
+    for (uint32_t i = 0; i < agents::g_units.player_count; ++i)
     {
-        uint32_t cpu_id = agents::g_units.alive_cpu_ids[i];
+        uint32_t cpu_id = agents::g_units.alive_player_cpu_ids[i];
         UnitCPU &unit = agents::g_units.units[cpu_id];
 
-        if (unit.type == UnitType::Commander)
+        // if (unit.type == UnitType::Commander)
         {
             float build_radius = TILE_DIM * 12.f;
             TileCoord rect_size = tileCoordAt(build_radius * 2.);
@@ -3197,16 +3465,16 @@ void Game::updateBuildingTiles(float dt)
                 {
                     return;
                 }
-                build_map.tileAt(coord) = BuildTile::Buildable;
-                m_buildable_tile_list.insert(g_map.tileId(coord));
+                // build_map.tileAt(coord) = BuildTile::Buildable;
+                // m_buildable_tile_list.insert(g_map.tileId(coord));
             };
             forEachInRect(m_buildable_tiles, ll, rect_size, make_tile_buildable);
         }
     }
 
-    for (uint32_t i = 0; i < agents::g_units.towers_count; ++i)
+    for (uint32_t i = 0; i < agents::g_units.buildings_count; ++i)
     {
-        uint32_t cpu_id = agents::g_units.alive_tower_cpu_ids[i];
+        uint32_t cpu_id = agents::g_units.alive_building_cpu_ids[i];
         BuildingCPU &building = agents::g_units.buildings[cpu_id];
         if (building.type == (uint32_t)BuildingType::Light)
         {
@@ -3228,9 +3496,9 @@ void Game::updateBuildingTiles(float dt)
             }
         }
     }
-    for (uint32_t i = 0; i < agents::g_units.towers_count; ++i)
+    for (uint32_t i = 0; i < agents::g_units.buildings_count; ++i)
     {
-        uint32_t cpu_id = agents::g_units.alive_tower_cpu_ids[i];
+        uint32_t cpu_id = agents::g_units.alive_building_cpu_ids[i];
         BuildingCPU &building = agents::g_units.buildings[cpu_id];
         UnitCPU &unit = agents::g_units.units[cpu_id];
         auto building_type = (BuildingType)building.type;
@@ -3252,8 +3520,8 @@ void Game::updateBuildingTiles(float dt)
                 {
                     return;
                 }
-                build_map.tileAt(coord) = BuildTile::Buildable;
-                m_buildable_tile_list.insert(g_map.tileId(coord));
+                // build_map.tileAt(coord) = BuildTile::Buildable;
+                // m_buildable_tile_list.insert(g_map.tileId(coord));
             };
             forEachInRect(m_buildable_tiles, ll, rect_size, make_tile_buildable);
         }
@@ -3300,7 +3568,7 @@ void Game::performEvent(const SpawnEnemiesEvent &enemies_event)
             setTeamId(agent, enemies_event.team_id);
             setRadius(agent, enemies_event.enemy_radius);
             setMaxSpeed(agent, 8. * TILE_DIM);
-            setType(agent, AGENT_TYPE_EXPLODER_ENEMY);
+            setType(agent, enemies_event.type);
             setInvMass(agent, 1.f);
             setMotionState(agent, AGENT_STATE_CHASING);
             agents::insertEnemy(agent);
@@ -3334,16 +3602,9 @@ void Game::updatePickups(float dt)
         // auto block = makeTimerBlock("Updating Pickups");
         for (Pickup &pickup : m_pickups)
         {
-            if (pickup.generation != m_world.get(pickup.entity_id).generation)
-            {
-                continue;
-            }
-
-            Entity &trans = m_world.get(pickup.entity_id);
-
             bool is_being_pulled = pickup.magnet_agent_id != NULL_AGENT_ID;
 
-            TileCoord pickup_tile_coord = tileCoordAt(trans.pos);
+            TileCoord pickup_tile_coord = tileCoordAt(pickup.pos);
             if (!g_map.isInside(pickup_tile_coord))
             {
                 continue;
@@ -3355,19 +3616,28 @@ void Game::updatePickups(float dt)
                 is_being_pulled = true;
             }
 
-            Vec2 old_vel = trans.vel;
+            Vec2 old_vel = pickup.vel;
             if (is_being_pulled)
             {
                 //! pickup is being pulled towards some unit
                 float unit_radius = agents::g_units.units.at(pickup.magnet_agent_id).radius;
-                Vec2 dr = agents::g_units.units.at(pickup.magnet_agent_id).pos - trans.pos;
+                Vec2 dr = agents::g_units.units.at(pickup.magnet_agent_id).pos - pickup.pos;
                 float dist = utils::norm(dr) + 0.00001f;
                 old_vel += dr / dist * TILE_DIM * 20.f * std::min(dt, 0.032f);
 
-                if (dist < unit_radius + trans.scale.x)
+                if (dist < unit_radius + pickup.radius)
                 {
                     m_money += pickup.value;
-                    m_world.eraseEnqueue(pickup.entity_id);
+                    pickup.generation = 1;
+                    std::vector<std::string> pickup_sound_ids = {
+                        "PA5",
+                        "PG5",
+                        "PE5",
+                        "PC5",
+                        "PD5",
+                    };
+
+                    SoundSystem::play(utils::randomValue(pickup_sound_ids));
                 }
             }
 
@@ -3384,11 +3654,12 @@ void Game::updatePickups(float dt)
                 pickup.jump_vel = std::abs(pickup.jump_vel);
             }
 
-            trans.vel = old_vel;
+            pickup.vel = old_vel - old_vel * pickup.slow_factor * dt;
+            pickup.pos += pickup.vel * dt;
 
             SpriteDrawable coin_sprite = m_assets.atlases.getSpriteDrawable("CoinGold");
-            coin_sprite.trans = m_world.get(pickup.entity_id).pos + Vec2{0., pickup.jump_offset};
-            coin_sprite.scale = m_world.get(pickup.entity_id).scale;
+            coin_sprite.trans = pickup.pos + Vec2{0., pickup.jump_offset};
+            coin_sprite.scale = {pickup.radius};
 
             m_layers.getCanvas("Unit").drawBatched(coin_sprite, m_assets.atlases.getTextures("CoinGold"));
         }
@@ -3402,34 +3673,15 @@ void Game::updatePickups(float dt)
     }
 
     std::erase_if(m_pickups, [this](const Pickup &pickup)
-                  { return pickup.generation != m_world.get(pickup.entity_id).generation; });
-
-    std::size_t i = 0;
-    for (const Pickup &pickup : m_pickups)
-    {
-        m_pickup_ids.at(pickup.entity_id) = i;
-        i++;
-    }
+                  { return pickup.generation == 1; });
 }
 
 EntityId Game::insertPickup(Vec2 pos, Vec2 init_vel, float radius, Pickup pickup)
 {
-    EntityId id = m_world.insertEntity();
-    m_world.get(id).pos = pos;
-    m_world.get(id).vel = init_vel;
-    m_world.get(id).scale = Vec2{radius};
-
-    MotionComponent m_comp;
-    m_comp.max_vel = 5.;
-    m_comp.max_acc = 5.;
-    m_comp.break_factor = 1.f;
-
-    m_world.insertComponent(id, m_comp, IntegrationComponent{});
-    pickup.entity_id = id;
-    pickup.generation = getGeneration(m_world.get(id));
     pickup.jump_vel = JUMP_TIME * GRAVITY;
-    m_pickup_ids.at(pickup.entity_id) = m_pickups.size();
+    pickup.pos = pos;
+    pickup.vel = init_vel;
     m_pickups.push_back(pickup);
 
-    return id;
+    return 0;
 }

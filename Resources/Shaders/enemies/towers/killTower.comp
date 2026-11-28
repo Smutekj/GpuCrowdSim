@@ -65,6 +65,8 @@ void main() {
     pushEvent(e);
     
     ParticleSpawner spawner;
+    setV1(spawner, 0.25);
+    setV2(spawner, 0.0);
     spawner.pos = agent.pos;
     spawner.lifetime = 0.20;
     spawner.particle_lifetime = 1.0f;
@@ -72,6 +74,7 @@ void main() {
     spawner.color1 = vec4(1.0,0.5,0,0.6);
     spawner.color2 = vec4(1,0,1,1);
     spawner.scale = vec2(getRadius(agent)/3.f);
+    spawner.size_spread = 0.0;
     spawner.spawn_rate = 800;
     spawner.angle_spread = 3.45f;
     spawner.angle = 0.0f;

@@ -10,6 +10,11 @@ in vec4 v_fill_color;
 in vec4 v_outline_color;
 in float v_corner_radius;
 in float v_outline_width;
+// in flat v_beam_type;
+
+
+#define BEAM_TYPE_LASER     0
+#define BEAM_TYPE_LIGHTNING 1
 
 out vec4 FragColor;
 

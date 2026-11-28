@@ -67,7 +67,7 @@ void main() {
     {
         //! do not proceed with update but keep the link alive?
         link.pos = agents[agent_index].pos;    
-        pushDamageEvent(link.value1, link.applier_agent_id, link.agent_id);
+        pushDamageEvent(link.value1*u_dt, link.applier_agent_id, link.agent_id);
     }
 
     uint prev_agent_index = decodeId(link.prev_agent_id).id;

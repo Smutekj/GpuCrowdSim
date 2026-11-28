@@ -25,9 +25,6 @@ class Renderer;
 class Assets;
 class LayersHolder;
 
-using AgentId = uint32_t;
-using TeamId = uint32_t;
-static inline constexpr TeamId PLAYER_TEAM_ID = 0u;
 
 namespace agents
 {
@@ -152,48 +149,6 @@ namespace agents
     };
 
 }
-
-template <class DataType, std::size_t MAX_INDEX_VALUE, std::size_t ALIGNEMENT = 16>
-struct StaticStack
-{
-    template <
-        class T,
-        class = std::enable_if_t<std::is_same_v<std::decay_t<T>, DataType>>>
-    bool push(T &&datum)
-    {
-        if (m_count >= MAX_INDEX_VALUE)
-        {
-            return false;
-        }
-        m_data[m_count] = std::forward<T>(datum);
-        m_count++;
-        return true;
-    }
-
-    void clear()
-    {
-        m_count = 0;
-    }
-
-    DataType *data()
-    {
-        return m_data.data();
-    }
-
-    std::size_t dataSize() const
-    {
-        return m_count * sizeof(DataType);
-    }
-
-    uint32_t count() const
-    {
-        return m_count;
-    }
-
-private:
-    alignas(ALIGNEMENT) uint32_t m_count = 0;
-    std::array<DataType, MAX_INDEX_VALUE> m_data;
-};
 
 struct EntityGPU
 {
@@ -509,31 +464,6 @@ struct AreaEffectGPU
     uint padding2;
 };
 
-struct ProjectileGPU
-{
-    alignas(8) Vec2 pos;
-    alignas(8) Vec2 vel;
-
-    uint32_t target_id;
-    uint32_t shooter_agent_id;
-
-    uint32_t status = 0u;
-    uint32_t team_id = 0u;
-
-    float damage = 10.f;
-    float radius;
-    uint32_t entity_id = NULL_AGENT_ID;
-    float lifetime = 3.f;
-
-    uint32_t type;
-    uint32_t last_hit_agent_index;
-
-    uint32_t value1;
-    uint32_t value2;
-    uint32_t value3;
-    uint32_t value4;
-};
-
 struct TowerGPU
 {
     alignas(8) TileCoord grid_size;
@@ -661,6 +591,7 @@ struct Timings
     uint32_t max_frame_id = 0;
 };
 
+
 namespace agents
 {
     void init(Assets &assets);
@@ -702,6 +633,7 @@ namespace agents
 
     void insertEnemy(AgentGPU agent);
     AgentId insertTower(uint32_t cpu_id, TowerGPU tower, AgentGPU agent);
+    AgentId insertPlayer(uint32_t cpu_id, AgentGPU agent, UnitGpu unit = {});
     AgentId insertUnit(uint32_t cpu_id, AgentGPU agent, UnitGpu unit = {});
     void eraseUnits(std::vector<AgentId> cpu_ids);
     void insertSpawner(std::vector<SpawnerGPU> spawners, AgentGPU agent, TowerGPU tower, uint32_t cpu_id);

@@ -1,5 +1,6 @@
 #include "Agent.h"
 
+#include <algorithm>
 #include <cassert>
 
 #include "Chunk.h"
@@ -7,6 +8,23 @@
 
 namespace agents
 {
+    namespace
+    {
+        template <typename IdArray>
+        void eraseId(IdArray &ids, uint32_t &count, AgentId cpu_id)
+        {
+            auto end = ids.begin() + count;
+            auto it = std::find(ids.begin(), end, cpu_id);
+            assert(it != end);
+            if (it == end)
+            {
+                return;
+            }
+
+            --count;
+            *it = ids[count];
+        }
+    }
 
     utils::EnumeratedArray<UnitCommonData, BuildingType, (uint32_t)BuildingType::Count> g_buildings_common;
     std::array<AgentBase, AGENT_TYPES_MAX_COUNT> g_agent_bases;
@@ -30,8 +48,16 @@ namespace agents
     uint32_t insertTowerCPU(Vec2 pos, uint32_t type, float radius)
     {
         uint32_t new_cpu_id = popUnitCpuId();
-        g_units.alive_tower_cpu_ids[g_units.towers_count] = new_cpu_id;
-        g_units.towers_count++;
+        if (new_cpu_id == NULL_UNIT_ID)
+        {
+            return NULL_UNIT_ID;
+        }
+
+        UnitCPU &unit = g_units.units[new_cpu_id];
+        unit.pos = pos;
+        unit.radius = radius;
+        unit.flags.set<UnitFlags::Building>();
+        g_units.registerUnit(new_cpu_id);
 
         g_units.gpu[new_cpu_id].pos = pos;
         g_units.gpu[new_cpu_id].vel = {0.f};
@@ -43,14 +69,20 @@ namespace agents
     }
     uint32_t insertUnitCPU(Vec2 pos, uint32_t type, float radius)
     {
-        if (g_units.agents_count >= MAX_UNITS_COUNT)
+        uint32_t new_cpu_id = popUnitCpuId();
+        if (new_cpu_id == NULL_UNIT_ID)
         {
             return NULL_UNIT_ID;
         }
 
-        uint32_t new_cpu_id = popUnitCpuId();
-        g_units.alive_cpu_ids[g_units.agents_count] = new_cpu_id;
-        g_units.agents_count++;
+        g_units.units[new_cpu_id].pos = pos;
+        g_units.units[new_cpu_id].radius = radius;
+        g_units.units[new_cpu_id].flags.set<UnitFlags::Simulated>();
+        g_units.registerUnit(new_cpu_id);
+
+        g_units.gpu[new_cpu_id].pos = pos;
+        g_units.gpu[new_cpu_id].vel = {0.f};
+        g_units.gpu[new_cpu_id].radius = radius;
 
         return new_cpu_id;
     }
@@ -60,73 +92,80 @@ namespace agents
         uint32_t new_unit_id = g_units.freelist_head;
         if (g_units.freelist_head != NULL_UNIT_ID)
         {
-            new_unit_id = g_units.freelist_head;
-            g_units.freelist_head = g_units.units[g_units.freelist_head].status;
+            g_units.freelist_head = g_units.units[new_unit_id].next_free_id;
         }
         else
         {
+            if (g_units.max_count >= MAX_UNITS_COUNT)
+            {
+                return NULL_UNIT_ID;
+            }
             new_unit_id = g_units.max_count + 1;
             g_units.max_count++;
         }
+        
+        g_units.alive_cpu_ids.at(g_units.alive_count) = new_unit_id;
+        g_units.alive_count++;
+
+        g_units.units[new_unit_id] = UnitCPU{};
+        g_units.gpu[new_unit_id] = UnitSentToGpu{};
         return new_unit_id;
     }
 
     void pushUnitCpuId(uint32_t cpu_id)
     {
-        g_units.units[cpu_id].status = g_units.freelist_head;
+        g_units.units[cpu_id].flags = {};
+        g_units.units[cpu_id].next_free_id = g_units.freelist_head;
         g_units.freelist_head = cpu_id;
+        
+        eraseId(g_units.alive_cpu_ids, g_units.alive_count, cpu_id);
     }
 
     void onUnitErasedOnGpu(uint32_t cpu_id)
     {
-        assert(g_units.agents_count > 0);
-
-        pushUnitCpuId(cpu_id);
-
-        auto it = std::find(begin(g_units.alive_cpu_ids), begin(g_units.alive_cpu_ids) + g_units.agents_count, cpu_id);
-        std::size_t removed_pos = it - begin(g_units.alive_cpu_ids);
-        assert(it != begin(g_units.alive_cpu_ids) + g_units.agents_count);
-
-        g_units.agents_count--;
-        g_units.alive_cpu_ids[removed_pos] = g_units.alive_cpu_ids[g_units.agents_count];
-    }
-    void onTowerErasedOnGpu(uint32_t cpu_id)
-    {
-        assert(g_units.towers_count > 0);
-
-        TileCoord grid_pos  = g_units.buildings.at(cpu_id).grid_pos;
-        TileCoord grid_size = g_units.buildings.at(cpu_id).grid_size;
-        for (uint32_t diy = 0; diy < grid_size.y; ++diy)
+        UnitCPU unit = g_units.units.at(cpu_id);
+        if (unit.isBuilding())
         {
-            for (uint32_t dix = 0; dix < grid_size.x; ++dix)
+            const BuildingCPU &building = g_units.buildings.at(cpu_id);
+            TileCoord grid_pos = building.grid_pos;
+            TileCoord grid_size = building.grid_size;
+            for (uint32_t diy = 0; diy < grid_size.y; ++diy)
             {
-                TileCoord coord = grid_pos + TileCoord{dix, diy};
-                if(g_map.tileAt(coord).type == TileType::Building)
+                for (uint32_t dix = 0; dix < grid_size.x; ++dix)
                 {
-                    g_map.setTileAt(coord, Tile{TileType::None, TileDir::Center});
-                    g_map.tileAt(coord).navigable = 0u;
+                    TileCoord coord = grid_pos + TileCoord{dix, diy};
+                    if (g_map.tileAt(coord).type == TileType::Building)
+                    {
+                        g_map.setTileAt(coord, Tile{TileType::None, TileDir::Center});
+                        g_map.tileAt(coord).navigable = 0u;
+                    }
                 }
             }
+            if (building.type == TOWER_TYPE_LIGHT || building.type == TOWER_TYPE_MAIN_BUILDING)
+            {
+                pathfinding::eraseFlowfieldTarget(grid_pos, 0);
+            }
         }
-        if (g_units.buildings.at(cpu_id).type == TOWER_TYPE_LIGHT || g_units.buildings.at(cpu_id).type == TOWER_TYPE_MAIN_BUILDING)
+
+        if (unit.isPlayer())
         {
-            pathfinding::eraseFlowfieldTarget(grid_pos, 0);
+            eraseId(g_units.alive_player_cpu_ids, g_units.player_count, cpu_id);
         }
-
+        if (unit.isBuilding())
+        {
+            eraseId(g_units.alive_building_cpu_ids, g_units.buildings_count, cpu_id);
+        }
+        if (unit.isSimulated())
+        {
+            eraseId(g_units.alive_simulated_cpu_ids, g_units.simulated_count, cpu_id);
+        }
         pushUnitCpuId(cpu_id);
-
-        auto it = std::find(begin(g_units.alive_tower_cpu_ids), begin(g_units.alive_tower_cpu_ids) + g_units.towers_count, cpu_id);
-        std::size_t removed_pos = it - begin(g_units.alive_tower_cpu_ids);
-        assert(it != begin(g_units.alive_tower_cpu_ids) + g_units.towers_count);
-
-        g_units.towers_count--;
-        g_units.alive_tower_cpu_ids[removed_pos] = g_units.alive_tower_cpu_ids[g_units.towers_count];
     }
 
     uint32_t UnitArray::findBuildingAt(TileCoord coord)
     {
-        std::span building_ids = {begin(alive_tower_cpu_ids),
-                                  begin(alive_tower_cpu_ids) + towers_count};
+        std::span building_ids = {begin(alive_building_cpu_ids),
+                                  begin(alive_building_cpu_ids) + buildings_count};
 
         auto it =
             std::find_if(begin(building_ids), end(building_ids), [=, this](uint32_t cpu_id)
@@ -137,13 +176,34 @@ namespace agents
         }
         return *it;
     }
-    
-    
-        void UnitArray::clear()
+
+    void UnitArray::registerUnit(AgentId cpu_id)
+    {
+        const UnitCPU &unit = units.at(cpu_id);
+        if (unit.isPlayer())
         {
-            g_units.agents_count = 0u;
-            g_units.towers_count = 0u;
-            g_units.max_count = 0u;
-            g_units.freelist_head = 0u;
+            assert(player_count < alive_player_cpu_ids.size());
+            alive_player_cpu_ids[player_count++] = cpu_id;
         }
+        if (unit.isBuilding())
+        {
+            assert(buildings_count < alive_building_cpu_ids.size());
+            alive_building_cpu_ids[buildings_count++] = cpu_id;
+        }
+        if (unit.isSimulated())
+        {
+            assert(simulated_count < alive_simulated_cpu_ids.size());
+            alive_simulated_cpu_ids[simulated_count++] = cpu_id;
+        }
+    }
+
+    void UnitArray::clear()
+    {
+        player_count = 0u;
+        buildings_count = 0u;
+        simulated_count = 0u;
+        max_count = 0u;
+        freelist_head = NULL_UNIT_ID;
+    }
+
 } // namespace agents

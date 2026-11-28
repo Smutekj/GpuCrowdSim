@@ -4,33 +4,8 @@
 #include "entity.glsl"
 #include "commonBindings.h"
 #include "getSetMacros.glsl"
+#include "commonCombat.h"
 
-#define APPLY_BURN_PROJECTILE_STATUS_BIT                0
-#define STEERS_TO_TARGET_PROJECTILE_STATUS_BIT          1 //! projectile flies towards it's target
-#define PASSES_WALLS_PROJECTILE_STATUS_BIT              2 //! 
-#define SPLIT_ON_DEATH_PROJECTILE_STATUS_BIT            3 //! 
-#define EXPLODE_ON_DEATH_PROJECTILE_STATUS_BIT          4 //! 
-#define EXPLODE_ON_KILL_PROJECTILE_STATUS_BIT           5 //! 
-#define STUN_ON_DEATH_PROJECTILE_STATUS_BIT             6 //! 
-#define STUN_ON_HIT_PROJECTILE_STATUS_BIT               7 //! 
-#define SLOW_ON_KILL_PROJECTILE_STATUS_BIT              8 //! 
-#define SLOW_ON_HIT_PROJECTILE_STATUS_BIT               9 //! 
-#define BURN_ON_HIT_PROJECTILE_STATUS_BIT               10 //! 
-#define BURN_ON_DEATH_PROJECTILE_STATUS_BIT             11 //! 
-#define BURN_ON_KILL_PROJECTILE_STATUS_BIT              12 //! 
-#define HAS_LIFETIME_PROJECTILE_STATUS_BIT              13 //! 
-#define COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT      14
-#define HAS_TARGET_AGENT_PROJECTILE_STATUS_BIT          15
-#define DIES_ON_REACHING_TARGET_PROJECTILE_STATUS_BIT   16
-#define NO_HITPOINT_LOSS_ON_HIT_PROJECTILE_STATUS_BIT   17
-#define PUSHES_ENEMIES_PROJECTILE_STATUS_BIT            18
-
-#define BASIC_PROJECTILE_TYPE       0   
-#define FIRE_PROJECTILE_TYPE        1
-#define ENEMY_PROJECTILE_TYPE       2
-#define GUN_TOWER_PROJECTILE_TYPE   3
-#define ROCKET_PROJECTILE_TYPE      4
-#define CANNON_PROJECTILE_TYPE      5
 
 struct Projectile{
 

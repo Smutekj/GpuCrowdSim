@@ -79,7 +79,7 @@ private:
     nlohmann::json m_text_resources;
 
     float m_dt = 0.f; //<! time step
-    Statistics m_avg_frame_time;
+    Statistics m_frame_time_stats;
 
     PostBox<StateChangeEvent> m_state_change_listener;
 
@@ -99,3 +99,5 @@ private:
     void pushScreen(ScreenId target_screen);
     void popScreen();
 };
+
+extern Statistics g_frametime_stats;

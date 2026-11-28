@@ -38,6 +38,7 @@ void main() {
     {
         setStatus(new_projectile, NO_HITPOINT_LOSS_ON_HIT_PROJECTILE_STATUS_BIT);
         setStatus(new_projectile, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
+        setHitPoints(new_projectile, 1u);
 
         float push_force = getPushForce(new_projectile);
         
@@ -51,19 +52,19 @@ void main() {
         AreaEffect force_field; 
         force_field.pos = new_projectile.pos;
         force_field.scale = vec2(new_projectile.radius);
-        force_field.radius_angle = vec2(new_projectile.radius, 0.f);
-        force_field.type = FORCE_FIELD_AREA_EFFECT_TYPE;
+        force_field.radius_angle = vec2(1.2*new_projectile.radius, 0.f);
+        force_field.type = RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE;
         force_field.lifetime = new_projectile.lifetime;
         force_field.team_id = new_projectile.team_id;
-        force_field.instant_damage = 0.f;
+        force_field.instant_damage = 20.f;
         force_field.damage = 0.f;
-        force_field.status_effect_value1 = push_force * dir.x;
-        force_field.status_effect_value2 = push_force * dir.y;
+        force_field.status_effect_value1 = push_force;
+        force_field.status_effect_value2 = 0.f;//push_force * dir.y;
         force_field.owner_agent_id = agent_id;
         force_field.status = 0u;
         force_field = setStatus(force_field, DIES_WITH_OWNER_AREA_STATUS_BIT);
         force_field = setStatus(force_field, MOVES_WITH_OWNER_AREA_STATUS_BIT);
-
+        
         uint new_area_effect_slot  = atomicAdd(area_effects_alive_out_count, 1u);
         area_effects_alive_out[new_area_effect_slot] = force_field;
         

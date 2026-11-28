@@ -88,6 +88,8 @@ void spawnParticlesOnShootingGun(Agent agent)
     vec2 agent_orient = vec2(cos(angle), sin(angle));
 
     ParticleSpawner spawner;
+    setV1(spawner, 0.25);
+    setV2(spawner, 0.0);
     spawner.pos = agent.pos + agent_orient * agent_radius;
     spawner.lifetime = 0.02;
     spawner.particle_lifetime = 0.5;
@@ -95,6 +97,7 @@ void spawnParticlesOnShootingGun(Agent agent)
     spawner.color1 = vec4(0,1.2,0.5,1);
     spawner.color2 = vec4(0,0,1,1);
     spawner.scale = vec2(agent_radius/6.f);
+    spawner.size_spread = 0.0;
     spawner.spawn_rate = 200;
     spawner.angle_spread = 1.42f;
     spawner.angle = atan(agent_orient.y, agent_orient.x);
@@ -208,14 +211,14 @@ void drawGunUnit(in UnitGpu unit, in Agent agent)
     // shapes_alive_in[new_slot] = unit_va;
 
     //! gun 
-    vec2 gun_orient = vec2(cos(unit.angle), sin(unit.angle));
+    vec2 gun_orient = agent_orient; //vec2(cos(unit.angle), sin(unit.angle));
     ShapeVertexAttributes gun_va = unit_va;
     gun_va.depth += 1u;
     gun_va.pos = unit_va.pos + gun_orient * unit_va.scale.x*0.4f;
     gun_va.pos += recoil * agent_orient;
     gun_va.scale = vec2(agent_radius);
     gun_va.scale2 = vec2(agent_radius*0.8f, agent_radius * 0.2f);
-    gun_va.angle = unit.angle;
+    gun_va.angle = agent_angle;
     gun_va.outline_width = agent_radius*0.2f;
     gun_va.corner_radius = agent_radius*0.1f;
     new_slot = atomicAdd(shapes_alive_in_count, 1u);

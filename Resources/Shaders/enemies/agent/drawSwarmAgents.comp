@@ -21,6 +21,7 @@ MAKE_ALIVE_IN_BUFFER(draw_shape, ShapeVertexAttributes, ALIVE_OUT_BUFFER_BINDING
 #line 21 0
 //! simulation parameters
 uniform float u_dt = 0.016;
+uniform float u_time  = 0.;
 uniform float u_depth_scale = 6250.;
 uniform mat4 u_view_projection;
 
@@ -87,6 +88,8 @@ void main() {
         return;
     }
 
+    float tick_state = float(fract(agent_modifiers[agent_index].damage_received_timer/0.5) > 0.5);
+    vec4 damaged_color = vec4(vec3(mix(1.0, 0.5, tick_state)), 1.);
     if(agent_type == AGENT_TYPE_EXPLODER_ENEMY)
     {
         const vec3 colors[5] = {
@@ -96,11 +99,14 @@ void main() {
             {1.0, 0., 0.0},
             {1.0, 0., 0.3},
         };
+        vec4 base_color = vec4(colors[MOD(agent_index,5 )], 1.0f);
+        if(getTeamId(agent) == 0u)
+        {
+            base_color = vec4(vec3(0., 1., 0.6), 1.);
+        }
         float agent_height = 0.8*agent_radius;
-        float tick_state = float(fract(agent_modifiers[agent_index].damage_received_timer/0.5) > 0.5);
-        vec4 damaged_color = vec4(vec3(mix(1.0, 0.5, tick_state), 0., 0.), 1.);
-        // vec4 damaged_color = vec4(vec3(mix(1.0, 0.5, tick_state)), 1.);
-        vec4 color = is_damaged ? damaged_color  : vec4(1,1,1,1); vec4(colors[MOD(agent_index,5 )], 1.0f) ;
+        // vec4 damaged_color = vec4(vec3(mix(1.0, 0.5, tick_state), 0., 0.), 1.);
+        vec4 color = is_damaged ? damaged_color  : base_color;
         vec4 outline_color =  0.5*color;
         vec4 bottom_color = is_damaged ? damaged_color : vec4(vec3(0.05), 1.);
 
@@ -120,8 +126,13 @@ void main() {
         // uint new_shape_slot = atomicAdd(draw_shapes_alive_in_count, 1u);
         // draw_shapes_alive_in[new_shape_slot+0] = top;
 
+        float wiggle_period = 0.8;
+        float phase =  wiggle_period * rand(vec2(agent_index, 0));
+        float saw = 2.*abs(mod(u_time + phase, wiggle_period) / wiggle_period - 0.5);
+        vec2 perp_dir = agent_orient; 
+        perp_dir = vec2(-perp_dir.y, perp_dir.x);
         ShapeVertexAttributes top;
-        top.pos = agent_pos + 0.*vec2(0., agent_height);
+        top.pos = agent_pos + 0.*vec2(0., agent_height) + perp_dir * saw * agent_radius;
         top.scale = vec2(agent_radius*1.2);
         top.scale2 = vec2(agent_radius, agent_radius);
         top.corner_radius = agent_radius;
@@ -159,7 +170,7 @@ void main() {
         body.corner_radius = 0.; 
         
         ShapeVertexAttributes eye;
-        eye.pos = agent.pos + agent_radius*0.5 * agent_orient ;
+        eye.pos = top.pos + agent_radius*0.5 * agent_orient ;
         eye.scale = vec2(agent_radius * 0.3);
         eye.scale2 = vec2(agent_radius * 0.2);
         eye.color = is_fighting ? vec4(1,0,0,1) : vec4(0,1,0,1);
@@ -184,24 +195,35 @@ void main() {
     //     draw_shapes_alive_in[new_shape_slot] = a;
         
         
-        uint new_shape_slot = atomicAdd(draw_shapes_alive_in_count, 2u);
+        uint new_shape_slot = atomicAdd(draw_shapes_alive_in_count, 1u);
         draw_shapes_alive_in[new_shape_slot+0] = top;
         // draw_shapes_alive_in[new_shape_slot+1] = body;
         // draw_shapes_alive_in[new_shape_slot+2] = bottom;
         // draw_shapes_alive_in[new_shape_slot+3] = bottom2;
-        draw_shapes_alive_in[new_shape_slot+1] = eye;
+        // draw_shapes_alive_in[new_shape_slot+1] = eye;
     }
     else if(agent_type == AGENT_TYPE_RUNNER_ENEMY)
     {
+        const vec3 colors[4] = {
+            {2., 0., 2.1},
+            {1.5, 0., 2.5},
+            {0.8, 0.0, 0.6},
+            {0.7, 0., 1.3},
+        };
+        
+        float wiggle_period = 0.5;
+        float saw = abs(mod(u_time, wiggle_period) / wiggle_period - 0.5);
+        vec4 color = is_damaged ? damaged_color  : vec4(colors[MOD(agent_index,5 )], 1.0f) ;
+        vec4 outline_color = vec4(0.5*color.rgb, 1.);
         float agent_height = CONFIG_TILE_DIM * 0.15;
         ShapeVertexAttributes tri;
         tri.pos = agent_pos + vec2(0., agent_height);
         tri.scale = vec2(agent_radius*1.1);
         tri.scale2 = vec2(agent_radius, agent_radius*0.8);
         tri.corner_radius = agent_radius*0.12;
-        tri.angle = agent_angle;
-        tri.outline_color = vec4(2., 0., 2.1, 0.8);
-        tri.color = vec4(0.2, 0.0, 0.01, 0.7);
+        tri.angle = agent_angle + saw * 0.85;
+        tri.outline_color = outline_color;
+        tri.color = color;
         tri.outline_width = agent_radius * 0.20f;
         tri.smooth_factor = agent_radius * 0.20f;
         tri.shape_type = TRI_SHAPE_TYPE;

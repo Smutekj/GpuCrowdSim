@@ -32,11 +32,13 @@ public:
     {
         clear();
     }
+
     TimingsNodeId insert(TimingsNodeId parent, const std::string &name)
     {
         TimingsNode new_node;
         new_node.parent = parent;
         new_node.name = name;
+        new_node.stats = Statistics{m_timings_report_frame_period};
         TimingsNodeId new_node_id = m_nodes.size();
         m_nodes.emplace_back(std::move(new_node));
 

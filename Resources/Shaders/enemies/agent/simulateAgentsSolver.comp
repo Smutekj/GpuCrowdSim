@@ -165,10 +165,26 @@ bool tileContact(vec2 tile_center, Tile tile,
     return true;
 }
 
+vec2 collide(vec2 vel, float penetration, vec2 n) {
+    float v = step(0., penetration) * dot(vel, n);
+    return vel - n * min(v, 0.);
+}
+
+
 vec2 solveWalls(vec2 pos, vec2 vel, float radius, float margin)
 {
     ivec2 agent_tile_coord = tileCoordAt(pos);
     uint agent_tile_height = getHeight(mapTileAtCoord(agent_tile_coord));
+
+    vec2 map_size = vec2(40.);//float(u_chunk_size * u_chunks_in_map_count) * vec2(u_tile_dim);
+    vec2 wall_norm;
+    float wall_penetrtion;
+    float vel_in_wall;
+
+    vel = collide(vel, -pos.x,                           vec2( 1., 0.));
+    vel = collide(vel, pos.x - map_size.x,               vec2(-1., 0.));
+    vel = collide(vel, -pos.y,                           vec2(0.,  1.));
+    vel = collide(vel, pos.y - map_size.y,               vec2(0., -1.));
 
     for (int diy = -1; diy <= 1; ++diy)
     for (int dix = -1; dix <= 1; ++dix)

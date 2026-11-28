@@ -121,6 +121,38 @@
     }
   },
   "Sound": {
+    "Thump1": {
+      "volume": 100,
+      "path": "Sounds/Thump1.wav"
+    },
+    "Thump2": {
+      "volume": 100,
+      "path": "Sounds/Thump2.wav"
+    },
+    "Thump3": {
+      "volume": 100,
+      "path": "Sounds/Thump3.wav"
+    },
+    "PA5": {
+      "volume": 100,
+      "path": "Sounds/PianoA5Short.wav"
+    },
+    "PC5": {
+      "volume": 100,
+      "path": "Sounds/PianoC5Short.wav"
+    },
+    "PD5": {
+      "volume": 100,
+      "path": "Sounds/PianoD5Short.wav"
+    },
+    "PE5": {
+      "volume": 100,
+      "path": "Sounds/PianoE5Short.wav"
+    },
+    "PG5": {
+      "volume": 100,
+      "path": "Sounds/PianoG5Short.wav"
+    },
     "Pop0": {
       "volume": 100,
       "path": "Sounds/Pop.wav"

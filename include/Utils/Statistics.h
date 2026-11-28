@@ -15,14 +15,13 @@ public:
     void addNumber(double num);
 
     std::vector<double> getNormalizedHist() const;
-    
+
     void clear();
 
-    private:
-    BinIndexType  getIndex(double value) const;
+private:
+    BinIndexType getIndex(double value) const;
 
-
-    private:
+private:
     std::vector<BinCountType> m_bin_counts;
     std::size_t n_bins = 69;
     double min_value = 0.f;
@@ -31,21 +30,21 @@ public:
 
 struct Statistics
 {
-    Statistics();
+    Statistics(std::size_t averaging_interval = 60);
 
     void addNumber(double num);
 
-
-    double getAverage()const;
-    double getVariance()const;
-    double getMax()const;
+    double getAverage() const;
+    double getVariance() const;
+    double getMax() const;
 
     void reset();
 
     std::deque<double> data;
     double avg = 0.;
     double max = std::numeric_limits<double>::min();
-    int averaging_interval = 60;
 
+private:
+    int m_averaging_interval = 60;
     Histogram m_hist;
 };

@@ -86,6 +86,8 @@ void spawnParticlesOnShootingLightning(Agent agent)
     vec2 agent_orient = vec2(cos(angle), sin(angle));
 
     ParticleSpawner spawner;
+    setV1(spawner, 0.25);
+    setV2(spawner, 0.0);
     spawner.pos = agent.pos + agent_orient * agent_radius;
     spawner.lifetime = 0.02;
     spawner.particle_lifetime = 0.5;
@@ -93,6 +95,7 @@ void spawnParticlesOnShootingLightning(Agent agent)
     spawner.color1 = vec4(0,1.2,0.5,1);
     spawner.color2 = vec4(0,0,1,1);
     spawner.scale = vec2(agent_radius/6.f);
+    spawner.size_spread = 0.0;
     spawner.spawn_rate = 200;
     spawner.angle_spread = 1.42f;
     spawner.angle = atan(agent_orient.y, agent_orient.x);

@@ -56,19 +56,23 @@ void main() {
     //! add some nice effects for some effects
     if(new_effect.type == BURN_STATUS_TYPE)
     {
+        float agent_radius = getRadiusAngle(agents[decodeId(new_effect.entity_id).id]).x; 
         ParticleSpawner spawner;
+        setV1(spawner, 0.50);
+        setV2(spawner, 0.0);
         spawner.pos = agents[decodeId(new_effect.entity_id).id].pos;
         spawner.lifetime = new_effect.total_duration;
         spawner.particle_lifetime = 0.7f;
         spawner.particle_lifetime_spread = 0.2;
-        spawner.color1 = vec4(0.9,0.3,0.01,0.17);
+        spawner.color1 = vec4(0.9,0.5,0.01,1.);
         spawner.color2 = vec4(1,0,1,1);
-        spawner.scale = vec2(0.01f);
-        spawner.spawn_rate = 90;
-        spawner.angle_spread = 0.55f;
+        spawner.scale = vec2(agent_radius * 0.45);
+        spawner.size_spread = 0.0;
+        spawner.spawn_rate = 10;
+        spawner.angle_spread = 0.65f;
         spawner.angle = 3.14;
-        spawner.vel = vec2(0.f);
-        spawner.speed = 0.035; 
+        spawner.vel = vec2(0.f, 1.);
+        spawner.speed = 0.085; 
         spawner.speed_spread = 0.015;
         spawner.definition_index = 0;
         spawner.timer = 0.;

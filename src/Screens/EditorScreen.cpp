@@ -654,7 +654,6 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
         extractEdgesAndInitializeHeight(data.map);
         showEdgeTiles(data.map);
         createBorders();
-        saveMap(data.map, "map1.dat");
         data.map.updateOnGpu();
     }
     if (key_sym == SDLK_e)
@@ -678,7 +677,7 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
     }
     if (key_sym == SDLK_s && ((key.keysym.mod & KMOD_CTRL) != 0))
     {
-        nlohmann::json exported_data = exportGameData(data, m_map_filename);
+        nlohmann::json exported_data = exportGameData(data, m_game_savefile_name + ".dat");
         std::ofstream save_file(s_save_dir / std::string{m_game_savefile_name + ".gamedat"});
         save_file << exported_data.dump();
         save_file.close();
