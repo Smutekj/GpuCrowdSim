@@ -68,7 +68,7 @@ private:
 private:
     inline static SoundSettings m_settings = SoundSettings();
 
-    float m_max_distance = 600.f;
+    float m_max_distance = 1.f;
     std::unordered_map<std::string, Mix_Chunk *> m_chunks;
 
     std::vector<std::string> m_song_queue;

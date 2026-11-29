@@ -8,6 +8,7 @@ precision highp float;
 #include "particleSpawner.glsl"
 #include "enemies/agent.glsl"
 #include "bufferMacros.glsl"
+#include "randUtils.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, 0, readonly);
 MAKE_ALIVE_IN_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, );
@@ -23,9 +24,6 @@ layout(std430, binding = PARTICLES_OUT_BUFFER_BINDING) buffer ParticlesOut {
 
 uniform float u_dt;
 
-float rand(vec2 co){
-    return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453);
-}
 Particle spawnParticle(ParticleSpawner spawner, vec2 orient, uint index)
 {
     Particle p;

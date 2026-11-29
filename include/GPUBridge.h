@@ -139,6 +139,7 @@ enum class BuildingType : uint32_t
     ForceTower = TOWER_TYPE_FORCE,
     Spawner = TOWER_TYPE_SPAWNER,
     RocketTower = TOWER_TYPE_ROCKET,
+    ChainTower = TOWER_TYPE_CHAIN,
     Count = TOWER_TYPES_COUNT
 };
 

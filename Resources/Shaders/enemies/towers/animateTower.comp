@@ -95,6 +95,10 @@ void main()
             updateLightningTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             drawLightningTower(tower, agent_pos, agent_radius, agent_angle);
             break;
+        case TOWER_TYPE_CHAIN:
+            updateLightningTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
+            drawLightningTower(tower, agent_pos, agent_radius, agent_angle);
+            break;
         case TOWER_TYPE_LIGHT:
             drawLightTower(tower, agent_pos, agent_radius, agent_angle);
             break;
@@ -114,5 +118,4 @@ void main()
 
     setRadiusAngle(agents[agent_index], agent_radius, atan(agent_orient.y, agent_orient.x));    
 }
-
 

@@ -132,27 +132,44 @@ void updateLightningTower(inout Tower tower, inout Agent agent, in uint agent_id
             query.max_radius = getRange(agent);
             query.focus_radius = getRange(agent);
             query.team_id = 1u - getTeamId(agent);
-            query.count = 6;
+            query.count = 1;
             query.exception_agent_index = NULL_AGENT_ID;
             query.see_through_walls = true;
 
             uint found_agent_indices[MAX_SEARCH_COUNT];
             uint found_count = findFirstNAgentsInFocus(query, found_agent_indices);
 
+            vec2 prev_pos      = agent.pos;
             uint prev_agent_id = agent_id;
             for(uint i = 0; i < found_count; ++i)
             {
                 uint found_agent_index = found_agent_indices[i];
+                vec2 pos = agents[found_agent_index].pos;
+
                 ChainLink link; 
-                link.lifetime = 0.5f;
+                link.pos = pos;
+                link.prev_pos = prev_pos;
+                setLifetime(link, 0.5);
+                setAge(link, 0.);
                 link.agent_id =  encodeId(found_agent_index, getGeneration(agents[found_agent_index]));
                 link.prev_agent_id = prev_agent_id;
                 link.applier_agent_id = agent_id;
                 link.value1 = getDamage(agent);
-                link.value3 = found_count;
-                
+                link.link_rank_max_rank = 0u;
+                setRank(link, 0);
+                setMaxRank(link, 4);
+                link.status_type_team_id = 0u;
+                setTeamId(link, getTeamId(agent));
+                if(i + 1 == found_count) 
+                {
+                    //! last link
+                    setStatus(link, IS_LAST_LINK_CHAIN_STATUS_BIT);
+                    setRank(link, 0);
+                }
                 uint new_link_slot = atomicAdd(chain_links_alive_out_count, 1u);
                 chain_links_alive_out[new_link_slot] = link;
+
+                prev_pos      = pos;
                 prev_agent_id = link.agent_id;
             }
             

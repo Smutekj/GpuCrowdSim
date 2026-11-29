@@ -126,6 +126,8 @@ struct AgentModifiers
 
     uint status_effects_list_head;
     float damage_received_timer;
+    
+    uvec2 force;
 };
 
 int encodeLog(float factor)

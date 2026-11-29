@@ -31,7 +31,7 @@ void main()
     //! clear status bits
     agents[agent_index].status &= (~(1u<<FREEZE_STATUS_BIT_OFFSET)) & (~(1u<<BURN_STATUS_BIT_OFFSET)) & (~(1u<<STUN_STATUS_BIT_OFFSET)) & (~(1u<<SLOW_STATUS_BIT_OFFSET));
     agents[agent_index].status |= modifier.status;
-
+   
     setSpeed(agents[agent_index], decodeLog(modifier.speed_log) * base.speed);
     setAttackSpeed(agents[agent_index], decodeLog(modifier.attack_speed_log) * base.attack_speed);
     setDamage(agents[agent_index], decodeLog(modifier.damage_log) * base.damage);

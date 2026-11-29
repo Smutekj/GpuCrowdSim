@@ -1,0 +1,58 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonCombat.h"
+#include "agent.glsl"
+#include "render/renderComp.glsl"
+#include "bufferMacros.glsl"
+#include "chain.glsl"
+#include "randUtils.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IN_BUFFER(chain_link, ChainLink, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IN_BUFFER(beam, BeamVertexAttribute, NEW_AGENTS_BUFFER_BINDING, );
+
+#include "combatGridHelpers.glsl"
+
+#line 31 0
+//! simulation parameters
+uniform float u_dt = 0.016;
+
+
+bool agentDied(uint agent_id)
+{
+    EntityId id = decodeId(agent_id);
+    uint agent_index = id.id; 
+    uint generation = id.generation;
+    //! id is null or the generation of the agent in agents array has changed
+    return agent_index == NULL_AGENT_ID || (generation != getGeneration(agents[agent_index]));
+}
+
+void main() {
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= chain_links_alive_in_count)
+    {
+        return;
+    }
+    
+    ChainLink link = chain_links_alive_in[invocation_id];
+    
+    //! draw the link
+    BeamVertexAttribute beam;
+    beam.color = vec4(0.,1.,10.,0.8);;
+    beam.outline_color = vec4(0.,1.,30.,0.8);
+    beam.start_pos = link.prev_pos;
+    beam.end_pos = link.pos;
+    beam.width = CONFIG_TILE_DIM/2.;
+    beam.outline_width = CONFIG_TILE_DIM/4.f;
+    beam.time = 0.;
+    uint beam_slot = atomicAdd(beams_alive_in_count, 1u);
+    beams_alive_in[beam_slot] = beam;
+
+    uint new_link_slot = atomicAdd(chain_links_alive_out_count, 1u);
+    chain_links_alive_out[new_link_slot] = link;
+}

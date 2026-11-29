@@ -1,6 +1,8 @@
 #ifndef TOWER_FLAME_H
 #define TOWER_FLAME_H
 
+#include "randUtils.glsl"
+
 #line 5 __FILE__ 
 
 #ifdef UPDATE 
@@ -88,9 +90,6 @@ void spawnParticlesOnShootingFlame(Agent agent)
     new_particle_spawners[new_count] = spawner;
 }
 
-float rand(vec2 co){
-    return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453);
-}
 void updateFlameTower(inout Tower tower, inout Agent agent, uint target_agent_index, float dt)
 {
     Unit unit = units[tower.cpu_id];
@@ -127,15 +126,9 @@ void updateFlameTower(inout Tower tower, inout Agent agent, uint target_agent_in
     uint spawned_count = uint(floor((agent.action_time + u_dt) * attack_speed) - floor(agent.action_time * attack_speed)); 
     for(int i = 0; i < spawned_count; ++i)
     {
-        float angle_spread = 0.3*(2.f*rand(vec2(u_time, u_time*4.42141f + float(i)*12.123))-1.);
-
-        mat2 rot = {
-            {cos(angle_spread), sin(angle_spread)},
-            {-sin(angle_spread), cos(angle_spread)},
-        };
         Projectile new_projectile;
         new_projectile.pos            = agent.pos + agent_orient * agent_radius * 0.8;
-        new_projectile.vel            = rot * target_dr * projectile_speed;
+        new_projectile.vel            = randDir(target_dr, 0.3, vec2(u_time, u_time*4.42141 + float(i)*12.123)) * projectile_speed;
         new_projectile.target_id      = NULL_AGENT_ID;
         new_projectile.status         = 0;
         new_projectile.team_id        = getTeamId(agent);

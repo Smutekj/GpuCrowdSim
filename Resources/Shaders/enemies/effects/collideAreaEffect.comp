@@ -77,6 +77,10 @@ void main()
                 case SLOW_AREA_EFFECT_TYPE:
                     status_effect.type = SLOW_STATUS_TYPE;
                     break;
+                case MIND_CONTROL_AREA_EFFECT_TYPE:
+                    status_effect.type = MIND_CONTROL_STATUS_TYPE;
+                    status_effect.value3 = effect.team_id;
+                    break;
                 case ATTACK_SPEED_AREA_EFFECT_TYPE:
                     applies_status_effect = false;
                     break;

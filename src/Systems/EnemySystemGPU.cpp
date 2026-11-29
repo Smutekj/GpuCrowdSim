@@ -162,8 +162,12 @@ struct AgentModifiersGPU
 
     uint32_t damage_received;
     uint32_t health_healed;
+
     uint32_t status_effects_list_head;
-    uint32_t padding;
+    float padding;
+    
+    uint32_t force;
+    uint32_t team_id;
 };
 using AgentModifiersBufferGPU = std::array<AgentModifiersGPU, MAX_GPU_AGENTS_COUNT>;
 
@@ -1452,6 +1456,9 @@ namespace agents
         pipelines[index_of<"UpdateChain">()] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"chains/updateChain.comp"}},
         };
+        pipelines[index_of<"KillChain">()] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"chains/killChain.comp"}},
+        };
         pipelines[index_of<"UpdateBeam">()] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"effects/updateBeam.comp"}},
         };
@@ -1927,6 +1934,7 @@ namespace agents
         s_chains_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
         s_chains_alive_out_ssbo.bind(ALIVE_OUT_BUFFER_BINDING);
         s_beam_instances_buffer.bind(NEW_AGENTS_BUFFER_BINDING);
+        s_combat_grid_ssbo.bind(COMBAT_GRID_BUFFER_BINDING);
         s_shaders.getShader(index_of<"UpdateChain">()).setUniform("u_dt", dt);
         s_shaders.getShader(index_of<"UpdateChain">()).use();
         glDispatchComputeIndirect(CHAINS_COMMAND_DISPATCH_BUFFER_OFFSET);
@@ -1935,6 +1943,22 @@ namespace agents
     }
     void postupdateChains(float dt)
     {
+        swapBuffers(s_chains_alive_in_ssbo, s_chains_alive_out_ssbo);
+
+        gpu_utils::writeCommand(s_indirect_dispatch_update_command_buffer,
+                                s_chains_alive_in_ssbo,
+                                CHAINS_COMMAND_DISPATCH_BUFFER_ID,
+                                1);
+        glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_indirect_dispatch_update_command_buffer.getHandle());
+
+        s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
+        s_chains_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
+        s_chains_alive_out_ssbo.bind(ALIVE_OUT_BUFFER_BINDING);
+        s_chains_alive_out_ssbo.setData(sizeof(uint32_t), &ZERO, 0);
+        s_shaders.getShader(index_of<"KillChain">()).use();
+        glDispatchComputeIndirect(CHAINS_COMMAND_DISPATCH_BUFFER_OFFSET);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        glCheckError();
     }
 
     void preupdateSprites(float dt)
@@ -2177,6 +2201,7 @@ namespace agents
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
         s_alive_out_ssbo.bind(ALIVE_OUT_BUFFER_BINDING);
+        s_new_agents_ssbo.bind(NEW_AGENTS_BUFFER_BINDING);
         particles::s_new_particle_spawners.bind(PARTICLE_SPAWNERS_IN_BUFFER_BINDING);
         s_shaders.getShader(index_of<"KillAgents">()).use();
         glDispatchComputeIndirect(AGENTS_COMMAND_DISPATCH_BUFFER_OFFSET);

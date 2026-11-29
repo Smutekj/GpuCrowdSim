@@ -111,6 +111,10 @@ void main() {
             updateLightningTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             drawLightningTower(tower, agent_pos, agent_radius, agent_angle);
             break;
+        case TOWER_TYPE_CHAIN:
+            updateLightningTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
+            drawLightningTower(tower, agent_pos, agent_radius, agent_angle);
+            break;
         case TOWER_TYPE_HEALER:
             updateRepairTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             drawRepairTower(tower, agent_pos, agent_radius, agent_angle);
@@ -122,5 +126,4 @@ void main() {
     }
     towers_alive_in[invocation_id] = tower;
 }
-
 

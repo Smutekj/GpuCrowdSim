@@ -95,6 +95,7 @@ namespace agents
         "CollideRadialAreaEffect",
 
         "UpdateChain",
+        "KillChain",
 
         "UpdateBeam",
         "CollideBeam",
@@ -582,6 +583,9 @@ struct ChainLinkGPU
     float value1;
     uint32_t value2;
     uint32_t value3;
+    float chain_period;
+    float hop_range;
+    uint32_t chain_id;
 };
 
 struct Timings

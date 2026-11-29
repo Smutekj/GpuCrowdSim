@@ -1,0 +1,196 @@
+{
+  "building_slots": [
+    {
+      "agent_data": {
+        "armor": 2,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 10000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 0,
+        "type": 5
+      },
+      "building_type": "MainBuilding",
+      "grid_pos": [26, 2],
+      "grid_size": [4, 4],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    },
+    {
+      "agent_data": {
+        "armor": 2,
+        "attack_speed": 0,
+        "damage": 0,
+        "health": 10000,
+        "inv_mass": 1,
+        "radius": 0.03125,
+        "range": 0,
+        "speed": 0,
+        "status": 0,
+        "team_id": 0,
+        "type": 5
+      },
+      "building_type": "MainBuilding",
+      "grid_pos": [1, 7],
+      "grid_size": [4, 4],
+      "spawner_data": {
+        "life_time": 1,
+        "spawn_direction": [1, 1],
+        "spawners": []
+      }
+    }
+  ],
+  "events": [
+    {
+      "Change Flowfield": {
+        "flowfield_id": 2,
+        "flowfield_target_coords": [
+          [28, 1],
+          [29, 1],
+          [30, 1],
+          [31, 1],
+          [32, 1],
+          [37, 1],
+          [33, 1],
+          [34, 1],
+          [35, 1],
+          [36, 1],
+          [38, 1],
+          [40, 1],
+          [41, 1],
+          [42, 1],
+          [39, 1]
+        ]
+      },
+      "time_stamp": 14,
+      "type_index": 1
+    },
+    {
+      "Change Flowfield": {
+        "flowfield_id": 1,
+        "flowfield_target_coords": [
+          [9, 62],
+          [10, 62],
+          [11, 62],
+          [12, 62],
+          [13, 62],
+          [14, 62]
+        ]
+      },
+      "time_stamp": 50,
+      "type_index": 1
+    },
+    {
+      "Spawn Wave": {
+        "count": 150,
+        "enemy_radius": 0.009999999776482582,
+        "goal_id": 0,
+        "health": 100,
+        "init_vel": [0.5, 0],
+        "spawn_rate": 10,
+        "team_id": 1,
+        "tile_coords": [
+          [1, 27],
+          [1, 26],
+          [1, 25],
+          [1, 24],
+          [1, 24],
+          [1, 24],
+          [1, 28]
+        ],
+        "type": 9
+      },
+      "icon_position": [0.14377963542938232, 1.6073068380355835],
+      "time_stamp": 10,
+      "type_index": 2
+    },
+    {
+      "Spawn Wave": {
+        "count": 150,
+        "enemy_radius": 0.013000000268220901,
+        "goal_id": 0,
+        "health": 100,
+        "init_vel": [-0.5, 0],
+        "spawn_rate": 20,
+        "team_id": 1,
+        "tile_coords": [[30, 27], [30, 26], [30, 25], [30, 24], [30, 28]],
+        "type": 9
+      },
+      "icon_position": [1.9157841205596924, 1.7438390254974365],
+      "time_stamp": 40,
+      "type_index": 2
+    },
+    {
+      "Spawn Wave": {
+        "count": 50,
+        "enemy_radius": 0.01875000074505806,
+        "goal_id": 0,
+        "health": 100,
+        "init_vel": [0, -0.5],
+        "spawn_rate": 10,
+        "team_id": 1,
+        "tile_coords": [[14, 30], [15, 30], [16, 30], [17, 30], [18, 30]],
+        "type": 10
+      },
+      "icon_position": [0.90625, 1.90625],
+      "time_stamp": 60,
+      "type_index": 2
+    },
+    {
+      "Spawn Wave": {
+        "count": 50,
+        "enemy_radius": 0.009999999776482582,
+        "goal_id": 0,
+        "health": 100,
+        "init_vel": [0.20000000298023224, 0],
+        "spawn_rate": 5,
+        "team_id": 1,
+        "tile_coords": [[1, 28], [1, 27], [1, 26], [1, 25], [1, 24]],
+        "type": 9
+      },
+      "icon_position": [0.10049659013748169, 1.795188307762146],
+      "time_stamp": 90,
+      "type_index": 2
+    },
+    {
+      "Spawn Wave": {
+        "count": 50,
+        "enemy_radius": 0.009999999776482582,
+        "goal_id": 0,
+        "health": 100,
+        "init_vel": [-0.5, 0],
+        "spawn_rate": 5,
+        "team_id": 1,
+        "tile_coords": [[30, 26], [30, 25], [30, 24], [30, 28]],
+        "type": 10
+      },
+      "icon_position": [1.8995033502578735, 1.797976016998291],
+      "time_stamp": 75,
+      "type_index": 2
+    },
+    {
+      "Spawn Wave": {
+        "count": 1,
+        "enemy_radius": 0.03,
+        "goal_id": 0,
+        "health": 5000,
+        "init_vel": [-0.5, 0],
+        "spawn_rate": 1,
+        "team_id": 1,
+        "tile_coords": [[30, 26], [30, 25], [30, 24], [30, 28]],
+        "type": 14
+      },
+      "icon_position": [1.8995033502578735, 1.797976016998291],
+      "time_stamp": 75,
+      "type_index": 2
+    }
+  ],
+  "map_filename": "level0.dat"
+}

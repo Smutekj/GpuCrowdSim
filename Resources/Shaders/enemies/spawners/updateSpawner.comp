@@ -28,17 +28,14 @@ MAKE_AGENT_BASES(AGENT_BASES_UNIFORM_BINDING)
 
 #include "agentArray.glsl"
 #include "spawnerArray.glsl"
+#include "randUtils.glsl"
 
 #line 29 0
-float rand(vec2 co){
-    return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453);
-}
 Agent spawnAgent(Agent spawner_entity, Spawner spawner, uint index)
 {
     AgentBase base = agent_bases[spawner.enemy_type];
     Agent new_agent; 
-    float angle = rand(vec2(index, 1.4214*float(index)));
-    new_agent.pos = spawner_entity.pos + 0.0625 * vec2(cos(angle), sin(angle));
+    new_agent.pos = spawner_entity.pos + 0.0625 * randDir(vec2(index, 1.4214*float(index)));
     new_agent.vel = vec2(0., 0.);
     setRadiusAngle(new_agent, base.radius, 0.0);
     setTeamId(new_agent, getTeamId(spawner_entity));

@@ -48,6 +48,7 @@ uniform float u_turn_speed = 3.f;
 #include "towerFreeze.glsl"
 #include "towerLight.glsl"
 #include "towerLightning.glsl"
+#include "towerChain.glsl"
 #include "towerLaser.glsl"
 #include "towerRocket.glsl"
 #include "towerMain.glsl"
@@ -216,7 +217,7 @@ void main() {
         towers_alive_in[invocation_id] = tower;
         agents[agent_index] = agent;
     }
-
+    
     switch(tower.type)
     {
         case TOWER_TYPE_GUN: 
@@ -240,6 +241,9 @@ void main() {
         case TOWER_TYPE_LIGHTNING:
             updateLightningTower(tower, agent, tower.agent_id, target_agent_index, u_dt);
             break;
+        case TOWER_TYPE_CHAIN:
+            updateChainTower(tower, agent, tower.agent_id, target_agent_index, u_dt);
+            break;
         case TOWER_TYPE_LIGHT:
             updateLightTower(tower, agent, tower.agent_id, target_agent_index, u_dt);
             break;
@@ -258,5 +262,3 @@ void main() {
     agents[agent_index] = agent;
     setRadiusAngle(agents[agent_index], agent_radius, atan(agent_orient.y, agent_orient.x));    
 }
-
-

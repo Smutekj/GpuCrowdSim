@@ -8,6 +8,7 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 #include "entity.glsl"
 #include "agent.glsl"
 #include "../particles/particleSpawner.glsl"
+#include "randUtils.glsl"
 #include "bufferMacros.glsl"
 
 
@@ -16,12 +17,14 @@ MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_FREE_IDS_BUFFER(agent, Agent, PROJECTILES_ARRAY_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, );
+MAKE_NEW_OBJECTS_BUFFER(agent, Agent, NEW_AGENTS_BUFFER_BINDING, );
 MAKE_AGENT_DEATH_BUFFER(NEW_AREA_EFFECTS_BUFFER_BINDING, );
 MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
+MAKE_AGENT_BASES(AGENT_BASES_UNIFORM_BINDING)
 
 #include "agentArray.glsl"
 
-#line 23 0 
+#line 28 0 
 #define FIRE_EXPLOSION_SPAWNER_INDEX 0
 #define BLOOD_EXPLOSION_SPAWNER_INDEX 1
 #define BLOB_EXPLOSION_SPAWNER_INDEX 2
@@ -101,6 +104,32 @@ ParticleSpawner makeBlobExplosion(in Agent agent)
     return spawner;
 }
 
+Agent spawnAgent(Agent spawner_entity, uint type, uint index)
+{
+    AgentBase base = agent_bases[type];
+    Agent new_agent; 
+    vec2 spawn_dir  = randDir(vec2(index, 1.4214*float(index)));
+    new_agent.pos = spawner_entity.pos + getRadius(spawner_entity) * spawn_dir;
+    new_agent.vel = spawn_dir * CONFIG_TILE_DIM * 1.f;
+    setRadiusAngle(new_agent, base.radius, 0.0);
+    setTeamId(new_agent, getTeamId(spawner_entity));
+    new_agent.health = base.health;
+    new_agent.max_health = base.health;
+    new_agent.target_id = NULL_AGENT_ID;
+    new_agent.goal_id = spawner_entity.goal_id;
+    setAttackSpeed(new_agent, base.attack_speed);
+    setDamage(new_agent, base.damage);
+    setMaxSpeed(new_agent, base.speed);
+    setSpeed(new_agent, 0.0);
+    setInvMass(new_agent, base.inv_mass);
+    setType(new_agent, type);
+    new_agent.status = setMotionState(0u, AGENT_STATE_CHASING);
+    new_agent.action_time = 0.;
+    new_agent.next_list_item = NULL_AGENT_ID;
+
+    return new_agent;
+}
+
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     if(invocation_id >= agents_alive_in_count)
@@ -113,10 +142,7 @@ void main() {
     AgentDeath death_info = agent_deaths[agent_index];
     
     if(agent.health <= 0.f || death_info.reason != ALIVE_DEATH_REASON)
-    {
-        eraseAgent(agent_index);
-        agent_modifiers[agent_index].status_effects_list_head = NULL_EFFECT_ID;
- 
+    { 
         ParticleSpawner spawner;
         if(getStatusBit(agent, LIVING_STATUS_BIT_OFFSET))
         {
@@ -127,7 +153,36 @@ void main() {
         }
         uint new_count = atomicAdd(new_particle_spawners_count, 1u);
         new_particle_spawners[new_count] = spawner;
-        
+
+        //! spawn new lower-tier agents on death?
+        uint spawn_count =  0;
+        uint spawn_type =  0;
+        switch(getType(agent))
+        {
+            case AGENT_TYPE_BOSS_ENEMY:
+                spawn_count = 20;
+                spawn_type = AGENT_TYPE_RUNNER_ENEMY; 
+                break;
+            case AGENT_TYPE_RUNNER_ENEMY:
+                spawn_count = 2;
+                spawn_type = AGENT_TYPE_EXPLODER_ENEMY; 
+                break;
+        }
+        if(spawn_count > 0)
+        {
+            uint new_agent_slot = atomicAdd(new_agents_count, spawn_count);
+            for(uint i = 0; i < spawn_count; ++i) 
+            {
+                Agent new_agent = spawnAgent(agent, AGENT_TYPE_EXPLODER_ENEMY, agent_index + i);
+
+                new_agents[new_agent_slot + i] = new_agent;
+            }
+        }
+
+        //! do the actual cleanup
+        agents[agent_index].status = 0u;
+        eraseAgent(agent_index);
+        agent_modifiers[agent_index].status_effects_list_head = NULL_EFFECT_ID;
         return;
     }
     

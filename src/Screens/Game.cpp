@@ -160,6 +160,13 @@ void Game::initializeAgentData()
         .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>(),
         .price = 200,
     };
+    agents::g_buildings_common[(uint32_t)BuildingType::ChainTower] = {
+        .angle_spread = 0.0,
+        .agent_type = AGENT_TYPE_CHAIN_TOWER,
+        .grid_size = {2, 2},
+        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>(),
+        .price = 200,
+    };
     agents::g_buildings_common[(uint32_t)BuildingType::Healer] = {
         .angle_spread = 2.f * std::numbers::pi_v<float>,
         .agent_type = AGENT_TYPE_HEALER_TOWER,
@@ -208,6 +215,7 @@ void Game::initializeAgentData()
         .angle_spread = 2.f * std::numbers::pi_v<float>,
         .agent_type = AGENT_TYPE_LIGHTNING_TOWER,
         .grid_size = {2, 2},
+        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY>(),
         .price = 300,
     };
 
@@ -244,6 +252,15 @@ void Game::initializeAgentData()
         .health = 500,
         .armor = 2,
         .range = 10 * TILE_DIM,
+        .speed = 0.,
+        .damage_armor_type = 0,
+    };
+    agents::g_agent_bases.at(AGENT_TYPE_CHAIN_TOWER) = {
+        .attack_speed = 3.,
+        .damage = 100.,
+        .health = 500,
+        .armor = 2,
+        .range = 6 * TILE_DIM,
         .speed = 0.,
         .damage_armor_type = 0,
     };
@@ -353,14 +370,26 @@ void Game::initializeAgentData()
         .logic_type = 0,
     };
     agents::g_agent_bases.at(AGENT_TYPE_RUNNER_ENEMY) = {
-        .attack_speed = 0.1,
+        .attack_speed = 1.0,
         .damage = 30.,
         .health = 100,
         .armor = 0,
-        .range = 0.5 * TILE_DIM,
+        .range = 5.0 * TILE_DIM,
         .speed = TILE_DIM * 4,
         .radius = TILE_DIM * 0.15,
         .inv_mass = 3.,
+        .damage_armor_type = 0,
+        .logic_type = 1,
+    };
+    agents::g_agent_bases.at(AGENT_TYPE_BOSS_ENEMY) = {
+        .attack_speed = 0.2,
+        .damage = 50.,
+        .health = 2000,
+        .armor = 0,
+        .range = 5.0 * TILE_DIM,
+        .speed = TILE_DIM * 2,
+        .radius = TILE_DIM * 0.40,
+        .inv_mass = 0.,
         .damage_armor_type = 0,
         .logic_type = 1,
     };
@@ -742,8 +771,9 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             effect.radius_angle = {0.f, angle};
             effect.lifetime = 0.1f;
             effect.damage = 0.f;
-            effect.instant_damage = 10.f;
-            effect.type = BURN_AREA_EFFECT_TYPE;
+            effect.instant_damage = 0.f;
+            effect.team_id = 0;
+            effect.type = MIND_CONTROL_AREA_EFFECT_TYPE;
             effect.status_effect_duration = 3.5f;
             effect.status_effect_value1 = 20.;
             agents::insertAreaEffect(effect);
@@ -1780,6 +1810,7 @@ void Game::initializeUI()
         BuildingsUIData{200, BuildingType::GunTower, Text{ui_font, "Gun"}, m_assets.atlases.getSpriteDrawable("CoinGold")},
         BuildingsUIData{800, BuildingType::FlameTower, Text{ui_font, "Flame"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
         BuildingsUIData{800, BuildingType::LaserTower, Text{ui_font, "Laser"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
+        BuildingsUIData{800, BuildingType::ChainTower, Text{ui_font, "Chain"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
         BuildingsUIData{1000, BuildingType::FreezeTower, Text{ui_font, "Freeze"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
         BuildingsUIData{1000, BuildingType::ForceTower, Text{ui_font, "Force"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
         BuildingsUIData{1000, BuildingType::RocketTower, Text{ui_font, "Rocket"}, m_assets.atlases.getSpriteDrawable("Station")},
@@ -2010,6 +2041,7 @@ void Game::initializeUI()
         UnitStatsUI{BuildingType::GunTower},
         UnitStatsUI{BuildingType::FlameTower},
         UnitStatsUI{BuildingType::LaserTower},
+        UnitStatsUI{BuildingType::ChainTower},
         UnitStatsUI{BuildingType::FreezeTower},
         UnitStatsUI{BuildingType::ForceTower},
         UnitStatsUI{BuildingType::RocketTower},

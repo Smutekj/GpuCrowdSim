@@ -79,7 +79,6 @@ struct GunTowerUpgrade
     uint projectile_hit_points;
     uint projectile_damage;
     uint projectile_split_count;
-    uint can_shoot_down;
     float projectile_after_explosion_probability; //! how likely the after-explosion is after killing blow
     float projectile_after_explosion_radius;
     float projectile_after_explosion_damage;

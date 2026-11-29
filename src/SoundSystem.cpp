@@ -54,9 +54,9 @@ SoundSystem::~SoundSystem()
     delete p_instance;
 }
 
-static constexpr int HARD_CHANNELS_COUNT = 40;  // actually allocated
-static constexpr int MAX_VOICES_COUNT    = 32;  // soft limit: steal above this
-static constexpr int STEAL_FADE_MS_DURATION  = 8;     // 
+static constexpr int HARD_CHANNELS_COUNT = 40;   // actually allocated
+static constexpr int MAX_VOICES_COUNT = 32;      // soft limit: steal above this
+static constexpr int STEAL_FADE_MS_DURATION = 8; //
 
 void SoundSystem::play(const std::string &id, float distance)
 {
@@ -89,8 +89,15 @@ void SoundSystem::play(const std::string &id, float distance)
     distance = std::clamp(distance, 0.f, sys.m_max_distance);
     Uint8 dist_i = static_cast<Uint8>((distance / sys.m_max_distance) * 255.f);
 
-    Mix_SetDistance(-1, dist_i); // set up BEFORE playing
-    Mix_PlayChannel(-1, it->second, 0);
+    int selected_channel = Mix_PlayChannel(-1, it->second, 0);
+    if (selected_channel != -1)
+    {
+        int result = Mix_SetDistance(selected_channel, dist_i);
+        if (result == 0)
+        {
+            LOGE("Failed to set distance: \n%s", Mix_GetError());
+        }
+    }
 }
 
 void SoundSystem::playMusic(const std::string &id)

@@ -15,6 +15,9 @@ MAKE_ALIVE_IDS_OUT_BUFFER(agent, Agent, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_AGENT_DEATH_BUFFER(NEW_AREA_EFFECTS_BUFFER_BINDING, );
 MAKE_EVENT_QUEUE(EVENT_QUEUE_BUFFER_BINDING);
 
+#line 20 0
+
+
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     if(invocation_id >= agents_alive_in_count)
@@ -47,6 +50,6 @@ void main() {
     pushEvent(agent_died_event);
     
     agent_deaths[agent_index].reason = ALIVE_DEATH_REASON;
-
+    
 }
 

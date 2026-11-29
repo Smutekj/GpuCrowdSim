@@ -53,6 +53,12 @@ void main() {
         old_head = prev;
     }
     
+    //! apply on creation effect 
+    if(new_effect.type == MIND_CONTROL_STATUS_TYPE)
+    {
+        setTeamId(agents[agent_index], new_effect.value3);
+    }
+    
     //! add some nice effects for some effects
     if(new_effect.type == BURN_STATUS_TYPE)
     {

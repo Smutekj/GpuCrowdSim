@@ -1,0 +1,42 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
+
+#include "agent.glsl"
+#include "bufferMacros.glsl"
+#include "chain.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IN_BUFFER(chain_link, ChainLink, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_ALIVE_OUT_BUFFER(chain_link, ChainLink, ALIVE_OUT_BUFFER_BINDING, );
+
+bool agentDied(uint agent_id)
+{
+    EntityId id = decodeId(agent_id);
+    if (id.id == NULL_AGENT_ID)
+    {
+        return true;
+    }
+    return id.generation != getGeneration(agents[id.id]);
+}
+
+void main()
+{
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if (invocation_id >= chain_links_alive_in_count)
+    {
+        return;
+    }
+
+    ChainLink link = chain_links_alive_in[invocation_id];
+    if (agentDied(link.applier_agent_id) || agentDied(link.agent_id))
+    {
+        return;
+    }
+
+    uint new_link_slot = atomicAdd(chain_links_alive_out_count, 1u);
+    chain_links_alive_out[new_link_slot] = link;
+}

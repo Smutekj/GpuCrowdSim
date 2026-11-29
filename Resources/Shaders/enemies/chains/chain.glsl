@@ -6,8 +6,6 @@
 #include "getSetMacros.glsl"
 
 #define APPLY_BURN_CHAIN_STATUS_BIT                0
-#define STEERS_TO_TARGET_CHAIN_STATUS_BIT          1 //! projectile flies towards it's target
-#define PASSES_WALLS_CHAIN_STATUS_BIT              2 //! 
 #define SPLIT_ON_DEATH_CHAIN_STATUS_BIT            3 //! 
 #define EXPLODE_ON_DEATH_CHAIN_STATUS_BIT          4 //! 
 #define EXPLODE_ON_KILL_CHAIN_STATUS_BIT           5 //! 
@@ -22,11 +20,14 @@
 #define COLLIDES_WITH_AGENTS_CHAIN_STATUS_BIT      14
 #define HAS_TARGET_AGENT_CHAIN_STATUS_BIT          15
 #define DIES_ON_REACHING_TARGET_CHAIN_STATUS_BIT   16
+#define IS_LAST_LINK_CHAIN_STATUS_BIT              17
+#define DAMAGE_APPLIED_LINK_CHAIN_STATUS_BIT       18
 
 #define LIGHTNING_CHAIN_TYPE    0
 #define HEALING_CHAIN_TYPE      1
 #define SHACKLES_CHAIN_TYPE     2
 #define FIRE_CHAIN_TYPE         3
+#define CHAIN_TOWER_CHAIN_TYPE  4
 
 
 #define DIES_WITH_APPLIER_CHAIN_STATUS_BIT 0
@@ -41,15 +42,22 @@ struct ChainLink{
     uint applier_agent_id;
     uint status_type_team_id;
     
-    float lifetime;
+    uint lifetime_age;
     float value1;
     uint value2;
-    uint value3;
+    uint link_rank_max_rank;
+    float chain_period;
+    float hop_range;
+    uint chain_id;
 };
 
-MAKE_GETSET_UINT(ChainLink, team_id,       status_type_team_id, 0, AGENT_TEAM_ID_BIT_COUNT);
-MAKE_GETSET_UINT(ChainLink, type,          status_type_team_id, 0, 4);
-MAKE_GETSET_UINT(ChainLink, StatusHelper,  status_type_team_id, 0, 24);
+MAKE_GETSET_UINT(ChainLink, TeamId,       status_type_team_id, 0, 4);
+MAKE_GETSET_UINT(ChainLink, Type,         status_type_team_id, 4, 4);
+MAKE_GETSET_UINT(ChainLink, StatusHelper, status_type_team_id, 8, 24);
+MAKE_GETSET_UINT(ChainLink, Rank,  link_rank_max_rank, 0, 8);
+MAKE_GETSET_UINT(ChainLink, MaxRank,  link_rank_max_rank, 8, 8);
+MAKE_GETSET2(ChainLink, Lifetime,  lifetime_age, 0, 16, 0., 100.);
+MAKE_GETSET2(ChainLink, Age,  lifetime_age, 16, 16, 0., 100.);
 
 void setStatus(inout ChainLink link, uint bit_position)
 {

@@ -10,7 +10,7 @@ layout(local_size_x = STATUS_EFFECTS_LOCAL_SIZE_X, local_size_y = 1, local_size_
 #include "commandBuffers.glsl"
 #include "bufferMacros.glsl"
 
-MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ARRAY_BUFFER_BINDING, );
 MAKE_FREE_IDS_BUFFER(status_effect, StatusEffect, PROJECTILES_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_IN_BUFFER(status_effect, StatusEffect, ALIVE_IN_BUFFER_BINDING, readonly);
@@ -52,9 +52,11 @@ void main()
     uint comp_id =  status_effects_alive_in[invocation_id];
     StatusEffect effect =  status_effects[comp_id];
     EntityId id = decodeId(effect.entity_id);
-    Agent agent = agents[id.id];
+    uint owner_agent_index = id.id;
+    uint owner_agent_generation = id.generation;
+    Agent agent = agents[owner_agent_index];
 
-    if(id.generation != getGeneration(agent))
+    if(owner_agent_generation != getGeneration(agent))
     {
         //! entity containing this component is dead or has been reused
         pushStatusEffectFreelist(comp_id);
@@ -67,6 +69,13 @@ void main()
         //! effect has expired
         pushStatusEffectFreelist(comp_id);
         atomicAdd(status_effects_count, -1u);
+        
+        //! apply on expiration effect
+        if(effect.type == MIND_CONTROL_STATUS_TYPE)
+        {
+            setTeamId(agents[owner_agent_index], 1 - effect.value3);
+        }
+
         return;
     }
 

@@ -1,6 +1,8 @@
 #ifndef UNIT_GUN_H
 #define UNIT_GUN_H
 
+#include "randUtils.glsl"
+
 #ifdef UPDATE 
 
 #line 7 16
@@ -75,11 +77,6 @@ void updateGunUnitAnim(inout UnitGpu unit, uint requested_anim_state, float anim
     unit.anim_scale  = mix(unit.anim_scale_at_change, target.scale,  t);
 }
 
-float rand(vec2 seed)
-{
-    return fract(sin(dot(seed, vec2(12.9898, 78.233))) * 43758.5453);
-}
-
 void spawnParticlesOnShootingGun(Agent agent)
 {
     vec2 radius_angle = getRadiusAngle(agent);
@@ -88,7 +85,7 @@ void spawnParticlesOnShootingGun(Agent agent)
     vec2 agent_orient = vec2(cos(angle), sin(angle));
 
     ParticleSpawner spawner;
-    setV1(spawner, 0.25);
+    setV1(spawner, 0.50);
     setV2(spawner, 0.0);
     spawner.pos = agent.pos + agent_orient * agent_radius;
     spawner.lifetime = 0.02;
@@ -116,7 +113,7 @@ void updateGunUnit(inout UnitGpu unit, inout Agent agent, uint agent_id, uint ta
 {
     bool is_fighting = getMotionState(agent.status) == AGENT_STATE_FIGHTING;
 
-    float attack_speed = 5.*getAttackSpeed(agent);
+    float attack_speed = getAttackSpeed(agent);
     float animation_period = 1./attack_speed;
     agent.action_time += dt;
     if(is_fighting && target_agent_index != NULL_AGENT_ID)
@@ -130,20 +127,17 @@ void updateGunUnit(inout UnitGpu unit, inout Agent agent, uint agent_id, uint ta
 
             vec2 target_dr = normalize(agents[target_agent_index].pos - agent.pos);
             
-            float angle = 0.2*(2.*rand(vec2(dot(agent.pos, agent.vel), u_time))-1.);
-            mat2 rot = mat2(cos(angle), sin(angle), -sin(angle), cos(angle));
-            
             float projectile_speed = 0.6;
             Projectile new_projectile;
             new_projectile.pos            = agent.pos;
-            new_projectile.vel            = (rot*target_dr) * projectile_speed;
+            new_projectile.vel            = randDir(target_dr, 0.2, vec2(dot(agent.pos, agent.vel), u_time)) * projectile_speed;
             new_projectile.shooter_agent_id  = agent_id;
             new_projectile.target_id      = encodeId(target_agent_index, getGeneration(agents[target_agent_index]));
             new_projectile.status         = 0u;
             new_projectile.team_id        = getTeamId(agent);
             new_projectile.damage         = getDamage(agent);
             new_projectile.radius         = 0.05*getRadius(agent);
-            setHitPoints(new_projectile, 1u);
+            setHitPoints(new_projectile, 2u);
             setSplitCount(new_projectile, 3u);
             setStatus(new_projectile, PASSES_WALLS_PROJECTILE_STATUS_BIT);
             new_projectile.type           = BASIC_PROJECTILE_TYPE;

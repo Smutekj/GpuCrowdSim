@@ -23,6 +23,7 @@
 #define BURN_STATUS_TYPE                        4
 #define ROOT_STATUS_TYPE                        5
 #define LIGHTNING_LINK_STATUS_TYPE              6
+#define MIND_CONTROL_STATUS_TYPE                7
 
 #define STUN_STATUS_BIT_OFFSET                  0
 #define SLOW_STATUS_BIT_OFFSET                  1
@@ -81,7 +82,10 @@
 #define AGENT_TYPE_LASER_UNIT           20
 #define AGENT_TYPE_LIGHTNING_UNIT       21
 #define AGENT_TYPE_FORCE_TOWER          22
-#define AGENT_TYPES_COUNT               23
+#define AGENT_TYPE_CHAIN_TOWER          23
+#define AGENT_TYPES_COUNT               24
+
+
 
 
 #define WEAPON_TYPE_GUN     0
@@ -102,7 +106,8 @@
 #define TOWER_TYPE_ROCKET 9 
 #define TOWER_TYPE_LIGHTNING 10
 #define TOWER_TYPE_FORCE 11
-#define TOWER_TYPES_COUNT 12
+#define TOWER_TYPE_CHAIN 12
+#define TOWER_TYPES_COUNT 13
 
 #define TOWER_STATUS_TURNS_IDLE         0
 #define TOWER_STATUS_TURNS_TO_ENEMY     1
@@ -129,6 +134,7 @@
 #define HEALTH_AREA_EFFECT_TYPE                     7
 #define FORCE_FIELD_AREA_EFFECT_TYPE                8
 #define RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE         9
+#define MIND_CONTROL_AREA_EFFECT_TYPE               10
 
 #define ALIVE_DEATH_REASON          0
 #define KILLED_DEATH_REASON         1

@@ -149,11 +149,11 @@ void updateFreezeTower(inout Tower tower, inout Agent agent, uint agent_id, uint
         setStatus(freeze, 0u); 
         setStatusBit(freeze, DIES_WITH_OWNER_AREA_STATUS_BIT); 
         setDamage(freeze.applier, 0.);
-        setInstantDamage(freeze.applier, 0.);
-        setType(freeze.applier, FREEZE_AREA_EFFECT_TYPE);
+        setInstantDamage(freeze.applier, 1.);
+        setType(freeze.applier, SLOW_AREA_EFFECT_TYPE);
         setTeamId(freeze.applier, getTeamId(agent));
         setDuration(freeze.applier, 1.5);
-        setStatusValue1(freeze.applier, 0.0);
+        setStatusValue1(freeze.applier, 0.2);
         setStatusValue2(freeze.applier, 0.);
         
         uint new_area_slot = atomicAdd(radial_area_effects_alive_out_count, 1u);

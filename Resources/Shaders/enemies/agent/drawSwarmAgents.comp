@@ -10,6 +10,9 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 #include "agent.glsl"
 #include "render/renderComp.glsl"
 #include "commandBuffers.glsl"
+#include "randUtils.glsl"
+#include "lygia/color/space/hsv2rgb.glsl"
+#include "lygia/color/space/rgb2hsv.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
 MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, readonly);
@@ -24,16 +27,6 @@ uniform float u_dt = 0.016;
 uniform float u_time  = 0.;
 uniform float u_depth_scale = 6250.;
 uniform mat4 u_view_projection;
-
-float rand(vec2 seed)
-{
-    return fract(sin(dot(seed, vec2(12.9898, 78.233))) * 43758.5453);
-}
-vec2 randDir(vec2 seed)
-{
-    float angle = 6.28 * rand(seed);
-    return vec2(cos(angle), sin(angle));
-}
 
 bool isInScreen(vec4 screen_pos)
 {
@@ -132,7 +125,7 @@ void main() {
         vec2 perp_dir = agent_orient; 
         perp_dir = vec2(-perp_dir.y, perp_dir.x);
         ShapeVertexAttributes top;
-        top.pos = agent_pos + 0.*vec2(0., agent_height) + perp_dir * saw * agent_radius;
+        top.pos = agent_pos + 0.*vec2(0., agent_height) + 0.*perp_dir * saw * agent_radius;
         top.scale = vec2(agent_radius*1.2);
         top.scale2 = vec2(agent_radius, agent_radius);
         top.corner_radius = agent_radius;
@@ -214,6 +207,7 @@ void main() {
         float wiggle_period = 0.5;
         float saw = abs(mod(u_time, wiggle_period) / wiggle_period - 0.5);
         vec4 color = is_damaged ? damaged_color  : vec4(colors[MOD(agent_index,5 )], 1.0f) ;
+        color = is_fighting ? vec4(0,1,0,1): color;
         vec4 outline_color = vec4(0.5*color.rgb, 1.);
         float agent_height = CONFIG_TILE_DIM * 0.15;
         ShapeVertexAttributes tri;
@@ -221,7 +215,7 @@ void main() {
         tri.scale = vec2(agent_radius*1.1);
         tri.scale2 = vec2(agent_radius, agent_radius*0.8);
         tri.corner_radius = agent_radius*0.12;
-        tri.angle = agent_angle + saw * 0.85;
+        tri.angle = agent_angle + float(!is_fighting) * saw * 0.85;
         tri.outline_color = outline_color;
         tri.color = color;
         tri.outline_width = agent_radius * 0.20f;
@@ -233,6 +227,43 @@ void main() {
         tri_bottom.pos = agent_pos;
         tri_bottom.color = vec4(vec3(0.05), 1.);
         tri_bottom.outline_color = vec4(vec3(0.05), 1.);
+        tri_bottom.depth = getDepth(tri.pos, u_depth_scale) + 1u;
+        
+        uint new_shape_slot = atomicAdd(draw_shapes_alive_in_count, 2u);
+        draw_shapes_alive_in[new_shape_slot] = tri;
+        draw_shapes_alive_in[new_shape_slot+1u] = tri_bottom;
+    }
+    else if(agent_type == AGENT_TYPE_BOSS_ENEMY)
+    {
+        vec3 base_color = vec3(1.,0.5,0.1);
+        vec3 hsv_color = rgb2hsv(base_color);
+        float saturation_offset = 0.1 * (rand(vec2(agent_index)));
+        base_color = hsv2rgb(vec3(hsv_color.r, hsv_color.g + saturation_offset, hsv_color.b));
+        
+        float wiggle_period = 0.5;
+        float saw = abs(mod(u_time, wiggle_period) / wiggle_period - 0.5);
+        vec4 color = is_damaged ? damaged_color  : vec4(base_color, 1.0f) ;
+        color = is_fighting ? vec4(0,1,0,1): color;
+        vec4 outline_color = vec4(0.5*color.rgb, 1.);
+        float agent_height = CONFIG_TILE_DIM * 0.15;
+        ShapeVertexAttributes tri;
+        tri.pos = agent_pos + vec2(0., agent_height);
+        tri.scale = vec2(agent_radius*1.1);
+        tri.scale2 = vec2(agent_radius*0.8, agent_radius*0.8);
+        tri.corner_radius = agent_radius*0.25;
+        tri.angle = agent_angle + float(!is_fighting) * saw * 0.85;
+        tri.outline_color = outline_color;
+        tri.color = color;
+        tri.outline_width = agent_radius * 0.20f;
+        tri.smooth_factor = agent_radius * 0.40f;
+        tri.shape_type = RECT_SHAPE_TYPE;
+        tri.depth = getDepth(tri.pos, u_depth_scale);
+        
+        ShapeVertexAttributes tri_bottom = tri;
+        tri_bottom.pos = agent_pos;
+        tri_bottom.color = vec4(vec3(0.05), 1.);
+        tri_bottom.outline_color = vec4(vec3(0.05), 1.);
+        tri.smooth_factor = agent_radius * 0.20f;
         tri_bottom.depth = getDepth(tri.pos, u_depth_scale) + 1u;
         
         uint new_shape_slot = atomicAdd(draw_shapes_alive_in_count, 2u);

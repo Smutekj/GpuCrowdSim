@@ -15,6 +15,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "bufferMacros.glsl"
 #include "chain.glsl"
 #include "damageEvent.glsl"
+#include "randUtils.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IN_BUFFER(chain_link, ChainLink, ALIVE_IN_BUFFER_BINDING, readonly);
@@ -24,7 +25,9 @@ MAKE_NEW_OBJECTS_BUFFER(area_effect, AreaEffect, NEW_AREA_EFFECTS_BUFFER_BINDING
 MAKE_ALIVE_IN_BUFFER(beam, BeamVertexAttribute, NEW_AGENTS_BUFFER_BINDING, );
 MAKE_DAMAGE_EVENTS_BUFFER(DAMAGE_EVENTS_BUFFER_BINDING);
 
-#line 27 0
+#include "combatGridHelpers.glsl"
+
+#line 31 0
 //! simulation parameters
 uniform float u_dt = 0.016;
 
@@ -52,14 +55,114 @@ void main() {
         //! the owner of the chain has died -> kill the chain 
         return; 
     }
-    
 
-    if(link.lifetime < 0.f)
+    bool is_chain_tower_link = getType(link) == CHAIN_TOWER_CHAIN_TYPE;
+    if(!is_chain_tower_link && !isStatusSet(link, DAMAGE_APPLIED_LINK_CHAIN_STATUS_BIT))
+    {
+        pushDamageEvent(link.value1, link.applier_agent_id, link.agent_id);
+        setStatus(link, DAMAGE_APPLIED_LINK_CHAIN_STATUS_BIT);
+    }
+
+    float lifetime = getLifetime(link);
+    float age = getAge(link);
+    uint rank = getRank(link);
+    uint max_rank = getMaxRank(link);
+    float propagation_period = is_chain_tower_link ? link.chain_period : 0.05;
+    if(rank  < max_rank &&
+       isStatusSet(link, IS_LAST_LINK_CHAIN_STATUS_BIT) &&
+       !agentDied(link.agent_id) &&
+        age >= propagation_period)
+    {
+        uint agent_index = decodeId(link.agent_id).id;
+
+        SearchQuery query;
+        query.center_pos = agents[agent_index].pos;
+        query.focus_pos = is_chain_tower_link
+            ? query.center_pos
+            : query.center_pos + 3. * CONFIG_TILE_DIM * randDir(link.pos - link.prev_pos, 0.75, link.pos);
+        query.max_radius = is_chain_tower_link ? link.hop_range : 6. * CONFIG_TILE_DIM;
+        query.focus_radius = is_chain_tower_link ? link.hop_range : 4. * CONFIG_TILE_DIM;
+        query.team_id = 1u - getTeamId(link);
+        query.count = is_chain_tower_link ? uint(MAX_SEARCH_COUNT) : 3u;
+        query.exception_agent_index = agent_index;
+        query.see_through_walls = true;
+
+        uint found_agent_indices[MAX_SEARCH_COUNT];
+        uint found_count = findFirstNAgentsInFocus(query, found_agent_indices);
+        if(is_chain_tower_link)
+        {
+            uint candidates[MAX_SEARCH_COUNT];
+            uint candidate_count = 0u;
+            for(uint i = 0u; i < found_count; ++i)
+            {
+                uint candidate_index = found_agent_indices[i];
+                uint candidate_id = encodeId(candidate_index, getGeneration(agents[candidate_index]));
+                bool already_linked = false;
+                for(uint j = 0u; j < chain_links_alive_in_count; ++j)
+                {
+                    ChainLink visited_link = chain_links_alive_in[j];
+                    if(visited_link.chain_id == link.chain_id && visited_link.agent_id == candidate_id)
+                    {
+                        already_linked = true;
+                        break;
+                    }
+                }
+                if(!already_linked)
+                {
+                    candidates[candidate_count] = candidate_index;
+                    candidate_count++;
+                }
+            }
+
+            if(candidate_count > 0u)
+            {
+                uint selected_index = min(
+                    uint(rand(vec2(float(link.chain_id), float(rank))) * float(candidate_count)),
+                    candidate_count - 1u);
+                uint found_agent_index = candidates[selected_index];
+                ChainLink new_link = link;
+                setLifetime(new_link, lifetime - age);
+                setAge(new_link, 0.);
+                setRank(new_link, rank + 1u);
+                new_link.agent_id = encodeId(found_agent_index, getGeneration(agents[found_agent_index]));
+                new_link.prev_agent_id = link.agent_id;
+                setStatus(new_link, IS_LAST_LINK_CHAIN_STATUS_BIT);
+
+                uint new_link_slot = atomicAdd(chain_links_alive_out_count, 1u);
+                chain_links_alive_out[new_link_slot] = new_link;
+                unsetStatus(link, IS_LAST_LINK_CHAIN_STATUS_BIT);
+            }
+        }
+        else
+        {
+            for(uint i = 0; i < found_count; ++i)
+            {
+                uint found_agent_index = found_agent_indices[i];
+                ChainLink new_link = link;
+                setLifetime(new_link, lifetime - age);
+                setAge(new_link, 0.);
+                setRank(new_link, rank + 1u);
+                new_link.agent_id = encodeId(found_agent_index, getGeneration(agents[found_agent_index]));
+                new_link.prev_agent_id = link.agent_id;
+                setStatus(new_link, IS_LAST_LINK_CHAIN_STATUS_BIT);
+
+                uint new_link_slot = atomicAdd(chain_links_alive_out_count, 1u);
+                chain_links_alive_out[new_link_slot] = new_link;
+            }
+            if(found_count > 0u)
+            {
+                unsetStatus(link, IS_LAST_LINK_CHAIN_STATUS_BIT);
+            }
+        }
+    }
+
+
+    if(age > lifetime)
     {
         //! the lifetime has run out
         return;
     }
-    link.lifetime -= u_dt;
+    setAge(link, age +  u_dt);
 
     bool agent_is_alive = !agentDied(link.agent_id);
     uint agent_index = decodeId(link.agent_id).id;

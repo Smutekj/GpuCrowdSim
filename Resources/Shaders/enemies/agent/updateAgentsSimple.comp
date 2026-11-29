@@ -15,6 +15,7 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 #include "commandBuffers.glsl"
 #include "damageEvent.glsl"
 #include "status/statusEffect.glsl"
+#include "randUtils.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ARRAY_BUFFER_BINDING, );
@@ -26,22 +27,12 @@ MAKE_DAMAGE_EVENTS_BUFFER(DAMAGE_EVENTS_BUFFER_BINDING);
 MAKE_AGENT_DEATH_BUFFER(NEW_AREA_EFFECTS_BUFFER_BINDING, );
 
 
-#line 26 0
+#line 30 0
 //! simulation parameters
 uniform float u_slow = 0.5;
 uniform float u_turn_speed = 4.f;
 uniform float u_dt = 0.016;
 uniform mat4 u_view_projection;
-
-float rand(vec2 seed)
-{
-    return fract(sin(dot(seed, vec2(12.9898, 78.233))) * 43758.5453);
-}
-vec2 randDir(vec2 seed)
-{
-    float angle = 6.28 * rand(seed);
-    return vec2(cos(angle), sin(angle));
-}
 
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
@@ -115,7 +106,7 @@ void main() {
     //     agent_vel += nav_dir*((1. - is_fighting) * agent_speed * u_slow)*u_dt;
     // }
     // agent_vel += nav_dir*(agent_speed * u_slow)*u_dt;
-    agent_status = setMotionState(agent_status, AGENT_STATE_CHASING);
+    // agent_status = setMotionState(agent_status, AGENT_STATE_CHASING);
     bool is_idle = getMotionState(agent_status) == AGENT_STATE_IDLE;
     if(is_idle)
     {
@@ -139,7 +130,7 @@ void main() {
         agent_speed = 0.06;
         agent_vel += nav_dir*(agent_speed * 0.2)*u_dt;
     }else{
-        agent_vel += nav_dir*(agent_speed * u_slow)*u_dt;
+        agent_vel +=  nav_dir*(agent_speed * u_slow)*u_dt;
     }
     agent_vel -= agent_vel*(u_slow)*u_dt;
 
@@ -155,9 +146,35 @@ void main() {
 
         Agent target_agent = agents[target_agent_index];
         vec2 target_dr = target_agent.pos - agent_pos;
-        if(length(target_dr) < 1.2*(agent_radius + getRadius(target_agent)))
+        if(agent_type == AGENT_TYPE_EXPLODER_ENEMY && length(target_dr) < 2.0*(agent_radius + getRadiusAngle(target_agent).x))
         {
             pushDamageEvent(damage, agent_id, agent.target_id);
+            // pushDamageEvent(2.*agent_health, agent_id, agent_id);
+            // agent_deaths[agent_index].reason = LEFT_MAP_DEATH_REASON;
+        }
+        float target_dist = distance(agents[target_agent_index].pos, agent_pos);
+        if(agent_type == AGENT_TYPE_RUNNER_ENEMY && target_dist < getRange(agent)) 
+        {
+            Projectile new_projectile;
+            new_projectile.pos            = agent.pos;
+            new_projectile.vel            = normalize(target_dr) * 10.*CONFIG_TILE_DIM;
+            new_projectile.target_id      = encodeId(target_agent_index, getGeneration(agents[target_agent_index]));
+            new_projectile.team_id        = getTeamId(agent);
+            new_projectile.damage         = getDamage(agent);
+            new_projectile.radius         = agent_radius*0.05;
+            new_projectile.shooter_agent_id = agent_id;
+            new_projectile.lifetime       = 2.f;
+            new_projectile.type           = BASIC_PROJECTILE_TYPE;
+            setHitPoints(new_projectile, 1u);
+            setSplitCount(new_projectile, 0u);
+            new_projectile.status         = 0u;
+            setStatus(new_projectile, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
+            setStatus(new_projectile, HAS_TARGET_AGENT_PROJECTILE_STATUS_BIT);
+            setStatus(new_projectile, STEERS_TO_TARGET_PROJECTILE_STATUS_BIT);
+            setStatus(new_projectile, PASSES_WALLS_PROJECTILE_STATUS_BIT);
+            
+            uint new_proj_id = atomicAdd(new_projectiles_count, 1u);
+            new_projectiles[new_proj_id] = new_projectile;
         }
     }
     
