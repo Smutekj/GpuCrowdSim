@@ -5,7 +5,7 @@ precision highp float;
 #include "commonBindings.h"
 layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
 
-#include "entity.glsl"
+#include "entityId.glsl"
 #include "agent.glsl"
 #include "../particles/particleSpawner.glsl"
 #include "randUtils.glsl"
@@ -141,20 +141,16 @@ void main() {
     Agent agent = agents[agent_index];
     AgentDeath death_info = agent_deaths[agent_index];
     
-    if(agent.health <= 0.f || death_info.reason != ALIVE_DEATH_REASON)
+    if(death_info.reason != ALIVE_DEATH_REASON)
     { 
+        //! create poof explosion effect
         ParticleSpawner spawner;
-        if(getStatusBit(agent, LIVING_STATUS_BIT_OFFSET))
-        {
-            // spawner = makeBloodExplosion(agent);
-            spawner = makeBlobExplosion(agent);
-        }else{
-            spawner = makeFireExplosion(agent);
-        }
+        spawner = makeBlobExplosion(agent);
         uint new_count = atomicAdd(new_particle_spawners_count, 1u);
         new_particle_spawners[new_count] = spawner;
 
         //! spawn new lower-tier agents on death?
+        /*
         uint spawn_count =  0;
         uint spawn_type =  0;
         switch(getType(agent))
@@ -174,10 +170,9 @@ void main() {
             for(uint i = 0; i < spawn_count; ++i) 
             {
                 Agent new_agent = spawnAgent(agent, AGENT_TYPE_EXPLODER_ENEMY, agent_index + i);
-
                 new_agents[new_agent_slot + i] = new_agent;
-            }
-        }
+             }
+        }*/
 
         //! do the actual cleanup
         agents[agent_index].status = 0u;

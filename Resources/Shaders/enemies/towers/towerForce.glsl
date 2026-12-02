@@ -87,6 +87,7 @@ void updateForceTower(inout Tower tower, inout Agent agent, uint target_agent_in
 {
     bool is_building = isStatusSet(tower, TOWER_STATUS_BUILDING);
     bool is_fighting = !is_building && getMotionState(agent.status) == AGENT_STATE_FIGHTING;
+    agent.action_time += dt;
     if(!is_fighting)
     {
         return;
@@ -95,8 +96,11 @@ void updateForceTower(inout Tower tower, inout Agent agent, uint target_agent_in
     //! make attack projectile
     float attack_speed = getAttackSpeed(agent);
     float attack_cooldown = 1. / attack_speed;
-    if(agent.action_time < u_dt/2.)
+    tower.action_time += dt;
+    if(tower.action_time > dt && agent.action_time > attack_cooldown)
     {
+        agent.action_time = 0.f;
+        tower.action_time = 0.f;
         float range = getRange(agent);
        
         RadialAreaEffect freeze;
@@ -125,14 +129,6 @@ void updateForceTower(inout Tower tower, inout Agent agent, uint target_agent_in
         
         uint new_area_slot = atomicAdd(radial_area_effects_alive_out_count, 1u);
         radial_area_effects_alive_out[new_area_slot] = freeze;
-    }
-
-    agent.action_time += dt;
-    tower.action_time += dt;
-    if(agent.action_time > attack_cooldown)
-    {
-        agent.action_time = 0.f;
-        tower.action_time = 0.f;
     }
 }
 #endif //UPDATE

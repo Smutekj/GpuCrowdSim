@@ -28,15 +28,6 @@ void main()
     
     AreaEffect new_effect = new_area_effects[invocation_id];
 
-    vec2 radius_angle = new_effect.radius_angle;
-    float radius = radius_angle.x;
-    float angle = radius_angle.y;
-    
-    //! apply instant damage
-    //! apply the effect to all agents of the opposing team on the grid 
-    ivec2 grid_cell_coord = combatGridCoord(new_effect.pos);
-    int max_delta_ind = int(ceil(radius/combat_grid_dim));
-
     uint new_slot  = atomicAdd(area_effects_alive_out_count, 1);
     area_effects_alive_out[new_slot] = new_effect;
 }

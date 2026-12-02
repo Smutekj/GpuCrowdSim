@@ -6,7 +6,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "commonBindings.h"
 #include "agent.glsl"
-#include "entity.glsl"
+#include "entityId.glsl"
 #include "combatGrid.glsl"
 #include "commandBuffers.glsl"
 #include "areaEffect.glsl"
@@ -37,7 +37,7 @@ void main()
     EntityId owner_agent_id  = decodeId(effect.owner_agent_id);
     uint owner_agent_index = owner_agent_id.id;
 
-    bool dies_with_owner = getBit(effect.status, DIES_WITH_OWNER_AREA_STATUS_BIT);
+    bool dies_with_owner = isStatusSet(effect, DIES_WITH_OWNER_AREA_STATUS_BIT);
     if( owner_agent_index != NULL_AGENT_ID &&
         dies_with_owner &&
         owner_agent_id.generation != getGeneration(agents[owner_agent_index]))
@@ -46,30 +46,34 @@ void main()
         return; 
     }
 
-    bool has_lifetime = true;
-    if(has_lifetime && effect.lifetime <= 0.f)
+    float lifetime = getLifetime(effect);
+    if(lifetime <= 0.f)
     {
         return;
     }
-    effect.lifetime -= float(has_lifetime) * u_dt;
+    setLifetime(effect, lifetime - u_dt);
 
     
-    bool moves_with_owner = getBit(effect.status, MOVES_WITH_OWNER_AREA_STATUS_BIT);
+    bool moves_with_owner = isStatusSet(effect, MOVES_WITH_OWNER_AREA_STATUS_BIT);
     if( owner_agent_index != NULL_AGENT_ID && moves_with_owner)
     {
         effect.pos = agents[owner_agent_index].pos;
+        if(getType(effect.applier) == RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE)
+        {
+            vec2 forward = vec2(cos(getAngle(effect)), sin(getAngle(effect)));
+            effect.pos -= forward * getScale(effect).x;
+        }
     }
+    vec2 scale = clamp(getScale(effect) + getScaleChangeSpeed(effect) * u_dt,
+                       vec2(0.), getMaxScale(effect));
+    setScale(effect, scale);
     
     bool damage_not_applied = !isStatusSet(effect, DAMAGE_APPLIED_AREA_STATUS_BIT);
-    setStatus(effect, DAMAGE_APPLIED_AREA_STATUS_BIT);
+    setStatusBit(effect, DAMAGE_APPLIED_AREA_STATUS_BIT);
 
-    // vec2 scale = unpackHalf2x16(effect.scale);
-    vec2 scale = effect.scale;
-    float max_distance = max(scale.x, scale.y);
-    ivec2 grid_cell_coord = combatGridCoord(effect.pos);
-
-    uint team_id = 1 - effect.team_id;
     //! apply the effect to all agents of the opposing team on the grid 
+    float max_distance = length(vec2(scale.x, scale.y)) + CONFIG_TILE_DIM;
+    ivec2 grid_cell_coord = combatGridCoord(getCenterPos(effect));
     int max_delta_ind = int(ceil(max_distance/combat_grid_dim));
     for(int diy = -max_delta_ind; diy <= max_delta_ind; ++diy) 
     {

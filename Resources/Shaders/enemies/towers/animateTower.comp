@@ -93,11 +93,11 @@ void main()
             break;
         case TOWER_TYPE_LIGHTNING:
             updateLightningTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
-            drawLightningTower(tower, agent_pos, agent_radius, agent_angle);
+            drawLightningTower(tower,0u, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_CHAIN:
             updateLightningTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
-            drawLightningTower(tower, agent_pos, agent_radius, agent_angle);
+            drawLightningTower(tower,0u, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_LIGHT:
             drawLightTower(tower, agent_pos, agent_radius, agent_angle);

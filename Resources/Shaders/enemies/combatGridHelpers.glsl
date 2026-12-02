@@ -54,13 +54,13 @@ uint findFirstEnemy(uint entity_id, uint team_id, float max_distance, bool see_t
     vec2 pos = agents[entity_id].pos;
     if(!isInCombatGrid(pos))
     {
-        return closest_agent;
+        return NULL_AGENT_ID;
     }
 
     ivec2 grid_cell_coord = combatGridCoord(pos);
 
     //! find closest agent on the combat grid
-    float min_dist = combat_grid_dim*combat_grid_size.x;
+    float min_dist = max_distance;
     int max_delta_ind = int(ceil(max_distance/combat_grid_dim));
     for(int diy = -max_delta_ind; diy <= max_delta_ind; ++diy) 
     {
@@ -77,7 +77,9 @@ uint findFirstEnemy(uint entity_id, uint team_id, float max_distance, bool see_t
             while(curr != NULL_AGENT_ID)
             {
                 float dist = distance(pos, agents[curr].pos);
-                bool visible = see_through_walls || lineOfSight(pos, agents[curr].pos).hit_tile_id == TILE_TYPE_NONE;
+                bool visible =  dist < max_distance &&
+                                (see_through_walls ||
+                                lineOfSight(pos, agents[curr].pos).hit_tile_id == TILE_TYPE_NONE);
                 if(dist < min_dist && visible)
                 {
                     min_dist = dist;

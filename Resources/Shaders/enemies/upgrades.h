@@ -1,16 +1,6 @@
 #ifndef UPGRADES_H
 #define UPGRADES_H
 
-#ifdef CPP
-using uint = uint32_t;
-using vec2 = Vec2;
-#endif
-
-struct BuildingUpgrade
-{
-    float max_health;
-};
-
 struct WallUpgrade
 {
     float max_health; 
@@ -76,6 +66,7 @@ struct GunTowerUpgrade
 {
     float base_damage;
     float base_range;
+    float base_attack_speed;
     uint projectile_hit_points;
     uint projectile_damage;
     uint projectile_split_count;
@@ -124,28 +115,36 @@ struct RocketTowerUpgrade
     float damage_increase;
     float burn_damage;
     float slow_factor;
-    bool can_shoot_air;
 };
+
+#ifdef CPP
+struct Upgrades
+{
+    alignas(16) WallUpgrade wall_upgrades;
+    alignas(16) GunTowerUpgrade gun_upgrades;
+    LaserTowerUpgrade laser_upgrades;
+    FlameTowerUpgrade flame_upgrades;
+    MortarTowerUpgrade mortar_upgrades;
+    FreezingTowerUpgrade freeze_upgrades;
+    ElectroTowerUpgrade electro_upgrades;
+    RocketTowerUpgrade rocket_upgrades;
+};
+#endif //CPP
 
 #ifdef GLSL
-
-layout(std140, binding = DAMAGE_TABLE_UNIFORM_BINDING) uniform DamageTable 
-{
-    float u_damage_modifiers[2][2];
+#define MAKE_UPGRADES(binding_slot) \
+layout(std140, binding = binding_slot) uniform Upgrades\
+{\
+    WallUpgrade wall_upgrades;\
+    GunTowerUpgrade u_gun_upgrades;\
+    LaserTowerUpgrade u_laser_upgrades;\
+    FlameTowerUpgrade u_flame_upgrades;\
+    MortarTowerUpgrade u_mortar_upgrades;\
+    FreezingTowerUpgrade u_freeze_upgrades;\
+    ElectroTowerUpgrade u_electro_upgrades;\
+    RocketTowerUpgrade u_rocket_upgrades;\
 };
 
-layout(std140, binding = UPGRADES_UNIFORM_BINDING) uniform Upgrades
-{
-    WallUpgrade u_wall_upgrades;
-    GunTowerUpgrade u_gun_upgrades;
-    LaserTowerUpgrade u_laser_upgrades;
-    FlameTowerUpgrade u_flame_upgrades;
-    MortarTowerUpgrade u_mortar_upgrades;
-    FreezingTowerUpgrade u_freeze_upgrades;
-    HealingTowerUpgrade u_heal_upgrades;
-    ElectroTowerUpgrade u_electro_upgrades;
-    RocketTowerUpgrade u_rocket_upgrades;
-};
-#endif //1 GLSL
+#endif //GLSL
 
 #endif //UPGRADES_H

@@ -1,7 +1,7 @@
 #ifndef CHAIN_H
 #define CHAIN_H
 
-#include "entity.glsl"
+#include "entityId.glsl"
 #include "commonBindings.h"
 #include "getSetMacros.glsl"
 
@@ -22,6 +22,7 @@
 #define DIES_ON_REACHING_TARGET_CHAIN_STATUS_BIT   16
 #define IS_LAST_LINK_CHAIN_STATUS_BIT              17
 #define DAMAGE_APPLIED_LINK_CHAIN_STATUS_BIT       18
+#define IS_CHANNELLED_CHAIN_STATUS_BIT             19
 
 #define LIGHTNING_CHAIN_TYPE    0
 #define HEALING_CHAIN_TYPE      1
@@ -45,8 +46,9 @@ struct ChainLink{
     uint lifetime_age;
     float value1;
     uint value2;
-    uint link_rank_max_rank;
+    uint link_rank_max_rank_fork_count;
     float chain_period;
+
     float hop_range;
     uint chain_id;
 };
@@ -54,8 +56,10 @@ struct ChainLink{
 MAKE_GETSET_UINT(ChainLink, TeamId,       status_type_team_id, 0, 4);
 MAKE_GETSET_UINT(ChainLink, Type,         status_type_team_id, 4, 4);
 MAKE_GETSET_UINT(ChainLink, StatusHelper, status_type_team_id, 8, 24);
-MAKE_GETSET_UINT(ChainLink, Rank,  link_rank_max_rank, 0, 8);
-MAKE_GETSET_UINT(ChainLink, MaxRank,  link_rank_max_rank, 8, 8);
+MAKE_GETSET_UINT(ChainLink, Rank,  link_rank_max_rank_fork_count, 0, 8);
+MAKE_GETSET_UINT(ChainLink, MaxRank,  link_rank_max_rank_fork_count, 8, 8);
+MAKE_GETSET_UINT(ChainLink, ForkCount,  link_rank_max_rank_fork_count, 16, 4);
+MAKE_GETSET(ChainLink, ForkTime,  link_rank_max_rank_fork_count, 20, 12, 80.);
 MAKE_GETSET2(ChainLink, Lifetime,  lifetime_age, 0, 16, 0., 100.);
 MAKE_GETSET2(ChainLink, Age,  lifetime_age, 16, 16, 0., 100.);
 
@@ -80,6 +84,6 @@ void unsetStatus(inout ChainLink link, uint bit_position)
 MAKE_GETSET(ChainLink, SlowFactor, value2, 0, 8, 1.)
 MAKE_GETSET(ChainLink, SlowDuration, value2, 8, 8, 10.)
 MAKE_GETSET(ChainLink, StunDuration, value2, 16, 16, 10.)
-
+    
 
 #endif //CHAIN_H

@@ -314,6 +314,7 @@ namespace render
         //         continue;
         //     }
 
+        glCheckError();
         glActiveTexture(GL_TEXTURE0 + 0);
         glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
         s_shaders.getShader(MapShaderId::Tiles).setUniform("u_color_factor", 1.0f);

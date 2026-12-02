@@ -175,7 +175,7 @@ namespace agents
         float inv_mass = 1.;
 
         uint32_t status = 0u;
-        uint32_t damage_armor_type = 0;
+        uint32_t armor_type = 0;
         uint32_t logic_type = 0;
         uint32_t padding1;
     };

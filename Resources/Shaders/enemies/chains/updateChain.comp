@@ -59,20 +59,28 @@ void main() {
     bool is_chain_tower_link = getType(link) == CHAIN_TOWER_CHAIN_TYPE;
     if(!is_chain_tower_link && !isStatusSet(link, DAMAGE_APPLIED_LINK_CHAIN_STATUS_BIT))
     {
-        pushDamageEvent(link.value1, link.applier_agent_id, link.agent_id);
+        pushDamageEvent(link.value1, DAMAGE_TYPE_ENERGY, link.applier_agent_id, link.agent_id);
         setStatus(link, DAMAGE_APPLIED_LINK_CHAIN_STATUS_BIT);
+    }
+    
+    
+    if(is_chain_tower_link && !isStatusSet(agents[decodeId(link.applier_agent_id).id], IS_CHANNELLING_BIT_OFFSET))
+    {
+        //! if the owner stopped chanelling, the chain should die 
+        return; 
     }
 
     float lifetime = getLifetime(link);
     float age = getAge(link);
     uint rank = getRank(link);
     uint max_rank = getMaxRank(link);
-    float propagation_period = is_chain_tower_link ? link.chain_period : 0.05;
+    float propagation_period = getForkTime(link);
     if(rank  < max_rank &&
        isStatusSet(link, IS_LAST_LINK_CHAIN_STATUS_BIT) &&
        !agentDied(link.agent_id) &&
         age >= propagation_period)
     {
+        //! propagate chain to next 
         uint agent_index = decodeId(link.agent_id).id;
 
         SearchQuery query;
@@ -83,7 +91,7 @@ void main() {
         query.max_radius = is_chain_tower_link ? link.hop_range : 6. * CONFIG_TILE_DIM;
         query.focus_radius = is_chain_tower_link ? link.hop_range : 4. * CONFIG_TILE_DIM;
         query.team_id = 1u - getTeamId(link);
-        query.count = is_chain_tower_link ? uint(MAX_SEARCH_COUNT) : 3u;
+        query.count = getForkCount(link);
         query.exception_agent_index = agent_index;
         query.see_through_walls = true;
 
@@ -91,35 +99,23 @@ void main() {
         uint found_count = findFirstNAgentsInFocus(query, found_agent_indices);
         if(is_chain_tower_link)
         {
+            //! filter out candidates, who already have a chain-link
             uint candidates[MAX_SEARCH_COUNT];
             uint candidate_count = 0u;
             for(uint i = 0u; i < found_count; ++i)
             {
                 uint candidate_index = found_agent_indices[i];
-                uint candidate_id = encodeId(candidate_index, getGeneration(agents[candidate_index]));
                 bool already_linked = false;
-                for(uint j = 0u; j < chain_links_alive_in_count; ++j)
-                {
-                    ChainLink visited_link = chain_links_alive_in[j];
-                    if(visited_link.chain_id == link.chain_id && visited_link.agent_id == candidate_id)
-                    {
-                        already_linked = true;
-                        break;
-                    }
-                }
-                if(!already_linked)
+                if(!isStatusSet(agents[candidate_index], IS_CHAIN_LINKED_BIT_OFFSET))
                 {
                     candidates[candidate_count] = candidate_index;
                     candidate_count++;
                 }
             }
-
+             
             if(candidate_count > 0u)
             {
-                uint selected_index = min(
-                    uint(rand(vec2(float(link.chain_id), float(rank))) * float(candidate_count)),
-                    candidate_count - 1u);
-                uint found_agent_index = candidates[selected_index];
+                uint found_agent_index = candidates[0];
                 ChainLink new_link = link;
                 setLifetime(new_link, lifetime - age);
                 setAge(new_link, 0.);
@@ -170,7 +166,7 @@ void main() {
     {
         //! do not proceed with update but keep the link alive?
         link.pos = agents[agent_index].pos;    
-        pushDamageEvent(link.value1*u_dt, link.applier_agent_id, link.agent_id);
+        pushDamageEvent(link.value1*u_dt, DAMAGE_TYPE_ENERGY, link.applier_agent_id, link.agent_id);
     }
 
     uint prev_agent_index = decodeId(link.prev_agent_id).id;

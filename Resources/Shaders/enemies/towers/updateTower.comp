@@ -17,6 +17,10 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 #include "bufferMacros.glsl"
 #include "effects/areaEffect.glsl"
 #include "eventQueue.glsl"
+#ifndef GLSL
+#define GLSL
+#include "upgrades.h"
+#endif
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(unit, Unit, UNITS_ARRAY_BUFFER_BINDING, readonly);
@@ -30,6 +34,8 @@ MAKE_ALIVE_OUT_BUFFER(beam, Beam, NEW_AGENTS_BUFFER_BINDING, );
 MAKE_AGENT_MODIFIERS(SPRITES_ALIVE_IN_BUFFER_BINDING, );
 MAKE_EVENT_QUEUE(EVENT_QUEUE_BUFFER_BINDING);
 
+MAKE_UPGRADES(UPGRADES_UNIFORM_BINDING);
+
 
 #include "combatGridHelpers.glsl"
 
@@ -40,9 +46,9 @@ uniform float u_turn_speed = 3.f;
 #define UPDATE
 #define UPDATE_ANIM
 #define GLSL
-#include "upgrades.h"
 #include "target.glsl"
 #include "towerGun.glsl"
+#include "towerPush.glsl"
 #include "towerFlame.glsl"
 #include "towerForce.glsl"
 #include "towerFreeze.glsl"
@@ -55,13 +61,14 @@ uniform float u_turn_speed = 3.f;
 #include "towerRepair.glsl"
 #include "towerWall.glsl"
 
-#line 52 0
+#line 64 0
 
-void turnTower(inout Tower tower, inout Agent agent, in uint target_agent_index,  vec2 agent_pos, inout vec2 agent_orient, inout uint agent_status)
+void turnTower(inout Tower tower, inout Agent agent, in uint target_agent_index,  vec2 agent_pos, inout vec2 agent_orient)
 {
     Unit unit = units[tower.cpu_id];
     bool is_focused = getBit(unit.status, FOCUSED_UNIT_STATUS_BIT_OFFSET);
     bool turns_to_enemy = isStatusSet(tower, TOWER_STATUS_TURNS_TO_ENEMY);
+    bool turns_when_fighting = isStatusSet(tower, TOWER_STATUS_TURNS_WHILE_FIGHTING);
     bool turns_idle = isStatusSet(tower, TOWER_STATUS_TURNS_IDLE);
     
     //! do nothing if we are being built
@@ -72,85 +79,43 @@ void turnTower(inout Tower tower, inout Agent agent, in uint target_agent_index,
     
     if(!turns_to_enemy)
     {
-        bool has_target = target_agent_index != NULL_AGENT_ID;
-        agent_status = setMotionState(agent_status, has_target ? AGENT_STATE_FIGHTING : AGENT_STATE_TURNING);
-        if(getMotionState(agent_status) == AGENT_STATE_FIGHTING)
-        {
-            return;        
-        }
-        agent.action_time = 0.;
-        // tower.action_time = 0.;
+        setStatus(tower, TOWER_STATUS_LOOKS_AT_TARGET);
         return;
     }
     
-    if(is_focused)
+    vec2 target_pos =  target_agent_index == NULL_AGENT_ID ? agent_orient : agents[target_agent_index].pos; 
+    vec2 target_dir = is_focused ? unit.focus_center - agent_pos : target_pos - agent_pos;
+    target_dir = normalize(target_dir);
+    float sin_target_orient = target_dir.y * agent_orient.x - target_dir.x * agent_orient.y;
+    float cos_target_orient = dot(target_dir, agent_orient); 
+    float angle_diff = -atan(sin_target_orient, cos_target_orient);
+    bool should_turn = false;
+    if(abs(angle_diff) < 2.f*tower.turn_speed * u_dt)
     {
-        //! always turn toward focus center
-        vec2 target_dir = normalize(unit.focus_center - agent_pos);
-        float sin_target_orient = target_dir.y * agent_orient.x - target_dir.x * agent_orient.y;
-        float cos_target_orient = dot(target_dir, agent_orient); 
-        float angle_diff = -atan(sin_target_orient, cos_target_orient);
-        if(abs(angle_diff) < 2.f*tower.turn_speed * u_dt)
-        {
-            agent_orient = target_dir;
-            if(target_agent_index != NULL_AGENT_ID &&  getMotionState(agent_status) != AGENT_STATE_FIGHTING)
-            {
-                agent_status = setMotionState(agent_status, AGENT_STATE_FIGHTING);
-                agent.action_time = 0.;
-                // tower.action_time = 0.;
-            }
-        }
-        else 
-        {
-            float angle_change = -1.*sign(angle_diff) * tower.turn_speed * u_dt;
-            mat2 rotation = mat2( cos(angle_change), sin(angle_change),
-                             -sin(angle_change), cos(angle_change));
-            agent_orient = normalize(rotation * agent_orient);
-            agent_status = setMotionState(agent_status, AGENT_STATE_TURNING);
-        }
-        return; 
+        setStatus(tower, TOWER_STATUS_LOOKS_AT_TARGET);
+        agent_orient = target_dir; //! finish the rotation by directly setting orientaion
+    }else{
+        unsetStatus(tower, TOWER_STATUS_LOOKS_AT_TARGET);
+        should_turn = true;
     }
     
-    //! no turning while fighting
-    if(getMotionState(agent_status) == AGENT_STATE_FIGHTING)
+    if(!turns_when_fighting && getMotionState(agent) == AGENT_STATE_FIGHTING)
     {
-        return;        
+        should_turn = false;        
     }
-    if(turns_to_enemy && target_agent_index != NULL_AGENT_ID)
+    
+    if(should_turn)
     {
-        vec2 target_pos =  agents[target_agent_index].pos; 
-        vec2 target_dir = normalize(target_pos - agent_pos);
-        //! turn tower towards it's target
-        float sin_target_orient = target_dir.y * agent_orient.x - target_dir.x * agent_orient.y;
-        float cos_target_orient = dot(target_dir, agent_orient); 
-        float angle_diff = -atan(sin_target_orient, cos_target_orient);
-        if(abs(angle_diff) < 2.f*tower.turn_speed * u_dt)
-        {
-            agent_orient = target_dir;
-            if(getMotionState(agent_status) != AGENT_STATE_FIGHTING)
-            {
-                agent_status = setMotionState(agent_status, AGENT_STATE_FIGHTING);
-                agent.action_time = 0.;
-                // tower.action_time = 0.;
-            }
-        }
-        else 
-        {
-            float angle_change = -1.*sign(angle_diff) * tower.turn_speed * u_dt;
-            mat2 rotation = mat2( cos(angle_change), sin(angle_change),
-                             -sin(angle_change), cos(angle_change));
-            agent_orient = normalize(rotation * agent_orient);
-            agent_status = setMotionState(agent_status, AGENT_STATE_TURNING);
-        }
-    }
-    else if(turns_idle && target_agent_index == NULL_AGENT_ID)
-    {
-        //! make the tower rotate
-        float angle_change = -tower.turn_speed / 4.f * u_dt;
+        float angle_change = -1.*sign(angle_diff) * tower.turn_speed * u_dt;
         mat2 rotation = mat2( cos(angle_change), sin(angle_change),
                          -sin(angle_change), cos(angle_change));
         agent_orient = normalize(rotation * agent_orient);
     }
+}
+
+bool invalidTarget(uint target_agent_id){
+    EntityId id = decodeId(target_agent_id);
+    return target_agent_id == NULL_AGENT_ID || getGeneration(agents[id.id]) != id.generation;
 }
 
 void main() {
@@ -166,8 +131,6 @@ void main() {
     Agent agent = agents[agent_index];
     
     vec2 agent_pos = agent.pos;
-    uint agent_status = agent.status;
-    uint agent_motion_state = getMotionState(agent_status);
     vec2 radius_angle = getRadiusAngle(agent);
     float agent_radius = radius_angle.x;
     float agent_angle = radius_angle.y;
@@ -175,9 +138,34 @@ void main() {
     
     uint old_target_id = agent.target_id;
     uint target_agent_index = decodeId(old_target_id).id;
-    // if(getMotionState(agent_status) != AGENT_STATE_FIGHTING)
-    // {
-        //! find target
+    uint target_agent_gen = decodeId(old_target_id).generation;
+    
+    /* if(isStatusSet(agent, IS_CHANNELLING_BIT_OFFSET))
+    {
+        //! if we are channelling we explicitely want to deal with our target dying/disapperaing
+        bool target_is_dead = target_agent_index == NULL_AGENT_ID || getGeneration(agents[target_agent_index]) != target_agent_gen;
+        if(target_is_dead)
+        {
+            setMotionState(agent, AGENT_STATE_TURNING);
+            unsetStatus(agent, IS_CHANNELLING_BIT_OFFSET);
+            tower.action_time = 0.;
+            agent.action_time = 0.;
+        }
+    } */
+    
+    bool needs_new_target = invalidTarget(agent.target_id);    
+    if(!needs_new_target)
+    {
+        //! check if target out of range
+        bool out_of_range = (distance(agent.pos, agents[target_agent_index].pos) > getRange(agent));
+        needs_new_target = needs_new_target || out_of_range;
+    }
+    if(needs_new_target)
+    {
+        unsetStatus(agent, IS_CHANNELLING_BIT_OFFSET);
+        setMotionState(agent, AGENT_STATE_TURNING);
+
+        //! find target if we have none or if target has died or left range
         bool see_through_walls = isStatusSet(tower, TOWER_STATUS_SEES_THROUGH_WALLS);
         uint team_id = getTeamId(agent);
         uint target_team_id = (tower.type == TOWER_TYPE_HEALER) ? team_id : 1u - team_id;
@@ -186,23 +174,13 @@ void main() {
         if(target_agent_index != NULL_AGENT_ID)
         {
             agent.target_id = encodeId(target_agent_index , getGeneration(agents[target_agent_index]));
+            //! target has changed
         }
-    // }
-    if(tower.type == TOWER_TYPE_FLAME && agent.target_id != old_target_id)
-    {
-        //! target has changed -> the tower should probably turn
-        agent_status = setMotionState(agent_status, AGENT_STATE_TURNING);
-        agent.status = agent_status;
     }
 
-    if(tower.type != TOWER_TYPE_MAIN_BUILDING)
-    {
-        turnTower(tower, agent, target_agent_index, agent_pos, agent_orient, agent_status);
-    }
-    agent.status = agent_status;
-    
+     
     bool is_building = isStatusSet(tower, TOWER_STATUS_BUILDING);
-    bool is_fighting = !is_building && getMotionState(agent.status) == AGENT_STATE_FIGHTING;
+    bool is_fighting = !is_building && getMotionState(agent) == AGENT_STATE_FIGHTING;
 
     if(is_building)
     {
@@ -218,10 +196,24 @@ void main() {
         agents[agent_index] = agent;
     }
     
+    turnTower(tower, agent, target_agent_index, agent_pos, agent_orient);
+    //! set action state
+    bool has_target = agent.target_id != NULL_AGENT_ID;
+    bool fights = agent.target_id != NULL_AGENT_ID;
+    if(has_target && isStatusSet(tower, TOWER_STATUS_LOOKS_AT_TARGET))
+    {
+        setMotionState(agent, AGENT_STATE_FIGHTING);
+    }else{
+        setMotionState(agent, AGENT_STATE_TURNING);
+    }
+    
     switch(tower.type)
     {
         case TOWER_TYPE_GUN: 
             updateGunTower(tower, agent, target_agent_index, u_dt);
+            break;
+        case TOWER_TYPE_PUSH: 
+            updatePushTower(tower, agent, target_agent_index, u_dt);
             break;
         case TOWER_TYPE_LASER:
             updateLaserTower(tower, agent,  target_agent_index, u_dt);
@@ -242,7 +234,7 @@ void main() {
             updateLightningTower(tower, agent, tower.agent_id, target_agent_index, u_dt);
             break;
         case TOWER_TYPE_CHAIN:
-            updateChainTower(tower, agent, tower.agent_id, target_agent_index, u_dt);
+            updateChainTower(tower, agent, tower.agent_id, agent.target_id, u_dt);
             break;
         case TOWER_TYPE_LIGHT:
             updateLightTower(tower, agent, tower.agent_id, target_agent_index, u_dt);

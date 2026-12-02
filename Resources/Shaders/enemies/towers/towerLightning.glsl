@@ -121,10 +121,18 @@ void updateLightningTower(inout Tower tower, inout Agent agent, in uint agent_id
 
     uint agent_index = decodeId(agent_id).id;
     float attack_speed = getAttackSpeed(agent);
+    float attack_cooldown =  1./attack_speed;
+    
+    agent.action_time += dt;
     if(is_fighting)
     {
-        if(agent.action_time < dt/2.)
+        tower.action_time += dt;
+        if(tower.action_time > dt && agent.action_time > attack_cooldown)
         {
+            agent.action_time = 0.f;
+            tower.action_time = 0.f;
+            setMotionState(agent.status, AGENT_STATE_TURNING);
+
             //! shoot lightning chain
             SearchQuery query;
             query.center_pos = agents[target_agent_index].pos;
@@ -155,9 +163,11 @@ void updateLightningTower(inout Tower tower, inout Agent agent, in uint agent_id
                 link.prev_agent_id = prev_agent_id;
                 link.applier_agent_id = agent_id;
                 link.value1 = getDamage(agent);
-                link.link_rank_max_rank = 0u;
+                link.link_rank_max_rank_fork_count = 0u;
                 setRank(link, 0);
                 setMaxRank(link, 4);
+                setForkCount(link, 2);
+                setForkTime(link, 0.2);
                 link.status_type_team_id = 0u;
                 setTeamId(link, getTeamId(agent));
                 if(i + 1 == found_count) 
@@ -178,15 +188,6 @@ void updateLightningTower(inout Tower tower, inout Agent agent, in uint agent_id
             e.type = LIGHTNING_SHOT_EVENT_TYPE;
             pushEvent(e);
         }
-        
-        agent.action_time += dt;
-        tower.action_time += dt;
-        if(agent.action_time >= 1. /attack_speed)
-        {
-            agent.status = setMotionState(agent.status, AGENT_STATE_TURNING);
-            agent.action_time = 0.;
-            tower.action_time = 0.;
-        }
     }
 }
 #endif //UPDATE
@@ -195,13 +196,18 @@ void updateLightningTower(inout Tower tower, inout Agent agent, in uint agent_id
 
 #line 79 __FILE__
 
-void drawLightningTower(in Tower tower, in vec2 agent_pos, in float agent_radius, in float agent_angle)
+void drawLightningTower(in Tower tower, in uint agent_status, in vec2 agent_pos, in float agent_radius, in float agent_angle)
 {
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
 
     float recoil = agent_radius * tower.anim_offset;
     float animated_radius = agent_radius * tower.anim_scale;
     vec4 gun_colors = vec4(1.1, 1.1, 1.3, 1.0);
+    if(getMotionState(agent_status) == AGENT_STATE_FIGHTING)
+    {
+        gun_colors = vec4(1,0,0,1);
+    }
+
     //! shadow
     ShapeVertexAttributes tower_va;
     tower_va.pos = agent_pos + vec2(0., -agent_radius*0.23f);

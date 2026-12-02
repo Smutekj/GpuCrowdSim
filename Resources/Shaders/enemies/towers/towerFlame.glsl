@@ -129,7 +129,7 @@ void updateFlameTower(inout Tower tower, inout Agent agent, uint target_agent_in
     {
         Projectile new_projectile;
         new_projectile.pos            = agent.pos + agent_orient * agent_radius * 0.8;
-        new_projectile.vel            = randDir(target_dr, 0.3, vec2(u_time, u_time*4.42141 + float(i)*12.123)) * projectile_speed;
+        new_projectile.vel            = randDir(agent_orient, 0.3, vec2(u_time, u_time*4.42141 + float(i)*12.123)) * projectile_speed;
         new_projectile.target_id      = NULL_AGENT_ID;
         new_projectile.status         = 0;
         new_projectile.shooter_agent_id = tower.agent_id;

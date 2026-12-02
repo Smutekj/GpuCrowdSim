@@ -119,6 +119,8 @@ void updateFreezeTower(inout Tower tower, inout Agent agent, uint agent_id, uint
 {
     bool is_building = isStatusSet(tower, TOWER_STATUS_BUILDING);
     bool is_fighting = !is_building && getMotionState(agent.status) == AGENT_STATE_FIGHTING;
+    
+    agent.action_time += dt;
     if(!is_fighting)
     {
         return;
@@ -127,8 +129,13 @@ void updateFreezeTower(inout Tower tower, inout Agent agent, uint agent_id, uint
     //! shoot projectile
     float attack_speed = getAttackSpeed(agent);
     float attack_cooldown = 1. / attack_speed;
-    if(agent.action_time < u_dt/2.)
+
+    tower.action_time += dt;
+    if(tower.action_time > dt && agent.action_time > attack_cooldown)
     {
+        agent.action_time = 0.f;
+        tower.action_time = 0.f;
+        setMotionState(agent.status, AGENT_STATE_TURNING);
         float range = getRange(agent);
        
         
@@ -160,14 +167,6 @@ void updateFreezeTower(inout Tower tower, inout Agent agent, uint agent_id, uint
         radial_area_effects_alive_out[new_area_slot] = freeze;
         
         spawnParticlesOnFreezing(agent);
-    }
-
-    agent.action_time += dt;
-    tower.action_time += dt;
-    if(agent.action_time > attack_cooldown)
-    {
-        agent.action_time = 0.f;
-        tower.action_time = 0.f;
     }
 }
 #endif //UPDATE

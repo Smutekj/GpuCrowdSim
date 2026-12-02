@@ -383,7 +383,7 @@ void EditorScreen::handleMouseDownEvent(const SDL_MouseButtonEvent &mouse)
         s_left_button_held = true;
 
         m_selected_map_slot_id = selectMapSlot(mouse_pos);
-        if(m_selected_map_slot_id != NULL_MAP_SLOT)
+        if (m_selected_map_slot_id != NULL_MAP_SLOT)
         {
             return;
         }
@@ -621,6 +621,10 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
     {
         m_map_edit.fixed_movement = false;
     }
+    if (key_sym == SDLK_c)
+    {
+        pathfinding::clearFlowfieldTargets(m_selected_flowfield_id);
+    }
 
     if (key_sym == SDLK_q && s_left_button_held)
     {
@@ -747,10 +751,37 @@ void EditorScreen::update(float dt)
     }
 
     Map &map = data.map;
+    TileCoord brush_lower_left = {
+        std::clamp(mouse_coord.x, m_map_edit.rect_size.x / 2u, data.map.map_size.x),
+        std::clamp(mouse_coord.y, m_map_edit.rect_size.y / 2u, data.map.map_size.y)};
+    brush_lower_left -= m_map_edit.rect_size / 2u;
 
-    if ((m_add_flowfield_target || s_key_pushed[SDL_SCANCODE_T]) && s_right_button_held)
+    if (s_key_pushed[SDL_SCANCODE_T] && s_left_button_held)
     {
-        pathfinding::insertFlowfieldTarget(mouse_coord, m_selected_flowfield_id);
+        if (s_key_pushed[SDL_SCANCODE_LSHIFT])
+        {
+            pathfinding::eraseFlowfieldTarget(mouse_coord, m_selected_flowfield_id);
+        }
+        else
+        {
+            pathfinding::insertFlowfieldTarget(mouse_coord, m_selected_flowfield_id);
+        }
+    }
+    if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_V] && s_left_button_held)
+    {
+        auto make_non_navigable = [](Map &map, TileCoord coord)
+        {
+            bool holds_shift = s_key_pushed[SDL_Scancode::SDL_SCANCODE_LSHIFT];
+            if (holds_shift)
+            {
+                map[coord].navigable &= (1u << TILE_BLOCKS_FLOWFIELD_BIT_OFFSET);
+            }
+            else
+            {
+                map[coord].navigable |= (1u << TILE_BLOCKS_FLOWFIELD_BIT_OFFSET);
+            }
+        };
+        forEachInRect(data.map, brush_lower_left, m_map_edit.rect_size, make_non_navigable);
     }
 
     if (m_selected_event_index != NULL_EVENT_INDEX && !m_dragging_spawn_wave_event)
@@ -805,16 +836,12 @@ void EditorScreen::update(float dt)
                 }
             }
         };
-        if(m_control_state == ControlState::Event)
+        if (m_control_state == ControlState::Event)
         {
             std::visit(event_visitor, data.events.at(m_selected_event_index).data);
         }
     }
 
-    TileCoord brush_lower_left = {
-        std::clamp(mouse_coord.x, m_map_edit.rect_size.x / 2u, data.map.map_size.x),
-        std::clamp(mouse_coord.y, m_map_edit.rect_size.y / 2u, data.map.map_size.y)};
-    brush_lower_left -= m_map_edit.rect_size / 2u;
     //! erase
     if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_D])
     {

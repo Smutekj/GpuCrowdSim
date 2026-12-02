@@ -125,6 +125,7 @@ namespace agents
         "DrawTowerHealthBar",
         "DrawGunTower",
         "DrawShape",
+        "DrawShapeTest",
         "DrawShapeAnimation",
         "DrawRoundedRect",
         "DrawGunTank",
@@ -133,6 +134,7 @@ namespace agents
         "DrawTargetLine",
         "DrawProjectile",
         "DrawAreaEffect",
+        "DrawRadialAreaEffect",
         "DrawLight",
         "DrawSprite",
         "DrawBeam",
@@ -442,28 +444,37 @@ struct AreaEffectGPU
 {
     AreaEffectGPU();
 
-    alignas(16) Vec2 pos;
+    alignas(8) Vec2 pos;
     Vec2 scale;
-    Vec2 radius_angle;
+    Vec2 scale_change_speed;
+    Vec2 max_scale;
 
-    float radius_speed;
+    float angle;
     float lifetime;
-    float damage;
-    float instant_damage;
-
     uint32_t status;
-    uint32_t type;
-    uint32_t team_id;
-    uint32_t entity_id;
-
-    uint32_t applier_agent_id; //! who applied the effect
-    float status_effect_duration;
-    float status_effect_value1;
-    float status_effect_value2;
-     
-    uint padding1;
-    uint padding2;
+    uint32_t owner_agent_id;
+    AreaEffectApplier applier;
 };
+static_assert(sizeof(AreaEffectGPU) == 64);
+inline Vec2 getScale(const AreaEffectGPU &effect) { return effect.scale; }
+inline void setScale(AreaEffectGPU &effect, Vec2 value) { effect.scale = value; }
+inline Vec2 getPos(const AreaEffectGPU &effect) { return effect.pos; }
+inline void setPos(AreaEffectGPU &effect, Vec2 value) { effect.pos = value; }
+inline Vec2 getScaleChangeSpeed(const AreaEffectGPU &effect) { return effect.scale_change_speed; }
+inline void setScaleChangeSpeed(AreaEffectGPU &effect, Vec2 value) { effect.scale_change_speed = value; }
+inline Vec2 getMaxScale(const AreaEffectGPU &effect) { return effect.max_scale; }
+inline void setMaxScale(AreaEffectGPU &effect, Vec2 value) { effect.max_scale = value; }
+inline float getAngle(const AreaEffectGPU &effect) { return effect.angle; }
+inline void setAngle(AreaEffectGPU &effect, float value) { effect.angle = value; }
+inline float getLifetime(const AreaEffectGPU &effect) { return effect.lifetime; }
+inline void setLifetime(AreaEffectGPU &effect, float value) { effect.lifetime = value; }
+inline uint32_t getStatus(const AreaEffectGPU &effect) { return effect.status; }
+inline void setStatus(AreaEffectGPU &effect, uint32_t value) { effect.status = value; }
+inline uint32_t getOwnerAgentId(const AreaEffectGPU &effect) { return effect.owner_agent_id; }
+inline void setOwnerAgentId(AreaEffectGPU &effect, uint32_t value) { effect.owner_agent_id = value; }
+inline void setStatusBit(AreaEffectGPU &effect, uint offset) { effect.status |= (1u << offset); }
+inline void unsetStatusBit(AreaEffectGPU &effect, uint offset) { effect.status &= ~(1u << offset); }
+inline bool isStatusSet(const AreaEffectGPU &effect, uint offset) { return (effect.status & (1u << offset)) != 0u; }
 
 struct TowerGPU
 {
@@ -619,6 +630,7 @@ namespace agents
     void setAgentPos(uint32_t entity_id, Vec2 pos, Vec2 vel, Vec2 orient);
     void setAgentTarget(uint32_t entity_id, uint32_t target_id);
     void insertAreaEffect(AreaEffectGPU effect);
+    void insertRadialAreaEffect(RadialAreaEffect effect);
 
     void countingSort(GlBuffer &vals_in, GlBuffer &vals_out);
     void countingSortGeneral(GlBuffer &vals_in, GlBuffer &vals_out,
@@ -669,5 +681,7 @@ namespace agents
     //! ui_towers is simulated on GPU and we just supply agent_index and type at initialization  (changes on initalization)
     void drawUI(const glm::mat4 view_mat, const std::vector<AgentGPU> &ui_agents, Assets& assets, float dt);
     void initializeUITowers(const std::vector<TowerGPU> &ui_towers);
+
+    void setUpgrades(const Upgrades& upgrades);
 
 } //! namespace enemies

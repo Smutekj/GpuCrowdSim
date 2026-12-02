@@ -139,6 +139,7 @@ struct SpawnEnemiesEvent
     std::vector<TileCoord> tile_coords;
     float spawn_rate = 50.;
     uint32_t count = 50;
+    uint32_t spawned_count = 0u;
     Vec2 init_vel = {1, 0};
     float health = 100;
     float enemy_radius = 0.3 * TILE_DIM;
@@ -203,6 +204,7 @@ struct GameplayEvent
     std::string ui_text;
     utils::Vector2f icon_position;
     uint32_t finish_scheduler_id = 0u;
+    uint32_t start_scheduler_id = 0u;
 };
 
 nlohmann::json serialize(const GameplayEvent &event);

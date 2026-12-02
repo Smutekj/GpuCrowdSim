@@ -50,20 +50,25 @@ void main() {
         
         vec2 dir = normalize(new_projectile.vel);
         AreaEffect force_field; 
-        force_field.pos = new_projectile.pos;
-        force_field.scale = vec2(new_projectile.radius);
-        force_field.radius_angle = vec2(1.2*new_projectile.radius, 0.f);
-        force_field.type = RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE;
-        force_field.lifetime = new_projectile.lifetime;
-        force_field.team_id = new_projectile.team_id;
-        force_field.instant_damage = 20.f;
-        force_field.damage = 0.f;
-        force_field.status_effect_value1 = push_force;
-        force_field.status_effect_value2 = 0.f;//push_force * dir.y;
+        setScale(force_field, vec2(1.2 * new_projectile.radius));
+        setScaleChangeSpeed(force_field, vec2(0.));
+        setMaxScale(force_field, vec2(1.2 * new_projectile.radius));
+        float force_field_angle = atan(dir.y, dir.x);
+        setAngle(force_field, force_field_angle);
+        force_field.pos = new_projectile.pos - dir * getScale(force_field).x;
+        setLifetime(force_field, new_projectile.lifetime);
+        force_field.applier.applier_agent_id = new_projectile.shooter_agent_id;
+        setType(force_field.applier, RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE);
+        setTeamId(force_field.applier, new_projectile.team_id);
+        setInstantDamage(force_field.applier, 20.f);
+        setDamage(force_field.applier, 0.f);
+        setStatusValue1(force_field.applier, push_force);
+        setStatusValue2(force_field.applier, 0.f);//push_force * dir.y;
+        setDuration(force_field.applier, 0.f);
         force_field.owner_agent_id = agent_id;
-        force_field.status = 0u;
-        force_field = setStatus(force_field, DIES_WITH_OWNER_AREA_STATUS_BIT);
-        force_field = setStatus(force_field, MOVES_WITH_OWNER_AREA_STATUS_BIT);
+        setStatus(force_field, 0u);
+        setStatusBit(force_field, DIES_WITH_OWNER_AREA_STATUS_BIT);
+        setStatusBit(force_field, MOVES_WITH_OWNER_AREA_STATUS_BIT);
         
         uint new_area_effect_slot  = atomicAdd(area_effects_alive_out_count, 1u);
         area_effects_alive_out[new_area_effect_slot] = force_field;

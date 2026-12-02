@@ -6,7 +6,7 @@ precision highp float;
 layout(local_size_x = BEAMS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
 
 #include "agent.glsl"
-#include "entity.glsl"
+#include "entityId.glsl"
 #include "combatGrid.glsl"
 #include "commandBuffers.glsl"
 #include "areaEffect.glsl"
@@ -35,51 +35,59 @@ void main()
     CollisionPart collider = colliders_alive_in[invocation_id];
     uint grid_cell_id = collider.grid_id;
     AreaEffect effect = area_effects_alive_in[collider.collider_id];
-    EntityId owner_agent_id  = decodeId(effect.owner_agent_id);
-    uint owner_agent_index = owner_agent_id.id;
 
     bool damage_not_applied = !isStatusSet(effect, DAMAGE_APPLIED_AREA_STATUS_BIT);
-    setStatus(area_effects_alive_in[collider.collider_id], DAMAGE_APPLIED_AREA_STATUS_BIT);
+    setStatusBit(area_effects_alive_in[collider.collider_id], DAMAGE_APPLIED_AREA_STATUS_BIT);
 
-    // vec2 scale = unpackHalf2x16(effect.scale);
-    vec2 scale = effect.scale;
-    float max_distance = max(scale.x, scale.y);
+    uint applier_agent_id = effect.applier.applier_agent_id;
+    uint team_id = getTeamId(effect.applier);
+    uint effect_type = getType(effect.applier);
+    float status_effect_value1 = getStatusValue1(effect.applier);
+    float status_effect_value2 = getStatusValue2(effect.applier);
+    float status_effect_duration = getDuration(effect.applier);
+    float effect_damage = getDamage(effect.applier);
+    float effect_instant_damage = getInstantDamage(effect.applier);
 
     //! apply the effect to all agents of the opposing team in the grid cell that are inside the effect
-    uint team_id = 1 - effect.team_id;
-    uint curr = combat_grid[grid_cell_id].heads[team_id];
+    uint enemy_team_id = 1u - team_id;
+    uint curr = combat_grid[grid_cell_id].heads[enemy_team_id];
     while(curr != NULL_AGENT_ID)
     {
         if(isInEffect(agents[curr].pos, getRadius(agents[curr]), effect))
         {
-            float damage = float(damage_not_applied) * effect.instant_damage + effect.damage * u_dt;
+            float damage = float(damage_not_applied) * effect_instant_damage + effect_damage * u_dt;
             
             EntityId enemy_id;
             enemy_id.id = curr;
             StatusEffect status_effect;
-            status_effect.applier_agent_id = effect.applier_agent_id;
+            status_effect.applier_agent_id = applier_agent_id;
             status_effect.entity_id = encodeId(curr, getGeneration(agents[curr]));
-            status_effect.total_duration = effect.status_effect_duration;
-            status_effect.value1 = effect.status_effect_value1;
-            status_effect.value2 = effect.status_effect_value2;
+            status_effect.total_duration = status_effect_duration;
+            status_effect.value1 = status_effect_value1;
+            status_effect.value2 = status_effect_value2;
             bool applies_status_effect = true;
-            switch(effect.type)
+            uint damage_type = DAMAGE_TYPE_PURE;
+            switch(effect_type)
             {
                 case FREEZE_AREA_EFFECT_TYPE:
                     status_effect.type = FREEZE_STATUS_TYPE;
+                    damage_type = DAMAGE_TYPE_PHYSICAL;
                     break;
                 case BURN_AREA_EFFECT_TYPE:
                     status_effect.type = BURN_STATUS_TYPE;
+                    damage_type = DAMAGE_TYPE_ENERGY;
                     break;
                 case STUN_AREA_EFFECT_TYPE:
                     status_effect.type = STUN_STATUS_TYPE;
+                    damage_type = DAMAGE_TYPE_PHYSICAL;
                     break;
                 case SLOW_AREA_EFFECT_TYPE:
                     status_effect.type = SLOW_STATUS_TYPE;
+                    damage_type = DAMAGE_TYPE_ENERGY;
                     break;
                 case MIND_CONTROL_AREA_EFFECT_TYPE:
                     status_effect.type = MIND_CONTROL_STATUS_TYPE;
-                    status_effect.value3 = effect.team_id;
+                    status_effect.value3 = team_id;
                     break;
                 case ATTACK_SPEED_AREA_EFFECT_TYPE:
                     applies_status_effect = false;
@@ -88,29 +96,34 @@ void main()
                     applies_status_effect = false;
                     break;
                 case DAMAGE_AREA_EFFECT_TYPE:
-                    float center_distance = distance(agents[curr].pos , effect.pos) + CONFIG_TILE_DIM;
-                    agents[curr].vel += 10.12 * (agents[curr].pos - effect.pos);
+                    vec2 center_pos = getCenterPos(effect);
+                    float center_distance = distance(agents[curr].pos, center_pos) + CONFIG_TILE_DIM;
+                    agents[curr].vel += 10.12 * (agents[curr].pos - center_pos);
                     damage += 2.625 / center_distance;
                     applies_status_effect = false;
+                    damage_type = DAMAGE_TYPE_ENERGY;
                     break;
                 case HEALTH_AREA_EFFECT_TYPE:
                     applies_status_effect = false;
                     break;
                 case FORCE_FIELD_AREA_EFFECT_TYPE:
-                    agents[curr].vel += vec2(effect.status_effect_value1, effect.status_effect_value2) * u_dt;
+                    agents[curr].vel += vec2(status_effect_value1, status_effect_value2) * u_dt;
                     applies_status_effect = false;
+                    damage_type = DAMAGE_TYPE_PHYSICAL;
                     break;
                 case RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE:
-                    vec2 dir = normalize(agents[curr].pos - effect.pos);
-                    agents[curr].vel += dir * effect.status_effect_value1 * u_dt;
+                    vec2 dir = normalize(agents[curr].pos - getCenterPos(effect));
+                    agents[curr].vel += dir * status_effect_value1 * u_dt;
                     applies_status_effect = false;
+                    damage_type = DAMAGE_TYPE_PHYSICAL;
                     break;
             }
 
             if(damage > 0.)
             {
                 pushDamageEvent(damage,
-                                effect.applier_agent_id,
+                                damage_type,
+                                applier_agent_id,
                                 encodeId(curr, getGeneration(agents[curr])));
             }
 
@@ -121,10 +134,6 @@ void main()
             }
         }
 
-        if(agents[curr].health <= 0.f)
-        {
-            agent_deaths[curr].reason = KILLED_DEATH_REASON;
-        }
         curr = agents[curr].next_list_item;
     }
 }

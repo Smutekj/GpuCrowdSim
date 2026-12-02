@@ -12,43 +12,6 @@ struct CollisionPart
     uint grid_id;
 };
 
-#define DIES_WITH_OWNER_AREA_STATUS_BIT    0
-#define MOVES_WITH_OWNER_AREA_STATUS_BIT   1
-#define DAMAGE_APPLIED_AREA_STATUS_BIT     2
-
-struct AreaEffect
-{
-    vec2 pos;
-    vec2 scale;
-    vec2 radius_angle;
-    
-    uint radius_max_radius;
-    float lifetime;
-
-    float damage;
-    float instant_damage;
-
-    uint status;
-    uint type;
-    uint team_id;
-    uint owner_agent_id;
-    
-    uint applier_agent_id;
-    float status_effect_duration;
-    float status_effect_value1;
-    float status_effect_value2;
-    
-    uint padding1;
-    uint padding2;
-};
-
-#define DIES_WITH_OWNER_AREA_STATUS_BIT             0
-#define MOVES_WITH_OWNER_AREA_STATUS_BIT            1
-#define DAMAGE_APPLIED_AREA_STATUS_BIT              2
-#define ANGLE_FLIPS_ON_LIMIT_AREA_STATUS_BIT        3
-#define ANGLE_IS_LIMITED_AREA_STATUS_BIT            4
-#define RADIUS_FLIPS_ON_LIMIT_AREA_STATUS_BIT       5
-
 //! holds data that applies changes to affected agents
 struct AreaEffectApplier
 {
@@ -65,6 +28,63 @@ MAKE_GETSET_UINT(AreaEffectApplier, Type, duration_type_team_id, 2, 10);
 MAKE_GETSET(AreaEffectApplier, Duration, duration_type_team_id, 12, 20, 1000.);
 MAKE_GETSET(AreaEffectApplier, StatusValue1, value1_value2, 0, 16, 10.);
 MAKE_GETSET(AreaEffectApplier, StatusValue2, value1_value2, 16, 16, 10.);
+
+struct AreaEffect
+{
+    vec2 pos;
+    vec2 scale;
+    vec2 scale_change_speed;
+    vec2 max_scale;
+
+    float angle;
+    float lifetime;
+    uint status;
+    uint owner_agent_id;
+
+    AreaEffectApplier applier;
+};
+
+vec2 getPos(in AreaEffect effect) { return effect.pos; }
+void setPos(inout AreaEffect effect, vec2 value) { effect.pos = value; }
+vec2 getScale(in AreaEffect effect) { return effect.scale; }
+void setScale(inout AreaEffect effect, vec2 value) { effect.scale = value; }
+vec2 getScaleChangeSpeed(in AreaEffect effect) { return effect.scale_change_speed; }
+void setScaleChangeSpeed(inout AreaEffect effect, vec2 value) { effect.scale_change_speed = value; }
+vec2 getMaxScale(in AreaEffect effect) { return effect.max_scale; }
+void setMaxScale(inout AreaEffect effect, vec2 value) { effect.max_scale = value; }
+float getAngle(in AreaEffect effect) { return effect.angle; }
+void setAngle(inout AreaEffect effect, float value) { effect.angle = value; }
+vec2 getCenterPos(in AreaEffect effect)
+{
+    vec2 forward = vec2(cos(getAngle(effect)), sin(getAngle(effect)));
+    return getPos(effect) + forward * getScale(effect).x;
+}
+float getLifetime(in AreaEffect effect) { return effect.lifetime; }
+void setLifetime(inout AreaEffect effect, float value) { effect.lifetime = value; }
+uint getStatus(in AreaEffect effect) { return effect.status; }
+void setStatus(inout AreaEffect effect, uint value) { effect.status = value; }
+uint getOwnerAgentId(in AreaEffect effect) { return effect.owner_agent_id; }
+void setOwnerAgentId(inout AreaEffect effect, uint value) { effect.owner_agent_id = value; }
+
+void setStatusBit(inout AreaEffect effect, uint offset)
+{
+    effect.status |= (1u << offset);
+}
+void unsetStatusBit(inout AreaEffect effect, uint offset)
+{
+    effect.status &= ~(1u << offset);
+}
+bool isStatusSet(in AreaEffect effect, uint offset)
+{
+    return (effect.status & (1u << offset)) != 0u;
+}
+
+#define DIES_WITH_OWNER_AREA_STATUS_BIT             0
+#define MOVES_WITH_OWNER_AREA_STATUS_BIT            1
+#define DAMAGE_APPLIED_AREA_STATUS_BIT              2
+#define ANGLE_FLIPS_ON_LIMIT_AREA_STATUS_BIT        3
+#define ANGLE_IS_LIMITED_AREA_STATUS_BIT            4
+#define RADIUS_FLIPS_ON_LIMIT_AREA_STATUS_BIT       5
 
 struct RadialAreaEffect
 {
@@ -137,16 +157,6 @@ bool isInEffect(in vec2 pos, in float radius, in RadialAreaEffect effect)
     return abs(angle_diff) < angle_spread;
 }
 
-// MAKE_GETSET(AreaEffect, TeamId, padding1, 0, 16, 10.);
-// MAKE_GETSET(AreaEffect, Type, padding1, 0, 16, 10.);
-// MAKE_GETSET(AreaEffect, Value1, padding1, 0, 16, 10.);
-// MAKE_GETSET(AreaEffect, Value2, padding1, 16, 16, 10.);
-
-// MAKE_GETSET(AreaEffect, MaxSizeX, padding1, 0, 16, 10.);
-// MAKE_GETSET(AreaEffect, MaxSizeY, padding1, 16, 16, 10.);
-// MAKE_GETSET(AreaEffect, SizeSpeedX, padding2, 0, 16, 10.);
-// MAKE_GETSET(AreaEffect, SizeSpeedY, padding2, 16, 16, 10.);
-
 #define BEAM_STATUS_ENTITY_DIES_WITH_BEAM_BIT_OFFSET    1
 #define BEAM_STATUS_BOUNCES_AT_WALL_BIT_OFFSET          2
 #define BEAM_STATUS_START_FIXED_BIT_OFFSET              3
@@ -193,42 +203,23 @@ bool isStatusSet(in Beam beam, uint offset)
     return (beam.status & (1u << offset)) != 0u ;
 }
 
-AreaEffect setStatus(inout AreaEffect effect, uint position)
+float sdBox(vec2 p, vec2 size)
 {
-    effect.status |= (1 << position);
-    return effect;
-}
-AreaEffect unsetStatus(inout AreaEffect effect, uint position)
-{
-    effect.status &= (~(1 << position));    
-    return effect;
-}
-bool isStatusSet(AreaEffect effect, uint position)
-{
-    return (effect.status & (1 << position)) != 0;    
+    vec2 d = abs(p) - size;
+    return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
 }
 
-float sdRoundedBox(vec2 p, vec2 size, float radius) {
-    vec2 d = abs(p) - size + radius;
-    return length(max(d, 0.0f)) + min(max(d.x, d.y), 0.0f) - radius;
-}
-
-bool isInEffect(vec2 pos, float radius, AreaEffect effect)
+bool isInEffect(vec2 pos, float agent_radius, AreaEffect effect)
 {
-    vec2 effect_radius_angle = effect.radius_angle;
-    float effect_radius = effect_radius_angle.x;
-    float effect_angle = effect_radius_angle.y;
-    vec2 effect_scale = effect.scale;
-
-    vec2 dr = pos - effect.pos; 
-    vec2 effect_rotation = vec2(cos(+effect_angle), sin(+effect_angle));
-    dr = vec2(
-        +dr.x * effect_rotation.x + dr.y * effect_rotation.y, 
-        -dr.x * effect_rotation.y + dr.y * effect_rotation.x
-    );
-    
-    float sdf = sdRoundedBox(dr, effect_scale, effect_radius);
-    return sdf < radius;
+    vec2 dr = pos - getPos(effect);
+    float angle = getAngle(effect);
+    float cosine = cos(angle);
+    float sine = sin(angle);
+    vec2 local_pos = vec2(dr.x * cosine + dr.y * sine,
+                          -dr.x * sine + dr.y * cosine);
+    vec2 scale = getScale(effect);
+    float sdf = sdBox(local_pos - vec2(scale.x, 0.), scale);
+    return sdf < agent_radius;
 }
 
 //! links two agents and does somthing to them

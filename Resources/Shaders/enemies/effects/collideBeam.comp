@@ -6,7 +6,7 @@ precision highp float;
 layout(local_size_x = BEAMS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
 
 #include "agent.glsl"
-#include "entity.glsl"
+#include "entityId.glsl"
 #include "combatGrid.glsl"
 #include "commandBuffers.glsl"
 #include "areaEffect.glsl"
@@ -69,6 +69,7 @@ void main()
         if(intersectsBeam(agents[curr], beam.start_pos, end_pos, beam.width))
         {
             pushDamageEvent(beam.damage * u_dt,
+                            DAMAGE_TYPE_ENERGY,
                             beam.owner_agent_id,
                             encodeId(curr, getGeneration(agents[curr])));
         }

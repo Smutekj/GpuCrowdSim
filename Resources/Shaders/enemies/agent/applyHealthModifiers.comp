@@ -6,6 +6,7 @@ precision highp float;
 layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
 
 #include "agent.glsl"
+#include "effects/areaEffect.glsl"
 #include "bufferMacros.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
@@ -13,6 +14,7 @@ MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
 MAKE_AGENT_BASES(AGENT_BASES_UNIFORM_BINDING);
 MAKE_AGENT_DEATH_BUFFER(NEW_AGENTS_BUFFER_BINDING, writeonly);
+MAKE_ALIVE_OUT_BUFFER(radial_area_effect, RadialAreaEffect, PROJECTILES_ARRAY_BUFFER_BINDING, );
 
 #define DAMAGE_RECEIVED_STATUS_DURATION 1.
 
@@ -52,7 +54,42 @@ void main()
     agents[agent_index].health = min(agents[agent_index].health, base.health);
     if(agents[agent_index].health <= 0)
     {
+        //! agent has died
         agent_deaths[agent_index].reason = KILLED_DEATH_REASON;
         agent_deaths[agent_index].killer_agent_id = modifier.killer_agent_id;
+        uint killer_agent_index = decodeId(modifier.killer_agent_id).id;
+        radial_area_effects_alive_out_padding1 = killer_agent_index;
+        radial_area_effects_alive_out_padding2 = getType(agents[killer_agent_index]);
+
+        if(getType(agents[killer_agent_index]) == AGENT_TYPE_GUN_TOWER)
+        {
+            RadialAreaEffect freeze;
+            freeze.pos = agents[agent_index].pos;
+            freeze.owner_agent_id = 0;
+            float lifetime = 0.3f;
+            float max_radius = 1.*CONFIG_TILE_DIM;
+            float damage = 20.;
+            setLifetime(freeze, lifetime);
+            setMaxRadius(freeze, max_radius);
+            setRadius(freeze, 0.);
+            setRadiusSpeed(freeze, max_radius/lifetime);
+            setAngle(freeze, 0.);
+            setAngleSpeed(freeze, 0.);
+            setMinAngle(freeze, -3.14159265359);
+            setMaxAngle(freeze, 3.14159265359);
+            setAngleSpread(freeze, 3.14159265359);
+            setStatus(freeze, 0u); 
+            setDamage(freeze.applier, damage/lifetime);
+            setInstantDamage(freeze.applier, damage);
+            setType(freeze.applier, RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE);
+            setTeamId(freeze.applier, getTeamId(agents[killer_agent_index]));
+            setDuration(freeze.applier, 0.0);
+            setStatusValue1(freeze.applier, 5.5);
+            setStatusValue2(freeze.applier, 0.);
+            freeze.applier.applier_agent_id = 0;
+            
+            uint new_area_slot = atomicAdd(radial_area_effects_alive_out_count, 1u);
+            radial_area_effects_alive_out[new_area_slot] = freeze;
+        }
     }
 }

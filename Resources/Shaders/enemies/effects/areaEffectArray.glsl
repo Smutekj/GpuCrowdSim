@@ -8,7 +8,7 @@ uint popAreaEffectFreelist()
     uint old_head = atomicAdd(area_effects_freelist_head, 0);
     while (old_head != 0)
     {
-        uint next_head = area_effects[old_head].entity_id;
+        uint next_head = area_effects[old_head].owner_agent_id;
         uint prev = atomicCompSwap(area_effects_freelist_head, old_head, next_head);
         if (prev == old_head)
         {
@@ -23,7 +23,7 @@ void pushAreaEffectFreelist(uint id)
     while (true)
     {
         uint old_head = atomicAdd(area_effects_freelist_head, 0);
-        area_effects[id].entity_id = old_head;
+        area_effects[id].owner_agent_id = old_head;
         uint prev = atomicCompSwap(area_effects_freelist_head, old_head, id);
         if (prev == old_head)
         {

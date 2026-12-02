@@ -1,11 +1,27 @@
 #ifndef PROJECTILE_H
 #define PROJECTILE_H
 
-#include "entity.glsl"
+#include "entityId.glsl"
 #include "commonBindings.h"
 #include "getSetMacros.glsl"
 #include "commonCombat.h"
+#include "damageType.h"
 
+// #define BASIC_PROJECTILE_TYPE       0   
+// #define FIRE_PROJECTILE_TYPE        1
+// #define ENEMY_PROJECTILE_TYPE       2
+// #define GUN_TOWER_PROJECTILE_TYPE   3
+// #define ROCKET_PROJECTILE_TYPE      4
+// #define CANNON_PROJECTILE_TYPE      5
+// #define PROJECTILES_TYPE_COUNT      6
+const uint PROJECITLE_DAMAGE_TYPE[PROJECTILES_TYPE_COUNT] = {
+    DAMAGE_TYPE_PHYSICAL,
+    DAMAGE_TYPE_ENERGY,
+    DAMAGE_TYPE_PURE,
+    DAMAGE_TYPE_PHYSICAL,
+    DAMAGE_TYPE_ENERGY,
+    DAMAGE_TYPE_PHYSICAL
+};
 
 struct Projectile{
 

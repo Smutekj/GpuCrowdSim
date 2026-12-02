@@ -118,11 +118,18 @@ void updateRocketTower(inout Tower tower, inout Agent agent, in uint agent_id, u
     bool is_fighting = !is_building && getMotionState(agent.status) == AGENT_STATE_FIGHTING;
 
     float agent_angle = getRadiusAngle(agent).y;
-    float attack_speed = 2.*getAttackSpeed(agent);
+    float attack_speed = getAttackSpeed(agent);
+    float attack_cooldown =  1./attack_speed;
+    agent.action_time += dt;
     if(is_fighting)
     {
-        if(agent.action_time < dt/2.)
+        tower.action_time += dt;
+        if(tower.action_time > dt && agent.action_time > attack_cooldown)
         {
+            agent.action_time = 0.f;
+            tower.action_time = 0.f;
+            setMotionState(agent.status, AGENT_STATE_TURNING);
+
             vec2 target_dr = normalize(agents[target_agent_index].pos - agent.pos);
             vec2 dir = vec2(cos(agent_angle), sin(agent_angle));
             

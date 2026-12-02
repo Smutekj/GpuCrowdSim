@@ -4,6 +4,8 @@
 
 #ifdef UPDATE_ANIM
 
+#define GLSL
+#include "upgrades.h"
 #include "lygia/animation/easing.glsl"
 #include "animUtils.glsl"
 
@@ -116,13 +118,20 @@ void updateGunTower(inout Tower tower, inout Agent agent, uint target_agent_inde
     bool is_fighting = !is_building && getMotionState(agent.status) == AGENT_STATE_FIGHTING;
 
     float attack_speed = getAttackSpeed(agent);
+    float attack_cooldown =  1./attack_speed;
+    agent.action_time += dt;
     if(is_fighting)
     {
-        if(agent.action_time < dt/2.)
+        tower.action_time += dt;
+        if(tower.action_time > dt && agent.action_time > attack_cooldown)
         {
+            agent.action_time = 0.f;
+            tower.action_time = 0.f;
+            setMotionState(agent.status, AGENT_STATE_TURNING);
+
             vec2 target_dr = normalize(agents[target_agent_index].pos - agent.pos);
             
-            float projectile_speed = 0.6;
+            float projectile_speed = 0.8;
             Projectile new_projectile;
             new_projectile.pos            = agent.pos;
             new_projectile.vel            = target_dr * projectile_speed;
@@ -132,8 +141,8 @@ void updateGunTower(inout Tower tower, inout Agent agent, uint target_agent_inde
             new_projectile.damage         = getDamage(agent);
             new_projectile.radius         = getRadius(agent)*0.08f;
             new_projectile.shooter_agent_id = tower.agent_id;
-            setHitPoints(new_projectile, 20u);
-            setSplitCount(new_projectile, 3u);
+            setHitPoints(new_projectile, u_gun_upgrades.projectile_hit_points);
+            setSplitCount(new_projectile, u_gun_upgrades.projectile_split_count);
             setStatus(new_projectile, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
             setStatus(new_projectile, HAS_TARGET_AGENT_PROJECTILE_STATUS_BIT);
             setStatus(new_projectile, STEERS_TO_TARGET_PROJECTILE_STATUS_BIT);
@@ -151,15 +160,6 @@ void updateGunTower(inout Tower tower, inout Agent agent, uint target_agent_inde
             e.pos = agent.pos;
             e.type = GUN_PROJECTILE_SHOT_EVENT_TYPE;
             pushEvent(e);
-        }
-        
-        agent.action_time += dt;
-        tower.action_time += dt;
-        if(agent.action_time >= 1. /attack_speed)
-        {
-            agent.status = setMotionState(agent.status, AGENT_STATE_TURNING);
-            agent.action_time = 0.;
-            tower.action_time = 0.;
         }
     }
 }

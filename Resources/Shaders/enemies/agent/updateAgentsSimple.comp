@@ -148,7 +148,7 @@ void main() {
         vec2 target_dr = target_agent.pos - agent_pos;
         if(agent_type == AGENT_TYPE_EXPLODER_ENEMY && length(target_dr) < 2.0*(agent_radius + getRadiusAngle(target_agent).x))
         {
-            pushDamageEvent(damage, agent_id, agent.target_id);
+            pushDamageEvent(damage, DAMAGE_TYPE_PURE, agent_id, agent.target_id);
             // pushDamageEvent(2.*agent_health, agent_id, agent_id);
             // agent_deaths[agent_index].reason = LEFT_MAP_DEATH_REASON;
         }
@@ -169,9 +169,6 @@ void main() {
             setSplitCount(new_projectile, 0u);
             new_projectile.status         = 0u;
             setStatus(new_projectile, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
-            setStatus(new_projectile, HAS_TARGET_AGENT_PROJECTILE_STATUS_BIT);
-            setStatus(new_projectile, STEERS_TO_TARGET_PROJECTILE_STATUS_BIT);
-            setStatus(new_projectile, PASSES_WALLS_PROJECTILE_STATUS_BIT);
             
             uint new_proj_id = atomicAdd(new_projectiles_count, 1u);
             new_projectiles[new_proj_id] = new_projectile;

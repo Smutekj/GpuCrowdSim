@@ -21,6 +21,7 @@
 #include "EnemySystemGPU.h"
 #include "ParticleSystemGPU.h"
 #include "TimingsTree.h"
+#include "GLRecorder.h"
 
 #ifndef RESOURCES_DIR
 static_assert(false, "RESOURCES_DIR MACRO NEEDS TO BE DEFINED!");
@@ -36,15 +37,6 @@ Application::Application(int width, int height)
 
 #if defined(DEBUG)
     SDL_LogSetPriority(SDL_LogCategory::SDL_LOG_CATEGORY_APPLICATION, SDL_LogPriority::SDL_LOG_PRIORITY_DEBUG);
-    LOGI("===EXTENSIONS===");
-
-    int num_exts_i = 0;
-    glGetIntegerv(GL_NUM_EXTENSIONS, &num_exts_i);
-    for (int i = 0; i < num_exts_i; ++i)
-    {
-        const char *gl_str_tmp = (const char *)glGetStringi(GL_EXTENSIONS, i);
-        LOGI("%s", gl_str_tmp);
-    }
 #else
     SDL_LogSetPriority(SDL_LogCategory::SDL_LOG_CATEGORY_APPLICATION, SDL_LogPriority::SDL_LOG_PRIORITY_INFO);
 #endif
@@ -100,6 +92,7 @@ Application::Application(int width, int height)
         on_state_change);
 }
 
+static GLRecorder s_recorder;
 Application::~Application()
 {
     particles::deinit();
@@ -108,6 +101,7 @@ Application::~Application()
     render::deinit();
     network::deinit();
     devui::deinit();
+    s_recorder.stop();
 }
 
 void Application::run()
@@ -204,6 +198,8 @@ void Application::iterate()
 
     m_messenger.distributeMessages();
 
+    g_timings.updateTimings();
+    s_recorder.capture();
     SDL_GL_SwapWindow(m_window.getHandle());
 
     //! measure time
@@ -297,6 +293,28 @@ void Application::handleEvents()
         if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE)
         {
             pause();
+        }
+        if (event.type == SDL_KEYUP && event.key.keysym.sym == SDLK_F9)
+        {
+            if (s_recorder.isRecording())
+            {
+                s_recorder.stop();
+                std::puts("Recording stopped");
+            }
+            else
+            {
+                SDL_DisplayMode dm;
+                int fps = (SDL_GetCurrentDisplayMode(0, &dm) == 0 && dm.refresh_rate > 0)
+                              ? dm.refresh_rate
+                              : 60;
+                // Drawable size = real framebuffer size (differs from
+                // window size on HiDPI displays).
+                int w, h;
+                SDL_GL_GetDrawableSize(m_window.getHandle(), &w, &h);
+                std::string name = "capture_" + std::to_string(std::time(nullptr)) + ".mp4";
+                if (s_recorder.start(w, h, fps, name))
+                    std::printf("Recording %dx%d @ %d fps -> %s\n", w, h, fps, name.c_str());
+            }
         }
 
         if (!SDL_AtomicGet(&m_game_is_paused))
@@ -591,39 +609,44 @@ void Application::popScreen()
 
 static void initTimings()
 {
-    g_timings.clear();
-    TimingsNodeId update_id = g_timings.insert(0, "Update");
-    TimingsNodeId readback_id = g_timings.insert(0, "Readback");
-    TimingsNodeId post_update_id = g_timings.insert(0, "PostUpdate");
-    TimingsNodeId pre_update_id = g_timings.insert(0, "PreUpdate");
-    TimingsNodeId draw_id = g_timings.insert(0, "Draw");
-    TimingsNodeId pathfinding_id = g_timings.insert(0, "Pathfinding");
-    TimingsNodeId draw_sim_id = g_timings.insert(draw_id, "Draw Sim");
-    g_timings.insert(draw_id, "Draw Map");
-    g_timings.insert(draw_id, "Draw Shadows");
-    g_timings.insert(draw_id, "Draw Bloom");
-    g_timings.insert(draw_id, "Draw Particles");
-    g_timings.insert(draw_id, "Draw Swarmers");
-    // g_timings.insert(draw_id, "Submit Draw");
-    TimingsNodeId lights_draw_id = g_timings.insert(draw_id, "Draw Lights");
-    g_timings.insert(lights_draw_id, "Simulate Lights");
+    g_timings.init();
+    // TimingsNodeId update_id = g_timings.insert(0, "Update");
+    // TimingsNodeId readback_id = g_timings.insert(0, "Readback");
+    // TimingsNodeId post_update_id = g_timings.insert(0, "PostUpdate");
+    // TimingsNodeId pre_update_id = g_timings.insert(0, "PreUpdate");
+    // TimingsNodeId draw_id = g_timings.insert(0, "Draw");
+    // TimingsNodeId pathfinding_id = g_timings.insert(0, "Pathfinding");
+    // TimingsNodeId draw_sim_id = g_timings.insert(draw_id, "Draw Sim");
+    // TimingsNodeId sort_id = g_timings.insert(post_update_id, "Counting Sort");
+    // g_timings.insert(sort_id, "Sort");
+    // g_timings.insert(sort_id, "Count");
+    // g_timings.insert(sort_id, "Scan");
 
-    g_timings.insert(draw_sim_id, "Draw Shapes");
-    g_timings.insert(draw_sim_id, "Sort Shapes");
-    g_timings.insert(draw_sim_id, "Draw Projectiles");
-    g_timings.insert(draw_sim_id, "Draw Beams");
-    g_timings.insert(draw_sim_id, "Minimap");
+    // g_timings.insert(draw_id, "Draw Map");
+    // g_timings.insert(draw_id, "Draw Shadows");
+    // g_timings.insert(draw_id, "Draw Bloom");
+    // g_timings.insert(draw_id, "Draw Particles");
+    // g_timings.insert(draw_id, "Draw Swarmers");
+    // // g_timings.insert(draw_id, "Submit Draw");
+    // TimingsNodeId lights_draw_id = g_timings.insert(draw_id, "Draw Lights");
+    // g_timings.insert(lights_draw_id, "Simulate Lights");
 
-    TimingsNodeId agents_id = g_timings.insert(update_id, "Update Agents");
-    g_timings.insert(agents_id, "Find Target");
-    g_timings.insert(agents_id, "Sort Agents");
-    g_timings.insert(agents_id, "Simulate Agents");
-    g_timings.insert(agents_id, "Update Enemies");
+    // g_timings.insert(draw_sim_id, "Draw Shapes");
+    // g_timings.insert(draw_sim_id, "Sort Shapes");
+    // g_timings.insert(draw_sim_id, "Draw Projectiles");
+    // g_timings.insert(draw_sim_id, "Draw Beams");
+    // g_timings.insert(draw_sim_id, "Minimap");
 
-    g_timings.insert(update_id, "Update Spawners");
-    g_timings.insert(update_id, "Update Area Effects");
-    g_timings.insert(update_id, "Update Projectiles");
-    g_timings.insert(update_id, "Update Towers");
-    g_timings.insert(update_id, "Update Statuses");
-    g_timings.initQueries();
+    // TimingsNodeId agents_id = g_timings.insert(update_id, "Update Agents");
+    // g_timings.insert(agents_id, "Find Target");
+    // g_timings.insert(agents_id, "Sort Agents");
+    // g_timings.insert(agents_id, "Simulate Agents");
+    // g_timings.insert(agents_id, "Update Enemies");
+
+    // g_timings.insert(update_id, "Update Spawners");
+    // g_timings.insert(update_id, "Update Area Effects");
+    // g_timings.insert(update_id, "Update Projectiles");
+    // g_timings.insert(update_id, "Update Towers");
+    // g_timings.insert(update_id, "Update Statuses");
+    // g_timings.initQueries();
 }

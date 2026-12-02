@@ -7,6 +7,7 @@
 uint popAgentFreelist()
 {
     uint new_slot = atomicAdd(agents_free_count, 1u);
+    atomicMax(agents_max_count, new_slot+1u);
     return agents_free[new_slot];
 
     // uint old_head = atomicAdd(agents_freelist_head, 0u); // atomic read

@@ -10,6 +10,9 @@ layout(location = 1) in vec2 a_tex_pos;
 
 layout(std430, binding = 0) readonly buffer Shapes{
     uint shapes_count;
+    uint shapes_padding1;
+    uint shapes_padding2;
+    uint shapes_padding3;
     ShapeVertexAttributes shapes[];
 };
 
@@ -34,8 +37,6 @@ out vec2 v_scale2;
 out float v_corner_radius;
 out float v_outline_width;
 out float v_smooth_width;
-out flat uint v_value1;
-out flat uint v_value2;
 out flat uint v_shape_type;
 
 uniform mat4 u_view_projection;
@@ -83,7 +84,7 @@ void main()
     v_scale             = a_scale;
     v_scale2            = a_scale2;
     v_smooth_width      = a_smooth_width;
-    v_value1            = a_value1;
-    v_value2            = a_value2;
+    // v_value1            = a_value1;
+    // v_value2            = a_value2;
     v_shape_type        = a_shape_type;
 }                                             

@@ -1,0 +1,43 @@
+#version 460
+
+precision highp float;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
+
+#include "commonBindings.h"
+#include "areaEffect.glsl"
+#include "agent.glsl"
+#include "status/statusEffect.glsl"
+#include "bufferMacros.glsl"
+#include "combatGrid.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_NEW_OBJECTS_BUFFER(chain_link, ChainLink,  NEW_AREA_EFFECTS_BUFFER_BINDING, readonly);
+MAKE_ARRAY_BUFFER(chain_link, ChainLink, PROJECTILES_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_OUT_BUFFER(chain_link, ChainLink, ALIVE_OUT_BUFFER_BINDING, );
+MAKE_FREE_IDS_BUFFER(chain_link, ChainLink, NEW_PROJECTILES_BUFFER_BINDING, );
+
+
+#line 21 0
+void main()
+{
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(chain_links_alive_out_count >= MAX_AREA_EFFECTS_COUNT)
+    {
+        return;
+    }
+    
+    ChainLink new_link = new_chain_link[invocation_id];
+
+    vec2 radius_angle = new_effect.radius_angle;
+    float radius = radius_angle.x;
+    float angle = radius_angle.y;
+    
+    //! apply instant damage
+    //! apply the effect to all agents of the opposing team on the grid 
+    ivec2 grid_cell_coord = combatGridCoord(new_effect.pos);
+    int max_delta_ind = int(ceil(radius/combat_grid_dim));
+
+    uint new_slot  = atomicAdd(area_effects_alive_out_count, 1);
+    area_effects_alive_out[new_slot] = new_effect;
+}

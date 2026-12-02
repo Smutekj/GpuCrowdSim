@@ -53,9 +53,9 @@ void main() {
     {
         vel -= u_slow * vel * u_dt;
     }
-    if(speed > 15. * CONFIG_TILE_DIM)
+    if(speed > 10. * CONFIG_TILE_DIM)
     {
-        vel = vel / speed * 15. * CONFIG_TILE_DIM;
+        vel = vel / speed * 10. * CONFIG_TILE_DIM;
     }
     agent.pos_vel = vec4(pos+vel * u_dt, vel);
     simulation_agents_out[invocation_id] = agent;

@@ -74,10 +74,17 @@ void updateLaserTower(inout Tower tower, inout Agent agent, uint target_agent_in
     bool shoots = (target_agent_index != NULL_AGENT_ID) && is_fighting;
 
     float attack_speed = getAttackSpeed(agent);
+    float attack_cooldown = 1./attack_speed;
+    agent.action_time += dt;
     if(is_fighting)
     {
-        if(agent.action_time < dt/2.)
+        tower.action_time += dt;
+        if(tower.action_time > dt && agent.action_time > attack_cooldown)
         {
+            agent.action_time = 0.f;
+            tower.action_time = 0.f;
+            setMotionState(agent.status, AGENT_STATE_TURNING);
+
             //! create attack
             Beam new_beam;
             new_beam.start_pos          = start_pos + agent_orient * agent_radius * 0.7;
@@ -98,15 +105,6 @@ void updateLaserTower(inout Tower tower, inout Agent agent, uint target_agent_in
             uint new_spot = atomicAdd(beams_alive_out_count, 1u);
             beams_alive_out[new_spot] = new_beam;
         }
-
-        agent.action_time += dt;
-        tower.action_time += dt;
-        if(agent.action_time >= 1. /attack_speed)
-        {
-            agent.status = setMotionState(agent.status, AGENT_STATE_TURNING);
-            agent.action_time = 0.;
-            tower.action_time = 0.;
-        }
     }
 }
 #endif
@@ -123,6 +121,10 @@ void drawLaserTower(in Tower tower, in vec2 agent_pos, in float agent_radius, in
     
     vec2 pos = agent_pos - x_offset * agent_orient * agent_radius * 0.3f;
     vec4 gun_color = vec4(5., 4., 5.1 + x_offset * 10.f, 1.5);
+    if(isStatusSet(tower, TOWER_STATUS_LOOKS_AT_TARGET))
+    {
+        gun_color = vec4(0,1,0,1);
+    }
     ShapeVertexAttributes tower_va;
     tower_va.pos = pos - animated_scale * 0.2 * agent_orient;
     tower_va.scale = vec2(animated_scale, animated_scale);

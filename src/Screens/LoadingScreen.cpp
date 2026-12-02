@@ -34,10 +34,10 @@ LoadingScreen::LoadingScreen(Renderer &window, Assets &assets, PostOffice &messe
                                 ShaderType::Fragment);
     s_loading_shader.linkShaders();
 
-    auto &bloom_layer = m_layers.addLayer("Bloom", 0, options, win_size.x, win_size.y, 1);
-    bloom_layer.setBackground({0, 0, 0, 0});
-    bloom_layer.m_canvas.registerDrawable<BlurredRect>();
-    bloom_layer.addEffect(std::make_unique<BloomPhysical>(win_size.x, win_size.y, options));
+    // auto &bloom_layer = m_layers.addLayer("Bloom", 0, options, win_size.x, win_size.y, 1);
+    // bloom_layer.setBackground({0, 0, 0, 0});
+    // bloom_layer.m_canvas.registerDrawable<BlurredRect>();
+    // bloom_layer.addEffect(std::make_unique<BloomPhysical>(win_size.x, win_size.y, options));
 
     window.registerDrawable<BlurredRect>();
 }
@@ -67,19 +67,19 @@ void LoadingScreen::draw(Renderer &window)
     Vec2 load_bar_center = win_size / 2.f;
 
     // window.drawRectangle(load_bar);
-    m_layers.clearAllLayers();
-    m_layers.setView(window.m_view);
-    BlurredRect load_bar;
-    load_bar.pos = win_size / 2.f;
-    load_bar.scale = load_bar_size / 2.f;
-    load_bar.corner_radius = 0.1;
-    load_bar.blur = percentage_loaded;
-    m_layers.getCanvas("Bloom").drawBatched(load_bar, TextureArray{}, &s_loading_shader);
-    m_layers.drawInto(window);
-    window.drawAll();
+    // m_layers.clearAllLayers();
+    // m_layers.setView(window.m_view);
+    // BlurredRect load_bar;
+    // load_bar.pos = win_size / 2.f;
+    // load_bar.scale = load_bar_size / 2.f;
+    // load_bar.corner_radius = 0.1;
+    // load_bar.blur = percentage_loaded;
+    // m_layers.getCanvas("Bloom").drawBatched(load_bar, TextureArray{}, &s_loading_shader);
+    // m_layers.drawInto(window);
+    // window.drawAll();
 
-    window.drawBatched(load_bar, TextureArray{}, &s_loading_shader);
-    window.drawAll();
+    // window.drawBatched(load_bar, TextureArray{}, &s_loading_shader);
+    // window.drawAll();
 };
 
 static void drawCentered(std::vector<std::unique_ptr<UIButtonI>> &buttons,

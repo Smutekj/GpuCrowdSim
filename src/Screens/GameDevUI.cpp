@@ -236,7 +236,7 @@ namespace devui
         ImGui::Text("Map");
         bool value_changed = false;
 
-        value_changed |= ImGui::InputFloat("Border Width", &m_game.m_border_width);
+        value_changed |= ImGui::InputFloat("Border Width", &m_game.m_border_half_width);
         value_changed |= ImGui::InputFloat("Border Width Shader", &m_game.m_border_width_shader);
         value_changed |= ImGui::InputFloat("Border Smooth Width", &m_game.m_border_smooth_width);
         value_changed |= ImGui::InputFloat("Border Corner Radius", &m_game.m_border_radius);
@@ -370,22 +370,17 @@ namespace devui
         ImGui::Checkbox("Show Flowfield", &m_game.m_show_flowfield);
         ImGui::SameLine();
         ImGui::InputInt("Flowfield Id", (int *)&m_game.m_drawn_flowfield_id);
-        ImGui::Checkbox("Show Targets GPU", &agents::s_show_targets);
-        ImGui::Checkbox("Show Collision Grid", &agents::g_draw_collision_grid);
-        ImGui::Checkbox("Update Flowfield", &m_game.m_continous_flowfield_update);
-        ImGui::Text("New Enemies");
-        ImGui::InputInt("Insert Count", &m_game.m_new_enemies_count);
-        ImGui::InputFloat("Insert Density", &m_game.m_new_enemies_insertion_density);
-        ImGui::InputFloat("Enemy Speed", &m_game.m_new_enemy_speed);
-        ImGui::InputFloat("Enemy Radius", &m_game.m_new_enemy_radius);
-        ImGui::InputFloat("Enemy Health", &m_game.m_new_enemy_health);
 
-        if (ImGui::Button("Recompile Shaders"))
-        {
-            agents::recompileShaders();
-            pathfinding::recompileShaders();
-            render::recompileShaders();
-        }
+        ImGui::SliderInt("Game Speed", (int *)&m_game.m_game_speed, 0, 3);
+        ImGui::Text("New Enemies");
+        ImGui::InputInt("Enemy Goal", (int *)&m_game.m_new_enemy_goal_id);
+        ImGui::InputInt("Enemy Team", (int *)&m_game.m_new_enemy_team_id);
+        ImGui::InputInt("Enemy Type", (int *)&m_game.m_new_enemy_type);
+        ImGui::InputInt("Insert Count", &m_game.m_new_enemies_count);
+        ImGui::InputFloat("Enemy Radius", &m_game.m_new_enemy_radius);
+        ImGui::InputFloat("Insert Density", &m_game.m_new_enemies_insertion_density);
+
+        ImGui::Text("Units");
         ImGui::InputFloat("Agent Repulsion Strength", &agents::s_simulation_properties.m_agent_repulsion_factor);
         ImGui::InputFloat("Repulsion Strength", &agents::s_simulation_properties.m_repulsion_force);
         ImGui::InputFloat("Slow Factor", &agents::s_simulation_properties.m_slow);

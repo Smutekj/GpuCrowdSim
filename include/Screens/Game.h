@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <tuple>
 #include <vector>
+#include <atomic>
 
 #include "DrawLayer.h"
 
@@ -209,9 +210,6 @@ public:
     void initializeGameListeners();
     void initializeUI();
     void positionUI();
-    void initializeInventory();
-    void initializeAbilityBar();
-    void initializePlayerUI();
 
     void createBorders();
 
@@ -219,8 +217,6 @@ public:
     EntityId createPlayer();
     EntityId createMagnetTower(GameObjectSpec spec);
 
-    EntityId createPickableItem(GameObjectSpec spec, ItemId item_id);
-    EntityId createPickableItem2(GameObjectSpec spec, TileType type);
     EntityId createExplosionEffect(Vec2 pos, float radius, float part_size, float duration, std::size_t max_count);
     EntityId createTower(TileCoord grid_pos, BuildingType type, TeamId team_id);
     uint32_t createUnit(Vec2 pos, uint32_t type, bool is_player = false);
@@ -232,19 +228,13 @@ public:
     void selectBuildingOnClick(Vec2 click_pos);
     void setFocusToSelectedBuildings(Vec2 focus_pos);
 
-    void eraseFromInventory(Inventory &inventory, InventoryItemId id);
-    InventoryItemId insertToInventory(Inventory &inventory, InventoryItem item);
-    InventoryItemId insertToInventory(Inventory &inventory, InventoryItem item, ui::UIElementId position_id);
-    ui::UIElementId makeInventoryUIRect(ui::UI &ui, ui::UIElementId parent_id, InventoryId inventory_id);
-    ui::UIElementId makeAbilityUIRect(ui::UI &ui, ui::UIElementId parent_id, ItemLocationId &content);
-
     void loadGame(GameData &data);
     void saveGame();
 
-    void performEvent(const SpawnEnemiesEvent &enemy_wave);
-    void performEvent(const ChangeFlowfieldTargetsEvent &flowfield_change);
-    void performEvent(const SpawnBuildingEvent &building) {}
-    void performEvent(const ChangeMapEvent &map_change) {}
+    void performEvent(SpawnEnemiesEvent &enemy_wave);
+    void performEvent(ChangeFlowfieldTargetsEvent &flowfield_change);
+    void performEvent(SpawnBuildingEvent &building) {}
+    void performEvent(ChangeMapEvent &map_change) {}
 
     void moveCamera(float dt);
 
@@ -349,7 +339,7 @@ public:
     bool m_player_turns_with_mouse = false;
     bool m_player_holds_left = false;
 
-    bool m_render_lights = true;
+    bool m_render_lights = false;
     Color m_light_mask_color = {0.1, 0.1, 0.1, 0.1};
 
     float turn_responsivity_factor = 1.5f;
@@ -387,8 +377,13 @@ public:
 
     utils::EnumeratedArray<uint32_t, TileType, (int)TileType::Count> m_materials;
 
+    int m_game_speed = 1;
+
     bool m_continous_flowfield_update = true;
-    int m_new_enemies_count = 500;
+    int m_new_enemies_count = 10;
+    uint32_t m_new_enemy_team_id = 1u;
+    uint32_t m_new_enemy_goal_id = 0u;
+    uint32_t m_new_enemy_type = 9u;
     float m_new_enemies_insertion_density = 250;
     float m_new_enemy_speed = TILE_DIM * 3.f;
     float m_new_enemy_radius = TILE_DIM * 0.2f;
@@ -489,19 +484,17 @@ public:
 
     std::vector<std::vector<Vec2>> m_borders;
     std::vector<std::vector<Vertex>> m_border_verts;
-    float m_border_width = 0.01;
-    float m_border_width_shader = 0.008;
-    float m_border_radius = m_border_width;
-    float m_border_smooth_width = m_border_width_shader * 0.50f;
-    // Color m_border_color1 = {0, 19.6, 60.6, 1};
-    // Color m_border_color2 = {0, 19.6, 60.6, 1};
-    Color m_border_color1 = {0, 1.6, 1.1, 1};
+    float m_border_half_width = 0.01;
+    float m_border_width_shader = 0.01;
+    float m_border_radius = m_border_half_width;
+    float m_border_smooth_width = m_border_width_shader * 1.50f;
+    Color m_border_color1 = {0, 0.7, 0.6, 1};
     Color m_border_color2 = {0, 0, 0, 1};
 
     float m_unit_turn_speed = 6.f;
 
     uint32_t m_selected_team_id = 0u;
-    std::size_t m_money = 4000;
+    std::size_t m_money = 50000;
 
     DayNightCycle m_day_cycle;
 
@@ -576,15 +569,29 @@ public:
         float age = 0.f;
         float lifetime;
         AgentId magnet_agent_id = NULL_AGENT_ID;
+        AgentId next_pickup = NULL_AGENT_ID;
         Generation generation = 0;
     };
+    void sortPickupsByGridCell();
     EntityId insertPickup(Vec2 pos, Vec2 init_vel, float radius, Pickup pickup);
     void updatePickups(float dt);
-    std::array<std::size_t, MAX_ENTITY_COUNT> m_pickup_ids;
+    std::vector<std::size_t> m_pickup_ids;
     std::vector<Pickup> m_pickups;
     
-    MapT<AgentId> m_magnetting_units_grid; //! each grid cells contains an agent id, that 
-                                           //
+    struct PickupGridCell
+    {
+        AgentId begin;        
+        AgentId end;        
+    };
+    MapT<AgentId> m_pickup_grid_heads; //! each grid cells contains an agent id, that 
+    MapT<PickupGridCell> m_pickup_grid_cells; //! each grid cells contains a range of pickups 
+    struct GridCountingSortCell
+    {
+        std::atomic<int> count;
+        uint32_t rank = 0;
+    };
+    MapT<GridCountingSortCell> m_pickup_grid_count_ranks; //! each grid cells contains a range of pickups 
+                  
     struct TowerStats
     {
         uint64_t damage = 0u;
@@ -596,4 +603,6 @@ public:
     
     std::deque<Vec2> m_wave_path;
     SplineDrawable m_wave_path_spline;
+    
+    AgentId m_main_building_id;
 };

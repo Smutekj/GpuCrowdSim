@@ -1,11 +1,16 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 
 #include <Utils/Vector2.h>
 #include <Color.h>
 
 //! this file defines all structs that exist on GPU
+
+using uint = uint32_t;
+using vec2 = Vec2;
+using vec4 = Color;
 
 #ifndef CPP
 #define CPP 1
@@ -15,9 +20,6 @@
 #include "../Resources/Shaders/enemies/upgrades.h"
 #endif // CPP
 
-using uint = uint32_t;
-using vec2 = Vec2;
-using vec4 = Color;
 
 #define MAKE_GETSET_UINT(Type, Name, value_name, bit_offset, bit_count)                        \
     constexpr void set##Name(Type &entry, uint32_t new_value)                                  \
@@ -129,12 +131,14 @@ enum class BuildingType : uint32_t
 {
     Wall = TOWER_TYPE_WALL,
     GunTower = TOWER_TYPE_GUN,
+    PushTower = TOWER_TYPE_PUSH,
     FlameTower = TOWER_TYPE_FLAME,
     LaserTower = TOWER_TYPE_LASER,
     Healer = TOWER_TYPE_HEALER,
     MainBuilding = TOWER_TYPE_MAIN_BUILDING,
     Light = TOWER_TYPE_LIGHT,
     LightningTower = TOWER_TYPE_LIGHTNING,
+    CollectorTower = TOWER_TYPE_COLLECTOR,
     FreezeTower = TOWER_TYPE_FREEZE,
     ForceTower = TOWER_TYPE_FORCE,
     Spawner = TOWER_TYPE_SPAWNER,
@@ -250,7 +254,7 @@ struct AreaEffectApplier
     uint value1_value2;
 };
 MAKE_GETSET(AreaEffectApplier, Damage, damage_instant_damage, 0, 16, 1000.f);
-MAKE_GETSET(AreaEffectApplier, InstantDamge, damage_instant_damage, 16, 16, 5000.f);
+MAKE_GETSET(AreaEffectApplier, InstantDamage, damage_instant_damage, 16, 16, 5000.f);
 MAKE_GETSET_UINT(AreaEffectApplier, TeamId, duration_type_team_id, 0, 2);
 MAKE_GETSET_UINT(AreaEffectApplier, Type, duration_type_team_id, 2, 10);
 MAKE_GETSET(AreaEffectApplier, Duration, duration_type_team_id, 12, 20, 1000.f);
@@ -310,7 +314,7 @@ struct DamageEvent
 
 struct AgentStats
 {
-    uint damage_dealt;    
+    uint damage_dealt;
     uint overkill_damage;
     uint kill_count;
     uint healing_done;
@@ -325,7 +329,8 @@ constexpr float decodeDamage(int fx)
     return float(fx) / HP_SCALE;
 }
 
-struct ProjectileGPU{
+struct ProjectileGPU
+{
 
     alignas(16) vec2 pos;
     vec2 vel;
@@ -333,10 +338,10 @@ struct ProjectileGPU{
 
     uint target_id;
     uint shooter_agent_id;
-    
+
     uint status = 0u;
     uint team_id = 0u;
-    
+
     float damage;
     float radius;
     uint entity_id; //! id of a dummy agent used to synchronize position with other stuff
@@ -344,22 +349,22 @@ struct ProjectileGPU{
 
     uint type = BASIC_PROJECTILE_TYPE;
     uint last_hit_agent_index;
-    
+
     uint value1 = 0;
     uint value2 = 0;
     uint value3 = 0;
     uint value4 = 0;
 };
 
-constexpr void setStatus(ProjectileGPU& proj, uint bit_position)
+constexpr void setStatus(ProjectileGPU &proj, uint bit_position)
 {
     proj.status |= (1u << bit_position);
 }
-constexpr bool isStatusSet(const ProjectileGPU& proj, uint bit_position)
+constexpr bool isStatusSet(const ProjectileGPU &proj, uint bit_position)
 {
     return (proj.status & (1u << bit_position)) != 0u;
 }
-constexpr void unsetStatus(ProjectileGPU& proj, uint bit_position)
+constexpr void unsetStatus(ProjectileGPU &proj, uint bit_position)
 {
     proj.status &= (~(1u << bit_position));
 }
@@ -368,8 +373,14 @@ MAKE_GETSET(ProjectileGPU, BurnDuration, value1, 16, 16, 10.f)
 MAKE_GETSET(ProjectileGPU, SlowFactor, value2, 0, 8, 1.f)
 MAKE_GETSET(ProjectileGPU, SlowDuration, value2, 8, 8, 10.f)
 MAKE_GETSET(ProjectileGPU, StunDuration, value2, 16, 16, 10.f)
-MAKE_GETSET(ProjectileGPU, ExplosionRadius, value3, 0, 16, CONFIG_TILE_DIM*20.f)
+MAKE_GETSET(ProjectileGPU, ExplosionRadius, value3, 0, 16, CONFIG_TILE_DIM * 20.f)
 MAKE_GETSET(ProjectileGPU, ExplosionDamage, value3, 16, 16, 1000.f)
 MAKE_GETSET_UINT(ProjectileGPU, SplitCount, value4, 0, 8)
 MAKE_GETSET_UINT(ProjectileGPU, HitPoints, value4, 8, 16)
 MAKE_GETSET(ProjectileGPU, PushForce, value4, 16, 16, 100.f)
+
+extern Upgrades g_upgrades;
+
+Upgrades defaultUpgrades();
+void saveUpgrades(const Upgrades& upgrades, const std::filesystem::path& path);
+Upgrades loadUpgrades(const std::filesystem::path& path);

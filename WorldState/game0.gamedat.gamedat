@@ -256,7 +256,7 @@
         "enemy_radius": 0.012000000104308128,
         "goal_id": 2,
         "health": 100,
-        "init_vel": [1, 0],
+        "init_vel": [-0.0625, 0],
         "spawn_rate": 50,
         "team_id": 1,
         "tile_coords": [

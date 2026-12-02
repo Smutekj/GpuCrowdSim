@@ -79,18 +79,21 @@ void main() {
         float vision_range = 10.f * u_tile_dim;
         float target_distance2 = dot(cast_target - agent.pos, cast_target - agent.pos);
         float attack_range = getRange(agent);
-        if(target_distance2 < 16. * attack_range * attack_range)
+        if(target_distance2 < attack_range * attack_range)
         {
             agent_motion_state = AGENT_STATE_FIGHTING;
         }else{
             agent_motion_state = agent_deaths[agent_index].base_motion_state;
         }
     }
-    // if(needs_new_target)
+    if(needs_new_target)
     {
         // ! try finding new target
         bool see_through_wall = false;
-        uint new_target_id = findFirstEnemy(agent_index, 1 - getTeamId(agent), u_tile_dim * 5.f, see_through_wall);
+        uint new_target_id = findFirstEnemy(agent_index,
+                                            1 - getTeamId(agent),
+                                            getRadiusAngle(agent).x + u_tile_dim * 0.5f,
+                                            see_through_wall);
         if(new_target_id != NULL_AGENT_ID)
         {
             bool visible = lineOfSight(agents[new_target_id].pos, agent_pos).hit_tile_id == TILE_TYPE_NONE;

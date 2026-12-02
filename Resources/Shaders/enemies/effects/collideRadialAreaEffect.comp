@@ -6,7 +6,7 @@ precision highp float;
 layout(local_size_x = BEAMS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
 
 #include "agent.glsl"
-#include "entity.glsl"
+#include "entityId.glsl"
 #include "combatGrid.glsl"
 #include "commandBuffers.glsl"
 #include "areaEffect.glsl"
@@ -65,19 +65,28 @@ void main()
             status_effect.value1                = status_effect_value1;
             status_effect.value2                = status_effect_value2;
             bool applies_status_effect = true;
+            uint damage_type = DAMAGE_TYPE_PURE;
             switch(effect_type)
             {
                 case FREEZE_AREA_EFFECT_TYPE:
                     status_effect.type = FREEZE_STATUS_TYPE;
+                    damage_type = DAMAGE_TYPE_PHYSICAL;
                     break;
                 case BURN_AREA_EFFECT_TYPE:
                     status_effect.type = BURN_STATUS_TYPE;
+                    damage_type = DAMAGE_TYPE_ENERGY;
                     break;
                 case STUN_AREA_EFFECT_TYPE:
                     status_effect.type = STUN_STATUS_TYPE;
+                    damage_type = DAMAGE_TYPE_PHYSICAL;
                     break;
                 case SLOW_AREA_EFFECT_TYPE:
                     status_effect.type = SLOW_STATUS_TYPE;
+                    damage_type = DAMAGE_TYPE_ENERGY;
+                    break;
+                case MIND_CONTROL_AREA_EFFECT_TYPE:
+                    status_effect.type = MIND_CONTROL_STATUS_TYPE;
+                    status_effect.value3 = team_id;
                     break;
                 case ATTACK_SPEED_AREA_EFFECT_TYPE:
                     applies_status_effect = false;
@@ -90,6 +99,7 @@ void main()
                     agents[curr].vel += 10.12 * (agents[curr].pos - effect.pos);
                     damage += 2.625 / center_distance;
                     applies_status_effect = false;
+                    damage_type = DAMAGE_TYPE_ENERGY;
                     break;
                 case HEALTH_AREA_EFFECT_TYPE:
                     applies_status_effect = false;
@@ -97,17 +107,20 @@ void main()
                 case FORCE_FIELD_AREA_EFFECT_TYPE:
                     agents[curr].vel += vec2(status_effect_value1, status_effect_value2) * u_dt;
                     applies_status_effect = false;
+                    damage_type = DAMAGE_TYPE_PHYSICAL;
                     break;
                 case RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE:
                     vec2 dir = normalize(agents[curr].pos - effect.pos);
                     agents[curr].vel += dir * status_effect_value1 * u_dt;
                     applies_status_effect = false;
+                    damage_type = DAMAGE_TYPE_PHYSICAL;
                     break;
             }
 
             if(damage > 0.)
             {
                 pushDamageEvent(damage,
+                                damage_type,
                                 applier_agent_id,
                                 encodeId(curr, getGeneration(agents[curr])));
             }
@@ -119,10 +132,6 @@ void main()
             }
         }
 
-        if(agents[curr].health <= 0.f)
-        {
-            agent_deaths[curr].reason = KILLED_DEATH_REASON;
-        }
         curr = agents[curr].next_list_item;
     }
 }

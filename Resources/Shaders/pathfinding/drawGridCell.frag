@@ -31,11 +31,23 @@ float sdCircle(in vec2 p, in vec2 center, float radius)
     return distance(p, center) - radius;
 }
 
+#define saturate(V) clamp(V, 0.0, 1.0)
+vec3 hue2rgb(const in float hue) {
+    float R = abs(hue * 6.0 - 3.0) - 1.0;
+    float G = 2.0 - abs(hue * 6.0 - 2.0);
+    float B = 2.0 - abs(hue * 6.0 - 4.0);
+    return saturate(vec3(R,G,B));
+}
+vec3 hsv2rgb(const in vec3 hsv) { return ((hue2rgb(hsv.x) - 1.0) * hsv.y + 1.0) * hsv.z; }
+vec4 hsv2rgb(const in vec4 hsv) { return vec4(hsv2rgb(hsv.rgb), hsv.a); }
+
 out vec4 FragColor;
 
+const float PI_F = 3.141582f;
 void main() {
     vec4 v_outline_color = v_fill_color;
     
+
     vec2 uv = vec2((v_uv.x * 2.f - 1.f), (v_uv.y * 2.f - 1.f));
     vec2 uv_world = vec2(uv.x * v_resolution.x / 2.f, uv.y * v_resolution.y / 2.f);
     vec2 size_world = v_resolution / 2.f;
@@ -49,7 +61,11 @@ void main() {
     float shape = 1.f - smoothstep(-v_outline_width, -v_outline_width * 0.5f, sdf);
     float outline = smoothstep(-v_outline_width, -v_outline_width * 0.3f, sdf) - smoothstep(-v_outline_width * 0.7f, 0.0f, sdf);
     vec4 result = vec4(v_fill_color.rgb * v_fill_color.a , v_fill_color.a );
-    result = mix(result, vec4(0,1,0,1),outline);
-    result = mix(result, vec4(0,1,1,1), arrow_shape);
+    
+    float angle_normalized = (atan(v_dir.y, v_dir.x) + PI_F/2.)/PI_F;
+    vec3 hsv = vec3(angle_normalized, 1., 1.);
+    vec4 arrow_color = vec4(hsv2rgb(hsv), 1.);
+    result = mix(result, vec4(0,1,0,1), outline);
+    result = mix(result, arrow_color, arrow_shape);
     FragColor = result * arrow_shape;
 }

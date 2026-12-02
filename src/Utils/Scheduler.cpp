@@ -270,3 +270,4 @@ bool Scheduler::contains(TimedEventId id) const
 {
     return id < m_event_pool.size() && m_event_pool.at(id).head_id != NULL_TIME_EVENT;
 }
+    

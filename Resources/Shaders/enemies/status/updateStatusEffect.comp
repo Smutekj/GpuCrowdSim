@@ -64,7 +64,7 @@ void main()
         case BURN_STATUS_TYPE: 
             if(floor(effect.duration + u_dt) - floor(effect.duration) != 0)
             {
-                pushDamageEvent(effect.value1, effect.applier_agent_id, effect.entity_id);
+                pushDamageEvent(effect.value1, DAMAGE_TYPE_ENERGY, effect.applier_agent_id, effect.entity_id);
             }
             break;
         case ROOT_STATUS_TYPE:                       

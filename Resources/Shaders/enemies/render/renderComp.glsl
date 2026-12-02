@@ -1,7 +1,7 @@
 #ifndef RENDERCOMP_H
 #define RENDERCOMP_H
 
-#include "entity.glsl"
+#include "entityId.glsl"
 #include "getSetMacros.glsl"
 #include "commonCombat.h"
 

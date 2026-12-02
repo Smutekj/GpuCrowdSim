@@ -29,19 +29,16 @@ void main() {
     vec2 agent_pos = agent.pos;
     if(collisionGridId(agent.pos) == 0u)
     {
-        agents[entity_id].health = -1.f;
         return;
     }
     if(!isInCollisionGrid(agent.pos))
     {
-        agents[entity_id].health = -1.f;
         return;
     }
 
     //! combat grid
     if(!isInCombatGrid(agent.pos))
     {
-        agents[entity_id].health = -1.f;
         return;
     }
     insertToCombatGrid(entity_id, getTeamId(agent));

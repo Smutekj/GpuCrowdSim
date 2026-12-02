@@ -41,6 +41,7 @@ public:
         new_node.stats = Statistics{m_timings_report_frame_period};
         TimingsNodeId new_node_id = m_nodes.size();
         m_nodes.emplace_back(std::move(new_node));
+        m_nodes.back().query.init();
 
         m_nodes.at(parent).children.push_back(new_node_id);
         m_name_node_ids[name] = new_node_id;
@@ -78,6 +79,16 @@ public:
     {
         dfs(m_root_id, callback, callback_after);
     }
+    
+    void init()
+    {
+        if (m_root_id == NULL_TIMING)
+        {
+            return;
+        }
+
+        m_nodes[m_root_id].query.init();
+    }
 
     void initQueries()
     {
@@ -86,37 +97,42 @@ public:
             return;
         }
 
-        m_leaf_node_ids.clear();
         for (TimingsNodeId id = 0; id < m_nodes.size(); ++id)
         {
             m_nodes[id].query.init();
-            if (isLeaf(id))
-            {
-                m_leaf_node_ids.push_back(id);
-            }
         }
     }
 
     void begin(const std::string &timing_name)
     {
-        TimingsNode &node = m_nodes.at(m_name_node_ids.at(timing_name));
+        if (!m_name_node_ids.contains(timing_name))
+        {
+            //! it does not exist yet -> do initialization
+            TimingsNodeId parent_id = m_running_queries_stack.back();
+            insert(parent_id, timing_name);
+        }
+            
+        TimingsNodeId node_id = m_name_node_ids.at(timing_name);
+        TimingsNode &node = m_nodes.at(node_id);
         node.measured = true;
         node.query.begin();
+        m_running_queries_stack.push_back(node_id);
     }
 
     void end(const std::string &timing_name)
     {
         m_nodes.at(m_name_node_ids.at(timing_name)).query.end();
+        m_running_queries_stack.pop_back();
     }
 
     void clear()
     {
-        m_leaf_node_ids.clear();
         m_name_node_ids.clear();
         m_nodes.resize(1);
         m_name_node_ids["App"] = 0;
         m_nodes.back().name = "App";
         m_root_id = 0;
+        m_running_queries_stack.push_back(m_root_id);
     }
 
 private:
@@ -153,11 +169,13 @@ private:
 
 private:
     std::size_t m_current_frame_id = 0;
-    std::size_t m_timings_report_frame_period = 1080;
+    std::size_t m_timings_report_frame_period = 120;
     std::unordered_map<std::string, TimingsNodeId> m_name_node_ids;
     std::vector<TimingsNodeId> m_leaf_node_ids;
     std::vector<TimingsNode> m_nodes;
     TimingsNodeId m_root_id = NULL_TIMING;
+
+    std::vector<TimingsNodeId> m_running_queries_stack;
 };
 
 struct TimingsBlock

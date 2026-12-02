@@ -1,6 +1,8 @@
 #ifndef DAMAGE_EVENT_H
 #define DAMAGE_EVENT_H
 
+#include "damageType.h"
+
 struct DamageEvent
 {
     float damage;
@@ -30,14 +32,29 @@ void pushDamageEvent(DamageEvent event) \
         atomicMin(damage_events_count, MAX_DAMAGE_EVENTS_COUNT); \
     } \
 } \
-void pushDamageEvent(float damage, uint applier_agent_id, uint receiver_agent_id) \
+void pushDamageEvent(float damage, uint damage_type, uint applier_agent_id, uint receiver_agent_id) \
 { \
     DamageEvent event; \
     event.damage = damage; \
-    event.damage_type = 0u; \
+    event.damage_type = damage_type; \
     event.applier_agent_id = applier_agent_id; \
     event.receiver_agent_id = receiver_agent_id; \
     pushDamageEvent(event); \
+}
+
+// #define DAMAGE_TYPE_PHYSICAL    0 
+// #define DAMAGE_TYPE_ENERGY      1
+// #define DAMAGE_TYPE_PURE        2
+float applyDamage(float base_damage, uint damage_type, uint armor_type)
+{
+    const float damage_modifiers_table[3][3] = {
+        {1.4, 0.6, 1.},
+        {0.6, 1.4, 1.},
+        {1.0, 1.0, 1.}
+    };
+    
+    return base_damage * damage_modifiers_table[damage_type][armor_type];
+
 }
 
 #endif // DAMAGE_EVENT_H

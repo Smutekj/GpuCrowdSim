@@ -34,10 +34,14 @@
 #define COMBAT_STATE_TARGET_VISIBLE             6
 #define COMBAT_STATE_AVOIDING_STATIC            7
 #define COMBAT_STATE_AVOIDING_STATIC_RIGHT      8 
-#define TOUCHING_WALL_BIT_OFFSET                9 
-#define LIVING_STATUS_BIT_OFFSET                10 
-#define DAMAGE_RECEIVED_STATUS_BIT_OFFSET       11
-#define MOTION_STATE_BIT_OFFSET                 12
+#define LIVING_STATUS_BIT_OFFSET                9
+#define DAMAGE_RECEIVED_STATUS_BIT_OFFSET       10
+#define IMMUNE_TO_PHYSICAL                      11
+#define IMMUNE_TO_ENERGY                        12
+#define CARRIES_COIN                            13
+#define IS_CHANNELLING_BIT_OFFSET               14 
+#define IS_CHAIN_LINKED_BIT_OFFSET              15
+#define MOTION_STATE_BIT_OFFSET                 16
 #define MOTION_STATE_BIT_COUNT                  3
 
 #define ANGLE_SCALE 7.
@@ -83,7 +87,9 @@
 #define AGENT_TYPE_LIGHTNING_UNIT       21
 #define AGENT_TYPE_FORCE_TOWER          22
 #define AGENT_TYPE_CHAIN_TOWER          23
-#define AGENT_TYPES_COUNT               24
+#define AGENT_TYPE_COLLECTOR_TOWER      24
+#define AGENT_TYPE_PUSH_TOWER           25
+#define AGENT_TYPES_COUNT               26
 
 
 
@@ -107,12 +113,17 @@
 #define TOWER_TYPE_LIGHTNING 10
 #define TOWER_TYPE_FORCE 11
 #define TOWER_TYPE_CHAIN 12
-#define TOWER_TYPES_COUNT 13
+#define TOWER_TYPE_COLLECTOR 13
+#define TOWER_TYPE_PUSH 14
+#define TOWER_TYPES_COUNT 15
 
-#define TOWER_STATUS_TURNS_IDLE         0
-#define TOWER_STATUS_TURNS_TO_ENEMY     1
-#define TOWER_STATUS_BUILDING           2
-#define TOWER_STATUS_SEES_THROUGH_WALLS 3
+#define TOWER_STATUS_TURNS_IDLE             0
+#define TOWER_STATUS_TURNS_TO_ENEMY         1
+#define TOWER_STATUS_BUILDING               2
+#define TOWER_STATUS_SEES_THROUGH_WALLS     3
+#define TOWER_STATUS_TURNS_WHILE_FIGHTING   4
+#define TOWER_STATUS_LOOKS_AT_TARGET        5 //! angle coincides with target vector
+#define TOWER_STATUS_FIGHT_REQUIRES_AIM     6
 
 #define CLOSEST_TARGET_SEARCH_MODE 0
 #define FURTHEST_TARGET_SEARCH_MODE 1
@@ -189,5 +200,10 @@
 #define GUN_TOWER_PROJECTILE_TYPE   3
 #define ROCKET_PROJECTILE_TYPE      4
 #define CANNON_PROJECTILE_TYPE      5
+#define PROJECTILES_TYPE_COUNT      6
+
+#define ARMOR_TYPE_CIRCLE       0
+#define ARMOR_TYPE_TRIANGLE     1
+#define ARMOR_TYPE_SHIELD       2
 
 #endif //!COMMON_COMBAT_H

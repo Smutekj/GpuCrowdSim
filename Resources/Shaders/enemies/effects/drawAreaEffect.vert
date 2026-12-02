@@ -19,7 +19,6 @@ out vec2 v_resolution;
 out vec2 v_uv;      
 out vec2 v_tex_coord;      
 out vec4 v_fill_color;
-out float v_radius;
 
 uniform mat4 u_view_projection;
 
@@ -27,18 +26,17 @@ void main()
 {                                     
     AreaEffect comp = area_effects_alive_in[gl_InstanceID];
     
-    vec2 radius_angle = comp.radius_angle;
-    float angle = radius_angle.y;
-    vec2 orient = vec2(cos(angle), sin(angle)) ;
-    vec2 scaled_pos = comp.scale * a_position;
+    float angle = getAngle(comp);
+    vec2 orient = vec2(cos(angle), sin(angle));
+    vec2 scale = getScale(comp);
+    vec2 scaled_pos = scale * (a_position + vec2(1., 0.));
     vec2 transformed_pos = vec2(orient.x * scaled_pos.x - orient.y * scaled_pos.y,
                                 orient.y * scaled_pos.x + orient.x * scaled_pos.y);
     
     gl_Position = u_view_projection * vec4(transformed_pos + comp.pos, 0.0, 1.0);
     
-    v_resolution = vec2(2.f * comp.scale);
+    v_resolution = 2.f * scale;
     v_uv = a_tex_pos;
     v_tex_coord = a_tex_pos;
     v_fill_color = vec4(1.,0.,0.,0.5);
-    v_radius = radius_angle.x;
 }                                             

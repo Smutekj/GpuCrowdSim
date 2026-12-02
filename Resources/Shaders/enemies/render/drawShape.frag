@@ -15,8 +15,8 @@ in vec2 v_scale2;
 in float v_corner_radius;
 in float v_outline_width;
 in float v_smooth_width;
-in flat uint v_value1;
-in flat uint v_value2;
+// in flat uint v_value1;
+// in flat uint v_value2;
 in flat uint v_shape_type;
 
 out vec4 FragColor;

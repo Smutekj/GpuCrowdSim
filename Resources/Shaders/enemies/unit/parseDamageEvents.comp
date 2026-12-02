@@ -5,7 +5,7 @@ precision highp float;
 layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 #include "../commonBindings.h"
-#include "entity.glsl"
+#include "entityId.glsl"
 #include "agent.glsl"
 #include "bufferMacros.glsl"
 #include "damageEvent.glsl"
@@ -15,6 +15,7 @@ MAKE_AGENT_DEATH_BUFFER(NEW_AREA_EFFECTS_BUFFER_BINDING, writeonly);
 MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
 MAKE_DAMAGE_EVENTS_BUFFER(DAMAGE_EVENTS_BUFFER_BINDING);
 MAKE_AGENT_STATS(PROJECTILES_ARRAY_BUFFER_BINDING, );
+MAKE_AGENT_BASES(AGENT_BASES_UNIFORM_BINDING);
 
 #line 21 0
 void main() {
@@ -38,17 +39,21 @@ void main() {
         return;
     }
     uint applier_type = getType(agents[applier_agent_index]);
+    uint receiver_type = getType(agents[receiver_agent_index]);
+
+    //! apply type modifiers
+    float damage = applyDamage(event.damage, event.damage_type, agent_bases[receiver_type].armor_type);
 
     float receiver_health = agents[receiver_agent_index].health;
                     
-    int old_damage_received = atomicAdd(agent_modifiers[receiver_agent_index].damage_received, encodeDamage(event.damage));
+    int old_damage_received = atomicAdd(agent_modifiers[receiver_agent_index].damage_received, encodeDamage(damage));
 
     int actual_health = int(encodeDamage(receiver_health)) - int(old_damage_received);
     
     //! change stats damage
-    atomicAdd(stats[applier_type].damage_dealt, encodeDamage(event.damage));
+    atomicAdd(stats[applier_type].damage_dealt, encodeDamage(damage));
 
-    if(actual_health > int(encodeDamage(event.damage))) 
+    if(actual_health > int(encodeDamage(damage))) 
     {
         //! receiver agent is still alive
         return;
@@ -59,10 +64,10 @@ void main() {
     if(actual_health > 0)
     {
         //! we are the first who kill the agent
-        agent_deaths[receiver_agent_index].killer_agent_id = applier_agent_index;
+        agent_modifiers[receiver_agent_index].killer_agent_id = applier_agent_index;
     }
     
     //! update overkill stats 
-    uint overkill_damage = encodeDamage(event.damage) - uint(max(actual_health, 0));
+    uint overkill_damage = encodeDamage(damage) - uint(max(actual_health, 0));
     atomicAdd(stats[applier_type].overkill_damage, overkill_damage);
 }

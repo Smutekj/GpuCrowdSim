@@ -91,6 +91,11 @@ MAKE_GETSET2(Agent, Damage, attack_speed_damage, 16, 16, 0., DAMAGE_SCALE)
 MAKE_GETSET2(Agent, Range, range_armor, 0, 16, 0., RANGE_SCALE)
 MAKE_GETSET2(Agent, Armor, range_armor, 16, 16, -ARMOR_SCALE, ARMOR_SCALE)
 
+struct ProjectileBase
+{
+    uint damage_type;
+};
+
 struct AgentBase
 {
     float attack_speed;
@@ -104,10 +109,11 @@ struct AgentBase
     float inv_mass;
 
     uint status;
-    uint damage_armor_type;
+    uint armor_type;
     uint logic_type;
     uint padding1;
 };
+
 //! all values are in fixed format because One agent can have multiple status effects 
 struct AgentModifiers
 {
@@ -311,12 +317,24 @@ uint getMotionState(uint status)
 {
     return bitfieldExtract(status, MOTION_STATE_BIT_OFFSET, MOTION_STATE_BIT_COUNT);
 }
+uint getMotionState(in Agent agent)
+{
+    return bitfieldExtract(agent.status, MOTION_STATE_BIT_OFFSET, MOTION_STATE_BIT_COUNT);
+}
 uint setMotionState(uint status, uint new_motion_state)
 {
     return bitfieldInsert(status, new_motion_state, MOTION_STATE_BIT_OFFSET, MOTION_STATE_BIT_COUNT);
 }
+void setMotionState(inout Agent agent, uint new_motion_state)
+{
+    agent.status = bitfieldInsert(agent.status, new_motion_state, MOTION_STATE_BIT_OFFSET, MOTION_STATE_BIT_COUNT);
+}
 
 void setStatusBit(inout Agent agent, uint bit_position)
+{
+    agent.status |= (1u << bit_position);
+}
+void setStatus(inout Agent agent, uint bit_position)
 {
     agent.status |= (1u << bit_position);
 }
@@ -325,7 +343,10 @@ void unsetStatusBit(inout Agent agent, uint bit_position)
 {
     agent.status &= (~(1u << bit_position));
 }
-
+void unsetStatus(inout Agent agent, uint bit_position)
+{
+    agent.status &= (~(1u << bit_position));
+}
 bool getStatusBit(Agent agent, uint bit_position)
 {
     return (agent.status & (1u << bit_position)) != 0u;
@@ -333,6 +354,14 @@ bool getStatusBit(Agent agent, uint bit_position)
 bool getStatusBit(Agent agent, int bit_position)
 {
     return (agent.status & (1 << bit_position)) != 0;
+}
+bool isStatusSet(in Agent agent, in uint bit_position)
+{
+    return (agent.status & (1 << bit_position)) != 0;
+}
+bool isStatusSet(in uint status, in uint bit_position)
+{
+    return (status & (1 << bit_position)) != 0;
 }
 
 #define IS_SWARM_AGENT_ID_BIT       20
