@@ -806,7 +806,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             setLifetime(effect, 0.5f);
             setStatus(effect, 0u);
             effect.owner_agent_id = NULL_AGENT_ID;
-            setInstantDamage(effect.applier, 50.f);
+            setInstantDamage(effect.applier, 20.f);
             setDamage(effect.applier, 10.f);
             setTeamId(effect.applier, 0);
             setType(effect.applier, RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE);

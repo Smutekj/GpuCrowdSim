@@ -774,7 +774,7 @@ void EditorScreen::update(float dt)
             bool holds_shift = s_key_pushed[SDL_Scancode::SDL_SCANCODE_LSHIFT];
             if (holds_shift)
             {
-                map[coord].navigable &= (1u << TILE_BLOCKS_FLOWFIELD_BIT_OFFSET);
+                map[coord].navigable &= (~(1u << TILE_BLOCKS_FLOWFIELD_BIT_OFFSET) - 1u);
             }
             else
             {

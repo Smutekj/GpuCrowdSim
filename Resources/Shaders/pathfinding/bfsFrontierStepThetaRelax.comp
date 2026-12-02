@@ -8,6 +8,7 @@ layout(local_size_x = PATHFINDING_BFS_STEP_LOCAL_SIZE_X, local_size_y = 1, local
 
 #include "commonBindings.h"
 
+#line 12 0
 
 layout(std430, binding = FRONTIER_IN_BUFFER_BINDING) buffer FrontierIn{
     uint frontier_in_count;
@@ -92,11 +93,6 @@ void main() {
     int grid_id = int(frontier.grid_id); 
     ivec2 grid_coords = pathfindingGridIdToCoord(grid_id);
     
-    if(!isNavigable(bfs_grid[grid_id]))
-    {
-        //! cell is blocked
-        return;
-    }
     if(isAtPathfindingGridBorder(grid_coords))
     {
         return;
@@ -115,7 +111,6 @@ void main() {
         +1,        
         -1        
     };
-    
     int neighbour_delta_ids_diag[4] = {
         -1 - int(u_pathfinding_grid_size),        
         -1 + int(u_pathfinding_grid_size),        
@@ -133,7 +128,7 @@ void main() {
             continue;
         }
         ivec2 neighbour_grid_coords = grid_coords + neighbour_delta_coords[i];
-        ivec2 parent_grid_coords = ivec2(parent_id%u_pathfinding_grid_size, parent_id/u_pathfinding_grid_size);
+        ivec2 parent_grid_coords = ivec2(parent_id%u_pathfinding_grid_size.x, parent_id/u_pathfinding_grid_size.x);
         
         uint new_g_value = frontier.g_value + 1000u;
         if(lineOfSight(parent_grid_coords, neighbour_grid_coords))
@@ -159,5 +154,4 @@ void main() {
             frontier_in[invocation_id].g_values[i] = UINT_MAX;
         }
     }
-    
 }

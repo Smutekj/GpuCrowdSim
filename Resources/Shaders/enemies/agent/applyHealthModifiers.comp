@@ -78,7 +78,7 @@ void main()
             setMinAngle(freeze, -3.14159265359);
             setMaxAngle(freeze, 3.14159265359);
             setAngleSpread(freeze, 3.14159265359);
-            setStatus(freeze, 0u); 
+            setStatusHelper(freeze, 0u); 
             setDamage(freeze.applier, damage/lifetime);
             setInstantDamage(freeze.applier, damage);
             setType(freeze.applier, RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE);

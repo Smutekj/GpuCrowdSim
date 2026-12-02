@@ -42,7 +42,7 @@ bool collidesWithTile(ivec2 tile_coord, Tile tile, vec2 pos, float radius)
         return false;
     }
 
-    vec2 tile_center = vec2(float(tile_coord.x) + 0.5, float(tile_coord.y) + 0.5) * u_tile_dim - u_origin;
+    vec2 tile_center = vec2(float(tile_coord.x) + 0.5, float(tile_coord.y) + 0.5) * u_tile_dim;
     
     float dx = tile_center.x - pos.x;
     float overlap_x = (u_tile_dim + radius/ 8.f) * 0.5f - abs(dx);
@@ -111,7 +111,7 @@ void makeExplosion(vec2 pos, float radius, float damage, uint team_id, uint appl
     setMaxAngle(effect, 3.14159265359);
     setAngleSpread(effect, 3.14159265359);
     setLifetime(effect, 0.);
-    setStatus(effect, 0u);
+    setStatusHelper(effect, 0u);
     effect.owner_agent_id = NULL_AGENT_ID;
     effect.applier.applier_agent_id = applier_agent_id;
     setInstantDamage(effect.applier, damage);

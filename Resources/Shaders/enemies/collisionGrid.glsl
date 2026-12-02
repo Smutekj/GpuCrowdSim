@@ -10,13 +10,12 @@ layout(std430, binding = COLLISION_GRID_BUFFER_BINDING)buffer CollisionGrid {
 
 layout(std140, binding = COLLISION_GRID_DIMENSIONS_UNIFORM_BINDING)uniform CollisionGridDimensions{
     ivec2 collision_grid_size;
-    vec2 collision_grid_lower_left;
     float collision_grid_dim;
 };
 
 ivec2 collisionGridCoord(vec2 world_pos) {
-    int ix = int(floor((world_pos.x - collision_grid_lower_left.x) / collision_grid_dim));
-    int iy = int(floor((world_pos.y - collision_grid_lower_left.y) / collision_grid_dim));
+    int ix = int(floor((world_pos.x) / collision_grid_dim));
+    int iy = int(floor((world_pos.y) / collision_grid_dim));
     return ivec2(ix, iy);
 }
 int collisionGridId(vec2 world_pos)
@@ -54,7 +53,7 @@ bool isInCollisionGrid(vec2 pos)
 vec2 collisionGridPosAt(ivec2 grid_coord)
 {
     return vec2(
-        grid_coord.x * collision_grid_dim + collision_grid_lower_left.x,
-        grid_coord.y * collision_grid_dim + collision_grid_lower_left.y
+        grid_coord.x * collision_grid_dim,
+        grid_coord.y * collision_grid_dim
     );
 }

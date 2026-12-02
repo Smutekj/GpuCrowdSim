@@ -22,7 +22,6 @@ out vec4 v_outline_color;
 out float v_outline_width;
 
 uniform mat4 u_view_projection;
-uniform ivec2 u_map_size;
 uniform float u_outline_width = 0.f;
 
 void main()                                   

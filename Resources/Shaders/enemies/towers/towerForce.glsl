@@ -116,7 +116,7 @@ void updateForceTower(inout Tower tower, inout Agent agent, uint target_agent_in
         setMinAngle(freeze, -3.14159265359);
         setMaxAngle(freeze, 3.14159265359);
         setAngleSpread(freeze, 3.14159265359);
-        setStatus(freeze, 0u); 
+        setStatusHelper(freeze, 0u); 
         setStatusBit(freeze, DIES_WITH_OWNER_AREA_STATUS_BIT); 
         setDamage(freeze.applier, getDamage(agent)/lifetime);
         setInstantDamage(freeze.applier, 0.);

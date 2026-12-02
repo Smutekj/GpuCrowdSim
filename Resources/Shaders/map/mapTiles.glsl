@@ -35,11 +35,14 @@ layout(std430, binding = MAP_TILES_BUFFER_BINDING)buffer Map {
 };
 
 layout(std140, binding = MAP_GRID_DIMENSIONS_UNIFORM_BINDING)uniform MapGridDimensions{
-    vec2 u_origin;
-    ivec2 u_lower_left_chunk_coord;
+    uvec2 u_map_size;
     int u_chunks_in_map_count;
     int u_chunk_size;
     float u_tile_dim;
+
+    uint u_tile_map_padding1;
+    uint u_tile_map_padding2;
+    uint u_tile_map_padding3;
 };
 
 struct Neighbours {
@@ -59,8 +62,8 @@ ivec2 chunkCoordFromTileCoord(ivec2 coord) {
 }
 
 int chunkIdFromChunkCoord(ivec2 coord) {
-    int ix = coord.x - u_lower_left_chunk_coord.x;
-    int iy = coord.y - u_lower_left_chunk_coord.y;
+    int ix = coord.x;
+    int iy = coord.y;
     return ix + iy * u_chunks_in_map_count;
 }
 int chunkIdFromTileCoord(ivec2 coord) {
@@ -92,8 +95,8 @@ Tile mapTileAtCoord(ivec2 tile_coord)
 ivec2 tileCoordAt(vec2 world_pos)
 {
     return ivec2(
-        int(floor((world_pos.x + u_origin.x) / u_tile_dim)),
-        int(floor((world_pos.y + u_origin.y) / u_tile_dim))
+        int(floor(world_pos.x / u_tile_dim)),
+        int(floor(world_pos.y / u_tile_dim))
     );
 }
 
@@ -107,11 +110,13 @@ uint tileTypeAt(ivec2 tile_coord) {
 
 void setTileTypeAt(ivec2 tile_coord, int tile_type)
 {
-    int map_id = mapIdFromTileCoord(tile_coord);
-    if(map_id < 0 || map_id >= u_chunk_size*u_chunk_size * u_chunks_in_map_count* u_chunks_in_map_count)
+    if(tile_coord.x < 0 || tile_coord.x >= int(u_map_size.x) ||
+       tile_coord.y < 0 || tile_coord.y >= int(u_map_size.y))
     {
         return;
     }
+
+    int map_id = mapIdFromTileCoord(tile_coord);
     setType(chunks[map_id], uint(tile_type));
 }
 void setTileTypeAt(uvec2 tile_coord, int tile_type)

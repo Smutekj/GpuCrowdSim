@@ -31,12 +31,16 @@ void main()
     vec2 scaled_pos = a_position * u_tile_dim/2.f;
     gl_Position = u_view_projection * vec4(scaled_pos + cell_offset, 0.0, 1.0);
     
-    float grey = min(1., float(grid_cell.g_value)/14000.);
+    vec4 fill_color = vec4(0.);
+    if(!isNavigable(grid_cell))
+    {
+        fill_color = vec4(0.3, 0., 0., 1.0);
+    }
 
     v_resolution = vec2(u_tile_dim*2.f);
     v_uv = a_tex_pos;
     v_dir = dir;
-    v_fill_color = vec4(vec3(grey), grey);
+    v_fill_color = fill_color;
     v_corner_radius = 0.0;
     v_outline_width = u_tile_dim*0.05f;
 }                                             

@@ -103,20 +103,22 @@ void updatePushTower(inout Tower tower, inout Agent agent, uint target_agent_ind
         tower.action_time = 0.f;
         float range = getRange(agent);
        
+        float agent_angle = getRadiusAngle(agent).y;
         float lifetime = 0.3f;
         float width = CONFIG_TILE_DIM*2.f;
         vec2 max_scale =  vec2(range/2., width/2.f);
         float force = 1.;
+        vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
+
         AreaEffect freeze;
-        vec2 agent_orient = vec2(cos(getRadiusAngle(agent).y), sin(getRadiusAngle(agent).y));
         freeze.pos = agent.pos;
         freeze.owner_agent_id = tower.agent_id;
         setScale(freeze, vec2(0., width/2.f));
         setScaleChangeSpeed(freeze, vec2(max_scale.x/lifetime, 0.));
         setMaxScale(freeze, max_scale);
         setAngle(freeze, atan(agent_orient.y, agent_orient.x));
-        setLifetime(freeze, lifetime);
         setStatus(freeze, 0u);
+        setLifetime(freeze, lifetime);
         setStatusBit(freeze, DIES_WITH_OWNER_AREA_STATUS_BIT);
         setDamage(freeze.applier, getDamage(agent)/lifetime);
         setInstantDamage(freeze.applier, 0.);

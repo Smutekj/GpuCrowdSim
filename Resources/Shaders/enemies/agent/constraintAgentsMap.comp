@@ -47,7 +47,7 @@ void main() {
                 agent_tile_coord.y + diy
                 );
             Tile tile = mapTileAtCoord(tile_coord);
-            vec2 tile_center = vec2(float(tile_coord.x) + 0.5, float(tile_coord.y) + 0.5) * u_tile_dim - u_origin;
+            vec2 tile_center = vec2(float(tile_coord.x) + 0.5, float(tile_coord.y) + 0.5) * u_tile_dim;
             vec4 pos_vel = collideWithTile(tile_center, getType(tile), getDir(tile), u_tile_dim, pos, vel, radius);
             pos = pos_vel.xy;
             vel = pos_vel.zw;

@@ -57,8 +57,7 @@ namespace pathfinding
 
     struct GridDimensions
     {
-        alignas(8) Vec2 lower_left;
-        uint32_t size;
+        alignas(16) utils::Vector2u grid_size;
         float dim;
     };
 
@@ -156,8 +155,7 @@ namespace pathfinding
         //! set grid dimensions data
         Vec2 grid_lower_left = {0.f};
         GridDimensions grid_dims = {
-            .lower_left = grid_lower_left,
-            .size = (uint32_t)s_map_size.x,
+            .grid_size = s_map_size,
             .dim = TILE_DIM,
         };
         s_grid_ubo.bind(GlBufferType::UBO, BFS_GRID_DIMENSIONS_UNIFORM_BINDING);

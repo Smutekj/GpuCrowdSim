@@ -160,7 +160,6 @@ namespace render
         //     {
         //         continue;
         //     }
-        s_shaders.getShader(MapShaderId::TilesShadow).setUniform("u_map_size", map.map_size);
         s_shaders.getShader(MapShaderId::TilesShadow).use();
         glActiveTexture(GL_TEXTURE0 + 0);
         glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
@@ -275,7 +274,6 @@ namespace render
         s_shaders.getShader(MapShaderId::Tiles).setUniform("u_wall_color", g_wall_color);
         s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, 0.f});
         // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
-        s_shaders.getShader(MapShaderId::Tiles).setUniform("u_map_size", map.map_size);
         s_shaders.getShader(MapShaderId::Tiles).use();
         glDrawArraysInstanced(GL_TRIANGLES, 0, 6, map.tilesCount());
         // glCheckError();
@@ -321,7 +319,6 @@ namespace render
         s_shaders.getShader(MapShaderId::Tiles).setUniform("u_offset", Vec2{0.f, g_drop_shadow_offset});
         s_shaders.getShader(MapShaderId::Tiles).setUniform("u_wall_color", g_wall_color);
         // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
-        s_shaders.getShader(MapShaderId::Tiles).setUniform("u_map_size", map.map_size);
         s_shaders.getShader(MapShaderId::Tiles).use();
         glDrawArraysInstanced(GL_TRIANGLES, 0, 6, map.tilesCount());
         glCheckError();

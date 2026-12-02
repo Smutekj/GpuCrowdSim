@@ -44,7 +44,7 @@ RayCast rayCast(vec2 start, vec2 dir, float max_distance)
     float ray_length = 0.f;
     while (ray_length < max_distance)
     {
-        vec2 v_ur = u_tile_dim * vec2(float(tile_x) + dtile_x, float(tile_y) + dtile_y) - pos - u_origin;
+        vec2 v_ur = u_tile_dim * vec2(float(tile_x) + dtile_x, float(tile_y) + dtile_y) - pos;
         
         bool is_transparent = (getType(tile) == TILE_TYPE_NONE ||
                                 getType(tile) == TILE_TYPE_BUILDING ||

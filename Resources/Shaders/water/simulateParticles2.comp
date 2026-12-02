@@ -53,8 +53,8 @@ int mapTypeAtCoord(ivec2 tile_coord)
 ivec2 tileCoordAt(vec2 world_pos)
 {
     return ivec2(
-        int(floor((world_pos.x + u_origin.x) / u_tile_dim)),
-        int(floor((world_pos.y + u_origin.y) / u_tile_dim))
+        int(floor((world_pos.x) / u_tile_dim)),
+        int(floor((world_pos.y) / u_tile_dim))
     );
 }
 
@@ -65,7 +65,7 @@ Particle collideWithTile(ivec2 tile_coord, int tile_type, Particle p)
         return p;
     }
     Particle p_out = p;
-    vec2 tile_center = vec2(float(tile_coord.x) + 0.5, float(tile_coord.y) + 0.5) * u_tile_dim - u_origin;
+    vec2 tile_center = vec2(float(tile_coord.x) + 0.5, float(tile_coord.y) + 0.5) * u_tile_dim;
     
     float dx = tile_center.x - p.pos.x;
     float overlap_x = (u_tile_dim + p.size / 8.f) * 0.5f - abs(dx);

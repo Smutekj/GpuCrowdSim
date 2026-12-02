@@ -191,7 +191,7 @@ vec2 solveWalls(vec2 pos, vec2 vel, float radius, float margin)
     {
         ivec2 tc   = agent_tile_coord + ivec2(dix, diy);
         Tile  tile = mapTileAtCoord(tc);
-        vec2  center = (vec2(tc) + 0.5) * u_tile_dim - u_origin;
+        vec2  center = (vec2(tc) + 0.5) * u_tile_dim ;
 
         vec2 normal;
         float penetration;

@@ -9,8 +9,6 @@ layout(location = 1)in vec2 a_tex_pos;
 
 #define MOD(num, base) num - (num / base) * base
 
-uniform uvec2 u_map_size;
-
 ivec2 tileCoord(uint global_id)
 {
     return ivec2(
@@ -116,7 +114,7 @@ void main() {
     
     float height = float(tile_set_id != TILE_TYPE_NONE) * (-3.f*u_tile_dim);
     vec2 pos = a_position * u_tile_dim + tile_pos;
-    gl_Position = u_view_projection * vec4(pos - u_origin, height, 1.0);
+    gl_Position = u_view_projection * vec4(pos, height, 1.0);
     
     v_world_pos = pos;
 }

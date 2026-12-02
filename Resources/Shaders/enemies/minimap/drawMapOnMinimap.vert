@@ -10,7 +10,6 @@ layout(location = 1)in vec2 a_tex_pos;
 #define MOD(num, base) num - (num / base) * base
 
 uniform mat4 u_view_projection;
-uniform uvec2 u_map_size;
 
 ivec2 tileCoord(uint global_id)
 {

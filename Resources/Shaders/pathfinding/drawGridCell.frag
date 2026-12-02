@@ -46,7 +46,6 @@ out vec4 FragColor;
 const float PI_F = 3.141582f;
 void main() {
     vec4 v_outline_color = v_fill_color;
-    
 
     vec2 uv = vec2((v_uv.x * 2.f - 1.f), (v_uv.y * 2.f - 1.f));
     vec2 uv_world = vec2(uv.x * v_resolution.x / 2.f, uv.y * v_resolution.y / 2.f);
@@ -65,7 +64,6 @@ void main() {
     float angle_normalized = (atan(v_dir.y, v_dir.x) + PI_F/2.)/PI_F;
     vec3 hsv = vec3(angle_normalized, 1., 1.);
     vec4 arrow_color = vec4(hsv2rgb(hsv), 1.);
-    result = mix(result, vec4(0,1,0,1), outline);
     result = mix(result, arrow_color, arrow_shape);
-    FragColor = result * arrow_shape;
+    FragColor = result;
 }

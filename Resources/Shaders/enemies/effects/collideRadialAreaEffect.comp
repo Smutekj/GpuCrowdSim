@@ -37,7 +37,6 @@ void main()
     RadialAreaEffect effect = area_effects_alive_in[collider.collider_id];
 
     bool damage_not_applied = !isStatusSet(effect, DAMAGE_APPLIED_AREA_STATUS_BIT);
-    setStatus(effect, DAMAGE_APPLIED_AREA_STATUS_BIT);
 
     uint owner_agent_index         = decodeId(effect.owner_agent_id).id;
     uint applier_agent_id          = effect.applier.applier_agent_id;

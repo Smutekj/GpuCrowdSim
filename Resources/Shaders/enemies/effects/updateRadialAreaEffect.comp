@@ -43,6 +43,7 @@ void main()
         owner_agent_id.generation != getGeneration(agents[owner_agent_index]))
     {
         //! owner containing this component is dead or has been reused
+        area_effects_alive_out_padding1 = 1;
         return; 
     }
 
@@ -50,6 +51,7 @@ void main()
     bool has_lifetime = true;
     if(has_lifetime && lifetime < 0.f)
     {
+        area_effects_alive_out_padding2 = 1;
         return; 
     }
     lifetime -= float(has_lifetime) * u_dt;
@@ -57,6 +59,7 @@ void main()
 
     if(!isInCombatGrid(effect.pos))
     {
+        area_effects_alive_out_padding3 = 1;
         return;
     }
     
@@ -66,8 +69,9 @@ void main()
         effect.pos = agents[owner_agent_index].pos;
     }
     
-    bool damage_not_applied = !isStatusSet(effect, DAMAGE_APPLIED_AREA_STATUS_BIT);
-    setStatus(effect, DAMAGE_APPLIED_AREA_STATUS_BIT);
+    //! the input radial effects will get this flag in the next frame
+    //! so this frame the flag is not set in collide shader
+    setStatusBit(effect, DAMAGE_APPLIED_AREA_STATUS_BIT);
 
     //! ---------------
     //! update geometry

@@ -283,7 +283,7 @@ MAKE_GETSET2(RadialAreaEffect, AngleSpeed, angle_speed_min_angle, 0, 16, -100.f,
 MAKE_GETSET(RadialAreaEffect, MinAngle, angle_speed_min_angle, 16, 16, 10.f);
 MAKE_GETSET(RadialAreaEffect, MaxAngle, angle_spread_max_angle, 16, 16, 10.f);
 MAKE_GETSET(RadialAreaEffect, AngleSpread, angle_spread_max_angle, 0, 16, 10.f);
-MAKE_GETSET(RadialAreaEffect, Lifetime, lifetime_status_type, 0, 20, 1000.f);
+MAKE_GETSET2(RadialAreaEffect, Lifetime, lifetime_status_type, 0, 20, -1.f, 1000.f);
 MAKE_GETSET_UINT(RadialAreaEffect, Status, lifetime_status_type, 20, 12);
 
 constexpr void setStatusBit(RadialAreaEffect &effect, uint offset)

@@ -26,8 +26,8 @@ MAKE_GETSET(AreaEffectApplier, InstantDamage, damage_instant_damage, 16, 16, 500
 MAKE_GETSET_UINT(AreaEffectApplier, TeamId, duration_type_team_id, 0, 2);
 MAKE_GETSET_UINT(AreaEffectApplier, Type, duration_type_team_id, 2, 10);
 MAKE_GETSET(AreaEffectApplier, Duration, duration_type_team_id, 12, 20, 1000.);
-MAKE_GETSET(AreaEffectApplier, StatusValue1, value1_value2, 0, 16, 10.);
-MAKE_GETSET(AreaEffectApplier, StatusValue2, value1_value2, 16, 16, 10.);
+MAKE_GETSET2(AreaEffectApplier, StatusValue1, value1_value2, 0, 16, -100., 100.);
+MAKE_GETSET2(AreaEffectApplier, StatusValue2, value1_value2, 16, 16, -100., 100.);
 
 struct AreaEffect
 {
@@ -111,23 +111,23 @@ MAKE_GETSET(RadialAreaEffect, MaxAngle,     angle_spread_max_angle, 16, 16, 10.)
 MAKE_GETSET(RadialAreaEffect, AngleSpread,  angle_spread_max_angle, 0, 16, 10.);
 //! minimum is negative because otherwise we wouldn't be able to apply instant damage
 MAKE_GETSET2(RadialAreaEffect, Lifetime,  lifetime_status_type,  0, 20, -1., 1000.); 
-MAKE_GETSET_UINT(RadialAreaEffect, Status,  lifetime_status_type,    20, 12);
+MAKE_GETSET_UINT(RadialAreaEffect, StatusHelper,  lifetime_status_type,    20, 12);
 
 void setStatusBit(inout RadialAreaEffect effect, uint offset)
 {
-    uint status = getStatus(effect);
+    uint status = getStatusHelper(effect);
     status |= (1u << offset);
-    setStatus(effect, status);
+    setStatusHelper(effect, status);
 }
 void unsetStatusBit(inout RadialAreaEffect effect, uint offset)
 {
-    uint status = getStatus(effect);
+    uint status = getStatusHelper(effect);
     status &= (~(1u << offset));
-    setStatus(effect, status);
+    setStatusHelper(effect, status);
 }
 bool isStatusSet(in RadialAreaEffect effect, uint offset)
 {
-    uint status = getStatus(effect);
+    uint status = getStatusHelper(effect);
     return (status & (1u << offset)) != 0u ;
 }
 

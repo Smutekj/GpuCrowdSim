@@ -24,7 +24,6 @@ out float v_smooth_width;
 
 uniform mat4 u_view_projection;
 
-uniform ivec2 u_map_size;
 uniform vec2 u_camera_center;
 uniform vec2 u_camera_scale;
 

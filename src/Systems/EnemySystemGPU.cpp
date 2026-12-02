@@ -268,22 +268,23 @@ static NewProjectilesGPU s_new_projectiles_gpu_data;
 
 struct GridDimensionsGPU
 {
-    alignas(16) Vec2i grid_size;
-    Vec2 grid_lower_left;
+    alignas(16) utils::Vector2u grid_size;
     float grid_dim;
     uint32_t padding1;
-    uint32_t padding2;
-    uint32_t padding3; // it is aligned to 16 bytes due to uniform buffers being std140
 };
 
 struct MapGridDimensionsGPU
 {
-    alignas(8) Vec2 origin;
-    alignas(8) Vec2i lower_left_chunk_coord;
+    alignas(16) utils::Vector2u map_size;
+
     int chunks_in_map_count;
     int chunk_size;
+
     float tile_dim;
-    int padding;
+    int padding1;
+
+    int padding2;
+    int padding3;
 };
 
 AgentGPU::AgentGPU()
@@ -723,21 +724,18 @@ namespace agents
         //! update grid dimensions
         GridDimensionsGPU combat_grid_dimensions = {
             .grid_size = s_combat_grid_size,
-            .grid_lower_left = {0.f, 0.f},
             .grid_dim = COMBAT_GRID_DIM};
         s_combat_grid_dimensions_ubo.bind(COMBAT_GRID_DIMENSIONS_UNIFORM_BINDING);
         s_combat_grid_dimensions_ubo.setData(sizeof(combat_grid_dimensions), &combat_grid_dimensions, 0);
 
         GridDimensionsGPU collision_grid_dimensions = {
             .grid_size = s_collision_grid_size,
-            .grid_lower_left = {0.f, 0.f},
             .grid_dim = COLLISION_GRID_DIM};
         s_collision_grid_dimensions_ubo.bind(COLLISION_GRID_DIMENSIONS_UNIFORM_BINDING);
         s_collision_grid_dimensions_ubo.setData(sizeof(collision_grid_dimensions), &collision_grid_dimensions, 0);
 
         MapGridDimensionsGPU map_grid_dimensions{
-            .origin = 0.,
-            .lower_left_chunk_coord = Vec2i{0, 0},
+            .map_size = map_size,
             .chunks_in_map_count = CHUNKS_IN_MAP_COUNT,
             .chunk_size = (int)CHUNK_SIZE,
             .tile_dim = (float)TILE_DIM};
@@ -1721,12 +1719,16 @@ namespace agents
         s_new_area_effects.count = 0;
 
         uint32_t new_radial_count = s_new_radial_area_effects.count;
-        if(new_radial_count > 0)
+        if (new_radial_count > 0)
         {
             s_radial_area_effects_alive_out_ssbo.setData(
-                16 + new_radial_count * sizeof(RadialAreaEffect),
-                &s_new_radial_area_effects,
+                sizeof(uint32_t),
+                &new_radial_count,
                 0);
+            s_radial_area_effects_alive_out_ssbo.setData(
+                new_radial_count * sizeof(RadialAreaEffect),
+                &s_new_radial_area_effects.area_effects,
+                4 * sizeof(uint32_t));
             s_new_radial_area_effects.count = 0;
         }
     }
@@ -2928,7 +2930,7 @@ namespace agents
         s_shaders.getShader(index_of<"DrawAreaEffect">()).setUniform("u_view_projection", view_mat);
         s_shaders.getShader(index_of<"DrawAreaEffect">()).use();
         glDrawArraysIndirect(GL_TRIANGLES, (void *)(AREA_EFFECTS_DRAW_DISPATCH_BUFFER_OFFSET));
-        
+
         glCopyNamedBufferSubData(
             s_radial_area_effects_alive_in_ssbo.getHandle(),
             s_indirect_draw_command_buffer.getHandle(),
@@ -2978,7 +2980,6 @@ namespace agents
             s_minimap_pixels->bind();
             glViewport(0, 0, s_minimap_pixels->getSize().x, s_minimap_pixels->getSize().y);
             glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
-            s_shaders.getShader(index_of<"DrawMapOnMinimap">()).setUniform("u_map_size", g_map.map_size);
             s_shaders.getShader(index_of<"DrawMapOnMinimap">()).setUniform("u_view_projection", getMatrix(minimap_view));
             s_shaders.getShader(index_of<"DrawMapOnMinimap">()).use();
             glBindVertexArray(s_particles_vao);
@@ -2993,7 +2994,6 @@ namespace agents
             s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
             s_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
             glBindBuffer(GL_DRAW_INDIRECT_BUFFER, s_indirect_draw_command_buffer.getHandle());
-            s_shaders.getShader(index_of<"DrawAgentsOnMinimap">()).setUniform("u_map_size", s_minimap_pixels->getSize());
             s_shaders.getShader(index_of<"DrawAgentsOnMinimap">()).setUniform("u_view_projection", getMatrix(minimap_view));
             s_shaders.getShader(index_of<"DrawAgentsOnMinimap">()).use();
             glBindVertexArray(s_particles_vao);
@@ -3003,7 +3003,6 @@ namespace agents
             glm::mat4 world = glm::inverse(view_mat);
             glm::vec3 position = glm::vec3(world[3]);
             glm::vec3 scale(glm::length(glm::vec3(world[0])), glm::length(glm::vec3(world[1])), glm::length(glm::vec3(world[2])));
-            s_shaders.getShader(index_of<"DrawViewOnMinimap">()).setUniform("u_map_size", s_minimap_pixels->getSize());
             s_shaders.getShader(index_of<"DrawViewOnMinimap">()).setUniform("u_view_projection", getMatrix(minimap_view));
             s_shaders.getShader(index_of<"DrawViewOnMinimap">()).setUniform("u_camera_center", Vec2{position.x, position.y});
             s_shaders.getShader(index_of<"DrawViewOnMinimap">()).setUniform("u_camera_scale", Vec2{scale.x, scale.y});

@@ -17,10 +17,10 @@ void main() {
         return;
     }
     uint grid_id = pathfindingGridCoordToId(grid_coord);
-    if(bfs_grid[grid_id].g_value == UINT_MAX) 
-    {
-        return;
-    }
+    // if(bfs_grid[grid_id].g_value == UINT_MAX) 
+    // {
+    //     return;
+    // }
 
     ivec2 neighbour_delta_ids[8] = {
         ivec2(0, -1),
@@ -58,6 +58,11 @@ void main() {
     ivec2 prev_grid_coord = pathfindingGridIdToCoord(prev_grid_id);
     if(prev_grid_id != int(grid_id))
     {
+        vec2 dir = vec2(float(prev_grid_coord.x - grid_coord.x), float(prev_grid_coord.y - grid_coord.y));
+        pathfinding_grid[grid_id].dir_to_target[u_flowfield_id] = normalize(dir);
+    }else if(best_cell_id != UINT_MAX){
+        //! take the  
+        ivec2 prev_grid_coord = pathfindingGridIdToCoord(int(best_cell_id));
         vec2 dir = vec2(float(prev_grid_coord.x - grid_coord.x), float(prev_grid_coord.y - grid_coord.y));
         pathfinding_grid[grid_id].dir_to_target[u_flowfield_id] = normalize(dir);
     }
