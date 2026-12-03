@@ -34,5 +34,5 @@ private:
     Renderer &m_window;
     LayersHolder m_layers;
 
-    ShaderProgram s_loading_shader;
+    ShaderProgramHolder m_loading_shaders;
 };

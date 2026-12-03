@@ -661,8 +661,9 @@ namespace agents
 
     GLuint getMinimapTextureId();
 
-    extern bool s_show_targets;
+    extern bool g_show_targets;
     extern bool g_draw_collision_grid;
+    extern bool g_draw_minimap;
     extern GlBuffer s_alive_in_ssbo;
     extern GlBuffer s_agents_array_ssbo;
     extern GlBuffer s_towers_alive_in_ssbo;

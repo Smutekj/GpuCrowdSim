@@ -30,6 +30,7 @@ uniform float u_depth_scale = 1.f;
 #include "towerForce.glsl"
 #include "towerLight.glsl"
 #include "towerLightning.glsl"
+#include "towerPush.glsl"
 #include "towerLaser.glsl"
 #include "towerRocket.glsl"
 #include "towerMain.glsl"
@@ -102,6 +103,10 @@ void main()
         case TOWER_TYPE_LIGHT:
             drawLightTower(tower, agent_pos, agent_radius, agent_angle);
             break;
+        case TOWER_TYPE_PUSH:
+            updatePushTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
+            drawPushTower(tower, agent_pos, agent_radius, agent_angle);
+            break;
         case TOWER_TYPE_MAIN_BUILDING:
             drawMainTower(tower, agent_pos, agent_radius, agent_angle);
             break;
@@ -112,6 +117,9 @@ void main()
         case TOWER_TYPE_HEALER:
             updateRepairTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             drawRepairTower(tower, agent_pos, agent_radius, agent_angle);
+            break;
+        case TOWER_TYPE_COLLECTOR:
+            drawLightTower(tower, agent_pos, agent_radius, agent_angle);
             break;
     }
     towers_alive_in[invocation_id] = tower;

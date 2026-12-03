@@ -8,5 +8,5 @@ namespace render
     void deinitBones();
     void bindBonesSSBOs();
 
-    extern std::unique_ptr<ShaderProgram> g_draw_bones_shader;
+    extern ShaderProgram *g_draw_bones_shader;
 } //! namespace render

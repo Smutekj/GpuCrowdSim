@@ -556,8 +556,9 @@ namespace agents
     };
 
     double g_time = 0.f;
-    bool s_show_targets = false;
+    bool g_show_targets = false;
     bool g_draw_collision_grid = false;
+    bool g_draw_minimap = false;
     std::size_t g_entity_count = 0;
     std::array<AgentStats, AGENT_TYPES_COUNT> g_agent_stats{};
 
@@ -2775,7 +2776,7 @@ namespace agents
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
 
-        if (s_show_targets)
+        if (g_show_targets)
         {
             ShaderProgram &draw_target_line_shader = s_shaders.getShader(index_of<"DrawTargetLine">());
             draw_target_line_shader.setUniform("u_view_projection", view_mat);
@@ -2970,7 +2971,7 @@ namespace agents
 
         POP_DEBUG_GL();
 
-        {
+        if(g_draw_minimap){
             TimingsBlock block{g_timings, "Minimap"};
             View minimap_view;
             minimap_view.setCenter(g_map.center());

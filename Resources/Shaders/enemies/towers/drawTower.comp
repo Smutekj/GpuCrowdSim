@@ -36,6 +36,7 @@ uniform float u_depth_scale = 6250.f;  //! 100000 / 256 *CONFIG_TILE_DIM  (maxim
 #include "towerMain.glsl"
 #include "towerGun.glsl"
 #include "towerFlame.glsl"
+#include "towerPush.glsl"
 #include "towerForce.glsl"
 #include "towerRocket.glsl"
 #include "towerLaser.glsl"
@@ -122,6 +123,13 @@ void main() {
         case TOWER_TYPE_SPAWNER:
             updateMainTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
             drawMainTower(tower, agent_pos, agent_radius, agent_angle);
+        case TOWER_TYPE_PUSH:
+            updatePushTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
+            drawPushTower(tower, agent_pos, agent_radius, agent_angle);
+            break;
+        case TOWER_TYPE_COLLECTOR:
+            // updateTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);
+            drawLightTower(tower, agent_pos, agent_radius, agent_angle);
             break;
     }
     towers_alive_in[invocation_id] = tower;

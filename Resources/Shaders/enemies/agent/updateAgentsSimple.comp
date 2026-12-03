@@ -130,9 +130,8 @@ void main() {
         agent_speed = 0.06;
         agent_vel += nav_dir*(agent_speed * 0.2)*u_dt;
     }else{
-        agent_vel +=  nav_dir*(agent_speed * u_slow)*u_dt;
+        agent_vel +=  nav_dir*(agent_speed * 0.5)*u_dt;
     }
-    agent_vel -= agent_vel*(u_slow)*u_dt;
 
     //! do not navigate when fighting
     //! shoot projectile
@@ -146,11 +145,10 @@ void main() {
 
         Agent target_agent = agents[target_agent_index];
         vec2 target_dr = target_agent.pos - agent_pos;
-        if(agent_type == AGENT_TYPE_EXPLODER_ENEMY && length(target_dr) < 2.0*(agent_radius + getRadiusAngle(target_agent).x))
+        if(agent_type == AGENT_TYPE_EXPLODER_ENEMY && length(target_dr) < 1.3*(agent_radius + getRadiusAngle(target_agent).x))
         {
             pushDamageEvent(damage, DAMAGE_TYPE_PURE, agent_id, agent.target_id);
-            // pushDamageEvent(2.*agent_health, agent_id, agent_id);
-            // agent_deaths[agent_index].reason = LEFT_MAP_DEATH_REASON;
+            pushDamageEvent(2.*agent_health, DAMAGE_TYPE_PURE, agent_id, agent_id);
         }
         float target_dist = distance(agents[target_agent_index].pos, agent_pos);
         if(agent_type == AGENT_TYPE_RUNNER_ENEMY && target_dist < getRange(agent)) 

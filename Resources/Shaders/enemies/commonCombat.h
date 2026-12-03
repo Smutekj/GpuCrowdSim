@@ -168,6 +168,7 @@
 #define CROSS_SHAPE_TYPE    7
 #define SPRITE_SHAPE_TYPE   8
 #define AGENT_SHAPE_TYPE    9
+#define PUSH_SHAPE_TYPE     10
 
 //! for fixed float conversions of damage and modifiers
 #define LOG_SCALE  65536.0   // 16.16 fixed point

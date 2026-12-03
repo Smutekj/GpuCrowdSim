@@ -36,8 +36,9 @@ TowerPose getLightningTargetPose(uint state, float state_time, float action_time
     
     if(state == ANIM_STATE_FIGHTING)
     {
-        p.offset = cannonRecoil(action_time, anim_period, -0.3f);
-        p.scale  = mix(0.9, 1.0, p.offset);
+        float scale_alpha = peak(action_time, 0., anim_period*0.05, 0.5*anim_period, 1.);
+        p.offset = mix(0., -0.3, scale_alpha);//cannonRecoil(action_time, anim_period, -0.3f);
+        p.scale  = mix(0.9, 1.0, scale_alpha);
     }
     else if(state == ANIM_STATE_BUILDING)
     {
@@ -201,12 +202,9 @@ void drawLightningTower(in Tower tower, in uint agent_status, in vec2 agent_pos,
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
 
     float recoil = agent_radius * tower.anim_offset;
+    float color_factor = (tower.anim_scale - 0.9)*5.;
     float animated_radius = agent_radius * tower.anim_scale;
-    vec4 gun_colors = vec4(1.1, 1.1, 1.3, 1.0);
-    if(getMotionState(agent_status) == AGENT_STATE_FIGHTING)
-    {
-        gun_colors = vec4(1,0,0,1);
-    }
+    vec4 gun_colors = vec4(1.1, 1.1, 1.1, 1.0);
 
     //! shadow
     ShapeVertexAttributes tower_va;
@@ -216,7 +214,7 @@ void drawLightningTower(in Tower tower, in uint agent_status, in vec2 agent_pos,
     tower_va.scale2 = vec2(animated_radius*0.7f, animated_radius*0.9);
     tower_va.corner_radius = tower_va.scale.x/2.f;;
     tower_va.angle = agent_angle;
-    tower_va.outline_color = vec4(gun_colors.rgb*0.3, 1.);
+    tower_va.outline_color = vec4(gun_colors.rgb*0.03, 1.);
     tower_va.color = vec4(gun_colors.rgb*0.03, 1.);
     tower_va.outline_width = animated_radius * 0.35f;
     tower_va.smooth_factor = animated_radius * 0.15f;
@@ -228,7 +226,9 @@ void drawLightningTower(in Tower tower, in uint agent_status, in vec2 agent_pos,
     //! tower itself
     tower_va.pos = agent_pos;
     tower_va.pos += recoil * agent_orient;
-    tower_va.outline_color = gun_colors;
+    tower_va.outline_color = vec4(gun_colors.rgb + color_factor*vec3(0,0.5,5.), 1.);
+    tower_va.outline_width = animated_radius * (0.35f + 0.3 *  color_factor);
+    tower_va.smooth_factor = animated_radius * (0.15f + 0.4 * color_factor);
     tower_va.color = vec4(gun_colors.rgb*0.03, 1.0);
     tower_va.depth = getDepth(agent_pos, u_depth_scale);
     new_slot = atomicAdd(shapes_alive_in_count, 1u);

@@ -391,7 +391,7 @@ void Game::initializeAgentData()
         .damage = 50.,
         .health = 200,
         .armor = 0,
-        .range = 0.5 * TILE_DIM,
+        .range = 5.5 * TILE_DIM,
         .speed = TILE_DIM * 2,
         .radius = TILE_DIM * 0.1,
         .armor_type = ARMOR_TYPE_CIRCLE,
@@ -402,7 +402,7 @@ void Game::initializeAgentData()
         .damage = 30.,
         .health = 100,
         .armor = 0,
-        .range = 2.0 * TILE_DIM,
+        .range = 6.0 * TILE_DIM,
         .speed = TILE_DIM * 3,
         .radius = TILE_DIM * 0.15,
         .inv_mass = 2.,
@@ -1889,7 +1889,6 @@ void Game::initializeUI()
         BuildingsUIData{500, BuildingType::LightningTower, Text{ui_font, "Lightning"}, m_assets.atlases.getSpriteDrawable("Station")},
         BuildingsUIData{500, BuildingType::ChainTower, Text{ui_font, "Chain"}, m_assets.atlases.getSpriteDrawable("Station")},
         BuildingsUIData{500, BuildingType::CollectorTower, Text{ui_font, "Collector"}, m_assets.atlases.getSpriteDrawable("Station")},
-        BuildingsUIData{800, BuildingType::Light, Text{ui_font, "Light"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
     };
 
     auto [buildings_bar, buildings_bar_id] = m_ui.addElementToBack2(0);
@@ -1998,12 +1997,12 @@ void Game::initializeUI()
     units_bar.position = ui::ParentAnchor{ui::AnchorPosition::CenterLeft};
     units_bar.padding = {20, 20};
 
-    ui_id = 0;
-    for (UnitUIData &data : s_units_ui_data)
+    for (std::size_t ui_id = 0; ui_id < 0 * s_units_ui_data.size(); ++ui_id)
     {
+        UnitUIData &data = s_units_ui_data[ui_id];
+
         uint col = ui_id % COLS_COUNT;
         uint row = ui_id / COLS_COUNT;
-        ui_id++;
         if (col == 0)
         {
             row_id = m_ui.addElementToBack(units_bar_id);
@@ -2403,6 +2402,17 @@ EntityId Game::createTower(TileCoord grid_pos, BuildingType type, TeamId team_id
                 is_on_ground = false;
             }
         }
+    }
+    if (is_on_ground)
+    {
+        TileCoord ur = {grid_pos.x + grid_size.x - 1u, grid_pos.y + grid_size.y - 1u};
+        TileCoord dr = {grid_pos.x + grid_size.x - 1u, grid_pos.y};
+        TileCoord ul = {grid_pos.x, grid_pos.y + grid_size.y - 1u};
+        TileCoord dl = {grid_pos.x, grid_pos.y};
+        g_map[ur].dir = TileDir::UpRight;
+        g_map[dr].dir = TileDir::DownRight;
+        g_map[ul].dir = TileDir::UpLeft;
+        g_map[dl].dir = TileDir::DownLeft;
     }
 
     BuildingCell cell;
@@ -3241,9 +3251,9 @@ void Game::spawnEnemies(Vec2 pos)
         setType(a, m_new_enemy_type);
         setRadius(a, m_new_enemy_radius);
         float max_radius = TILE_DIM;
-        float min_mass = 1./10.;
-        float mass = min_mass + m_new_enemy_radius * m_new_enemy_radius / (max_radius*max_radius);
-        setInvMass(a, 1./mass);//agents::g_agent_bases.at(m_new_enemy_type).inv_mass);
+        float min_mass = 1. / 10.;
+        float mass = min_mass + m_new_enemy_radius * m_new_enemy_radius / (max_radius * max_radius);
+        setInvMass(a, 1. / mass); // agents::g_agent_bases.at(m_new_enemy_type).inv_mass);
         TileCoord tile_coord = tileCoordAt(a.pos);
         if (g_map.isInside(tile_coord) && !isSolid(g_map.tileAt(tile_coord)))
         {
@@ -3526,17 +3536,17 @@ void Game::updateBuildingTiles(float dt)
 {
     m_buildable_tile_list.clear();
     //! reset each frame and repopulate based on existing units/buildings
-    // forEachTile(m_buildable_tiles, [this](auto &map, TileCoord coord)
-    //             {
-    //                 if(!isNavigable(g_map.tileAt(coord)))
-    //                 {
-    //                      map.setTileAt(coord, BuildTile::Buildable);
-    //                     m_buildable_tile_list.insert(g_map.tileId(coord));
-    //                 }else{
-    //                     map.setTileAt(coord, BuildTile::Empty);
-    //                 } });
-    // forEachTile(m_buildings_grid, [](auto &map, TileCoord coord)
-    //             { map.setTileAt(coord, BuildingCell{}); });
+    forEachTile(m_buildable_tiles, [this](auto &map, TileCoord coord)
+                {
+                    if(!isNavigable(g_map.tileAt(coord)))
+                    {
+                         map.setTileAt(coord, BuildTile::Buildable);
+                        m_buildable_tile_list.insert(g_map.tileId(coord));
+                    }else{
+                        map.setTileAt(coord, BuildTile::Empty);
+                    } });
+    forEachTile(m_buildings_grid, [](auto &map, TileCoord coord)
+                { map.setTileAt(coord, BuildingCell{}); });
 
     //! make tiles around commander buildable
     for (uint32_t i = 0; i < agents::g_units.player_count; ++i)

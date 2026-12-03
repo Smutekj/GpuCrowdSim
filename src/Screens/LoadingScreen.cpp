@@ -28,11 +28,10 @@ LoadingScreen::LoadingScreen(Renderer &window, Assets &assets, PostOffice &messe
     options.data_type = TextureDataTypes::HalfFloat;
 
     std::filesystem::path shaders_directory = std::string{RESOURCES_DIR} + "Shaders/";
-    s_loading_shader.pushShader(std::filesystem::path{shaders_directory / "general/blurredRect.vert"},
-                                ShaderType::Vertex);
-    s_loading_shader.pushShader(std::filesystem::path{shaders_directory / "ui/loadBar.frag"},
-                                ShaderType::Fragment);
-    s_loading_shader.linkShaders();
+    m_loading_shaders.insertShader(
+        "loading",
+        {{ShaderType::Vertex, shaders_directory / "general/blurredRect.vert"},
+         {ShaderType::Fragment, shaders_directory / "ui/loadBar.frag"}});
 
     // auto &bloom_layer = m_layers.addLayer("Bloom", 0, options, win_size.x, win_size.y, 1);
     // bloom_layer.setBackground({0, 0, 0, 0});
@@ -74,11 +73,11 @@ void LoadingScreen::draw(Renderer &window)
     // load_bar.scale = load_bar_size / 2.f;
     // load_bar.corner_radius = 0.1;
     // load_bar.blur = percentage_loaded;
-    // m_layers.getCanvas("Bloom").drawBatched(load_bar, TextureArray{}, &s_loading_shader);
+    // m_layers.getCanvas("Bloom").drawBatched(load_bar, TextureArray{}, &m_loading_shaders.getShader("loading"));
     // m_layers.drawInto(window);
     // window.drawAll();
 
-    // window.drawBatched(load_bar, TextureArray{}, &s_loading_shader);
+    // window.drawBatched(load_bar, TextureArray{}, &m_loading_shaders.getShader("loading"));
     // window.drawAll();
 };
 

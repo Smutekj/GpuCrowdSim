@@ -92,7 +92,7 @@ void main() {
         bool see_through_wall = false;
         uint new_target_id = findFirstEnemy(agent_index,
                                             1 - getTeamId(agent),
-                                            getRadiusAngle(agent).x + u_tile_dim * 0.5f,
+                                            getRange(agent),
                                             see_through_wall);
         if(new_target_id != NULL_AGENT_ID)
         {
@@ -108,7 +108,6 @@ void main() {
 
         if(new_target_id == NULL_AGENT_ID)
         {
-            // agent.target_id = NULL_AGENT_ID;
             //! no target found -
             agent_target_id = NULL_AGENT_ID;
             agent_motion_state = agent_deaths[agent_index].base_motion_state;

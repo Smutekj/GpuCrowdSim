@@ -41,7 +41,7 @@ layout (std430, binding = 3) readonly buffer AgentsCollisionGrid{
 
 uniform float u_dt;
 uniform float u_beta       = 0.25;    // fraction of penetration fixed per step (0.1–0.3)
-uniform float u_slop      = 0.003;   // allowed overlap, in world units
+uniform float u_slop      = 0.000;   // allowed overlap, in world units
 uniform float u_max_push   = 2.6;    // max separation speed, avoids "explosions"
 uniform float u_relax      = 0.8;    // Jacobi under-relaxation
 uniform float WALL_BETA     = 0.9;   
@@ -85,9 +85,9 @@ vec2 contactImpulse(uint id, vec2 pos, vec2 vel, float inv_mass, float radius, f
 
             //! baumgarte correction of overlap
             float penetration = diameter - d;                    // >0 overlap, <0 gap
-            float target = penetration > u_slop
-                ? min(u_beta * (penetration - u_slop) / u_dt, u_max_push)   
-                : u_beta * penetration / u_dt;                                  
+            float target = 0.f;//penetration > u_slop
+                // ? min(u_beta * (penetration - u_slop) / u_dt, u_max_push)   
+                // : 0.;//u_beta * penetration / u_dt;                                  
 
             float vn  = dot(vel - nb.pos_vel.zw, n);
             float dvn = target - vn;

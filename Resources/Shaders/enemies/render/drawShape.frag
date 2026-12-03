@@ -57,6 +57,9 @@ float dot2(vec2 a)
 {
     return dot(a, a);
 }
+float sdCircle(vec2 p, float radius) {
+    return length(p) - radius;
+}
 float sdHeart( in vec2 p , float scale)
 {
     p = p/ scale;
@@ -125,6 +128,25 @@ vec4 drawOctagon(vec2 uv, vec2 pos, vec2 scale, float angle, float outline_width
     return makeShape(sdf, outline_width, smooth_width);
 }
 
+
+
+float sdPush(vec2 uv, vec2 scale, float corner_radius)
+{
+    float center = sdRoundedBox(uv, scale, 0.);
+    float top = sdCircle(uv - vec2(scale.x*0.8, 0.), scale.y);
+    float bot = sdCircle(uv - vec2(-scale.x, 0.), scale.y);
+
+    return min(center, top) - corner_radius;
+}
+
+vec4 drawPush(vec2 uv, vec2 pos, vec2 scale, float angle, float outline_width, float smooth_width, float corner_radius)
+{
+    mat2 rot = { vec2(+cos(angle), sin(angle)), vec2(-sin(angle), cos(angle)) };
+    uv = rot * uv;
+    float sdf = sdPush(uv - pos, scale, corner_radius);
+    return makeShape(sdf, outline_width, smooth_width);
+}
+
 float sdVCapsule(vec2 p, float h, float r)
 {
     p.y -= clamp(p.y, 0., h);
@@ -173,6 +195,9 @@ vec4 drawShape(uint shape_type, vec2 uv_world)
             break;
         case CROSS_SHAPE_TYPE:
             shape_outline_combined_sdf = drawCross(uv_world, vec2(0.f), v_scale2, 0., v_outline_width, v_smooth_width, v_corner_radius);
+            break;
+        case PUSH_SHAPE_TYPE:
+            shape_outline_combined_sdf = drawPush(uv_world, vec2(0.f), v_scale2, 0., v_outline_width, v_smooth_width, v_corner_radius);
             break;
     }
     

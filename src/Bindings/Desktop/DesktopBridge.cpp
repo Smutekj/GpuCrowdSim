@@ -23,10 +23,10 @@ namespace bridge
 
     void notifySyncPlayer()
     {
-        std::filesystem::path state_path = std::string{RESOURCES_DIR} + "PlayerState.json";
+        std::filesystem::path state_path = std::filesystem::path{RESOURCES_DIR} / "PlayerState.json";
         const nlohmann::json state = utils::loadJson(state_path.c_str());
 
-        std::filesystem::path ships_path = std::string{RESOURCES_DIR} + "Ships.json";
+        std::filesystem::path ships_path = std::filesystem::path{RESOURCES_DIR} / "Ships.json";
         const nlohmann::json ships = utils::loadJson(ships_path.c_str());
 
         loadPlayerState(ships, state);
@@ -34,7 +34,7 @@ namespace bridge
 
     void notifySavePlayerState()
     {
-        std::filesystem::path state_path = std::string{RESOURCES_DIR} + "PlayerState.json";
+        std::filesystem::path state_path = std::filesystem::path{RESOURCES_DIR} / "PlayerState.json";
 
         std::ofstream file(state_path);
 
@@ -48,7 +48,7 @@ namespace bridge
     }
     void notifySaveSettings()
     {
-        std::filesystem::path state_path = std::string{RESOURCES_DIR} + "Settings.json";
+        std::filesystem::path state_path = std::filesystem::path{RESOURCES_DIR} / "Settings.json";
 
         std::ofstream file(state_path);
 
@@ -66,7 +66,7 @@ namespace bridge
 
     void notifySyncSettings()
     {
-        std::filesystem::path state_path = std::string{RESOURCES_DIR} + "Settings.json";
+        std::filesystem::path state_path = std::filesystem::path{RESOURCES_DIR} / "Settings.json";
 
         if (!std::filesystem::exists(state_path))
         {

@@ -61,7 +61,7 @@ void main() {
     float outline = smoothstep(-v_outline_width, -v_outline_width * 0.3f, sdf) - smoothstep(-v_outline_width * 0.7f, 0.0f, sdf);
     vec4 result = vec4(v_fill_color.rgb * v_fill_color.a , v_fill_color.a );
     
-    float angle_normalized = (atan(v_dir.y, v_dir.x) + PI_F/2.)/PI_F;
+    float angle_normalized = (atan(v_dir.y, v_dir.x) + PI_F)/(2.*PI_F);
     vec3 hsv = vec3(angle_normalized, 1., 1.);
     vec4 arrow_color = vec4(hsv2rgb(hsv), 1.);
     result = mix(result, arrow_color, arrow_shape);

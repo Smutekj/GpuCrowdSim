@@ -121,10 +121,10 @@ void drawLaserTower(in Tower tower, in vec2 agent_pos, in float agent_radius, in
     
     vec2 pos = agent_pos - x_offset * agent_orient * agent_radius * 0.3f;
     vec4 gun_color = vec4(5., 4., 5.1 + x_offset * 10.f, 1.5);
-    if(isStatusSet(tower, TOWER_STATUS_LOOKS_AT_TARGET))
-    {
-        gun_color = vec4(0,1,0,1);
-    }
+    // if(isStatusSet(tower, TOWER_STATUS_LOOKS_AT_TARGET))
+    // {
+    //     gun_color = vec4(0,1,0,1);
+    // }
     ShapeVertexAttributes tower_va;
     tower_va.pos = pos - animated_scale * 0.2 * agent_orient;
     tower_va.scale = vec2(animated_scale, animated_scale);

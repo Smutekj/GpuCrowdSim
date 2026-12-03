@@ -15,7 +15,8 @@ namespace render
     GLuint s_bones_global_ssbo = 0;
 
     std::unique_ptr<ShaderProgram> g_animate_shader;
-    std::unique_ptr<ShaderProgram> g_draw_bones_shader;
+    ShaderProgramHolder g_bones_shader_holder;
+    ShaderProgram *g_draw_bones_shader = nullptr;
 
     void initBones()
     {
@@ -23,10 +24,11 @@ namespace render
         std::filesystem::path vert_draw_bones_path = std::string{RESOURCES_DIR} + "Shaders/bones/bones.vert";
         std::filesystem::path frag_draw_bones_path = std::string{RESOURCES_DIR} + "Shaders/bones/bones.frag";
 
-        g_draw_bones_shader = std::make_unique<ShaderProgram>();
-        g_draw_bones_shader->pushShader(vert_draw_bones_path, ShaderType::Vertex);
-        g_draw_bones_shader->pushShader(frag_draw_bones_path, ShaderType::Fragment);
-        g_draw_bones_shader->linkShaders();
+        g_bones_shader_holder.insertShader(
+            "bones",
+            {{ShaderType::Vertex, vert_draw_bones_path},
+             {ShaderType::Fragment, frag_draw_bones_path}});
+        g_draw_bones_shader = &g_bones_shader_holder.getShader("bones");
 
         //! init ssbos
         glGenBuffers(1, &s_bones_global_ssbo);

@@ -107,7 +107,7 @@ void updatePushTower(inout Tower tower, inout Agent agent, uint target_agent_ind
         float lifetime = 0.3f;
         float width = CONFIG_TILE_DIM*2.f;
         vec2 max_scale =  vec2(range/2., width/2.f);
-        float force = 1.;
+        float force = 3.;
         vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
 
         AreaEffect freeze;
@@ -142,37 +142,35 @@ void drawPushTower(in Tower tower, in vec2 agent_pos, in float agent_radius, in 
     vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
 
     float color_factor = tower.anim_offset;
-    float animated_radius = agent_radius * tower.anim_scale;
+    float animated_radius = 0.7*agent_radius * tower.anim_scale;
+    float animated_offset = 0.7*agent_radius * tower.anim_offset;
 
     vec4 gun_colors = vec4(1.1, 1.0, 1.2, 1.0);
     ShapeVertexAttributes tower_va;
-    tower_va.pos = agent_pos + vec2(0., -agent_radius*0.23f);
-    tower_va.scale = vec2(animated_radius*1.0);
-    tower_va.scale2 = vec2(animated_radius*0.8);
-    tower_va.corner_radius = tower_va.scale2.x;
+    tower_va.pos = agent_pos - agent_orient * animated_offset;
+    tower_va.scale = 1.5*vec2(animated_radius);
+    tower_va.scale2 = vec2(animated_radius*0.8, animated_radius*0.5);
+    tower_va.corner_radius = animated_radius * 0.2;
     tower_va.angle = agent_angle;
-    tower_va.outline_color = vec4(gun_colors.rgb*0.03, 1.);
-    tower_va.color = vec4(gun_colors.rgb*0.03, 0.);
-    tower_va.outline_width = animated_radius * 0.35f;
-    tower_va.smooth_factor = animated_radius * 0.15f;
+    tower_va.outline_color = vec4(gun_colors.rgb + color_factor * vec3(2,2,0), 1.);
+    tower_va.color = vec4(gun_colors.rgb*0.03, 1.);
+    tower_va.outline_width = animated_radius * 0.35f + animated_offset*0.3;
+    tower_va.smooth_factor = animated_radius * 0.15f + animated_offset*0.4;
     tower_va.depth = getDepth(agent_pos, u_depth_scale) + 2u;
-    tower_va.shape_type = RECT_SHAPE_TYPE;
+    tower_va.shape_type = PUSH_SHAPE_TYPE;
     uint new_slot = atomicAdd(shapes_alive_in_count, 1u);
     shapes_alive_in[new_slot] = tower_va;
-    tower_va.pos = agent_pos + vec2(0., 0.);
 
-    tower_va.pos = agent_pos;
-    tower_va.scale = vec2(animated_radius);
-    tower_va.scale2 = vec2(animated_radius*0.8);
-    tower_va.corner_radius = tower_va.scale2.x;
-    tower_va.angle = agent_angle;
-    tower_va.outline_color = vec4(gun_colors.rgb + vec3(3.,2.,0.) * color_factor, 1.);
-    tower_va.color = vec4(gun_colors.rgb*0.01f, 1.);
-    tower_va.outline_width = animated_radius * (0.35f + 0.4 * color_factor);
-    tower_va.smooth_factor = animated_radius * (0.15f + 0.4 * color_factor); 
-    tower_va.depth = getDepth(agent_pos, u_depth_scale) + 0u;
-    new_slot = atomicAdd(shapes_alive_in_count, 1u);
-    shapes_alive_in[new_slot] = tower_va;
+    // tower_va.pos = agent_pos;
+    // tower_va.corner_radius = tower_va.scale2.x;
+    // tower_va.angle = agent_angle;
+    // tower_va.outline_color = vec4(gun_colors.rgb + vec3(3.,2.,0.) * color_factor, 1.);
+    // tower_va.color = vec4(gun_colors.rgb*0.01f, 1.);
+    // tower_va.outline_width = animated_radius * (0.35f + 0.4 * color_factor);
+    // tower_va.smooth_factor = animated_radius * (0.15f + 0.4 * color_factor); 
+    // tower_va.depth = getDepth(agent_pos, u_depth_scale) + 0u;
+    // new_slot = atomicAdd(shapes_alive_in_count, 1u);
+    // shapes_alive_in[new_slot] = tower_va;
 }
 #endif //DRAW
 

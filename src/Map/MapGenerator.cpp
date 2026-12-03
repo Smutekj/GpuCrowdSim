@@ -1391,14 +1391,14 @@ std::vector<std::vector<Vec2>> extractBorders(const Map& map, TileType type)
         return TileCoord{static_cast<uint32_t>(id), static_cast<uint32_t>(id >> 32)};
     };
 
-    // Collect the solid tiles. The map border is intentionally excluded.
+    // Collect every solid tile, including tiles along the map border.
     std::unordered_set<uint64_t> region;
-    for (uint32_t iy = 1; iy < map.map_size.y - 1; ++iy)
+    for (uint32_t iy = 0; iy < map.map_size.y; ++iy)
     {
-        for (uint32_t ix = 1; ix < map.map_size.x - 1; ++ix)
+        for (uint32_t ix = 0; ix < map.map_size.x; ++ix)
         {
             TileCoord tile_coord = TileCoord{ix, iy};
-            if (isSolid(map.tileAt(tile_coord)))
+            if (map.tileAt(tile_coord).type == type)
             {
                 region.insert(to_id(tile_coord));
             }
