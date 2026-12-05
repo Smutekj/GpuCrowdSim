@@ -41,7 +41,8 @@ namespace agents
           boid_push_strength(10.0f),
           boid_align_strength(10.0f),
           solver_iterations(3),
-          push_iterations(1)
+          push_iterations(1),
+          gpu_solver_iterations(3)
     {
     }
 

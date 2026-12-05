@@ -30,7 +30,7 @@ void updateChainTower(inout Tower tower, inout Agent agent, in uint agent_id, ui
 
         //! create new channelled chain
         const float chain_period = 1.;
-        const uint max_chain_links = 10u;
+        const uint max_chain_links = 100u;
         ChainLink link;
         link.pos = agents[target_agent_index].pos;
         link.prev_pos = agent.pos;
@@ -45,7 +45,7 @@ void updateChainTower(inout Tower tower, inout Agent agent, in uint agent_id, ui
         setRank(link, 0u);
         setMaxRank(link, max_chain_links - 1u);
         setForkCount(link, 1u);
-        setForkTime(link, 1.f);
+        setForkTime(link, 0.2f);
         link.status_type_team_id = 0u;
         setTeamId(link, getTeamId(agent));
         setType(link, CHAIN_TOWER_CHAIN_TYPE);

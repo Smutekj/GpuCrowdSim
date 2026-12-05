@@ -95,6 +95,7 @@ Game::Game(Renderer &window,
 
     nlohmann::json game_json_data = utils::loadJson(save_file.c_str());
     m_game_data = importGameData(game_json_data);
+    makeHalo(m_game_data, {16, 16});
     g_map = m_game_data.map;
     m_buildable_tiles.map_size = g_map.map_size;
     m_buildings_grid.map_size = g_map.map_size;
@@ -1506,24 +1507,24 @@ void Game::draw(Renderer &window)
 
     // render::s_light_properties.hardness = m_day_cycle.getHardness(m_time);
     // render::s_light_properties.ambient_light = m_day_cycle.getColor(m_time);
-    // {
-    //     TimingsBlock block{g_timings, "Draw Lights"};
-    //     if (m_render_lights)
-    //     {
-    //         RectangleSimple r;
-    //         r.setPosition(m_window.m_view.getCenter());
-    //         r.setScale(2.f * m_window.m_view.getScale());
-    //         r.m_color = m_light_mask_color;
-    //         m_window.drawRectangle(r);
-    //         m_window.drawAll();
-    //         render::renderLights(g_map,
-    //                              m_player.pos,
-    //                              m_window,
-    //                              view_proj,
-    //                              m_assets);
-    //     }
-    // }
-    // g_map.changed_chunk_ids.clear();
+    {
+        TimingsBlock block{g_timings, "Draw Lights"};
+        if (m_render_lights)
+        {
+            RectangleSimple r;
+            r.setPosition(m_window.m_view.getCenter());
+            r.setScale(2.f * m_window.m_view.getScale());
+            r.m_color = m_light_mask_color;
+            m_window.drawRectangle(r);
+            m_window.drawAll();
+            render::renderLights(g_map,
+                                 m_player.pos,
+                                 m_window,
+                                 view_proj,
+                                 m_assets);
+        }
+    }
+    g_map.changed_chunk_ids.clear();
 
     // //! draw events
     for (GameplayEvent &event : m_game_data.events)
@@ -3238,8 +3239,8 @@ void Game::spawnEnemies(Vec2 pos)
     AgentGPU a;
     setTeamId(a, m_new_enemy_team_id);
     setMaxSpeed(a, m_new_enemy_speed);
-    a.health = m_new_enemy_health;
-    a.max_health = m_new_enemy_health;
+    a.health = agents::g_agent_bases.at(m_new_enemy_type).health;
+    a.max_health = agents::g_agent_bases.at(m_new_enemy_type).health;
     a.goal_id = m_new_enemy_goal_id;
     setMotionState(a, AGENT_STATE_CHASING);
     float spawn_rect_size = std::sqrt(m_new_enemies_count / m_new_enemies_insertion_density);
@@ -3536,17 +3537,17 @@ void Game::updateBuildingTiles(float dt)
 {
     m_buildable_tile_list.clear();
     //! reset each frame and repopulate based on existing units/buildings
-    forEachTile(m_buildable_tiles, [this](auto &map, TileCoord coord)
-                {
-                    if(!isNavigable(g_map.tileAt(coord)))
-                    {
-                         map.setTileAt(coord, BuildTile::Buildable);
-                        m_buildable_tile_list.insert(g_map.tileId(coord));
-                    }else{
-                        map.setTileAt(coord, BuildTile::Empty);
-                    } });
-    forEachTile(m_buildings_grid, [](auto &map, TileCoord coord)
-                { map.setTileAt(coord, BuildingCell{}); });
+    // forEachTile(m_buildable_tiles, [this](auto &map, TileCoord coord)
+    //             {
+    //                 if(!isNavigable(g_map.tileAt(coord)))
+    //                 {
+    //                      map.setTileAt(coord, BuildTile::Buildable);
+    //                     m_buildable_tile_list.insert(g_map.tileId(coord));
+    //                 }else{
+    //                     map.setTileAt(coord, BuildTile::Empty);
+    //                 } });
+    // forEachTile(m_buildings_grid, [](auto &map, TileCoord coord)
+    //             { map.setTileAt(coord, BuildingCell{}); });
 
     //! make tiles around commander buildable
     for (uint32_t i = 0; i < agents::g_units.player_count; ++i)

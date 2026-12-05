@@ -429,6 +429,8 @@ namespace agents
 
     static GlBuffer s_damage_events_ssbo;
 
+    static GlBuffer s_search_grid_ssbo;
+    static GlBuffer s_search_grid_results_ssbo;
     static GlBuffer s_projectiles_array_ssbo;
     static GlBuffer s_combat_grid_ssbo;
     GlBuffer s_alive_in_ssbo;
@@ -528,7 +530,7 @@ namespace agents
 
     static GlBuffer s_indirect_draw_command_buffer;
     GlBuffer s_indirect_dispatch_update_command_buffer;
-    constexpr uint32_t COLLISION_CELLS_PER_MAP_CELL = 1;
+    constexpr uint32_t COLLISION_CELLS_PER_MAP_CELL = 2;
     constexpr float COLLISION_GRID_DIM = TILE_DIM / COLLISION_CELLS_PER_MAP_CELL;
     static utils::Vector2u s_collision_grid_size = {512};
 
@@ -539,6 +541,17 @@ namespace agents
     {
         uint32_t counts[MAX_TEAMS_COUNT];
         uint32_t heads[MAX_TEAMS_COUNT];
+    };
+    struct SearchCriteria
+    {
+        uint32_t min_health;
+        uint32_t max_health;
+        uint32_t min_progress;
+        uint32_t max_progress;
+    };
+    struct SearchGridCellGPU
+    {
+        SearchCriteria criteria[MAX_TEAMS_COUNT];
     };
 
     static ShaderProgramHolder s_shaders = ShaderProgramHolder(
@@ -651,6 +664,8 @@ namespace agents
         RELEASE_BUFFER(s_agents_deaths_ssbo);
         RELEASE_BUFFER(s_projectiles_array_ssbo);
         RELEASE_BUFFER(s_combat_grid_ssbo);
+        RELEASE_BUFFER(s_search_grid_ssbo);
+        RELEASE_BUFFER(s_search_grid_results_ssbo);
         RELEASE_BUFFER(s_alive_in_ssbo);
         RELEASE_BUFFER(s_alive_out_ssbo);
         RELEASE_BUFFER(s_swarm_agents_alive_in_ssbo);
@@ -818,6 +833,8 @@ namespace agents
             res.mapped_data = static_cast<EventQueueGPU *>(mapped_ptr);
         }
         s_combat_grid_ssbo.initialize(GlBufferType::SSBO, sizeof(CombatGridCellGPU) * s_combat_grid_size.x * s_combat_grid_size.y);
+        s_search_grid_ssbo.initialize(GlBufferType::SSBO, sizeof(SearchGridCellGPU) * s_combat_grid_size.x * s_combat_grid_size.y);
+        s_search_grid_results_ssbo.initialize(GlBufferType::SSBO, sizeof(SearchGridCellGPU) * s_combat_grid_size.x * s_combat_grid_size.y);
 
         s_agents_array_ssbo.initialize(GlBufferType::SSBO, sizeof(AgentsDataGPU));
         s_agents_free_ids_ssbo.initialize(GlBufferType::SSBO, 4u + MAX_AGENTS_COUNT * sizeof(uint32_t));
@@ -1064,6 +1081,8 @@ namespace agents
         LABEL_AND_ZERO_BUFFER(s_agents_array_ssbo);
         LABEL_AND_ZERO_BUFFER(s_projectiles_array_ssbo);
         LABEL_AND_ZERO_BUFFER(s_combat_grid_ssbo);
+        LABEL_AND_ZERO_BUFFER(s_search_grid_ssbo);
+        LABEL_AND_ZERO_BUFFER(s_search_grid_results_ssbo);
         LABEL_AND_ZERO_BUFFER(s_alive_in_ssbo);
         LABEL_AND_ZERO_BUFFER(s_alive_out_ssbo);
         LABEL_AND_ZERO_BUFFER(s_agents_free_ids_ssbo);
@@ -1227,6 +1246,19 @@ namespace agents
         };
         pipelines[index_of<"DrawSwarmAgents">()] = {
             {ShaderType::Compute, absolute_path / std::filesystem::path{"agent/drawSwarmAgents.comp"}},
+        };
+
+        //! #######################################
+        //! ##############SEARCHGRID###############
+        //! #######################################
+        pipelines[index_of<"SearchGridClear">()] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"target/clearSearchGrid.comp"}},
+        };
+        pipelines[index_of<"SearchGridUpdate">()] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"target/updateSearchGrid.comp"}},
+        };
+        pipelines[index_of<"SearchGridPopulate">()] = {
+            {ShaderType::Compute, absolute_path / std::filesystem::path{"target/populateSearchGrid.comp"}},
         };
 
         //! #######################################
@@ -2077,6 +2109,9 @@ namespace agents
         s_swarm_agents_alive_out_ssbo.setData(4, &ZERO, 0);
         s_simulated_agents_alive_out_ssbo.bind(ALIVE_OUT_BUFFER_BINDING);
         s_simulated_agents_alive_out_ssbo.setData(4, &ZERO, 0);
+        
+        //! bind the command dispatch buffer containing alive agents count
+        glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_indirect_dispatch_update_command_buffer.getHandle());
 
         //! zero the collision grid
         s_agents_collision_grid_ssbo.bind(0);
@@ -2088,8 +2123,29 @@ namespace agents
         glDispatchCompute(s_combat_grid_size.x * s_combat_grid_size.y / 64, 1, 1);
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
 
-        //! bind the command dispatch buffer containing alive agents count
-        glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, s_indirect_dispatch_update_command_buffer.getHandle());
+        //! populate search grid
+        s_search_grid_ssbo.bind(0);
+        s_search_grid_results_ssbo.bind(1);
+        s_shaders.getShader(index_of<"SearchGridClear">()).use();
+        glDispatchCompute(s_combat_grid_size.x / SEARCH_GRID_LOCAL_SIZE_XY, s_combat_grid_size.y / SEARCH_GRID_LOCAL_SIZE_XY, 1);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+
+        s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
+        s_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
+        s_search_grid_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
+        s_shaders.getShader(index_of<"SearchGridUpdate">()).use();
+        glDispatchComputeIndirect(AGENTS_COMMAND_DISPATCH_BUFFER_OFFSET);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+        
+        s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
+        s_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
+        s_search_grid_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
+        s_search_grid_results_ssbo.bind(PROJECTILES_ARRAY_BUFFER_BINDING);
+        s_shaders.getShader(index_of<"SearchGridPopulate">()).use();
+        glDispatchComputeIndirect(AGENTS_COMMAND_DISPATCH_BUFFER_OFFSET);
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, render::s_map_ssbo);
 
         //! Agents Distribute on Grid (all agents are distributed on the grid)
         PUSH_DEBUG_LITERAL_GL(0, "Distribute On Grid")
@@ -2154,6 +2210,7 @@ namespace agents
             s_swarm_agents_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
             s_combat_grid_ssbo.bind(COMBAT_GRID_BUFFER_BINDING);
             s_agents_deaths_ssbo.bind(NEW_AGENTS_BUFFER_BINDING);
+            s_search_grid_results_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
             s_shaders.getShader(index_of<"FindTarget">()).use();
             glDispatchComputeIndirect(SWARM_AGENTS_COMMAND_DISPATCH_BUFFER_OFFSET);
             glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
@@ -2971,7 +3028,8 @@ namespace agents
 
         POP_DEBUG_GL();
 
-        if(g_draw_minimap){
+        if (g_draw_minimap)
+        {
             TimingsBlock block{g_timings, "Minimap"};
             View minimap_view;
             minimap_view.setCenter(g_map.center());
@@ -3607,7 +3665,6 @@ namespace agents
             glCheckError();
             POP_DEBUG_GL();
 
-#define AGENTS_PHYSICS_ITERATIONS 3
             PUSH_DEBUG_LITERAL_GL(0, "Agent Simulation")
             s_agents_simulation_in_ssbo.bind(0);
             s_agents_simulation_out_ssbo.bind(1);
@@ -3620,7 +3677,7 @@ namespace agents
             swapBuffers(s_agents_simulation_in_ssbo, s_agents_simulation_out_ssbo);
 
             s_shaders.getShader(index_of<"SimulateAgentsSolver">()).setUniform("u_dt", dt);
-            for (int i = 0; i < AGENTS_PHYSICS_ITERATIONS; ++i)
+            for (uint32_t i = 0; i < s_simulation_properties.gpu_solver_iterations; ++i)
             {
                 s_agents_simulation_in_ssbo.bind(0);
                 s_agents_simulation_out_ssbo.bind(1);

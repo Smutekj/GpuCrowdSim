@@ -145,3 +145,56 @@ GameplayEvent deserializeEvent(const nlohmann::json &json_data)
 
     return event;
 }
+
+//! \brief move everything by size so that there is some free space between map edge and actual game map
+//
+void makeHalo(GameData& data, utils::Vector2u size)
+{
+    //! move map
+    Map old_map = data.map;
+    data.map.map_size += 2*size;
+    auto clear_tile = [&](auto& old_map, TileCoord coord)
+    {
+        data.map[coord] = Tile{};
+    };
+    forEachTile(data.map, clear_tile);
+    auto move_tile = [&](auto& old_map, TileCoord coord)
+    {
+        TileCoord new_coord = coord + size;
+        data.map[new_coord] = old_map[coord];
+    };
+    forEachTile(old_map, move_tile);
+
+    
+    //! move slots 
+    for(auto& slot : data.map_slots)
+    {
+        slot.grid_pos += size;
+    }
+    
+    //! move events
+    for(auto& slot : data.events)
+    {
+        auto move_event = [&](auto&& event_data)
+        {
+            using T = std::decay_t<decltype(event_data)>;
+            if constexpr (std::is_same_v<T, SpawnEnemiesEvent>)
+            {
+                auto& coords = event_data.tile_coords;
+                std::for_each(begin(coords), end(coords), [&](TileCoord& coord){
+                    coord += size;
+                });
+            }
+            if constexpr (std::is_same_v<T, ChangeFlowfieldTargetsEvent>)
+            {
+                auto& coords = event_data.flowfield_target_coords;
+                std::for_each(begin(coords), end(coords), [&](TileCoord& coord){
+                    coord += size;
+                });
+            }
+        };
+        slot.icon_position += Vec2{size} * TILE_DIM;
+        std::visit(move_event, slot.data);
+    }
+    
+}

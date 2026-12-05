@@ -84,6 +84,7 @@ uint findFirstEnemy(uint entity_id, uint team_id, float max_distance, bool see_t
                 {
                     min_dist = dist;
                     closest_agent = curr;
+                    return curr;
                 }
                 curr = agents[curr].next_list_item;
             }

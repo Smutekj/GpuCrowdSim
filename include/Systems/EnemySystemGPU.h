@@ -45,6 +45,10 @@ namespace agents
         "ReturnSimulationData",
         "UpdateAgentsSimple",
         "DrawSwarmAgents",
+        
+        "SearchGridClear",
+        "SearchGridUpdate",
+        "SearchGridPopulate",
 
         "ClearAgentModifiers",
         "ApplyAgentModifiers",

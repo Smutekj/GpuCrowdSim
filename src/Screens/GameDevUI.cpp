@@ -382,13 +382,13 @@ namespace devui
 
         ImGui::Text("Units");
         ImGui::InputFloat("Agent Repulsion Strength", &agents::s_simulation_properties.m_agent_repulsion_factor);
-        ImGui::InputFloat("Repulsion Strength", &agents::s_simulation_properties.m_repulsion_force);
+        // ImGui::InputFloat("Repulsion Strength", &agents::s_simulation_properties.m_repulsion_force);
         ImGui::InputFloat("Slow Factor", &agents::s_simulation_properties.m_slow);
-        ImGui::InputFloat("Cpu Unit Slow", &agents::s_simulation_properties.m_cpu_unit_slow);
-        ImGui::InputFloat("Push Strength", &agents::s_simulation_properties.boid_push_strength);
-        ImGui::InputFloat("Boid Align", &agents::s_simulation_properties.boid_align_strength);
-        ImGui::InputInt("Solver Iterations", &agents::s_simulation_properties.solver_iterations);
-        ImGui::InputInt("Push Iterations", &agents::s_simulation_properties.push_iterations);
+        // ImGui::InputFloat("Cpu Unit Slow", &agents::s_simulation_properties.m_cpu_unit_slow);
+        // ImGui::InputFloat("Push Strength", &agents::s_simulation_properties.boid_push_strength);
+        // ImGui::InputFloat("Boid Align", &agents::s_simulation_properties.boid_align_strength);
+        ImGui::InputInt("Solver Iterations", (int*)&agents::s_simulation_properties.gpu_solver_iterations);
+        // ImGui::InputInt("Push Iterations", &agents::s_simulation_properties.push_iterations);
     }
 
     void draw(utils::Vector2i window_size, Game &m_game)
@@ -428,9 +428,11 @@ namespace devui
                 .draw = drawMapGenerationUI,
             },
             UIWindowState{
-                .name = "Background",
-                .draw = drawGraphicsUI,
-            }};
+                .name = "FullScreen",
+                .on_click = [](Game &m_game)
+                {
+                    static_cast<Window &>(m_game.m_window.getTarget()).setFullscreen();
+                }}};
 
         constexpr int NAV_BAR_HEIGHT = 20;
         ImVec2 window_pos = {0, 0};
@@ -454,10 +456,6 @@ namespace devui
                 }
                 ImGui::SameLine();
             }
-        }
-        if (ImGui::Button("Full Screen"))
-        {
-            static_cast<Window &>(m_game.m_window.getTarget()).setFullscreen();
         }
         int height = ImGui::GetWindowHeight();
         int width = ImGui::GetWindowWidth();

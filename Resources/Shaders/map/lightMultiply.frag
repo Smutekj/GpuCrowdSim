@@ -26,6 +26,5 @@ void main() {
     float center_weight = 0.6;
     vec4 light = center*center_weight + (ru + rd + lu + ld) * (1. - center_weight)*0.25;
     light = 1.f - exp(-u_light_hardness * (light + u_ambient_light));
-    // light = clamp(light + u_ambient_light, vec4(0.), vec4(1.));
     FragColor = vec4(light.rgb, u_light_shininess * light.r);
 }

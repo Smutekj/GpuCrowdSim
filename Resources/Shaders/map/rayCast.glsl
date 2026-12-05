@@ -143,5 +143,61 @@ RayCast lineOfSight(vec2 start, vec2 end)
     return result;
 }
 
+bool lineOfSight(ivec2 start_grid_coords, ivec2 end_grid_coords)
+{
+    if(start_grid_coords == end_grid_coords)
+    {
+        return true;
+    }
+
+    ivec2 dir = end_grid_coords - start_grid_coords;
+
+    int dx = dir.x > 0 ? 1 : -1;
+    int dy = dir.y > 0 ? 1 : -1;
+    
+    ivec2 delta_coords = ivec2(0);
+    Tile tile = mapTileAtCoord(start_grid_coords);
+    
+    uint steps_count =  uint(abs(dir.x) + abs(dir.y));
+    for(uint step_id = 1u; step_id < steps_count && isNavigable(tile); ++step_id)
+    {
+        int step_x = (2 * delta_coords.x + dx) * dir.y;
+        int step_y = (2 * delta_coords.y + dy) * dir.x;
+
+        if(abs(step_x) < abs(step_y))
+        {
+            // if(!canWalkBetween(tile_id, tile_id+dx))
+            // {
+            //     return false; 
+            // }
+            delta_coords.x += dx;
+        }
+        else if(abs(step_y) < abs(step_x))
+        {
+            // if(!canWalkBetween(tile_id, tile_id + dy * int(u_pathfinding_grid_size)))
+            // {
+            //    return false; 
+            // }
+            delta_coords.y += dy;
+        }
+        else if(abs(step_x) == abs(step_y))
+        {
+            //! corner crossing --> at least one cell needs to be open 
+            // int tile_id1 = map;
+            // int tile_id2 = tile_id + dy * int(u_pathfinding_grid_size);
+            // if(!canWalkBetween(tile_id, tile_id1) && !canWalkBetween(tile_id, tile_id2))
+            // {
+            //     return false;
+            // }
+
+            delta_coords += ivec2(dx, dy);
+            step_id += 1;
+        }
+        
+        tile = mapTileAtCoord(start_grid_coords + delta_coords);
+    }
+
+    return isNavigable(tile);
+}
 
 #endif //RAY_CAST_H

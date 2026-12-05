@@ -9,18 +9,60 @@ layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in
 #include "commonCombat.h"
 #include "agent.glsl"
 #include "../map/rayCast.glsl"
+#include "target/searchGrid.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
 MAKE_AGENT_DEATH_BUFFER(NEW_AGENTS_BUFFER_BINDING, readonly);
+MAKE_SEARCH_GRID_VALUES(PROJECTILES_ARRAY_BUFFER_BINDING, readonly);
+MAKE_SEARCH_GRID_RESULTS(NEW_PROJECTILES_BUFFER_BINDING, readonly);
 
 #include "combatGridHelpers.glsl"
 
-//! simulation parameters
-uniform float u_dt = 0.016;
-uniform float u_vision_range = 0.625;
+uint findBestAgent(vec2 pos, uint sought_team_id, float range)
+{
+    if(!isInCombatGrid(pos))
+    {
+        return NULL_AGENT_ID;
+    }
 
-#line 24 0
+    ivec2 grid_cell_coord = combatGridCoord(pos);
+
+    //! find closest agent on the combat grid
+    int max_delta_ind = int(ceil(range/combat_grid_dim));
+    // search from center in layers 
+    for (int level = 0; level <= max_delta_ind; ++level)
+    {
+        for (int dy = -level; dy <= level; ++dy)
+        {
+            // Top/bottom rows: visit every cell. Middle rows: only the two edge cells.
+            int step_i = (abs(dy) == level) ? 1 : max(2 * level, 1);
+
+            for (int dx = -level; dx <= level; dx += step_i)
+            {
+                ivec2 neighbour_cell_coord = ivec2(grid_cell_coord.x + dx, grid_cell_coord.y + dy);                      
+                if(!isInCombatGrid(neighbour_cell_coord))
+                {
+                    continue;
+                }
+                
+                uint neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
+                uint best_agent_id  = best_agent_cells[neighbour_cell_id].criteria[sought_team_id].max_health;
+                vec2 best_agent_pos = agents[decodeId(best_agent_id).id].pos;
+                float dist = distance(pos, best_agent_pos);
+                bool visible =  dist < range && (lineOfSight(pos, best_agent_pos).hit_tile_id == TILE_TYPE_NONE);
+                if(visible)
+                {
+                    return best_agent_id;
+                }
+            }
+        }
+    }
+    return NULL_AGENT_ID;
+
+}
+
+#line 22 0
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     if(invocation_id >= agents_alive_in_count)
@@ -90,20 +132,18 @@ void main() {
     {
         // ! try finding new target
         bool see_through_wall = false;
-        uint new_target_id = findFirstEnemy(agent_index,
-                                            1 - getTeamId(agent),
-                                            getRange(agent),
-                                            see_through_wall);
+        uint new_target_id = findBestAgent(agent.pos, 1 - getTeamId(agent), getRange(agent));
+                            // findFirstEnemy(agent_index,
+                            //                 1 - getTeamId(agent),
+                            //                 getRange(agent),
+                            //                 see_through_wall);
         if(new_target_id != NULL_AGENT_ID)
         {
-            bool visible = lineOfSight(agents[new_target_id].pos, agent_pos).hit_tile_id == TILE_TYPE_NONE;
-            if(visible)
-            {
-                target.entity_id = new_target_id;
-                target.generation = getGeneration(agents[new_target_id]);
-                agent_target_id = targetId(target);
-                agent_motion_state = AGENT_STATE_FIGHTING;
-            }
+            // bool visible = lineOfSight(agents[new_target_id].pos, agent_pos).hit_tile_id == TILE_TYPE_NONE;
+            target.entity_id = new_target_id;
+            target.generation = getGeneration(agents[new_target_id]);
+            agent_target_id = targetId(target);
+            agent_motion_state = AGENT_STATE_FIGHTING;
         }
 
         if(new_target_id == NULL_AGENT_ID)

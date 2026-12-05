@@ -3,7 +3,6 @@
 
 struct SearchCriteria
 {
-    uint max_speed;
     uint min_health;
     uint max_health;
     uint min_progress; //! progress means g-value of the flowfield
@@ -12,7 +11,7 @@ struct SearchCriteria
 
 struct SearchGridCell
 {
-    SearchCriteria types_criteria[3]; 
+    SearchCriteria criteria[2]; 
 };
 
 #define MAKE_SEARCH_GRID_VALUES(binding_slot, specifiers)\

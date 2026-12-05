@@ -132,6 +132,7 @@ namespace agents
         float boid_align_strength;
         int solver_iterations;
         int push_iterations;
+        uint32_t gpu_solver_iterations;
     };
 
     struct UnitArray

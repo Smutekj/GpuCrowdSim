@@ -141,7 +141,7 @@ void updateLightningTower(inout Tower tower, inout Agent agent, in uint agent_id
             query.max_radius = getRange(agent);
             query.focus_radius = getRange(agent);
             query.team_id = 1u - getTeamId(agent);
-            query.count = 1;
+            query.count = 3;
             query.exception_agent_index = NULL_AGENT_ID;
             query.see_through_walls = true;
 
@@ -166,9 +166,9 @@ void updateLightningTower(inout Tower tower, inout Agent agent, in uint agent_id
                 link.value1 = getDamage(agent);
                 link.link_rank_max_rank_fork_count = 0u;
                 setRank(link, 0);
-                setMaxRank(link, 4);
-                setForkCount(link, 2);
-                setForkTime(link, 0.2);
+                setMaxRank(link, 5);
+                setForkCount(link, 3);
+                setForkTime(link, 0.1);
                 link.status_type_team_id = 0u;
                 setTeamId(link, getTeamId(agent));
                 if(i + 1 == found_count) 

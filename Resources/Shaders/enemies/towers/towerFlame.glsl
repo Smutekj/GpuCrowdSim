@@ -141,7 +141,7 @@ void updateFlameTower(inout Tower tower, inout Agent agent, uint target_agent_in
         setHitPoints(new_projectile, 1u);
         setSplitCount(new_projectile, 0u);
         setStatus(new_projectile, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
-        // setStatus(new_projectile, NO_HITPOINT_LOSS_ON_HIT_PROJECTILE_STATUS_BIT);
+        setStatus(new_projectile, NO_HITPOINT_LOSS_ON_HIT_PROJECTILE_STATUS_BIT);
         setStatus(new_projectile, PASSES_WALLS_PROJECTILE_STATUS_BIT);
             
         uint new_proj_id = atomicAdd(new_projectiles_count, 1u);

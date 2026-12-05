@@ -1,0 +1,37 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "bufferMacros.glsl"
+#include "commonCombat.h"
+#include "agent.glsl"
+#include "searchGrid.glsl"
+#include "combatGrid.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
+MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
+MAKE_SEARCH_GRID_VALUES(NEW_PROJECTILES_BUFFER_BINDING, );
+
+#line 18 0
+void main() 
+{
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= agents_alive_in_count)
+    {
+        return;
+    }
+    
+    uint agent_index = decodeId(agents_alive_in[invocation_id]).id;
+    Agent agent = agents[agent_index];
+
+    uint grid_id = combatGridId(agent.pos);
+    // uint pf_grid_id = pathfindingGridPosAt(agent.pos);
+    
+    uint agent_health = encodeDamage(agent.max_health);
+    uint armor_type = getTeamId(agent);//agent_bases[getType(agent)].armor_type;
+    atomicMax(search_cell_values[grid_id].criteria[armor_type].max_health, agent_health);
+    atomicMin(search_cell_values[grid_id].criteria[armor_type].min_health, agent_health);
+}

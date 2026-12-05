@@ -107,10 +107,12 @@ void updateForceTower(inout Tower tower, inout Agent agent, uint target_agent_in
         freeze.pos = agent.pos;
         freeze.owner_agent_id   = tower.agent_id;
         float lifetime = 0.3f;
+        float max_radius = getRange(agent);
+        float radius_speed = getRange(agent)/lifetime;
         setLifetime(freeze, lifetime);
-        setMaxRadius(freeze, getRange(agent));
-        setRadius(freeze, 0.);
-        setRadiusSpeed(freeze, getRange(agent)/lifetime);
+        setMaxRadius(freeze, max_radius);
+        setRadius(freeze, max_radius);
+        setRadiusSpeed(freeze, 0.);
         setAngle(freeze, 0.);
         setAngleSpeed(freeze, 0.);
         setMinAngle(freeze, -3.14159265359);
@@ -123,7 +125,7 @@ void updateForceTower(inout Tower tower, inout Agent agent, uint target_agent_in
         setType(freeze.applier, RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE);
         setTeamId(freeze.applier, getTeamId(agent));
         setDuration(freeze.applier, 0.0);
-        setStatusValue1(freeze.applier, 5.5);
+        setStatusValue1(freeze.applier, -1.1);
         setStatusValue2(freeze.applier, 0.);
         freeze.applier.applier_agent_id = tower.agent_id;
         

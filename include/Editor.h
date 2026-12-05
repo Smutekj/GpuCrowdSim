@@ -222,3 +222,6 @@ struct GameData
 GameData importGameData(const nlohmann::json &data);
 nlohmann::json exportGameData(const GameData &game, std::string map_filename);
 std::vector<std::filesystem::path> readFilesFromDirectory(const std::filesystem::path &directory, const std::string &extension);
+
+
+void makeHalo(GameData& data, utils::Vector2u size);

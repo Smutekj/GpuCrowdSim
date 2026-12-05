@@ -1,0 +1,40 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = SEARCH_GRID_LOCAL_SIZE_XY, local_size_y = SEARCH_GRID_LOCAL_SIZE_XY, local_size_z = 1)in;
+
+#include "bufferMacros.glsl"
+#include "searchGrid.glsl"
+#include "combatGrid.glsl"
+
+MAKE_SEARCH_GRID_VALUES(0, writeonly);
+MAKE_SEARCH_GRID_RESULTS(1, writeonly);
+
+#define UINT_MAX 4294967295
+
+#line 18 0
+void main() {
+
+    uvec2 grid_coords = gl_GlobalInvocationID.xy;
+    uint grid_id = combatGridCoordToId(ivec2(grid_coords));
+    
+    SearchCriteria null_agent_ids;
+    null_agent_ids.max_health = NULL_AGENT_ID;
+    null_agent_ids.min_health = NULL_AGENT_ID;
+    null_agent_ids.min_progress = NULL_AGENT_ID;
+    null_agent_ids.max_progress = NULL_AGENT_ID;
+
+    SearchCriteria null_values;
+    null_values.min_health = UINT_MAX;
+    null_values.max_health = 0u;
+    null_values.min_progress = UINT_MAX;
+    null_values.max_progress = 0u;
+
+    for(uint type_id = 0; type_id < 2; ++type_id)
+    {
+        search_cell_values[grid_id].criteria[type_id] = null_values;
+        best_agent_cells[grid_id].criteria[type_id] = null_agent_ids;
+    }
+}

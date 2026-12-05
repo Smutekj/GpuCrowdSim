@@ -113,7 +113,7 @@ void updateGunUnit(inout UnitGpu unit, inout Agent agent, uint agent_id, uint ta
 {
     bool is_fighting = getMotionState(agent.status) == AGENT_STATE_FIGHTING;
 
-    float attack_speed = getAttackSpeed(agent);
+    float attack_speed = 2.*getAttackSpeed(agent);
     float animation_period = 1./attack_speed;
     agent.action_time += dt;
     if(is_fighting && target_agent_index != NULL_AGENT_ID)
