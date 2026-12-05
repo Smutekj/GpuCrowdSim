@@ -190,7 +190,7 @@ static bool drawUI(Type &params)
 EditorScreen::EditorScreen(Renderer &window,
                            Assets &assets,
                            PostOffice &messenger,
-                           const std::filesystem::path &game_save_file)
+                           const std::filesystem::path game_save_file)
     : m_messenger(messenger),
       m_assets(assets),
       m_window(window),
@@ -223,15 +223,20 @@ EditorScreen::EditorScreen(Renderer &window,
     bloom_params.mip_count = 2;
     bloom_layer.addEffect(std::make_unique<BloomPhysical>(win_size.x, win_size.y, bloom_tex_options));
 
-    m_game_savefile_name = game_save_file.stem().string();
-    m_game_savefile_path = game_save_file;
-    nlohmann::json game_json_data = utils::loadJson(game_save_file.c_str());
-    data = importGameData(game_json_data);
 
     m_camera.setSize(Vec2{data.map.dim().x / 2.f, data.map.dim().x / 2.f * window.getTarget().getAspect()});
     m_camera.setPostition(data.map.center());
 
     makeUI();
+    if(!std::filesystem::exists(game_save_file))
+    {
+        return;
+    }
+
+    m_game_savefile_name = game_save_file.stem().string();
+    m_game_savefile_path = game_save_file;
+    nlohmann::json game_json_data = utils::loadJson(game_save_file.c_str());
+    data = importGameData(game_json_data);
 
     agents::onMapSizeChanged(data.map.map_size);
     render::onMapSizeChanged(data.map.map_size);

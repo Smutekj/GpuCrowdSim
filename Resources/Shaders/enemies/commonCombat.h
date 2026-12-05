@@ -74,8 +74,8 @@
 #define AGENT_TYPE_SPAWNER_TOWER        8
 #define AGENT_TYPE_EXPLODER_ENEMY       9
 #define AGENT_TYPE_RUNNER_ENEMY         10
-#define AGENT_TYPE_TANK_ENEMY           11 
-#define AGENT_TYPE_RAM_ENEMY            12
+#define AGENT_TYPE_EXPLODER2_ENEMY      11 
+#define AGENT_TYPE_RUNNER2_ENEMY        12
 #define AGENT_TYPE_SIEGE_ENEMY          13
 #define AGENT_TYPE_BOSS_ENEMY           14
 #define AGENT_TYPE_ROCKET_TOWER         15

@@ -8,6 +8,7 @@
 #include "upgrades.h"
 #include "lygia/animation/easing.glsl"
 #include "animUtils.glsl"
+#include "randUtils.glsl"
 
 #line 11 10 
 
@@ -147,6 +148,13 @@ void updateGunTower(inout Tower tower, inout Agent agent, uint target_agent_inde
             setStatus(new_projectile, HAS_TARGET_AGENT_PROJECTILE_STATUS_BIT);
             setStatus(new_projectile, STEERS_TO_TARGET_PROJECTILE_STATUS_BIT);
             setStatus(new_projectile, PASSES_WALLS_PROJECTILE_STATUS_BIT);
+
+            // if(rand(vec2(u_time, target_agent_index*112.12123)) < u_gun_upgrades.projectile_after_explosion_probability)
+            {
+                setStatus(new_projectile, EXPLODE_ON_KILL_PROJECTILE_STATUS_BIT);
+                setExplosionDamage(new_projectile, u_gun_upgrades.projectile_after_explosion_damage);
+                setExplosionRadius(new_projectile, u_gun_upgrades.projectile_after_explosion_radius);
+            }
             
             new_projectile.type           = BASIC_PROJECTILE_TYPE;
             new_projectile.lifetime       = getRange(agent) / projectile_speed;

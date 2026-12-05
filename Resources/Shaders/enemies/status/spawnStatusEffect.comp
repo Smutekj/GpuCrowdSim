@@ -15,7 +15,6 @@ MAKE_ARRAY_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ARRAY_BUFFER_BINDI
 MAKE_ALIVE_IDS_OUT_BUFFER(status_effect, StatusEffect, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_FREE_IDS_BUFFER(status_effect, StatusEffect, PROJECTILES_ARRAY_BUFFER_BINDING, )
 MAKE_NEW_OBJECTS_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ALIVE_IN_BUFFER_BINDING, readonly);
-MAKE_NEW_OBJECTS_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, );
 MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, );
 
 #include "statusEffectArray.glsl"
@@ -33,6 +32,7 @@ void main() {
     
     StatusEffect new_effect = new_status_effects[invocation_id];
     new_effect.duration = 0.;
+    new_effect.total_duration = 0.;
     uint agent_index = decodeId(new_effect.entity_id).id;
 
     new_effect.next_list_item = NULL_EFFECT_ID;
@@ -59,33 +59,5 @@ void main() {
         setTeamId(agents[agent_index], new_effect.value3);
     }
     
-    //! add some nice effects for some effects
-    if(new_effect.type == BURN_STATUS_TYPE)
-    {
-        float agent_radius = getRadiusAngle(agents[decodeId(new_effect.entity_id).id]).x; 
-        ParticleSpawner spawner;
-        setV1(spawner, 0.50);
-        setV2(spawner, 0.0);
-        spawner.pos = agents[decodeId(new_effect.entity_id).id].pos;
-        spawner.lifetime = new_effect.total_duration;
-        spawner.particle_lifetime = 0.7f;
-        spawner.particle_lifetime_spread = 0.2;
-        spawner.color1 = vec4(0.9,0.5,0.01,1.);
-        spawner.color2 = vec4(1,0,1,1);
-        spawner.scale = vec2(agent_radius * 0.45);
-        spawner.size_spread = 0.0;
-        spawner.spawn_rate = 10;
-        spawner.angle_spread = 0.65f;
-        spawner.angle = 3.14;
-        spawner.vel = vec2(0.f, 1.);
-        spawner.speed = 0.085; 
-        spawner.speed_spread = 0.015;
-        spawner.definition_index = 0;
-        spawner.timer = 0.;
-        spawner.entity_id = new_effect.entity_id;
-
-        uint new_count = atomicAdd(new_particle_spawners_count, 1u);
-        new_particle_spawners[new_count] = spawner;
-    }
 
 }

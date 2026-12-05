@@ -383,7 +383,7 @@ public:
     int m_new_enemies_count = 10;
     uint32_t m_new_enemy_team_id = 1u;
     uint32_t m_new_enemy_goal_id = 0u;
-    uint32_t m_new_enemy_type = 9u;
+    EnemyType m_new_enemy_type = EnemyType::Exploder2Enemy;
     float m_new_enemies_insertion_density = 250;
     float m_new_enemy_speed = TILE_DIM * 3.f;
     float m_new_enemy_radius = TILE_DIM * 0.2f;
@@ -494,7 +494,7 @@ public:
     float m_unit_turn_speed = 6.f;
 
     uint32_t m_selected_team_id = 0u;
-    std::size_t m_money = 50000;
+    std::size_t m_money = 500;
 
     DayNightCycle m_day_cycle;
 

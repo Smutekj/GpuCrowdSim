@@ -148,12 +148,15 @@ void Application::startGame(const std::filesystem::path &save_file, ScreenId act
         m_assets,
         m_messenger,
         save_file);
-    m_screens[(int)ScreenId::Game] = std::make_unique<Game>(
-        m_window_canvas,
-        m_bindings,
-        m_assets,
-        m_messenger,
-        save_file);
+    if (std::filesystem::exists(save_file))
+    {
+        m_screens[(int)ScreenId::Game] = std::make_unique<Game>(
+            m_window_canvas,
+            m_bindings,
+            m_assets,
+            m_messenger,
+            save_file);
+    }
     activateScreen(active_id);
 }
 

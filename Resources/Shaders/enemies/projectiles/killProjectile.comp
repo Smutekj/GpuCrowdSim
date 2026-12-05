@@ -106,7 +106,7 @@ void onProjectileDeath(in Projectile projectile)
         StatusEffect slow_effect;
         slow_effect.type = BURN_STATUS_TYPE;
         slow_effect.duration = 0.f;
-        slow_effect.total_duration = 3.f;
+        slow_effect.life_time = 3.f;
         slow_effect.value1 = 20.0f;
         slow_effect.applier_agent_id = 1;
         applyEffectToAllInArea(projectile.pos, u_tile_dim * 0.5f, 1 - projectile.team_id, slow_effect);

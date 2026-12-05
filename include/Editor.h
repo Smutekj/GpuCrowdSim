@@ -21,7 +21,7 @@ struct AgentTemplate
     float inv_mass;
     float speed;
     uint32_t team_id;
-    uint32_t type;
+    AgentType type;
     uint32_t status;
 };
 BOOST_DESCRIBE_STRUCT(AgentTemplate, (), (damage, attack_speed, armor, health, range, radius, inv_mass, speed, team_id, type, status));
@@ -29,7 +29,7 @@ inline AgentGPU makeAgent(AgentTemplate agent_data)
 {
     return AgentGPU{};
 }
-inline AgentTemplate makeDefaultAgent(uint32_t agent_type, uint32_t team_id)
+inline AgentTemplate makeDefaultAgent(AgentType agent_type, uint32_t team_id)
 {
     AgentTemplate agent_data;
     agent_data.armor = agents::g_agent_bases.at(agent_type).armor;
@@ -143,7 +143,7 @@ struct SpawnEnemiesEvent
     Vec2 init_vel = {1, 0};
     float health = 100;
     float enemy_radius = 0.3 * TILE_DIM;
-    uint32_t type = 0;
+    AgentType type = AgentType::ExploderEnemy;
     uint32_t goal_id = 0;
     uint32_t team_id = 1;
 };

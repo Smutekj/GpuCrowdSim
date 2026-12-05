@@ -2,7 +2,10 @@
 
 #include <cstdint>
 #include <array>
+#include <filesystem>
 #include <span>
+
+#include <boost/describe.hpp>
 
 #include <Utils/Vector2.h>
 
@@ -99,7 +102,7 @@ struct UnitCommonData
     float movement_speed;
     float damage;
 
-    uint32_t agent_type;
+    AgentType agent_type;
 
     utils::Vector2u grid_size = {1, 1};
 
@@ -108,6 +111,8 @@ struct UnitCommonData
 
     uint32_t price = 20;
 };
+BOOST_DESCRIBE_STRUCT(UnitCommonData, (),
+                      (angle_spread, attack_speed, movement_speed, damage, agent_type, grid_size, status, tower_status, price));
 
 namespace agents
 {
@@ -180,9 +185,16 @@ namespace agents
         uint32_t logic_type = 0;
         uint32_t padding1;
     };
+    BOOST_DESCRIBE_STRUCT(AgentBase, (),
+                          (attack_speed, damage, health, armor, range, speed, radius, inv_mass, status, armor_type, logic_type));
+
+    bool loadAgentBases(const std::filesystem::path &path);
+    void loadDefaultAgentBases();
+    bool loadBuildingsCommon(const std::filesystem::path &path);
+    void loadDefaultBuildingsCommon();
 
     extern utils::EnumeratedArray<UnitCommonData, BuildingType, (uint32_t)BuildingType::Count> g_buildings_common;
-    extern std::array<AgentBase, AGENT_TYPES_MAX_COUNT> g_agent_bases;
+    extern utils::EnumeratedArray<AgentBase, AgentType, AGENT_TYPES_MAX_COUNT> g_agent_bases;
 
     extern UnitArray g_units;
     extern EnemySimulationProperties s_simulation_properties;
@@ -199,4 +211,10 @@ BOOST_DESCRIBE_ENUM(BuildingType,
                     Light,
                     FreezeTower,
                     Spawner,
+                    RocketTower,
+                    LightningTower,
+                    ForceTower,
+                    ChainTower,
+                    CollectorTower,
+                    PushTower,
                     Count)

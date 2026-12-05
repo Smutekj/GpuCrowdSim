@@ -196,9 +196,14 @@ DataType fromJson(const nlohmann::json &data)
     {
         if constexpr (boost::describe::has_describe_enumerators<DataType>::value)
         {
-            value = stringToEnum<DataType>(data.get<std::string>());
+            if(data.is_string())
+            {
+                value = stringToEnum<DataType>(data.get<std::string>());
+            }else if(data.is_number_integer()){
+                value = static_cast<DataType>(data.get<int>());
+            }
         }
-        else
+        else if(data.is_number())
         {
             value = static_cast<DataType>(data.get<int>());
         }

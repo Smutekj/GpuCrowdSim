@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <filesystem>
 
+#include <boost/describe.hpp>
+
 #include <Utils/Vector2.h>
 #include <Color.h>
 
@@ -19,7 +21,6 @@ using vec4 = Color;
 #include "../Resources/Shaders/enemies/commonCombat.h"
 #include "../Resources/Shaders/enemies/upgrades.h"
 #endif // CPP
-
 
 #define MAKE_GETSET_UINT(Type, Name, value_name, bit_offset, bit_count)                        \
     constexpr void set##Name(Type &entry, uint32_t new_value)                                  \
@@ -146,6 +147,79 @@ enum class BuildingType : uint32_t
     ChainTower = TOWER_TYPE_CHAIN,
     Count = TOWER_TYPES_COUNT
 };
+
+enum class EnemyType : uint32_t
+{
+    ExploderEnemy = AGENT_TYPE_EXPLODER_ENEMY,
+    RunnerEnemy = AGENT_TYPE_RUNNER_ENEMY,
+    Exploder2Enemy = AGENT_TYPE_EXPLODER2_ENEMY,
+    Runner2Enemy = AGENT_TYPE_RUNNER2_ENEMY,
+    SiegeEnemy = AGENT_TYPE_SIEGE_ENEMY,
+    BossEnemy = AGENT_TYPE_BOSS_ENEMY,
+};
+BOOST_DESCRIBE_ENUM(EnemyType,
+                    ExploderEnemy,
+                    RunnerEnemy,
+                    Exploder2Enemy,
+                    Runner2Enemy,
+                    SiegeEnemy,
+                    BossEnemy);
+enum class AgentType : uint32_t
+{
+    WallTower = AGENT_TYPE_WALL_TOWER,
+    GunTower = AGENT_TYPE_GUN_TOWER,
+    FlameTower = AGENT_TYPE_FLAME_TOWER,
+    LaserTower = AGENT_TYPE_LASER_TOWER,
+    HealerTower = AGENT_TYPE_HEALER_TOWER,
+    MainBuilding = AGENT_TYPE_MAIN_BUILDING,
+    LightTower = AGENT_TYPE_LIGHT_TOWER,
+    FreezeTower = AGENT_TYPE_FREEZE_TOWER,
+    SpawnerTower = AGENT_TYPE_SPAWNER_TOWER,
+    ExploderEnemy = AGENT_TYPE_EXPLODER_ENEMY,
+    RunnerEnemy = AGENT_TYPE_RUNNER_ENEMY,
+    Exploder2Enemy = AGENT_TYPE_EXPLODER2_ENEMY,
+    Runner2Enemy = AGENT_TYPE_RUNNER2_ENEMY,
+    SiegeEnemy = AGENT_TYPE_SIEGE_ENEMY,
+    BossEnemy = AGENT_TYPE_BOSS_ENEMY,
+    RocketTower = AGENT_TYPE_ROCKET_TOWER,
+    LightningTower = AGENT_TYPE_LIGHTNING_TOWER,
+    GunUnit = AGENT_TYPE_GUN_UNIT,
+    FlameUnit = AGENT_TYPE_FLAME_UNIT,
+    RocketUnit = AGENT_TYPE_ROCKET_UNIT,
+    LaserUnit = AGENT_TYPE_LASER_UNIT,
+    LightningUnit = AGENT_TYPE_LIGHTNING_UNIT,
+    ForceTower = AGENT_TYPE_FORCE_TOWER,
+    ChainTower = AGENT_TYPE_CHAIN_TOWER,
+    CollectorTower = AGENT_TYPE_COLLECTOR_TOWER,
+    PushTower = AGENT_TYPE_PUSH_TOWER,
+};
+BOOST_DESCRIBE_ENUM(AgentType,
+                    WallTower,
+                    GunTower,
+                    FlameTower,
+                    LaserTower,
+                    HealerTower,
+                    MainBuilding,
+                    LightTower,
+                    FreezeTower,
+                    SpawnerTower,
+                    ExploderEnemy,
+                    RunnerEnemy,
+                    Exploder2Enemy,
+                    Runner2Enemy,
+                    SiegeEnemy,
+                    BossEnemy,
+                    RocketTower,
+                    LightningTower,
+                    GunUnit,
+                    FlameUnit,
+                    RocketUnit,
+                    LaserUnit,
+                    LightningUnit,
+                    ForceTower,
+                    ChainTower,
+                    CollectorTower,
+                    PushTower)
 
 struct SpawnerGPU
 {
@@ -382,5 +456,5 @@ MAKE_GETSET(ProjectileGPU, PushForce, value4, 16, 16, 100.f)
 extern Upgrades g_upgrades;
 
 Upgrades defaultUpgrades();
-void saveUpgrades(const Upgrades& upgrades, const std::filesystem::path& path);
-Upgrades loadUpgrades(const std::filesystem::path& path);
+void saveUpgrades(const Upgrades &upgrades, const std::filesystem::path &path);
+Upgrades loadUpgrades(const std::filesystem::path &path);

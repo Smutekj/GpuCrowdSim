@@ -36,6 +36,11 @@ namespace utils
         {
             return m_data.at((std::size_t)index);
         }
+        template <class EnumType, class = std::enable_if_t<std::is_convertible_v<EnumType, T>>>
+        const T &at(const EnumType& index) const
+        {
+            return m_data.at((std::size_t)index);
+        }
 
         std::size_t size() const
         {
@@ -45,6 +50,10 @@ namespace utils
         void fill(const T &value)
         {
             m_data.fill(value);
+        }
+        
+        T* data(){
+            return m_data.data();
         }
 
     private:

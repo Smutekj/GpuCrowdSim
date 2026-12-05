@@ -156,8 +156,6 @@ private:
 
     Components<GPUParticleEmitter, 1000> m_emitters; //! emitters are owned by the CPU
 
-    GlBuffer m_particles_in_ssbo;                       //! binding 2
-    GlBuffer m_particles_out_ssbo;                      //! binding 3
     GlBuffer m_particles_emitted_ssbo;                  //! binding 4
     GlBuffer m_indirect_draw_command_buffer;            //! binding 5
     GlBuffer m_indirect_dispatch_update_command_buffer; //! binding 6
@@ -179,5 +177,8 @@ namespace particles
 
     void recompileShaders();
     extern GlBuffer s_new_particle_spawners;
+    extern GlBuffer s_particles_in_ssbo;                       
+    extern GlBuffer s_particles_out_ssbo;                     
+    extern GlBuffer s_particle_owners_ubo;                     
 
 } // namespace particles

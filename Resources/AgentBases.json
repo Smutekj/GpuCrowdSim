@@ -1,0 +1,208 @@
+{
+  "WallTower": {
+    "attack_speed": 0.0,
+    "damage": 0.0,
+    "health": 3000.0,
+    "armor": 5.0,
+    "range": 0.0,
+    "speed": 0.0,
+    "armor_type": 0
+  },
+  "GunTower": {
+    "attack_speed": 1.5,
+    "damage": 50.0,
+    "health": 500.0,
+    "armor": 2.0,
+    "range": 0.375,
+    "speed": 0.0,
+    "armor_type": 0
+  },
+  "FlameTower": {
+    "attack_speed": 120.0,
+    "damage": 2.0,
+    "health": 1000.0,
+    "armor": 2.0,
+    "range": 0.375,
+    "speed": 0.0,
+    "armor_type": 0
+  },
+  "LaserTower": {
+    "attack_speed": 1.0,
+    "damage": 100.0,
+    "health": 500.0,
+    "armor": 2.0,
+    "range": 0.625,
+    "speed": 0.0,
+    "armor_type": 0
+  },
+  "HealerTower": {
+    "attack_speed": 3.0,
+    "damage": 100.0,
+    "health": 500.0,
+    "armor": 2.0,
+    "range": 0.375,
+    "speed": 0.0,
+    "armor_type": 0
+  },
+  "MainBuilding": {
+    "attack_speed": 0.0,
+    "damage": 0.0,
+    "health": 10000.0,
+    "armor": 2.0,
+    "range": 0.0,
+    "speed": 0.0,
+    "armor_type": 0
+  },
+  "FreezeTower": {
+    "attack_speed": 0.4,
+    "damage": 0.0,
+    "health": 1000.0,
+    "armor": 0.0,
+    "range": 0.375,
+    "speed": 0.0,
+    "armor_type": 0
+  },
+  "SpawnerTower": {
+    "attack_speed": 0.0,
+    "damage": 0.0,
+    "health": 5000.0,
+    "armor": 0.0,
+    "range": 0.0,
+    "speed": 0.0,
+    "armor_type": 0
+  },
+  "ExploderEnemy": {
+    "attack_speed": 50.1,
+    "damage": 200.0,
+    "health": 120.0,
+    "armor": 0.0,
+    "range": 0.34375,
+    "speed": 0.125,
+    "radius": 0.01025,
+    "armor_type": 0,
+    "logic_type": 0
+  },
+  "Exploder2Enemy": {
+    "attack_speed": 2.1,
+    "damage": 200.0,
+    "health": 800.0,
+    "armor": 0.0,
+    "range": 0.34375,
+    "speed": 0.125,
+    "radius": 0.0125,
+    "armor_type": 0,
+    "logic_type": 0
+  },
+  "RunnerEnemy": {
+    "attack_speed": 1.0,
+    "damage": 50.0,
+    "health": 100.0,
+    "armor": 0.0,
+    "range": 0.375,
+    "speed": 0.1875,
+    "radius": 0.01,
+    "inv_mass": 2.0,
+    "armor_type": 1,
+    "logic_type": 1
+  },
+  "Runner2Enemy": {
+    "attack_speed": 1.0,
+    "damage": 50.0,
+    "health": 400.0,
+    "armor": 0.0,
+    "range": 0.375,
+    "speed": 0.1375,
+    "radius": 0.02,
+    "inv_mass": 1.0,
+    "armor_type": 1
+  },
+  "BossEnemy": {
+    "attack_speed": 0.2,
+    "damage": 50.0,
+    "health": 40000.0,
+    "armor": 0.0,
+    "range": 0.3125,
+    "speed": 0.09375,
+    "radius": 0.030,
+    "inv_mass": 0.01,
+    "armor_type": 2,
+    "logic_type": 1
+  },
+  "RocketTower": {
+    "attack_speed": 0.5,
+    "damage": 300.0,
+    "health": 500.0,
+    "armor": 4.0,
+    "range": 0.625,
+    "speed": 0.0,
+    "armor_type": 0,
+    "logic_type": 0
+  },
+  "LightningTower": {
+    "attack_speed": 0.5,
+    "damage": 50.0,
+    "health": 600.0,
+    "armor": 4.0,
+    "range": 0.5,
+    "speed": 0.0,
+    "armor_type": 0,
+    "logic_type": 0
+  },
+  "GunUnit": {
+    "attack_speed": 2.0,
+    "damage": 15.0,
+    "health": 500.0,
+    "armor": 0.0,
+    "range": 0.375,
+    "speed": 0.1875,
+    "armor_type": 0,
+    "logic_type": 1
+  },
+  "LaserUnit": {
+    "attack_speed": 0.5,
+    "damage": 100.0,
+    "health": 500.0,
+    "armor": 0.0,
+    "range": 0.625,
+    "speed": 0.1875,
+    "armor_type": 0,
+    "logic_type": 1
+  },
+  "ForceTower": {
+    "attack_speed": 0.4,
+    "damage": 10.0,
+    "health": 1000.0,
+    "armor": 0.0,
+    "range": 0.25,
+    "speed": 0.0,
+    "armor_type": 0
+  },
+  "ChainTower": {
+    "attack_speed": 3.0,
+    "damage": 100.0,
+    "health": 500.0,
+    "armor": 2.0,
+    "range": 0.375,
+    "speed": 0.0,
+    "armor_type": 0
+  },
+  "CollectorTower": {
+    "attack_speed": 0.0,
+    "damage": 0.0,
+    "health": 1000.0,
+    "armor": 1.0,
+    "range": 0.5,
+    "speed": 0.0,
+    "armor_type": 0
+  },
+  "PushTower": {
+    "attack_speed": 0.3,
+    "damage": 10.0,
+    "health": 500.0,
+    "armor": 0.0,
+    "range": 0.625,
+    "speed": 0.0,
+    "armor_type": 0,
+    "logic_type": 1
+  }
+}

@@ -62,6 +62,8 @@ void main()
             atomicOr(agent_modifiers[agent_index].status, 1u << FREEZE_STATUS_BIT_OFFSET);
             break;
         case BURN_STATUS_TYPE: 
+            atomicOr(agent_modifiers[agent_index].status, 1u << BURN_STATUS_BIT_OFFSET);
+            break;
             if(floor(effect.duration + u_dt) - floor(effect.duration) != 0)
             {
                 pushDamageEvent(effect.value1, DAMAGE_TYPE_ENERGY, effect.applier_agent_id, effect.entity_id);
@@ -73,5 +75,6 @@ void main()
     }
     
     effect.duration += u_dt;
+    effect.total_duration += u_dt;
     status_effects[comp_id] = effect;
 }

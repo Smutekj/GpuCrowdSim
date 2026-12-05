@@ -1,0 +1,80 @@
+{
+  "electro_upgrades": {
+    "chain_count": 2,
+    "chain_duration": 0.10000000149011612,
+    "damage": 50,
+    "range": 0.5,
+    "stun_delay": 0.20000000298023224,
+    "stun_duration": 1,
+    "stuns_after_delay": 1
+  },
+  "flame_upgrades": {
+    "base_attack_speed": 120,
+    "base_range": 0.375,
+    "burn_damage": 25,
+    "burn_duration": 3,
+    "max_health": 1000,
+    "slow_duration": 1,
+    "slow_factor": 0.800000011920929
+  },
+  "freeze_upgrades": {
+    "can_freeze_mechanical": 0,
+    "freeze_count": 1,
+    "freeze_duration": 2,
+    "freeze_radius": 0.09375,
+    "frozen_unit_can_shatter_on_explosive_damage": 0,
+    "min_damage_for_shatter": 0,
+    "shatter_probability": 0
+  },
+  "gun_upgrades": {
+    "base_attack_speed": 1,
+    "base_damage": 50,
+    "base_range": 0.675,
+    "projectile_after_explosion_damage": 20,
+    "projectile_after_explosion_probability": 0.20000000149011612,
+    "projectile_after_explosion_radius": 0.0625,
+    "projectile_damage": 50,
+    "projectile_hit_points": 5,
+    "projectile_split_count": 0
+  },
+  "laser_upgrades": {
+    "applies_burn": 0,
+    "attack_duration": 0.10000000149011612,
+    "bounces_off_walls": 0,
+    "burn_damage": 0,
+    "burn_duration": 0,
+    "can_shoot_down": 0,
+    "cooldown": 1,
+    "damage": 100,
+    "laser_width": 0.03125,
+    "range": 0.625
+  },
+  "mortar_upgrades": {
+    "after_explosion_damage": 0,
+    "after_explosion_radius": 0,
+    "after_explosions_count": 0,
+    "burn_damage": 0,
+    "burn_duration": 0,
+    "explosion_damage": 100,
+    "explosion_slow_duration": 0,
+    "explosion_slow_factor": 0,
+    "max_health": 500,
+    "shoots_down": 1
+  },
+  "rocket_upgrades": {
+    "attack_speed_increase": 0,
+    "burn_damage": 10,
+    "damage": 300,
+    "damage_increase": 0,
+    "range": 0.625,
+    "slow_factor": 0.800000011920929,
+    "target_count": 1
+  },
+  "wall_upgrades": {
+    "explodes_on_death": 0,
+    "explosion_damage": 0,
+    "explosion_radius": 0,
+    "health_regen": 0,
+    "max_health": 0
+  }
+}

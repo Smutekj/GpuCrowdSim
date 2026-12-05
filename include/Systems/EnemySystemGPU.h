@@ -115,6 +115,7 @@ namespace agents
         "SpawnStatusEffects",
         "ResetStatusEffectList",
         "UpdateStatusEffect",
+        "DrawStatusEffect",
         "ConstructStatusEffectList",
 
         "UpdateUnits",
@@ -305,16 +306,6 @@ struct GunTankVertexAttributes
     float time;
 };
 
-
-enum class EnemyType : uint32_t
-{
-    ExploBlob = 0u,
-    Shooter,
-    Commander,
-    Fatty,
-    Speeder,
-};
-
 struct AgentGPU
 {
     AgentGPU();
@@ -393,6 +384,10 @@ inline void setType(AgentGPU &agent, uint32_t type)
         bitfieldInsert(agent.generation_team_id_type_inv_mass, type,
                        AGENT_TYPE_BIT_OFFSET, AGENT_TYPE_BIT_COUNT);
 }
+inline void setType(AgentGPU &agent, AgentType type)
+{
+    setType(agent, (uint32_t)type);
+}
 inline void setInvMass(AgentGPU &agent, float inv_mass)
 {
     uint32_t inv_mass_int = (uint32_t)(std::floor(inv_mass / INV_MASS_SCALE * ((float)(1 << AGENT_INV_MASS_BIT_COUNT) - 1.f)));
@@ -428,6 +423,7 @@ struct StatusEffectGPU
 {
     float duration;
     float total_duration;
+    float life_time;
 
     uint32_t entity_id;        //! who the effect is applied to
     uint32_t applier_agent_id; //! who applied the effect
@@ -439,7 +435,6 @@ struct StatusEffectGPU
     float value2; //! contains necessary values to apply the effect
     uint32_t value3;
     uint32_t value4;
-    uint32_t value5;
 
     uint32_t next_list_item;
 };
@@ -627,6 +622,7 @@ namespace agents
     void drawSelection(const std::vector<AgentId> &selection, Renderer &canvas, const glm::mat4 &view_mat);
     void drawLights(const glm::mat4 &view_mat);
 
+    void killAllAgents();
     void killAllEnemies();
 
     void insertProjectiles(const std::vector<ProjectileGPU> &projectiles);
@@ -670,6 +666,7 @@ namespace agents
     extern bool g_draw_minimap;
     extern GlBuffer s_alive_in_ssbo;
     extern GlBuffer s_agents_array_ssbo;
+    extern GlBuffer s_status_effects_array_ssbo;
     extern GlBuffer s_towers_alive_in_ssbo;
     extern GlBuffer s_indirect_dispatch_update_command_buffer;
     extern GlBuffer s_draw_shape_instances_buffer;

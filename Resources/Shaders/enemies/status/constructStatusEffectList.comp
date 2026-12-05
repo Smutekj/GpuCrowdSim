@@ -64,7 +64,7 @@ void main()
         return; 
     }
     
-    if(effect.duration >= effect.total_duration)
+    if(effect.duration >= effect.life_time)
     {
         //! effect has expired
         pushStatusEffectFreelist(comp_id);

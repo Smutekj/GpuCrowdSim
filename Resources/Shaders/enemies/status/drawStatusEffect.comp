@@ -1,0 +1,71 @@
+#version 460
+
+precision highp float;
+
+#include "../commonBindings.h"
+layout(local_size_x = STATUS_EFFECTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "statusEffect.glsl"
+#include "agent.glsl"
+#include "particles/particleSpawner.glsl"
+#include "particles/particle.glsl"
+#include "bufferMacros.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ARRAY_BUFFER(status_effect, StatusEffect, STATUS_EFFECTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IDS_IN_BUFFER(status_effect, StatusEffect, ALIVE_IN_BUFFER_BINDING, );
+MAKE_ALIVE_OUT_BUFFER(particle, Particle, NEW_PROJECTILES_BUFFER_BINDING, );
+
+uniform float u_dt;
+uniform float u_time;
+
+#include "particles/particleSpawnerHelper.glsl"
+
+#line 21 1
+void main() 
+{
+    uint invocation_id = gl_GlobalInvocationID.x;
+    if(invocation_id >= status_effects_alive_in_count)
+    {
+        return;
+    }
+    
+    uint comp_id =  decodeId(status_effects_alive_in[invocation_id]).id;
+    StatusEffect effect =  status_effects[comp_id];
+    uint agent_index = decodeId(effect.entity_id).id;
+
+    vec2 agent_pos = agents[agent_index].pos;
+    vec2 agent_vel = agents[agent_index].vel;
+    float angle = getRadiusAngle(agents[agent_index]).y;
+    vec2 agent_orient = vec2(cos(angle), sin(angle));
+    float agent_radius = getRadius(agents[agent_index]);
+
+    //! add some nice effects for some effects
+    if(effect.type == BURN_STATUS_TYPE)
+    {
+        ParticleSpawner spawner;
+        setV1(spawner, 0.50);
+        setV2(spawner, 0.0);
+        spawner.pos = agent_pos;
+        spawner.lifetime = -1.f;
+        spawner.particle_lifetime = 0.7f;
+        spawner.particle_lifetime_spread = 0.2;
+        spawner.color1 = vec4(0.9,0.5,0.01,1.);
+        spawner.color2 = vec4(1,0,1,1);
+        spawner.scale = vec2(agent_radius * 0.45);
+        spawner.size_spread = 0.0;
+        spawner.spawn_rate = 10;
+        spawner.angle_spread = 0.65f;
+        spawner.angle = 3.14;
+        spawner.vel = agent_vel;
+        spawner.speed = 0.085; 
+        spawner.speed_spread = 0.015;
+        spawner.definition_index = 0;
+        spawner.timer = u_time;
+        spawner.entity_id = 0u;
+        spawner.status = 0u;
+
+        spawnParticles(spawner, agent_orient, invocation_id);
+    }
+
+}

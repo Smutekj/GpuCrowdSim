@@ -110,7 +110,7 @@ void makeExplosion(vec2 pos, float radius, float damage, uint team_id, uint appl
     setMinAngle(effect, -3.14159265359);
     setMaxAngle(effect, 3.14159265359);
     setAngleSpread(effect, 3.14159265359);
-    setLifetime(effect, 0.);
+    setLifetime(effect, 0.15);
     setStatusHelper(effect, 0u);
     effect.owner_agent_id = NULL_AGENT_ID;
     effect.applier.applier_agent_id = applier_agent_id;
@@ -126,7 +126,7 @@ void makeExplosion(vec2 pos, float radius, float damage, uint team_id, uint appl
     radial_area_effects_alive_out[slot] = effect;
     
     setType(effect.applier, RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE);
-    setStatusValue1(effect.applier, 2.);
+    setStatusValue1(effect.applier, 1.);
     setLifetime(effect, 0.15);
     setInstantDamage(effect.applier, 0.f);
     slot = atomicAdd(radial_area_effects_alive_out_count, 1u);
@@ -145,10 +145,11 @@ void onProjectileDeath(in Projectile projectile)
         StatusEffect slow_effect;
         slow_effect.type = BURN_STATUS_TYPE;
         slow_effect.duration = 0.f;
-        slow_effect.total_duration = 3.f;
+        slow_effect.total_duration = 0.f;
+        slow_effect.life_time = 3.f;
         slow_effect.value1 = 20.0f;
-        slow_effect.applier_agent_id = 1;
-        applyEffectToAllInArea(projectile.pos, u_tile_dim * 0.5f, 1 - projectile.team_id, slow_effect);
+        slow_effect.applier_agent_id = projectile.shooter_agent_id;
+        applyEffectToAllInArea(projectile.pos, u_tile_dim, 1 - projectile.team_id, slow_effect);
     }
     
     bool projectile_explodes = getBit(projectile.status, EXPLODE_ON_DEATH_PROJECTILE_STATUS_BIT);
@@ -189,7 +190,7 @@ void onKillingBlow(in Projectile projectile, in Agent killed_agent)
 
     }
     bool projectile_explodes = getBit(projectile.status, EXPLODE_ON_KILL_PROJECTILE_STATUS_BIT);
-    if(projectile_explodes)
+    if(projectile_explodes && isStatusSet(killed_agent, BURN_STATUS_BIT_OFFSET))
     {
         float explosion_radius = getExplosionRadius(projectile);
         float explosion_damage = getExplosionDamage(projectile);
@@ -205,7 +206,7 @@ void onKillingBlow(in Projectile projectile, in Agent killed_agent)
     }
 }
 
-void onHit(in Projectile projectile, in Agent hit_agent)
+void onHit(in Projectile projectile, uint agent_id, in Agent hit_agent)
 {
     bool projectile_slows = getBit(projectile.status, SLOW_ON_HIT_PROJECTILE_STATUS_BIT);
     if(projectile_slows)
@@ -213,7 +214,9 @@ void onHit(in Projectile projectile, in Agent hit_agent)
         StatusEffect slow_effect;
         slow_effect.type = SLOW_STATUS_TYPE;
         slow_effect.duration = 0.;
-        slow_effect.total_duration = getSlowDuration(projectile);
+        slow_effect.total_duration = 0.;
+        slow_effect.entity_id        = agent_id;
+        slow_effect.life_time = getSlowDuration(projectile);
         slow_effect.value1 = getSlowFactor(projectile);
         slow_effect.applier_agent_id = projectile.shooter_agent_id;
 
@@ -227,7 +230,9 @@ void onHit(in Projectile projectile, in Agent hit_agent)
         StatusEffect effect;
         effect.type = STUN_STATUS_TYPE;
         effect.duration = 0.;
-        effect.total_duration = getStunDuration(projectile);
+        effect.total_duration = 0.;
+        effect.entity_id        = agent_id;
+        effect.life_time = getStunDuration(projectile);
         effect.applier_agent_id = projectile.shooter_agent_id;
 
         uint new_count = atomicAdd(new_status_effects_count, 1);
@@ -239,8 +244,10 @@ void onHit(in Projectile projectile, in Agent hit_agent)
         StatusEffect effect;
         effect.type = BURN_STATUS_TYPE;
         effect.duration = 0.;
-        effect.total_duration = getBurnDuration(projectile);
-        effect.value1 = getBurnDamage(projectile);
+        effect.total_duration = 0.;
+        effect.life_time        = getBurnDuration(projectile);
+        effect.value1           = getBurnDamage(projectile);
+        effect.entity_id        = agent_id;
         effect.applier_agent_id = projectile.shooter_agent_id;
 
         uint new_count = atomicAdd(new_status_effects_count, 1);
@@ -302,12 +309,13 @@ void collideProjectile(inout Projectile projectile)
                     hit_points -= uint(loses_hit_points);
 
                     
-                    onHit(projectile, agents[curr]);
+                    uint agent_id = encodeId(curr, getGeneration(agents[curr]));
+                    onHit(projectile, agent_id, agents[curr]);
                     
                     pushDamageEvent(projectile.damage,
                                     PROJECITLE_DAMAGE_TYPE[projectile.type],
                                     projectile.shooter_agent_id,
-                                    encodeId(curr, getGeneration(agents[curr])));
+                                    agent_id);
                     agents[curr].vel  += float(pushes_enemies) * dr/ (normalize(dr) + 0.01*CONFIG_TILE_DIM) * push_force; 
 
                     if(agents[curr].health <= projectile.damage)
@@ -369,7 +377,7 @@ void main() {
     {
         vec2 target_dr = projectile.target_pos - projectile.pos;
         float speed = length(projectile.vel);
-        projectile.vel += normalize(target_dr) * u_dt * speed * 5.5;
+        projectile.vel = normalize(target_dr) * speed;
         projectile.vel *= speed / length(projectile.vel);
     } 
 
@@ -385,7 +393,7 @@ void main() {
             EntityId target_id = decodeId(projectile.target_id);
             if(projectile.last_hit_agent_index != target_id.id)
             {
-                onHit(projectile, agents[target_id.id]);
+                onHit(projectile, projectile.target_id, agents[target_id.id]);
                 projectile.last_hit_agent_index = target_id.id;
             }
         }

@@ -8,6 +8,7 @@
 struct StatusEffect{
     float duration;
     float total_duration;  
+    float life_time;  
 
     uint entity_id;         //! who the effect is applied to 
     uint applier_agent_id; //! who applied the effect
@@ -20,7 +21,6 @@ struct StatusEffect{
     float value2;           
     uint value3;
     uint value4;
-    uint value5;
 
     uint next_list_item;    //! next status effect
 };

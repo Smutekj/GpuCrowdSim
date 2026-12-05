@@ -83,7 +83,7 @@ void main() {
 
     float tick_state = float(fract(agent_modifiers[agent_index].damage_received_timer/0.5) > 0.5);
     vec4 damaged_color = vec4(vec3(mix(1.0, 0.5, tick_state)), 1.);
-    if(agent_type == AGENT_TYPE_EXPLODER_ENEMY)
+    if(agent_type == AGENT_TYPE_EXPLODER_ENEMY || agent_type == AGENT_TYPE_EXPLODER2_ENEMY)
     {
         const vec3 colors[5] = {
             {0.5, 0., 0.1},
@@ -195,7 +195,7 @@ void main() {
         // draw_shapes_alive_in[new_shape_slot+3] = bottom2;
         // draw_shapes_alive_in[new_shape_slot+1] = eye;
     }
-    else if(agent_type == AGENT_TYPE_RUNNER_ENEMY)
+    else if(agent_type == AGENT_TYPE_RUNNER_ENEMY || agent_type == AGENT_TYPE_RUNNER2_ENEMY)
     {
         const vec3 colors[4] = {
             {2., 0., 2.1},

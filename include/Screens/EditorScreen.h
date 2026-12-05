@@ -41,7 +41,10 @@ public:
     EditorScreen(Renderer &window,
                  Assets &assets,
                  PostOffice &messenger,
-                 const std::filesystem::path &game_save_file);
+                 const std::filesystem::path game_save_file);
+    EditorScreen(Renderer &window,
+                 Assets &assets,
+                 PostOffice &messenger);
 
     void handleEvent(const SDL_Event &event) final;
     void update(float dt) final;

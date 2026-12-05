@@ -122,12 +122,12 @@ struct Upgrades
 {
     alignas(16) WallUpgrade wall_upgrades;
     alignas(16) GunTowerUpgrade gun_upgrades;
-    LaserTowerUpgrade laser_upgrades;
-    FlameTowerUpgrade flame_upgrades;
-    MortarTowerUpgrade mortar_upgrades;
-    FreezingTowerUpgrade freeze_upgrades;
-    ElectroTowerUpgrade electro_upgrades;
-    RocketTowerUpgrade rocket_upgrades;
+    alignas(16) LaserTowerUpgrade laser_upgrades;
+    alignas(16) FlameTowerUpgrade flame_upgrades;
+    alignas(16) MortarTowerUpgrade mortar_upgrades;
+    alignas(16) FreezingTowerUpgrade freeze_upgrades;
+    alignas(16) ElectroTowerUpgrade electro_upgrades;
+    alignas(16) RocketTowerUpgrade rocket_upgrades;
 };
 #endif //CPP
 

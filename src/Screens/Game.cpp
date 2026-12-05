@@ -93,26 +93,19 @@ Game::Game(Renderer &window,
 
     m_scheduler.clear();
 
-    nlohmann::json game_json_data = utils::loadJson(save_file.c_str());
-    m_game_data = importGameData(game_json_data);
-    makeHalo(m_game_data, {16, 16});
-    g_map = m_game_data.map;
-    m_buildable_tiles.map_size = g_map.map_size;
-    m_buildings_grid.map_size = g_map.map_size;
-
     initializeAgentData();
     initializeLayers();
     registerSystems();
 
     initializeGameListeners();
     initSplinesDraw(10000);
+    initializeUI();
     restartGame();
 
     //! load upgrades and game
     std::filesystem::path upgrades_file_path = std::filesystem::path{RESOURCES_DIR} / "../WorldState/upgrades.json";
     g_upgrades = loadUpgrades(upgrades_file_path);
-    saveUpgrades(g_upgrades, upgrades_file_path);
-    loadGame(m_game_data);
+    agents::setUpgrades(g_upgrades);
     render::onMapSizeChanged(g_map.map_size);
     agents::onMapSizeChanged(g_map.map_size);
     pathfinding::onMapSizeChanged(g_map.map_size);
@@ -138,290 +131,20 @@ Game::Game(Renderer &window,
         g_map.changed_chunk_ids.push_back(chunk_id);
     }
     createBorders();
-
-    m_player_unit_id = createUnit(g_map.dim() / 2.f, AGENT_TYPE_GUN_UNIT, false);
 }
 
 void Game::initializeAgentData()
 {
-    agents::g_buildings_common[(uint32_t)BuildingType::FlameTower] = {
-        .angle_spread = 1.1,
-        .agent_type = AGENT_TYPE_FLAME_TOWER,
-        .grid_size = {2, 2},
-        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY, TOWER_STATUS_TURNS_WHILE_FIGHTING>(),
-        .price = 400,
-    };
-    agents::g_buildings_common[(uint32_t)BuildingType::GunTower] = {
-        .angle_spread = 0.1,
-        .agent_type = AGENT_TYPE_GUN_TOWER,
-        .grid_size = {1, 1},
-        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY, TOWER_STATUS_FIGHT_REQUIRES_AIM>(),
-        .price = 150,
-    };
-    agents::g_buildings_common[(uint32_t)BuildingType::LaserTower] = {
-        .angle_spread = 0.0,
-        .agent_type = AGENT_TYPE_LASER_TOWER,
-        .grid_size = {2, 2},
-        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY, TOWER_STATUS_FIGHT_REQUIRES_AIM>(),
-        .price = 500,
-    };
-    agents::g_buildings_common[(uint32_t)BuildingType::ChainTower] = {
-        .angle_spread = 0.0,
-        .agent_type = AGENT_TYPE_CHAIN_TOWER,
-        .grid_size = {2, 2},
-        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY, TOWER_STATUS_TURNS_WHILE_FIGHTING>(),
-        .price = 200,
-    };
-    agents::g_buildings_common[(uint32_t)BuildingType::Healer] = {
-        .angle_spread = 2.f * std::numbers::pi_v<float>,
-        .agent_type = AGENT_TYPE_HEALER_TOWER,
-        .grid_size = {2, 2},
-        .tower_status = 0u,
-        .price = 300,
-    };
-    agents::g_buildings_common[(uint32_t)BuildingType::FreezeTower] = {
-        .angle_spread = 2.f * std::numbers::pi_v<float>,
-        .agent_type = AGENT_TYPE_FREEZE_TOWER,
-        .grid_size = {2, 2},
-        .price = 500,
-    };
-    agents::g_buildings_common[(uint32_t)BuildingType::ForceTower] = {
-        .angle_spread = 2.f * std::numbers::pi_v<float>,
-        .agent_type = AGENT_TYPE_FORCE_TOWER,
-        .grid_size = {2, 2},
-        .price = 300,
-    };
-    agents::g_buildings_common[(uint32_t)BuildingType::Wall] = {
-        .angle_spread = 2.f * std::numbers::pi_v<float>,
-        .agent_type = AGENT_TYPE_WALL_TOWER,
-        .grid_size = {1, 1},
-        .price = 25,
-    };
-    agents::g_buildings_common[(uint32_t)BuildingType::MainBuilding] = {
-        .angle_spread = 2.f * std::numbers::pi_v<float>,
-        .agent_type = AGENT_TYPE_MAIN_BUILDING,
-        .grid_size = {4, 4},
-        .price = 500,
-    };
-    agents::g_buildings_common[(uint32_t)BuildingType::Light] = {
-        .angle_spread = 2.f * std::numbers::pi_v<float>,
-        .agent_type = AGENT_TYPE_LIGHT_TOWER,
-        .grid_size = {3, 3},
-        .price = 300,
-    };
-    agents::g_buildings_common[(uint32_t)BuildingType::RocketTower] = {
-        .angle_spread = 2.f * std::numbers::pi_v<float>,
-        .agent_type = AGENT_TYPE_ROCKET_TOWER,
-        .grid_size = {2, 2},
-        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY, TOWER_STATUS_FIGHT_REQUIRES_AIM>(),
-        .price = 500,
-    };
-    agents::g_buildings_common[(uint32_t)BuildingType::LightningTower] = {
-        .angle_spread = 2.f * std::numbers::pi_v<float>,
-        .agent_type = AGENT_TYPE_LIGHTNING_TOWER,
-        .grid_size = {2, 2},
-        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY, TOWER_STATUS_TURNS_WHILE_FIGHTING, TOWER_STATUS_FIGHT_REQUIRES_AIM>(),
-        .price = 500,
-    };
-    agents::g_buildings_common[(uint32_t)BuildingType::PushTower] = {
-        .angle_spread = 2.f * std::numbers::pi_v<float>,
-        .agent_type = AGENT_TYPE_PUSH_TOWER,
-        .grid_size = {2, 2},
-        .tower_status = setStatusBits<TOWER_STATUS_TURNS_IDLE, TOWER_STATUS_TURNS_TO_ENEMY, TOWER_STATUS_TURNS_WHILE_FIGHTING, TOWER_STATUS_FIGHT_REQUIRES_AIM>(),
-        .price = 500,
-    };
-    agents::g_buildings_common[(uint32_t)BuildingType::CollectorTower] = {
-        .angle_spread = 2.f * std::numbers::pi_v<float>,
-        .agent_type = AGENT_TYPE_COLLECTOR_TOWER,
-        .grid_size = {2, 2},
-        .tower_status = 0u,
-        .price = 50,
-    };
+    agents::loadDefaultBuildingsCommon();
 
-    agents::g_agent_bases.at(AGENT_TYPE_WALL_TOWER) = {
-        .attack_speed = 0.,
-        .damage = 0.,
-        .health = 3000,
-        .armor = 5,
-        .range = 0,
-        .speed = 0.,
-        .armor_type = 0,
-    };
-    agents::g_agent_bases.at(AGENT_TYPE_GUN_TOWER) = {
-        .attack_speed = 2.5,
-        .damage = 50.,
-        .health = 500,
-        .armor = 2,
-        .range = 6 * TILE_DIM,
-        .speed = 0.,
-        .armor_type = 0,
-    };
-    agents::g_agent_bases.at(AGENT_TYPE_FLAME_TOWER) = {
-        .attack_speed = 120.,
-        .damage = 2.,
-        .health = 1000,
-        .armor = 2,
-        .range = 6 * TILE_DIM,
-        .speed = 0.,
-        .armor_type = 0,
-    };
-    agents::g_agent_bases.at(AGENT_TYPE_LASER_TOWER) = {
-        .attack_speed = 1.,
-        .damage = 100.,
-        .health = 500,
-        .armor = 2,
-        .range = 10 * TILE_DIM,
-        .speed = 0.,
-        .armor_type = 0,
-    };
-    agents::g_agent_bases.at(AGENT_TYPE_CHAIN_TOWER) = {
-        .attack_speed = 3.,
-        .damage = 100.,
-        .health = 500,
-        .armor = 2,
-        .range = 6 * TILE_DIM,
-        .speed = 0.,
-        .armor_type = 0,
-    };
-    agents::g_agent_bases.at(AGENT_TYPE_HEALER_TOWER) = {
-        .attack_speed = 1.,
-        .damage = 200.,
-        .health = 500,
-        .armor = 2,
-        .range = 6 * TILE_DIM,
-        .speed = 0.,
-        .armor_type = 0,
-    };
-    agents::g_agent_bases.at(AGENT_TYPE_MAIN_BUILDING) = {
-        .attack_speed = 0.,
-        .damage = 0.,
-        .health = 10000,
-        .armor = 2,
-        .range = 0 * TILE_DIM,
-        .speed = 0.,
-        .armor_type = 0,
-    };
-    agents::g_agent_bases.at(AGENT_TYPE_COLLECTOR_TOWER) = {
-        .attack_speed = 0.,
-        .damage = 0.,
-        .health = 1000,
-        .armor = 1,
-        .range = 8 * TILE_DIM,
-        .speed = 0.,
-        .armor_type = 0,
-    };
-    agents::g_agent_bases.at(AGENT_TYPE_FREEZE_TOWER) = {
-        .attack_speed = 0.4,
-        .damage = 0.,
-        .health = 1000,
-        .armor = 0,
-        .range = 6 * TILE_DIM,
-        .speed = 0.,
-        .armor_type = 0,
-    };
-    agents::g_agent_bases.at(AGENT_TYPE_FORCE_TOWER) = {
-        .attack_speed = 0.4,
-        .damage = 10.,
-        .health = 1000,
-        .armor = 0,
-        .range = 4 * TILE_DIM,
-        .speed = 0.,
-        .armor_type = 0,
-    };
-    agents::g_agent_bases.at(AGENT_TYPE_ROCKET_TOWER) = {
-        .attack_speed = 0.5,
-        .damage = 300.,
-        .health = 500,
-        .armor = 4,
-        .range = 10. * TILE_DIM,
-        .speed = 0,
-        .armor_type = 0,
-        .logic_type = 0,
-    };
-    agents::g_agent_bases.at(AGENT_TYPE_LIGHTNING_TOWER) = {
-        .attack_speed = 0.5,
-        .damage = 50.,
-        .health = 600,
-        .armor = 4,
-        .range = 8. * TILE_DIM,
-        .speed = 0,
-        .armor_type = 0,
-        .logic_type = 0,
-    };
-    agents::g_agent_bases.at(AGENT_TYPE_PUSH_TOWER) = {
-        .attack_speed = 0.3,
-        .damage = 10.,
-        .health = 500,
-        .armor = 0,
-        .range = 10 * TILE_DIM,
-        .speed = 0.,
-        .armor_type = 0,
-        .logic_type = 1,
-    };
-    agents::g_agent_bases.at(AGENT_TYPE_GUN_UNIT) = {
-        .attack_speed = 2.0,
-        .damage = 15.,
-        .health = 500,
-        .armor = 0,
-        .range = 6 * TILE_DIM,
-        .speed = TILE_DIM * 3,
-        .armor_type = 0,
-        .logic_type = 1,
-    };
-    agents::g_agent_bases.at(AGENT_TYPE_LASER_UNIT) = {
-        .attack_speed = 0.5,
-        .damage = 100.,
-        .health = 500,
-        .armor = 0,
-        .range = 10 * TILE_DIM,
-        .speed = TILE_DIM * 3,
-        .armor_type = 0,
-        .logic_type = 1,
-    };
-    agents::g_agent_bases.at(AGENT_TYPE_SPAWNER_TOWER) = {
-        .attack_speed = 0.0,
-        .damage = 0.,
-        .health = 5000,
-        .armor = 0,
-        .range = 0 * TILE_DIM,
-        .speed = 0.,
-        .armor_type = 0,
-    };
-    agents::g_agent_bases.at(AGENT_TYPE_EXPLODER_ENEMY) = {
-        .attack_speed = 0.5,
-        .damage = 50.,
-        .health = 200,
-        .armor = 0,
-        .range = 5.5 * TILE_DIM,
-        .speed = TILE_DIM * 2,
-        .radius = TILE_DIM * 0.1,
-        .armor_type = ARMOR_TYPE_CIRCLE,
-        .logic_type = 0,
-    };
-    agents::g_agent_bases.at(AGENT_TYPE_RUNNER_ENEMY) = {
-        .attack_speed = 1.0,
-        .damage = 30.,
-        .health = 100,
-        .armor = 0,
-        .range = 6.0 * TILE_DIM,
-        .speed = TILE_DIM * 3,
-        .radius = TILE_DIM * 0.15,
-        .inv_mass = 2.,
-        .armor_type = ARMOR_TYPE_TRIANGLE,
-        .logic_type = 1,
-    };
-    agents::g_agent_bases.at(AGENT_TYPE_BOSS_ENEMY) = {
-        .attack_speed = 0.2,
-        .damage = 50.,
-        .health = 2000,
-        .armor = 0,
-        .range = 5.0 * TILE_DIM,
-        .speed = TILE_DIM * 1.5,
-        .radius = TILE_DIM * 0.40,
-        .inv_mass = 0.,
-        .armor_type = ARMOR_TYPE_SHIELD,
-        .logic_type = 1,
-    };
+    if (!agents::loadAgentBases(std::filesystem::path{RESOURCES_DIR} / "AgentBases.json"))
+    {
+        agents::loadDefaultAgentBases();
+    }
+    if (!agents::loadBuildingsCommon(std::filesystem::path{RESOURCES_DIR} / "BuildingsCommon.json"))
+    {
+        agents::loadDefaultBuildingsCommon();
+    }
 }
 
 void Game::initializeLayers()
@@ -559,22 +282,35 @@ void Game::initializeGameListeners()
 
 void Game::restartGame()
 {
+    nlohmann::json game_json_data = utils::loadJson(m_savefile_path.c_str());
+    m_game_data = importGameData(game_json_data);
+    makeHalo(m_game_data, {16, 16});
+    g_map = m_game_data.map;
+    m_buildable_tiles.map_size = g_map.map_size;
+    m_buildings_grid.map_size = g_map.map_size;
+    forEachTile(m_buildable_tiles, [](auto &map, TileCoord coord)
+                { map[coord] = {}; });
+    forEachTile(m_buildings_grid, [](auto &map, TileCoord coord)
+                { map[coord] = {}; });
+
     agents::resetStats();
     m_tower_stats.fill(TowerStats{0u, 0u});
     Vec2 win_size = m_window.getTargetSize();
-
-    bridge::notifySyncPlayer();
-    bridge::notifySyncSettings();
-
-    m_time = 0.f;
     m_camera3d.setViewport(m_window.getTargetSize().x, m_window.getTargetSize().y);
     m_camera3d.target = {g_map.center().x, g_map.center().y, 0.f};
     m_camera.setSize({4, m_window.getTarget().getAspect() * 4});
     m_camera.setPostition(g_map.center());
-    m_player.updateFromLevels(g_player_state);
+
+    bridge::notifySyncPlayer();
+    bridge::notifySyncSettings();
+
+    agents::killAllAgents();
+    m_scheduler.clear();
+    m_time = 0.f;
+    loadGame(m_game_data);
 
     m_event_listeners.clear();
-    initializeUI();
+
 }
 
 void Game::handleEvent(const SDL_Event &event)
@@ -786,6 +522,7 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
     }
     if (key_sym == SDLK_m)
     {
+        m_money += 100u;
         pathfinding::constructPath(mouse_pos, 0);
     }
     if (key_sym == SDLK_q)
@@ -810,8 +547,9 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             setInstantDamage(effect.applier, 20.f);
             setDamage(effect.applier, 10.f);
             setTeamId(effect.applier, 0);
-            setType(effect.applier, RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE);
-            setDuration(effect.applier, 3.5f);
+            setType(effect.applier, BURN_AREA_EFFECT_TYPE);
+            setDuration(effect.applier, 0.1f);
+            setDuration(effect.applier, 2.);
             setStatusValue1(effect.applier, 5.);
             setStatusValue2(effect.applier, 0.);
             effect.applier.applier_agent_id = NULL_AGENT_ID;
@@ -937,6 +675,8 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             std::filesystem::path upgrades_file_path = std::filesystem::path{RESOURCES_DIR} / "../WorldState/upgrades.json";
             g_upgrades = loadUpgrades(upgrades_file_path);
             agents::setUpgrades(g_upgrades);
+            agents::loadAgentBases(std::filesystem::path{RESOURCES_DIR} / "AgentBases.json");
+            agents::loadBuildingsCommon(std::filesystem::path{RESOURCES_DIR} / "BuildingsCommon.json");
         }
         if (key_sym == SDLK_p)
         {
@@ -2100,7 +1840,7 @@ void Game::initializeUI()
     auto draw_kill_count = [this](const ui::UIElement &el, ui::DrawParams &params)
     {
         BuildingType type = ((UnitStatsUI *)(el.content))->type;
-        uint32_t agent_type_index = agents::g_buildings_common.at(type).agent_type;
+        uint32_t agent_type_index = (uint32_t)agents::g_buildings_common.at(type).agent_type;
         float damage = decodeDamage(agents::g_agent_stats.at(agent_type_index).damage_dealt);
         uint32_t damage_thousands = (uint32_t)std::round(damage / 1000.f);
 
@@ -2363,7 +2103,7 @@ uint32_t Game::createUnit(Vec2 pos, uint32_t type, bool is_player)
     setRadius(agent, TILE_DIM * 0.4f);
     setTeamId(agent, 0u);
     setType(agent, type);
-    agent.health = agents::g_agent_bases.at(type).health;
+    agent.health = agents::g_agent_bases[type].health;
     agent.max_health = agent.health;
 
     uint32_t cpu_id = agents::popUnitCpuId();
@@ -2435,7 +2175,7 @@ EntityId Game::createTower(TileCoord grid_pos, BuildingType type, TeamId team_id
     }
 
     AgentGPU agent;
-    uint32_t agent_type = agents::g_buildings_common[(uint32_t)type].agent_type;
+    AgentType agent_type = agents::g_buildings_common[type].agent_type;
     setType(agent, agent_type);
     agent.health = agents::g_agent_bases[agent_type].health;
     agent.max_health = agent.health;
@@ -3239,8 +2979,8 @@ void Game::spawnEnemies(Vec2 pos)
     AgentGPU a;
     setTeamId(a, m_new_enemy_team_id);
     setMaxSpeed(a, m_new_enemy_speed);
-    a.health = agents::g_agent_bases.at(m_new_enemy_type).health;
-    a.max_health = agents::g_agent_bases.at(m_new_enemy_type).health;
+    a.health = agents::g_agent_bases[(uint32_t)m_new_enemy_type].health;
+    a.max_health = agents::g_agent_bases[(uint32_t)m_new_enemy_type].health;
     a.goal_id = m_new_enemy_goal_id;
     setMotionState(a, AGENT_STATE_CHASING);
     float spawn_rect_size = std::sqrt(m_new_enemies_count / m_new_enemies_insertion_density);
@@ -3249,12 +2989,12 @@ void Game::spawnEnemies(Vec2 pos)
         // a.pos = agent_spawn_pos + utils::angle2dir(utils::randf(0, 6.28)) * utils::randf(building_size * 0.8, building_size * 1.);
         a.pos = pos + utils::randomPosInBox(Vec2{-spawn_rect_size / 2.f}, Vec2{spawn_rect_size / 2.f});
 
-        setType(a, m_new_enemy_type);
+        setType(a, (uint32_t)m_new_enemy_type);
         setRadius(a, m_new_enemy_radius);
         float max_radius = TILE_DIM;
         float min_mass = 1. / 10.;
         float mass = min_mass + m_new_enemy_radius * m_new_enemy_radius / (max_radius * max_radius);
-        setInvMass(a, 1. / mass); // agents::g_agent_bases.at(m_new_enemy_type).inv_mass);
+        setInvMass(a, agents::g_agent_bases[(uint32_t)m_new_enemy_type].inv_mass);
         TileCoord tile_coord = tileCoordAt(a.pos);
         if (g_map.isInside(tile_coord) && !isSolid(g_map.tileAt(tile_coord)))
         {
@@ -3708,10 +3448,11 @@ void Game::performEvent(SpawnEnemiesEvent &enemies_event)
             agent.health = agents::g_agent_bases[enemies_event.type].health;
             agent.max_health = agent.health;
             setTeamId(agent, enemies_event.team_id);
-            setRadius(agent, enemies_event.enemy_radius);
-            setMaxSpeed(agent, 8. * TILE_DIM);
+            setRadius(agent, agents::g_agent_bases[enemies_event.type].radius);
+            setMaxSpeed(agent, agents::g_agent_bases[enemies_event.type].speed);
+            // setSpeed(agent, agents::g_agent_bases[enemies_event.type].speed);
             setType(agent, enemies_event.type);
-            setInvMass(agent, 1.f);
+            setInvMass(agent, agents::g_agent_bases[enemies_event.type].inv_mass);
             setMotionState(agent, AGENT_STATE_CHASING);
             agents::insertEnemy(agent);
         }

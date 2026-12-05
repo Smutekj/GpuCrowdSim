@@ -7,67 +7,19 @@ precision highp float;
 #include "particle.glsl"
 #include "particleSpawner.glsl"
 #include "enemies/agent.glsl"
+#include "status/statusEffect.glsl"
 #include "bufferMacros.glsl"
 #include "randUtils.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, 0, readonly);
+MAKE_ARRAY_BUFFER(status_effect, StatusEffect, 1, readonly);
 MAKE_ALIVE_IN_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, );
-
-
-layout(std430, binding = PARTICLES_OUT_BUFFER_BINDING) buffer ParticlesOut {
-    uint particles_out_count;
-    uint particles_out_padding1;
-    uint particles_out_padding2;
-    uint particles_out_padding3;
-    Particle particles_out[];
-};
+MAKE_ALIVE_OUT_BUFFER(particle, Particle, PARTICLES_OUT_BUFFER_BINDING, );
 
 uniform float u_dt;
+uniform float u_time;
 
-Particle spawnParticle(ParticleSpawner spawner, vec2 orient, uint index)
-{
-    Particle p;
-
-    // Random numbers.
-    float r1 = rand(vec2(spawner.timer, spawner.timer * 5.0 * float(index)));
-    float r2 = rand(vec2(spawner.timer * 7.31, spawner.timer * 13.17 * float(index)));
-
-    // Random angle.
-    float angle = spawner.angle +
-                  (r1 * 2.0 - 1.0) * spawner.angle_spread;
-
-    //! rotate from orient by angle
-    mat2 rotation = {vec2(orient.x, orient.y), vec2(-orient.y, orient.x)};
-    vec2 dir = rotation * vec2(cos(angle), sin(angle));
-
-    // Random speed.
-    float speed = spawner.speed + (r2 * 2.0 - 1.0) * spawner.speed_spread;
-
-    // Random lifetime.
-    float lifetime = spawner.particle_lifetime +
-                     (rand(vec2(spawner.timer * 19.3,
-                                spawner.timer * 3.71)) * 2.0 - 1.0)
-                     * spawner.particle_lifetime_spread;
-    float random_size = 2.*rand(vec2(spawner.timer * 29.17, spawner.timer * 17.31 + float(index))) - 1.0;
-    float size_factor = max(0.0, 1.0 + random_size * spawner.size_spread);
-
-    p.pos = spawner.pos;
-    p.angle = 0.;
-    setV1(p, getV1(spawner));
-    setV2(p, getV2(spawner));
-    p.vel = spawner.vel + dir * max(0.0, speed);
-    p.scale = spawner.scale * size_factor;
-    p.age = 0.;
-    p.life_time = max(0.0, lifetime);
-
-    p.color1 = packUnorm4x8(spawner.color1);
-    p.color2 = packUnorm4x8(spawner.color2);
-
-    p.owner_id = spawner.definition_index;
-    p.type = particle_definitions[spawner.definition_index].type;
-
-    return p;
-}
+#include "particleSpawnerHelper.glsl"
 
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
@@ -77,6 +29,14 @@ void main() {
     EntityId id = decodeId(spawner.entity_id);
     uint entity_index = id.id;
     vec2 orient = vec2(1.,0.);
+
+    // bool entity_is_status = isStatusSet(spawner, ENTITY_IS_STATUS_EFFECT_PARTICLE_SPAWNER_STATUS);
+    // if(entity_is_status && entity_index != NULL_AGENT_ID && id.generation == status_effects[entity_index].generation)
+    // {
+    //     id = decodeId(status_effects[entity_index].entity_id);
+    //     entity_index = id.id;
+    // }
+
     if( entity_index != NULL_AGENT_ID && 
         id.generation == getGeneration(agents[entity_index]))
     {
@@ -92,13 +52,13 @@ void main() {
     spawner.timer += u_dt;
     for(uint i = last_count; i < curr_count; ++i)
     {
-        uint new_id =  atomicAdd(particles_out_count, 1u);
+        uint new_id =  atomicAdd(particles_alive_out_count, 1u);
         if(new_id >= PARTICLES_MAX_COUNT)
         {
-            atomicAdd(particles_out_count, -1u);
+            atomicAdd(particles_alive_out_count, -1u);
             break;
         }
-        particles_out[new_id] = spawnParticle(spawner, orient, i + invocation_id);
+        particles_alive_out[new_id] = spawnParticle(spawner, orient, i + invocation_id);
     }
     spawner.spawned_count += curr_count - last_count;
     

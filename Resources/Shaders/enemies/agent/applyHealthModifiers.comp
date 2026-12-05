@@ -60,36 +60,5 @@ void main()
         uint killer_agent_index = decodeId(modifier.killer_agent_id).id;
         radial_area_effects_alive_out_padding1 = killer_agent_index;
         radial_area_effects_alive_out_padding2 = getType(agents[killer_agent_index]);
-
-        if(getType(agents[killer_agent_index]) == AGENT_TYPE_GUN_TOWER)
-        {
-            RadialAreaEffect freeze;
-            freeze.pos = agents[agent_index].pos;
-            freeze.owner_agent_id = 0;
-            float lifetime = 0.3f;
-            float max_radius = 1.*CONFIG_TILE_DIM;
-            float damage = 20.;
-            setLifetime(freeze, lifetime);
-            setMaxRadius(freeze, max_radius);
-            setRadius(freeze, 0.);
-            setRadiusSpeed(freeze, max_radius/lifetime);
-            setAngle(freeze, 0.);
-            setAngleSpeed(freeze, 0.);
-            setMinAngle(freeze, -3.14159265359);
-            setMaxAngle(freeze, 3.14159265359);
-            setAngleSpread(freeze, 3.14159265359);
-            setStatusHelper(freeze, 0u); 
-            setDamage(freeze.applier, damage/lifetime);
-            setInstantDamage(freeze.applier, damage);
-            setType(freeze.applier, RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE);
-            setTeamId(freeze.applier, getTeamId(agents[killer_agent_index]));
-            setDuration(freeze.applier, 0.0);
-            setStatusValue1(freeze.applier, 5.5);
-            setStatusValue2(freeze.applier, 0.);
-            freeze.applier.applier_agent_id = 0;
-            
-            uint new_area_slot = atomicAdd(radial_area_effects_alive_out_count, 1u);
-            radial_area_effects_alive_out[new_area_slot] = freeze;
-        }
     }
 }

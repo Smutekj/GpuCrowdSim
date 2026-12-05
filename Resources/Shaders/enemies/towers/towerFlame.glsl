@@ -135,7 +135,7 @@ void updateFlameTower(inout Tower tower, inout Agent agent, uint target_agent_in
         new_projectile.shooter_agent_id = tower.agent_id;
         new_projectile.team_id        = getTeamId(agent);
         new_projectile.damage         = getDamage(agent);
-        new_projectile.radius         = 0.0010f;
+        new_projectile.radius         = 0.0050f;
         new_projectile.lifetime       = 1.0*getRange(agent) / projectile_speed;
         new_projectile.type           = FIRE_PROJECTILE_TYPE;
         setHitPoints(new_projectile, 1u);
@@ -143,6 +143,9 @@ void updateFlameTower(inout Tower tower, inout Agent agent, uint target_agent_in
         setStatus(new_projectile, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
         setStatus(new_projectile, NO_HITPOINT_LOSS_ON_HIT_PROJECTILE_STATUS_BIT);
         setStatus(new_projectile, PASSES_WALLS_PROJECTILE_STATUS_BIT);
+        setStatus(new_projectile, BURN_ON_HIT_PROJECTILE_STATUS_BIT);
+        setBurnDamage(new_projectile, u_flame_upgrades.burn_damage);
+        setBurnDuration(new_projectile, u_flame_upgrades.burn_duration);
             
         uint new_proj_id = atomicAdd(new_projectiles_count, 1u);
         new_projectiles[new_proj_id] = new_projectile;

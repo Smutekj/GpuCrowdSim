@@ -138,7 +138,7 @@ void main() {
     float attack_speed = getAttackSpeed(agent);
     float action_cooldown = 1. / attack_speed;
     agent_action_time += u_dt * is_fighting;
-    if(agent_action_time >= 0.*action_cooldown && target_agent_index != NULL_AGENT_ID)
+    if(agent_action_time >= action_cooldown && target_agent_index != NULL_AGENT_ID)
     {
         agent_action_time = 0.f;
         float damage = getDamage(agent);

@@ -1,0 +1,99 @@
+{
+  "Wall": {
+    "angle_spread": 6.283185307179586,
+    "agent_type": 0,
+    "grid_size": [1, 1],
+    "price": 25
+  },
+  "GunTower": {
+    "angle_spread": 0.1,
+    "agent_type": 1,
+    "grid_size": [1, 1],
+    "tower_status": 67,
+    "price": 100
+  },
+  "FlameTower": {
+    "angle_spread": 1.1,
+    "agent_type": 2,
+    "grid_size": [2, 2],
+    "tower_status": 19,
+    "price": 500
+  },
+  "LaserTower": {
+    "angle_spread": 0.0,
+    "agent_type": 3,
+    "grid_size": [2, 2],
+    "tower_status": 67,
+    "price": 1200
+  },
+  "Healer": {
+    "angle_spread": 6.283185307179586,
+    "agent_type": 4,
+    "grid_size": [2, 2],
+    "price": 300
+  },
+  "MainBuilding": {
+    "angle_spread": 6.283185307179586,
+    "agent_type": 5,
+    "grid_size": [4, 4],
+    "price": 500
+  },
+  "Light": {
+    "angle_spread": 6.283185307179586,
+    "agent_type": 6,
+    "grid_size": [3, 3],
+    "price": 300
+  },
+  "FreezeTower": {
+    "angle_spread": 6.283185307179586,
+    "agent_type": 7,
+    "grid_size": [2, 2],
+    "price": 800
+  },
+  "Spawner": {
+    "angle_spread": 0.0,
+    "agent_type": 8,
+    "grid_size": [1, 1],
+    "price": 20
+  },
+  "RocketTower": {
+    "angle_spread": 6.283185307179586,
+    "agent_type": 15,
+    "grid_size": [2, 2],
+    "tower_status": 67,
+    "price": 1500
+  },
+  "LightningTower": {
+    "angle_spread": 6.283185307179586,
+    "agent_type": 16,
+    "grid_size": [2, 2],
+    "tower_status": 83,
+    "price": 1500
+  },
+  "ForceTower": {
+    "angle_spread": 6.283185307179586,
+    "agent_type": 22,
+    "grid_size": [2, 2],
+    "price": 400
+  },
+  "ChainTower": {
+    "angle_spread": 0.0,
+    "agent_type": 23,
+    "grid_size": [2, 2],
+    "tower_status": 19,
+    "price": 400
+  },
+  "CollectorTower": {
+    "angle_spread": 6.283185307179586,
+    "agent_type": 24,
+    "grid_size": [2, 2],
+    "price": 50
+  },
+  "PushTower": {
+    "angle_spread": 6.283185307179586,
+    "agent_type": 25,
+    "grid_size": [2, 2],
+    "tower_status": 83,
+    "price": 200
+  }
+}

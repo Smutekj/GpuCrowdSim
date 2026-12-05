@@ -55,12 +55,13 @@ void main()
     {
         if(isInEffect(agents[curr].pos, getRadius(agents[curr]), effect))
         {
+            float inv_mass = getInvMass(agents[curr]);
             float damage = float(damage_not_applied) * effect_instant_damage + effect_damage * u_dt;
             
             StatusEffect status_effect;
             status_effect.applier_agent_id      = applier_agent_id;
             status_effect.entity_id             = encodeId(curr, getGeneration(agents[curr]));
-            status_effect.total_duration        = status_effect_duration;
+            status_effect.life_time             = status_effect_duration;
             status_effect.value1                = status_effect_value1;
             status_effect.value2                = status_effect_value2;
             bool applies_status_effect = true;
@@ -95,7 +96,6 @@ void main()
                     break;
                 case DAMAGE_AREA_EFFECT_TYPE:
                     float center_distance = distance(agents[curr].pos, effect.pos) + CONFIG_TILE_DIM;
-                    agents[curr].vel += 10.12 * (agents[curr].pos - effect.pos);
                     damage += 2.625 / center_distance;
                     applies_status_effect = false;
                     damage_type = DAMAGE_TYPE_ENERGY;
@@ -104,13 +104,13 @@ void main()
                     applies_status_effect = false;
                     break;
                 case FORCE_FIELD_AREA_EFFECT_TYPE:
-                    agents[curr].vel += vec2(status_effect_value1, status_effect_value2) * u_dt;
+                    agents[curr].vel += inv_mass * vec2(status_effect_value1, status_effect_value2) * u_dt;
                     applies_status_effect = false;
                     damage_type = DAMAGE_TYPE_PHYSICAL;
                     break;
                 case RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE:
                     vec2 dir = normalize(agents[curr].pos - effect.pos);
-                    agents[curr].vel += dir * status_effect_value1 * u_dt;
+                    agents[curr].vel += inv_mass * dir * status_effect_value1 * u_dt;
                     applies_status_effect = false;
                     damage_type = DAMAGE_TYPE_PHYSICAL;
                     break;

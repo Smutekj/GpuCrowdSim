@@ -69,7 +69,7 @@ MAKE_GETSET(Projectile, SlowDuration, value2, 8, 8, 10.)
 
 MAKE_GETSET(Projectile, StunDuration, value2, 16, 16, 10.)
 
-MAKE_GETSET(Projectile, ExplosionRadius, value3, 0, 16, CONFIG_TILE_DIM*20.f)
+MAKE_GETSET(Projectile, ExplosionRadius, value3, 0, 16, 1.f)
 MAKE_GETSET(Projectile, ExplosionDamage, value3, 16, 16, 1000.f)
 
 

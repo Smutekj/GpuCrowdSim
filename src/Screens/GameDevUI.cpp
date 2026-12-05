@@ -15,6 +15,31 @@
 #include "TimingsTree.h"
 #include "Application.h"
 
+template <class EnumType>
+static bool drawEnumSelection(EnumType &value, const std::string &key_name)
+{
+    bool value_changed = false;
+    if (ImGui::BeginListBox(key_name.c_str()))
+    {
+        auto draw_enum_value = [&](auto D)
+        {
+            bool is_selected = D.value == value;
+            if (ImGui::Selectable(D.name, is_selected))
+            {
+                value = D.value;
+                value_changed = true;
+            }
+            if (is_selected)
+            {
+                ImGui::SetItemDefaultFocus();
+            }
+        };
+        boost::mp11::mp_for_each<boost::describe::describe_enumerators<EnumType>>(draw_enum_value);
+        ImGui::EndListBox();
+    }
+    return value_changed;
+}
+
 namespace devui
 {
 
@@ -373,9 +398,10 @@ namespace devui
 
         ImGui::SliderInt("Game Speed", (int *)&m_game.m_game_speed, 0, 3);
         ImGui::Text("New Enemies");
-        ImGui::InputInt("Enemy Goal", (int *)&m_game.m_new_enemy_goal_id);
-        ImGui::InputInt("Enemy Team", (int *)&m_game.m_new_enemy_team_id);
-        ImGui::InputInt("Enemy Type", (int *)&m_game.m_new_enemy_type);
+        ImGui::SliderInt("Enemy Goal", (int *)&m_game.m_new_enemy_goal_id, 0, MAX_FLOWFIELDS_COUNT);
+        ImGui::SliderInt("Enemy Team", (int *)&m_game.m_new_enemy_team_id, 0, MAX_TEAMS_COUNT);
+        
+        drawEnumSelection(m_game.m_new_enemy_type, "Enemy Type");
         ImGui::InputInt("Insert Count", &m_game.m_new_enemies_count);
         ImGui::InputFloat("Enemy Radius", &m_game.m_new_enemy_radius);
         ImGui::InputFloat("Insert Density", &m_game.m_new_enemies_insertion_density);
@@ -412,8 +438,10 @@ namespace devui
                 .draw = drawLightsUI,
             },
             UIWindowState{
-                .name = "Particles",
-                .draw = drawParticlesUI,
+                .name = "Restart",
+                .on_click= [](Game& game){
+                    game.restartGame();
+                },
             },
             UIWindowState{
                 .name = "Camera",

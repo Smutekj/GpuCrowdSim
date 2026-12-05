@@ -7,9 +7,11 @@ precision highp float;
 #include "particle.glsl"
 #include "particleSpawner.glsl"
 #include "enemies/agent.glsl"
+#include "status/statusEffect.glsl"
 #include "bufferMacros.glsl"
 
 MAKE_ARRAY_BUFFER(agent, Agent, 0, readonly);
+MAKE_ARRAY_BUFFER(status_effect, StatusEffect, 1, readonly);
 MAKE_ALIVE_IN_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_IN_BUFFER_BINDING, readonly);
 MAKE_ALIVE_OUT_BUFFER(particle_spawner, ParticleSpawner, PARTICLE_SPAWNERS_OUT_BUFFER_BINDING, );
 
@@ -23,10 +25,17 @@ void main() {
     
     EntityId id = decodeId(spawner.entity_id);
     uint entity_index = id.id;
-
+    
+    bool dies_with_entity = isStatusSet(spawner, DIES_WITH_ENTITY_PARTICLE_SPAWNER_STATUS);
+    bool dies_with_lifetime = isStatusSet(spawner, DIES_WITH_LIFETIME_PARTICLE_SPAWNER_STATUS);
     bool lifetime_is_over = spawner.lifetime >= 0. && spawner.timer >= spawner.lifetime;
+    if(lifetime_is_over)// && dies_with_lifetime)
+    {
+        return;
+    }
+
     bool entity_has_died = id.generation != getGeneration(agents[entity_index]);
-    if(entity_has_died || lifetime_is_over)
+    if(entity_has_died && dies_with_entity)
     {
         return;
     }

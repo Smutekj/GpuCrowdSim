@@ -83,6 +83,10 @@ void SaveSelectionScreen::draw(Renderer &window)
         {
             m_on_editor_selected(m_save_files.at(*m_selected_save));
         }
+        if (m_selected_save && ImGui::Button("New Map"))
+        {
+            m_on_editor_selected({});
+        }
     }
     ImGui::End();
 
