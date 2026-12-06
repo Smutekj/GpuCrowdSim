@@ -29,10 +29,21 @@
   "gun_upgrades": {
     "base_attack_speed": 1,
     "base_damage": 50,
-    "base_range": 0.675,
+    "base_range": 0.375,
     "projectile_after_explosion_damage": 20,
     "projectile_after_explosion_probability": 0.20000000149011612,
-    "projectile_after_explosion_radius": 0.0625,
+    "projectile_after_explosion_radius": 0.0925,
+    "projectile_damage": 50,
+    "projectile_hit_points": 5,
+    "projectile_split_count": 0
+  },
+  "cannon_upgrades": {
+    "base_attack_speed": 0.3,
+    "base_damage": 50,
+    "base_range": 0.375,
+    "projectile_after_explosion_damage": 20,
+    "projectile_after_explosion_probability": 0.20000000149011612,
+    "projectile_after_explosion_radius": 0.0925,
     "projectile_damage": 50,
     "projectile_hit_points": 5,
     "projectile_split_count": 0
