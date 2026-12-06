@@ -2764,7 +2764,7 @@ namespace agents
         s_projectiles_array_ssbo.bind(PROJECTILES_ARRAY_BUFFER_BINDING);
         s_alive_projectiles_out_ssbo.bind(ALIVE_OUT_BUFFER_BINDING);
         s_new_projectiles_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
-        s_area_effects_alive_out_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
+        s_radial_area_effects_alive_out_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
         s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
         s_agents_free_ids_ssbo.bind(NEW_AGENTS_BUFFER_BINDING);
         s_shaders.getShader(index_of<"SpawnProjectiles">()).use();

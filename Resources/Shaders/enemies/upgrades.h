@@ -116,6 +116,16 @@ struct RocketTowerUpgrade
     float burn_damage;
     float slow_factor;
 };
+struct CannonTowerUpgrade
+{
+    float range;
+    float damage;
+    float attack_speed_increase;
+    float slow_factor;
+    uint bounces_count;
+    float stun_probability;
+    float push_force;
+};
 
 #ifdef CPP
 struct Upgrades
@@ -128,6 +138,7 @@ struct Upgrades
     alignas(16) FreezingTowerUpgrade freeze_upgrades;
     alignas(16) ElectroTowerUpgrade electro_upgrades;
     alignas(16) RocketTowerUpgrade rocket_upgrades;
+    alignas(16) CannonTowerUpgrade cannon_upgrades;
 };
 #endif //CPP
 
@@ -143,6 +154,7 @@ layout(std140, binding = binding_slot) uniform Upgrades\
     FreezingTowerUpgrade u_freeze_upgrades;\
     ElectroTowerUpgrade u_electro_upgrades;\
     RocketTowerUpgrade u_rocket_upgrades;\
+    CannonTowerUpgrade u_cannon_upgrades;\
 };
 
 #endif //GLSL

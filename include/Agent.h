@@ -217,4 +217,5 @@ BOOST_DESCRIBE_ENUM(BuildingType,
                     ChainTower,
                     CollectorTower,
                     PushTower,
+                    CannonTower,
                     Count)

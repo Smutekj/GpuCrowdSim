@@ -145,6 +145,7 @@ enum class BuildingType : uint32_t
     Spawner = TOWER_TYPE_SPAWNER,
     RocketTower = TOWER_TYPE_ROCKET,
     ChainTower = TOWER_TYPE_CHAIN,
+    CannonTower = TOWER_TYPE_CANNON,
     Count = TOWER_TYPES_COUNT
 };
 
@@ -190,6 +191,7 @@ enum class AgentType : uint32_t
     LightningUnit = AGENT_TYPE_LIGHTNING_UNIT,
     ForceTower = AGENT_TYPE_FORCE_TOWER,
     ChainTower = AGENT_TYPE_CHAIN_TOWER,
+    CannonTower = AGENT_TYPE_CANNON_TOWER,
     CollectorTower = AGENT_TYPE_COLLECTOR_TOWER,
     PushTower = AGENT_TYPE_PUSH_TOWER,
 };
@@ -218,6 +220,7 @@ BOOST_DESCRIBE_ENUM(AgentType,
                     LightningUnit,
                     ForceTower,
                     ChainTower,
+                    CannonTower,
                     CollectorTower,
                     PushTower)
 

@@ -60,6 +60,7 @@ uniform float u_turn_speed = 3.f;
 #include "towerMain.glsl"
 #include "towerRepair.glsl"
 #include "towerWall.glsl"
+#include "towerCannon.glsl"
 
 #line 64 0
 
@@ -244,6 +245,9 @@ void main() {
             break;
         case TOWER_TYPE_WALL:
             // updateWallTower(tower, agent, tower.agent_id, target_agent_index, u_dt);
+            break;
+        case TOWER_TYPE_CANNON:
+            updateCannonTower(tower, agent, target_agent_index, u_dt);
             break;
         case TOWER_TYPE_HEALER:
             updateRepairTower(tower, agent, tower.agent_id, target_agent_index, u_dt);

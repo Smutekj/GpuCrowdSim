@@ -8,6 +8,7 @@ layout(local_size_x = PROJECTILES_LOCAL_SIZE_X, local_size_y = 1, local_size_z =
 #include "commonCombat.h"
 #include "commandBuffers.glsl"
 #include "../map/mapTiles.glsl"
+#include "agent/mapCollision.glsl"
 #include "agent.glsl"
 #include "projectile.glsl"
 #include "combatGrid.glsl"
@@ -29,9 +30,69 @@ MAKE_FREE_IDS_BUFFER(agent, Agent, SPRITES_ALIVE_IN_BUFFER_BINDING, );
 
 #include "agentArray.glsl"
 
-#line 31 0
+#line 34 0
 //! simulation parameters
 uniform float u_dt = 0.016;
+
+#define SQRT2_F 1.41421356f 
+bool tileContact(vec2 tile_center, Tile tile,
+                 uint agent_tile_height, vec2 pos, float radius,
+                 out vec2 normal, out float penetration)
+{
+    normal = vec2(0.0);
+    penetration = -1e9;
+    
+    const vec2 diag_points_norm[5][3] = {
+        {vec2(0.), vec2(0.), vec2(1., 0.)},
+        {vec2(-1., +1.), vec2(+1., -1.), vec2(+1./SQRT2_F, +1./SQRT2_F)},
+        {vec2(-1., -1.), vec2(+1., +1.), vec2(+1./SQRT2_F, -1./SQRT2_F)},
+        {vec2(-1., +1.), vec2(+1., -1.), vec2(-1./SQRT2_F, -1./SQRT2_F)},
+        {vec2(-1., -1.), vec2(+1., +1.), vec2(-1./SQRT2_F, +1./SQRT2_F)},
+    };
+
+
+    uint tile_dir = getDir(tile);
+    if (tile_dir != TILE_DIR_CENTER)
+    {
+        // Diagonal tile: hypotenuse segment with a fixed normal
+        vec2 v1 = diag_points_norm[tile_dir][0];
+        vec2 v2 = diag_points_norm[tile_dir][1];
+        normal = diag_points_norm[tile_dir][2];
+
+        vec2 cp = closestPointOnSegment(pos - tile_center,
+                                        0.5 * u_tile_dim * v1,
+                                        0.5 * u_tile_dim * v2);
+        float dist = length(pos - (tile_center + cp));
+        penetration = radius - dist;
+        return true;
+    }
+
+    bool is_navigable = getNavigable(tile) == 0u;
+    if (is_navigable)
+    {
+        return false;  
+    } 
+    
+    if(!isSolid(tile))
+    {
+        return false;
+    }
+    
+    // uint tile_height = getHeight(tile);
+    // uint height_difference = max(tile_height, agent_tile_height) - min(tile_height, agent_tile_height);
+    // if(height_difference <= 1)
+    // {
+    //     //! if the agent's tile is at most one height away we do not interract
+    //     //! this is either same height tile or a platform
+    //     return false; 
+    // }
+
+    // Full box tile: SDF gives smooth rounded corners for free
+    SDFData s = sdgRoundedBox(pos - tile_center, vec2(0.5 * u_tile_dim), 0.0);
+    normal    = s.gradient;
+    penetration = radius  - s.sdf;
+    return true;
+}
 
 bool collidesWithTile(ivec2 tile_coord, Tile tile, vec2 pos, float radius)
 {
@@ -281,7 +342,7 @@ void collideProjectile(inout Projectile projectile)
 
     bool loses_hit_points = !isStatusSet(projectile, NO_HITPOINT_LOSS_ON_HIT_PROJECTILE_STATUS_BIT);
     bool pushes_enemies = isStatusSet(projectile, PUSHES_ENEMIES_PROJECTILE_STATUS_BIT);
-    float push_force = getPushForce(projectile);
+    float push_force = float(pushes_enemies) * getPushForce(projectile);
     uint hit_points = getHitPoints(projectile);
 
     for(int diy = -1; diy <= 1 ; ++ diy)
@@ -305,7 +366,7 @@ void collideProjectile(inout Projectile projectile)
                     projectile.team_id != getTeamId(neighbour) &&
                     projectile.last_hit_agent_index != curr)
                 {
-                    
+                    projectile.last_hit_agent_index = curr;
                     hit_points -= uint(loses_hit_points);
 
                     
@@ -316,14 +377,13 @@ void collideProjectile(inout Projectile projectile)
                                     PROJECITLE_DAMAGE_TYPE[projectile.type],
                                     projectile.shooter_agent_id,
                                     agent_id);
-                    agents[curr].vel  += float(pushes_enemies) * dr/ (normalize(dr) + 0.01*CONFIG_TILE_DIM) * push_force; 
+                    agents[curr].vel += push_force * projectile.vel  / (length(projectile.vel) + 0.01*CONFIG_TILE_DIM); 
 
                     if(agents[curr].health <= projectile.damage)
                     {
                         onKillingBlow(projectile, agents[curr]);
                     }
 
-                    projectile.last_hit_agent_index = curr;
                 }
                 if(hit_points == 0u)
                 {
@@ -408,7 +468,10 @@ void main() {
     //! apply map constraints 
     ivec2 particle_tile_coord = tileCoordAt(projectile.pos);
     bool passes_walls = getBit(projectile.status, PASSES_WALLS_PROJECTILE_STATUS_BIT);
-    if(!passes_walls)
+    bool bounces_walls = getBit(projectile.status, BOUNCES_WALLS_PROJECTILE_STATUS_BIT);
+    bool is_on_wall = getType(mapTileAtCoord(particle_tile_coord)) != TILE_TYPE_NONE;
+
+    if(!passes_walls && !is_on_wall)
     {
         for(int diy = -1; diy <= 1; ++ diy)
         {
@@ -420,9 +483,21 @@ void main() {
                     );
                 Tile tile = mapTileAtCoord(tile_coord);
                 bool hits_wall = collidesWithTile(tile_coord, tile, projectile.pos, projectile.radius);
-                if(hits_wall)
+                if(hits_wall && !bounces_walls)
                 {
                     setHitPoints(projectile, 0u);            
+                }
+                if(bounces_walls)
+                {
+                    vec2 tile_center = vec2(float(tile_coord.x) + 0.5, float(tile_coord.y) + 0.5) * u_tile_dim;
+                    vec2 normal;
+                    float penetration;
+                    tileContact(tile_center, tile, 0, projectile.pos, projectile.radius, normal, penetration);
+                    float vel_n  = dot(normal, projectile.vel);
+                    if(penetration > 0. && vel_n < 0.)
+                    {
+                        projectile.vel -= 2.* normal * vel_n ;
+                    }
                 }
             }
         }

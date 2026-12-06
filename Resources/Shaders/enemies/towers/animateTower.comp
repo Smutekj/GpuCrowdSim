@@ -36,6 +36,7 @@ uniform float u_depth_scale = 1.f;
 #include "towerMain.glsl"
 #include "towerRepair.glsl"
 #include "towerWall.glsl"
+#include "towerCannon.glsl"
 
 #line 36 0
 
@@ -113,6 +114,10 @@ void main()
         case TOWER_TYPE_WALL:
             updateWallTowerAnim(tower, requested_anim_state, 0.5, u_dt);
             drawWallTower(tower, agent_pos, agent_radius, agent_angle);
+            break;
+        case TOWER_TYPE_CANNON:
+            updateCannonTowerAnim(tower, requested_anim_state, 1./getAttackSpeed(agent), u_dt);
+            drawCannonTower(tower, agent_pos, agent_radius, agent_angle);
             break;
         case TOWER_TYPE_HEALER:
             updateRepairTowerAnim(tower, requested_anim_state, 1. / getAttackSpeed(agent), u_dt);

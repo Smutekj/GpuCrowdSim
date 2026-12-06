@@ -1628,6 +1628,7 @@ void Game::initializeUI()
         BuildingsUIData{1000, BuildingType::PushTower, Text{ui_font, "Push"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
         BuildingsUIData{1000, BuildingType::RocketTower, Text{ui_font, "Rocket"}, m_assets.atlases.getSpriteDrawable("Station")},
         BuildingsUIData{500, BuildingType::LightningTower, Text{ui_font, "Lightning"}, m_assets.atlases.getSpriteDrawable("Station")},
+        BuildingsUIData{500, BuildingType::CannonTower, Text{ui_font, "Cannon"}, m_assets.atlases.getSpriteDrawable("Station")},
         BuildingsUIData{500, BuildingType::ChainTower, Text{ui_font, "Chain"}, m_assets.atlases.getSpriteDrawable("Station")},
         BuildingsUIData{500, BuildingType::CollectorTower, Text{ui_font, "Collector"}, m_assets.atlases.getSpriteDrawable("Station")},
     };

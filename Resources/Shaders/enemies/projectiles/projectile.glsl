@@ -74,8 +74,8 @@ MAKE_GETSET(Projectile, ExplosionDamage, value3, 16, 16, 1000.f)
 
 
 MAKE_GETSET_UINT(Projectile, SplitCount, value4, 0, 8)
-MAKE_GETSET_UINT(Projectile, HitPoints, value4, 8, 16)
-MAKE_GETSET(Projectile, PushForce, value4, 16, 16, 100.f)
+MAKE_GETSET_UINT(Projectile, HitPoints, value4, 8, 12)
+MAKE_GETSET2(Projectile, PushForce, value4, 20, 12, -100.f, 100.f)
 
 
 #endif //PROJECTILE_H

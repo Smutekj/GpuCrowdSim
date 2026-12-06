@@ -12,6 +12,13 @@
     "tower_status": 67,
     "price": 100
   },
+  "CannonTower": {
+    "angle_spread": 0.1,
+    "agent_type": "CannonTower",
+    "grid_size": [2, 2],
+    "tower_status": 67,
+    "price": 1000
+  },
   "FlameTower": {
     "angle_spread": 1.1,
     "agent_type": 2,

@@ -68,8 +68,8 @@ void main() {
 
     }
     float shape = 1.f - smoothstep(-v_outline_width, 0., sdf);
-    // float outline = smoothstep(-v_outline_width, -v_outline_width * 0.3f, sdf) - smoothstep(-v_outline_width * 0.7f, 0.0f, sdf);
+    float outline = smoothstep(-v_outline_width, -v_outline_width * 0.3f, sdf) - smoothstep(-v_outline_width * 0.7f, 0.0f, sdf);
     vec4 result = vec4(v_fill_color.rgb * v_fill_color.a * shape, v_fill_color.a * shape);
-    // result = mix(result, v_outline_color, outline);
+    result = mix(result, v_outline_color, outline);
     FragColor = result;
 }

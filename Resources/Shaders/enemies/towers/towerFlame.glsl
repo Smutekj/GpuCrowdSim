@@ -138,12 +138,14 @@ void updateFlameTower(inout Tower tower, inout Agent agent, uint target_agent_in
         new_projectile.radius         = 0.0050f;
         new_projectile.lifetime       = 1.0*getRange(agent) / projectile_speed;
         new_projectile.type           = FIRE_PROJECTILE_TYPE;
-        setHitPoints(new_projectile, 1u);
+        setHitPoints(new_projectile, 5u);
         setSplitCount(new_projectile, 0u);
         setStatus(new_projectile, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
-        setStatus(new_projectile, NO_HITPOINT_LOSS_ON_HIT_PROJECTILE_STATUS_BIT);
+        // setStatus(new_projectile, NO_HITPOINT_LOSS_ON_HIT_PROJECTILE_STATUS_BIT);
         setStatus(new_projectile, PASSES_WALLS_PROJECTILE_STATUS_BIT);
         setStatus(new_projectile, BURN_ON_HIT_PROJECTILE_STATUS_BIT);
+        setStatus(new_projectile, PUSHES_ENEMIES_PROJECTILE_STATUS_BIT);
+        setPushForce(new_projectile, 0.1);
         setBurnDamage(new_projectile, u_flame_upgrades.burn_damage);
         setBurnDuration(new_projectile, u_flame_upgrades.burn_duration);
             

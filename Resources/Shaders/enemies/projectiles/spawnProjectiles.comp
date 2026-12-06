@@ -12,7 +12,7 @@ layout(local_size_x = 1, local_size_y = 1, local_size_z = 1)in;
 
 MAKE_ALIVE_OUT_BUFFER(projectile, Projectile, ALIVE_OUT_BUFFER_BINDING, );
 MAKE_NEW_OBJECTS_BUFFER(projectile, Projectile, NEW_PROJECTILES_BUFFER_BINDING, readonly);
-MAKE_ALIVE_OUT_BUFFER(area_effect,  AreaEffect, ALIVE_IN_BUFFER_BINDING, );
+MAKE_ALIVE_OUT_BUFFER(area_effect, RadialAreaEffect, ALIVE_IN_BUFFER_BINDING, );
 MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
 MAKE_FREE_IDS_BUFFER(agent, Agent, NEW_AGENTS_BUFFER_BINDING, );
 
@@ -49,30 +49,36 @@ void main() {
         uint agent_id = encodeId(agent_index, agent_gen);
         
         vec2 dir = normalize(new_projectile.vel);
-        AreaEffect force_field; 
-        setScale(force_field, vec2(1.2 * new_projectile.radius));
-        setScaleChangeSpeed(force_field, vec2(0.));
-        setMaxScale(force_field, vec2(1.2 * new_projectile.radius));
+        RadialAreaEffect force_field;
+        float force_field_radius = 1.5 * new_projectile.radius;
+        setRadius(force_field, force_field_radius);
+        setRadiusSpeed(force_field, 0.f);
+        setMaxRadius(force_field, force_field_radius);
         float force_field_angle = atan(dir.y, dir.x);
         setAngle(force_field, force_field_angle);
-        force_field.pos = new_projectile.pos - dir * getScale(force_field).x;
+        setAngleSpeed(force_field, 0.f);
+        setMinAngle(force_field, -3.14159265359);
+        setMaxAngle(force_field, 3.14159265359);
+        setAngleSpread(force_field, 3.14159265359);
+        force_field.pos = new_projectile.pos - dir * force_field_radius;
         setLifetime(force_field, new_projectile.lifetime);
         force_field.applier.applier_agent_id = new_projectile.shooter_agent_id;
         setType(force_field.applier, RADIAL_FORCE_FIELD_AREA_EFFECT_TYPE);
         setTeamId(force_field.applier, new_projectile.team_id);
-        setInstantDamage(force_field.applier, 20.f);
-        setDamage(force_field.applier, 0.f);
+        setInstantDamage(force_field.applier, 0.f);
+        setDamage(force_field.applier, new_projectile.damage);
         setStatusValue1(force_field.applier, push_force);
         setStatusValue2(force_field.applier, 0.f);//push_force * dir.y;
         setDuration(force_field.applier, 0.f);
         force_field.owner_agent_id = agent_id;
-        setStatus(force_field, 0u);
+        setStatusHelper(force_field, 0u);
         setStatusBit(force_field, DIES_WITH_OWNER_AREA_STATUS_BIT);
         setStatusBit(force_field, MOVES_WITH_OWNER_AREA_STATUS_BIT);
         
         uint new_area_effect_slot  = atomicAdd(area_effects_alive_out_count, 1u);
         area_effects_alive_out[new_area_effect_slot] = force_field;
         
+        new_projectile.damage = 0.f;
         new_projectile.entity_id = agent_id;
     }else{
         new_projectile.entity_id = NULL_AGENT_ID;

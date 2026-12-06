@@ -41,7 +41,9 @@ void main()
         vec4(1., 1.7, 1., 1.),
         vec4(1., 0.5, 0., 1.),
         vec4(0.1, 2.0, 0.1, 1.),
-        vec4(1.8, 1.8, 1.8, 1.)
+        vec4(1.8, 1.8, 1.8, 1.),
+        vec4(0.1, 0.1, 0.1, 1.),
+        vec4(0.1, 0.1, 0.1, 1.),
     };
 
 
@@ -50,7 +52,7 @@ void main()
     v_scale = 2.*(0.8*p.radius ) * shape;
     v_uv = a_tex_pos;
     v_fill_color = COLOR_TABLE[p.type];
-    v_corner_radius = 0.5;
+    v_corner_radius = 1.0;
     v_outline_width = p.radius * 0.15f;
     v_outline_color = vec4(5.);
     v_type = p.type;
