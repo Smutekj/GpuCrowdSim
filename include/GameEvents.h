@@ -6,7 +6,6 @@
 #include <View.h>
 
 #include "Vector2.h"
-#include "GameObject.h"
 #include "GameStats.h"
 #include "Entity.h"
 
@@ -47,16 +46,6 @@ struct QuestFailedEvent
 struct QuestCompletedEvent
 {
     int id;
-};
-
-struct DamageReceivedEvent
-{
-    ObjectType cause_type;
-    int cause_entity_id;
-    ObjectType receiver_type;
-    int receiver_id;
-
-    float dmg = 0.f;
 };
 
 struct HealthChangedEvent

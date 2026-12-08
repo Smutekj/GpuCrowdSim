@@ -42,9 +42,6 @@ public:
                  Assets &assets,
                  PostOffice &messenger,
                  const std::filesystem::path game_save_file);
-    EditorScreen(Renderer &window,
-                 Assets &assets,
-                 PostOffice &messenger);
 
     void handleEvent(const SDL_Event &event) final;
     void update(float dt) final;
@@ -70,6 +67,7 @@ private:
     void drawMapControlState(Renderer &window);
     void drawMapGrid(Renderer &window);
 
+    void resetCameraToMap();
     void moveCamera(float dt);
     void clearMap();
     void extractEdgesAndInitializeHeight(Map &map);

@@ -19,6 +19,11 @@ MAKE_SEARCH_GRID_RESULTS(NEW_PROJECTILES_BUFFER_BINDING, readonly);
 
 #include "combatGridHelpers.glsl"
 
+uniform uint u_frame_id;
+
+#line 24 0
+//! each frame, we look at part of the space to reduce computation time,
+//! if we find good agent that is closer, we change it
 uint findBestAgent(vec2 pos, uint sought_team_id, float range)
 {
     if(!isInCombatGrid(pos))
@@ -30,7 +35,30 @@ uint findBestAgent(vec2 pos, uint sought_team_id, float range)
 
     //! find closest agent on the combat grid
     int max_delta_ind = int(ceil(range/combat_grid_dim));
+    ivec2 min_grid_coord = max(ivec2(0,0), grid_cell_coord - ivec2(max_delta_ind));
+    ivec2 max_grid_coord = min(ivec2(combat_grid_size) - ivec2(1), grid_cell_coord + ivec2(max_delta_ind));
     // search from center in layers 
+    int iy = min_grid_coord.y + (int(u_frame_id)%(max_grid_coord.y - min_grid_coord.y));
+    for(int ix = min_grid_coord.x; ix <= max_grid_coord.x; ++ix)
+    {
+        ivec2 neighbour_cell_coord = ivec2(ix, iy);                      
+        uint neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
+        uint best_agent_id  = best_agent_cells[neighbour_cell_id].criteria[sought_team_id].max_health;
+        if(best_agent_id == NULL_AGENT_ID)
+        {
+            continue;
+        }
+
+        uint best_agent_index = decodeId(best_agent_id).id;
+        vec2 best_agent_pos = u_tile_dim * vec2(neighbour_cell_coord) + vec2(u_tile_dim/2.);//agents[decodeId(best_agent_id).id].pos;
+        float dist2 = dot(pos- best_agent_pos, pos - best_agent_pos);
+        bool visible =  dist2 < range*range  && lineOfSight(pos, agents[best_agent_index].pos).hit_tile_id == TILE_TYPE_NONE;
+        if(visible)
+        {
+            return best_agent_id;
+        }
+    }
+    return NULL_AGENT_ID;
     for (int level = 0; level <= max_delta_ind; ++level)
     {
         for (int dy = -level; dy <= level; ++dy)
@@ -48,9 +76,14 @@ uint findBestAgent(vec2 pos, uint sought_team_id, float range)
                 
                 uint neighbour_cell_id = combatGridCoordToId(neighbour_cell_coord);
                 uint best_agent_id  = best_agent_cells[neighbour_cell_id].criteria[sought_team_id].max_health;
-                vec2 best_agent_pos = agents[decodeId(best_agent_id).id].pos;
-                float dist = distance(pos, best_agent_pos);
-                bool visible =  dist < range && (lineOfSight(pos, best_agent_pos).hit_tile_id == TILE_TYPE_NONE);
+                if(best_agent_id == NULL_AGENT_ID)
+                {
+                    continue;
+                }
+                uint best_agent_index = decodeId(best_agent_id).id;
+                vec2 best_agent_pos = u_tile_dim * vec2(neighbour_cell_coord) + vec2(u_tile_dim/2.);//agents[decodeId(best_agent_id).id].pos;
+                float dist2 = dot(pos- best_agent_pos, pos - best_agent_pos);
+                bool visible =  dist2 < range*range  && lineOfSight(pos, agents[best_agent_index].pos).hit_tile_id == TILE_TYPE_NONE;
                 if(visible)
                 {
                     return best_agent_id;
@@ -62,13 +95,16 @@ uint findBestAgent(vec2 pos, uint sought_team_id, float range)
 
 }
 
-#line 22 0
+uniform uint u_frame_cycle;
+
 void main() {
     uint invocation_id = gl_GlobalInvocationID.x;
     if(invocation_id >= agents_alive_in_count)
     {
         return;
     }
+    
+    // invocation_id = invocation_id + (u_frame_cycle%FIND_TARGET_FRAME_CYCLE_PERIOD)*(agents_alive_in_count/FIND_TARGET_FRAME_CYCLE_PERIOD);
     
     uint agent_index = decodeId(agents_alive_in[invocation_id]).id;
     Agent agent = agents[agent_index];
@@ -132,21 +168,36 @@ void main() {
     {
         // ! try finding new target
         bool see_through_wall = false;
-        uint new_target_id = findBestAgent(agent.pos, 1 - getTeamId(agent), getRange(agent));
+        SearchQuery query;
+        query.center_pos = agent_pos;
+        query.focus_pos =  query.center_pos;
+        query.max_radius =  getRange(agent);
+        query.focus_radius =  getRange(agent);
+        query.team_id = 1u - getTeamId(agent);
+        query.count = 1; 
+        query.exception_agent_index = agent_index;
+        query.see_through_walls = true;
+        uint new_target_index = //findFirstAgentInFocus(query);
+                             findBestAgent(agent.pos, 1 - getTeamId(agent), getRange(agent));
                             // findFirstEnemy(agent_index,
                             //                 1 - getTeamId(agent),
                             //                 getRange(agent),
                             //                 see_through_wall);
-        if(new_target_id != NULL_AGENT_ID)
+        if(new_target_index != NULL_AGENT_ID)
         {
-            // bool visible = lineOfSight(agents[new_target_id].pos, agent_pos).hit_tile_id == TILE_TYPE_NONE;
-            target.entity_id = new_target_id;
-            target.generation = getGeneration(agents[new_target_id]);
-            agent_target_id = targetId(target);
-            agent_motion_state = AGENT_STATE_FIGHTING;
+            float new_target_distance2 = dot(agents[new_target_index].pos - agent.pos, agents[new_target_index].pos- agent.pos);
+            float target_distance2 = dot(agents[target.entity_id].pos - agent.pos, agents[target.entity_id].pos - agent.pos);
+            if(
+                target.entity_id == NULL_AGENT_ID || 
+                new_target_distance2 < target_distance2)
+                {
+                    target.entity_id = new_target_index;
+                    target.generation = getGeneration(agents[new_target_index]);
+                    agent_target_id = targetId(target);
+                    agent_motion_state = AGENT_STATE_FIGHTING;
+                }
         }
-
-        if(new_target_id == NULL_AGENT_ID)
+        else
         {
             //! no target found -
             agent_target_id = NULL_AGENT_ID;
@@ -154,7 +205,9 @@ void main() {
         }
     }
     
+    agent_motion_state = agent_target_id == NULL_AGENT_ID ? agent_deaths[agent_index].base_motion_state : AGENT_STATE_FIGHTING;
     agent_status = setMotionState(agent_status, agent_motion_state);
+    
 
     agents[agent_index].status = agent_status;
     agents[agent_index].target_id = agent_target_id;

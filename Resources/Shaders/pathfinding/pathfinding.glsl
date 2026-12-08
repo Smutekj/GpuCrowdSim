@@ -23,8 +23,6 @@ layout(std430, binding = PATHFINDING_GRID_BUFFER_BINDING) buffer PathfindingGrid
     PathfindingGridCell pathfinding_grid[];
 };
 
-    
-
 struct BfsGridCell
 {
     uint g_value;
@@ -38,6 +36,7 @@ MAKE_GETSET_UINT(BfsGridCell, Navigable, blocked, 0, 2);
 layout(std140, binding = BFS_GRID_DIMENSIONS_UNIFORM_BINDING) uniform PathfindingGridDimensions
 {
     uvec2 u_pathfinding_grid_size;
+    uvec2 u_pathfinding_grid_lower_left;
     float u_pathfinding_grid_cell_dim;
 };
 

@@ -1,93 +1,9 @@
 
 #include "serializers.h"
 
+
 #include <iostream>
 #include <cctype>
-
-#include "PlayerShip.h"
-#include "GameObject.h"
-#include "ObjectRegistry.h"
-
-//! THESE MACROS Create a enum with all registered Types and connects it to types themselves!!
-/*------------------- */
-template <typename T>
-constexpr TypeId getTypeId()
-{
-    return TypeId::Entity;
-}
-template <typename T>
-constexpr int getTypeIndex()
-{
-    return 0;
-}
-#define MAKE_ID(type)                                           \
-    template <>                                                 \
-    constexpr TypeId getTypeId<type>() { return TypeId::type; } \
-    template <>                                                 \
-    constexpr int getTypeIndex<type>() { return static_cast<int>(TypeId::type); }
-OBJ_LIST(MAKE_ID)
-#undef MAKE_ID
-
-using SerializerFunc = nlohmann::json (*)(const GameObjectSpec &);
-using DeserializerFunc = std::shared_ptr<GameObjectSpec> (*)(const nlohmann::json &);
-
-static std::array<SerializerFunc, (std::size_t)TypeId::Count> s_spec_serializers;
-static std::array<DeserializerFunc, (std::size_t)TypeId::Count> s_spec_deserializers;
-
-nlohmann::json serializeSpec(GameObjectSpec &spec)
-{
-    std::size_t serializer_id = static_cast<std::size_t>(spec.obj_type);
-    if (!s_spec_serializers.at(serializer_id))
-    {
-        std::cout << "Serializer for spec not registered!" << std::endl;
-        return {};
-    }
-    return s_spec_serializers.at(serializer_id)(spec);
-}
-
-std::shared_ptr<GameObjectSpec> deserializeSpec(TypeId type_id, const nlohmann::json &json)
-{
-    auto deserializer_id = static_cast<std::size_t>(type_id);
-    if (!s_spec_deserializers.at(deserializer_id))
-    {
-        std::cout << "Deserializer for spec not registered!" << std::endl;
-        return nullptr;
-    }
-    return s_spec_deserializers.at(deserializer_id)(json);
-}
-
-template <class EntityType>
-void registerSpecSerializer()
-{
-    // using SpecType = EntityType::Spec;
-    // if constexpr (boost::describe::has_describe_members<SpecType>::value)
-    // {
-    //     auto func_id = static_cast<std::size_t>(getTypeId<EntityType>());
-
-    //     s_spec_serializers.at(func_id) = [](const GameObjectSpec &spec)
-    //     {
-    //         return serialize(static_cast<const SpecType &>(spec));
-    //     };
-
-    //     s_spec_deserializers.at(func_id) = [](const nlohmann::json &data)
-    //     {
-    //         auto spec = deserialize<SpecType>(data);
-    //         spec.obj_type = getTypeId<EntityType>();
-    //         return std::static_pointer_cast<GameObjectSpec>(std::make_shared<SpecType>(spec));
-    //     };
-    // }
-};
-
-template <class... EntityTypes>
-void registerTheSerializers()
-{
-    (registerSpecSerializer<EntityTypes>(), ...);
-}
-
-void registerSerializers()
-{
-    registerTheSerializers<TYPE_LIST>();
-}
 
 float decodeValue(const std::string &code)
 {

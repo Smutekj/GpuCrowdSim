@@ -74,6 +74,8 @@ void main() {
     bool frozen = getBit(agent_status, FREEZE_STATUS_BIT_OFFSET); 
     bool is_fighting = agent_motion_state == AGENT_STATE_FIGHTING;
     bool is_damaged = getBit(agent_status, DAMAGE_RECEIVED_STATUS_BIT_OFFSET);
+    bool is_selected = getBit(agent_status, SELECTED_BIT_OFFSET);
+    bool has_target = agent.target_id != NULL_AGENT_ID;
 
     // ! draw the agent if not culled
     if(!isInView(agent_pos, agent_radius))
@@ -98,8 +100,8 @@ void main() {
             base_color = vec4(vec3(0., 1., 0.6), 1.);
         }
         float agent_height = 0.8*agent_radius;
-        // vec4 damaged_color = vec4(vec3(mix(1.0, 0.5, tick_state), 0., 0.), 1.);
-        vec4 color = is_damaged ? damaged_color  : base_color;
+        // vec4 color = is_damaged ? damaged_color  : base_color;
+        vec4 color = is_fighting ? vec4(1,1,1,1) : base_color;
         vec4 outline_color =  0.5*color;
         vec4 bottom_color = is_damaged ? damaged_color : vec4(vec3(0.05), 1.);
 
@@ -204,10 +206,12 @@ void main() {
             {0.7, 0., 1.3},
         };
         
+        vec4 base_color = vec4(colors[MOD(agent_index, 4)], 1.0f);
+        base_color = getTeamId(agent) == 0u ? vec4(0.,1.,0.6,1) : base_color;
+
         float wiggle_period = 0.5;
         float saw = abs(mod(u_time, wiggle_period) / wiggle_period - 0.5);
-        vec4 color = is_damaged ? damaged_color  : vec4(colors[MOD(agent_index,5 )], 1.0f) ;
-        color = is_fighting ? vec4(0,1,0,1): color;
+        vec4 color = is_damaged ? damaged_color  : base_color;
         vec4 outline_color = vec4(0.5*color.rgb, 1.);
         float agent_height = CONFIG_TILE_DIM * 0.15;
         ShapeVertexAttributes tri;
@@ -229,9 +233,9 @@ void main() {
         tri_bottom.outline_color = vec4(vec3(0.05), 1.);
         tri_bottom.depth = getDepth(tri.pos, u_depth_scale) + 1u;
         
-        uint new_shape_slot = atomicAdd(draw_shapes_alive_in_count, 2u);
+        uint new_shape_slot = atomicAdd(draw_shapes_alive_in_count, 1u);
         draw_shapes_alive_in[new_shape_slot] = tri;
-        draw_shapes_alive_in[new_shape_slot+1u] = tri_bottom;
+        // draw_shapes_alive_in[new_shape_slot+1u] = tri_bottom;
     }
     else if(agent_type == AGENT_TYPE_BOSS_ENEMY)
     {
@@ -266,8 +270,8 @@ void main() {
         tri.smooth_factor = agent_radius * 0.20f;
         tri_bottom.depth = getDepth(tri.pos, u_depth_scale) + 1u;
         
-        uint new_shape_slot = atomicAdd(draw_shapes_alive_in_count, 2u);
+        uint new_shape_slot = atomicAdd(draw_shapes_alive_in_count, 1u);
         draw_shapes_alive_in[new_shape_slot] = tri;
-        draw_shapes_alive_in[new_shape_slot+1u] = tri_bottom;
+        // draw_shapes_alive_in[new_shape_slot+1u] = tri_bottom;
     }
 }

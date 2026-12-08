@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <functional>
 
-#include "ObjectRegistry.h"
 #include "Shape.h"
 #include "Entity.h"
 #include "Chunk.h"

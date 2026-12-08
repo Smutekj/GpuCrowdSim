@@ -8,7 +8,7 @@
 #include <Utils/Vector2.h>
 #include <Color.h>
 
-//! this file defines all structs that exist on GPU
+//! this file defines structs that exist on GPU and need to be used on CPU as well
 
 using uint = uint32_t;
 using vec2 = Vec2;
@@ -456,8 +456,9 @@ MAKE_GETSET_UINT(ProjectileGPU, SplitCount, value4, 0, 8)
 MAKE_GETSET_UINT(ProjectileGPU, HitPoints, value4, 8, 16)
 MAKE_GETSET(ProjectileGPU, PushForce, value4, 16, 16, 100.f)
 
-extern Upgrades g_upgrades;
 
 Upgrades defaultUpgrades();
 void saveUpgrades(const Upgrades &upgrades, const std::filesystem::path &path);
 Upgrades loadUpgrades(const std::filesystem::path &path);
+
+extern Upgrades g_upgrades;

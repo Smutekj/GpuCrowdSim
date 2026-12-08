@@ -71,9 +71,6 @@ void main() {
     uint new_unit_slot = atomicAdd(units_alive_out_count, 1u);
     units_alive_out[new_unit_slot] = new_unit_gpu;
     
-    uint new_agent_slot = atomicAdd(simulated_agents_alive_out_count, 1u);
-    simulated_agents_alive_out[new_agent_slot] = encodeId(agent_id);
-    
-    new_agent_slot = atomicAdd(agents_alive_out_count, 1u);
+    uint new_agent_slot = atomicAdd(agents_alive_out_count, 1u);
     agents_alive_out[new_agent_slot] = encodeId(agent_id);
 }

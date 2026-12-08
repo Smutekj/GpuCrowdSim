@@ -223,12 +223,9 @@ EditorScreen::EditorScreen(Renderer &window,
     bloom_params.mip_count = 2;
     bloom_layer.addEffect(std::make_unique<BloomPhysical>(win_size.x, win_size.y, bloom_tex_options));
 
-
-    m_camera.setSize(Vec2{data.map.dim().x / 2.f, data.map.dim().x / 2.f * window.getTarget().getAspect()});
-    m_camera.setPostition(data.map.center());
-
     makeUI();
-    if(!std::filesystem::exists(game_save_file))
+    resetCameraToMap();
+    if (!std::filesystem::exists(game_save_file))
     {
         return;
     }
@@ -237,6 +234,7 @@ EditorScreen::EditorScreen(Renderer &window,
     m_game_savefile_path = game_save_file;
     nlohmann::json game_json_data = utils::loadJson(game_save_file.c_str());
     data = importGameData(game_json_data);
+    resetCameraToMap();
 
     agents::onMapSizeChanged(data.map.map_size);
     render::onMapSizeChanged(data.map.map_size);
@@ -253,6 +251,13 @@ void clampCameraScale(Camera &camera, float max_size_x)
     {
         camera.setSize({max_size_x, max_size_y});
     }
+}
+
+void EditorScreen::resetCameraToMap()
+{
+    float view_width = data.map.dim().x / 2.f;
+    m_camera.setSize(Vec2{view_width, view_width * m_window.getTarget().getAspect()});
+    m_camera.setPostition(data.map.center());
 }
 
 void clampCameraPosInRect(Camera &camera, Rectf rect)
@@ -658,12 +663,6 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
     }
     if (key_sym == SDLK_g)
     {
-        data.map = generateNewMap(map.map_size);
-        data.map = smoothWorld(data.map);
-        extractEdgesAndInitializeHeight(data.map);
-        showEdgeTiles(data.map);
-        createBorders();
-        data.map.updateOnGpu();
     }
     if (key_sym == SDLK_e)
     {
@@ -913,6 +912,7 @@ void EditorScreen::update(float dt)
     }
 
     pathfinding::update();
+    data.map.updateOnGpu();
 }
 
 static void drawArrow(Renderer &canvas, Vec2 pos, Vec2 dir, Vec2 size, float shaft_length, Color color)
@@ -1412,6 +1412,7 @@ void EditorScreen::drawImGuiUI()
         {
             nlohmann::json savefile_data = utils::loadJson(savefile_path.c_str());
             data = importGameData(savefile_data);
+            resetCameraToMap();
         }
         std::vector<fs::path> save_files = readFilesFromDirectory(s_save_dir, ".gamedat");
 
@@ -1594,6 +1595,11 @@ void EditorScreen::drawImGuiUI()
             if (ImGui::Button("Generate"))
             {
                 data.map = generateNewMap(data.map.map_size);
+                data.map = smoothWorld(data.map);
+                extractEdgesAndInitializeHeight(data.map);
+                showEdgeTiles(data.map);
+                createBorders();
+                data.map.updateOnGpu();
             }
         }
 
@@ -1613,7 +1619,13 @@ void EditorScreen::drawImGuiUI()
             m_selected_map_size.y = std::clamp(m_selected_map_size.y, 1u, CHUNKS_IN_MAP_COUNT);
         }
         drawAlertButton("Change Map Size", "Do you really want to change map size?", [this]()
-                        { data.map.map_size = CHUNK_SIZE * m_selected_map_size; }, [this]() {});
+                        {
+                            data.map.map_size = CHUNK_SIZE * m_selected_map_size;
+                            agents::onMapSizeChanged(data.map.map_size);
+                            render::onMapSizeChanged(data.map.map_size);
+                            pathfinding::onMapSizeChanged(data.map.map_size);
+                            render::updateTileMapOnGpu(data.map);
+                            data.map.updateOnGpu(); }, [this]() {});
         drawAlertButton("Clear Map", "Do you really want to clear the map?", [this]()
                         { clearMap(); }, [this]() {});
     };

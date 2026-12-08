@@ -45,22 +45,18 @@ void main() {
         return;
     }
     
-    EntityId agent_id = decodeId(agents_alive_in[invocation_id]); 
-    uint agent_index = agent_id.id; 
+    uint agent_id = agents_alive_in[invocation_id];
+    
+    uint agent_index = decodeId(agent_id).id; 
     vec2 agent_pos = agents[agent_index].pos;
     vec2 agent_vel = agents[agent_index].vel;
     float agent_radius = getRadius(agents[agent_index]);
     float agent_speed = getSpeed(agents[agent_index]);
     float agent_inv_mass = getInvMass(agents[agent_index]);
-    // if(agent_id.generation != getGeneration(agents[agent_id.id]))
-    // {
-    //     //! agent has died -> do not continue simulating
-    //     return;
-    // }
     
     ivec2 grid_coord = collisionGridCoord(agent_pos);
     uint grid_index = collisionGridCoordToId(grid_coord);
-    
+
     uint rank = atomicAdd(counts_out[grid_index], 1u);
     ranks_out[invocation_id] = rank;
     
@@ -69,6 +65,6 @@ void main() {
     sim_agent.radius = agent_radius;
     sim_agent.inv_mass = agent_inv_mass;
     sim_agent.speed = agent_speed;
-    sim_agent.agent_id = agent_index;
+    sim_agent.agent_id = agent_id;
     keys_out[invocation_id] = sim_agent;
 }

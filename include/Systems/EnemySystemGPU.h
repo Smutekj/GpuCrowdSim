@@ -79,6 +79,9 @@ namespace agents
         "KillAllEnemies",
         "SpawnAgents",
         "InitFreelist",
+        "SelectAgents",
+        "UnselectAgents",
+        "SetTarget",
 
         "UpdateLights",
         "SpawnLights",
@@ -685,5 +688,9 @@ namespace agents
     void initializeUITowers(const std::vector<TowerGPU> &ui_towers);
 
     void setUpgrades(const Upgrades& upgrades);
+    
+    void setTarget(Vec2 lower_left, uint32_t team_id);
+    void selectAgents(Vec2 lower_left, Vec2 rect_size);
+    void unselectAgents();
 
 } //! namespace enemies

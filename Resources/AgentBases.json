@@ -81,9 +81,9 @@
     "armor_type": 0
   },
   "ExploderEnemy": {
-    "attack_speed": 50.1,
-    "damage": 200.0,
-    "health": 120.0,
+    "attack_speed": 400.1,
+    "damage": 50.0,
+    "health": 50.0,
     "armor": 0.0,
     "range": 0.34375,
     "speed": 0.125,
@@ -92,19 +92,19 @@
     "logic_type": 0
   },
   "Exploder2Enemy": {
-    "attack_speed": 2.1,
+    "attack_speed": 200.1,
     "damage": 200.0,
     "health": 800.0,
     "armor": 0.0,
     "range": 0.34375,
     "speed": 0.125,
-    "radius": 0.0125,
+    "radius": 0.0155,
     "armor_type": 0,
     "logic_type": 0
   },
   "RunnerEnemy": {
-    "attack_speed": 1.0,
-    "damage": 50.0,
+    "attack_speed": 2.0,
+    "damage": 10.0,
     "health": 100.0,
     "armor": 0.0,
     "range": 0.375,

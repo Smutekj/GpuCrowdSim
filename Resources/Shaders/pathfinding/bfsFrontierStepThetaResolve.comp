@@ -70,15 +70,13 @@ void main() {
 
         //!this neighbour is the one with the correct best g_value calculated in relax pass 
         FrontierEntry new_frontier_entry;
-        new_frontier_entry.grid_id = neighbour_grid_id;
-        new_frontier_entry.parents_g_value = frontier.parent_g_values[i];
-        new_frontier_entry.g_value = new_g_value;
+        new_frontier_entry.grid_id                  = neighbour_grid_id;
+        new_frontier_entry.parents_g_value          = frontier.parent_g_values[i];
+        new_frontier_entry.g_value                  = new_g_value;
 
         uint slot = atomicAdd(frontier_out_count, 1u);
         frontier_out[slot] = new_frontier_entry; 
         
         bfs_grid[neighbour_grid_id].prev = frontier.parent_ids[i];
-           
-        
     }
 }

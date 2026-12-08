@@ -6,13 +6,8 @@
 #include "boost/mp11.hpp"
 
 #include <typeindex>
-#include "ObjectRegistry.h"
 #include "Components.h"
-#include "GameObject.h"
 
-void registerSerializers();
-nlohmann::json serializeSpec(GameObjectSpec &spec);
-std::shared_ptr<GameObjectSpec> deserializeSpec(TypeId type_id, const nlohmann::json &json, int level, int max_level);
 
 template <typename T>
 struct is_string

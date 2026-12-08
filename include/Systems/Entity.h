@@ -6,6 +6,11 @@
 
 #include "Utils/Vector2.h"
 
+enum class ObjectType : uint16_t
+{
+
+};
+
 using EntityId = uint32_t;
 constexpr EntityId MAX_ENTITY_COUNT = 1 << 14;
 constexpr EntityId ROOT_ENTITY = MAX_ENTITY_COUNT;

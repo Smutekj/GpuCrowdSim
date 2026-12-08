@@ -35,6 +35,7 @@ void main() {
     }
     
     SimulationAgent sim_agent = simulation_agents[invocation_id];
-    agents[sim_agent.agent_id].pos = sim_agent.pos_vel.xy;
-    agents[sim_agent.agent_id].vel = sim_agent.pos_vel.zw;
+    uint agent_index = decodeId(sim_agent.agent_id).id;
+    agents[agent_index].pos = sim_agent.pos_vel.xy;
+    agents[agent_index].vel = sim_agent.pos_vel.zw;
 }

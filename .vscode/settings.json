@@ -1,17 +1,5 @@
 {
     "C_Cpp.errorSquiggles": "disabled",
-    "cmake.debugConfig": {
-        "environment": [
-            {
-                "name": "__NV_PRIME_RENDER_OFFLOAD",
-                "value": "1"
-            },
-            {
-                "name": "__GLX_VENDOR_LIBRARY_NAME",
-                "value": "nvidia"
-            }
-        ]
-    },
     "cmake.environment": {
         "__NV_PRIME_RENDER_OFFLOAD": "1",
         "__GLX_VENDOR_LIBRARY_NAME": "nvidia"

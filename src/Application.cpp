@@ -14,7 +14,6 @@
 #include "Utils/Logging.h"
 #include "include/Shader.h"
 #include "serializers.h"
-#include "Network.h"
 #include "Bindings/Bridge.h"
 #include "MapRenderer.h"
 #include "PathfindingGPU.h"
@@ -47,8 +46,6 @@ Application::Application(int width, int height)
     std::string resource_dir = {RESOURCES_DIR};
     m_assets.textures.setBaseDirectory(resource_dir + "Textures/");
 #endif
-
-    registerSerializers(); //! it needs to be run exactly once but i don't know where to put this :(
 
     m_screens[(int)ScreenId::Loading] = std::make_unique<LoadingScreen>(m_window_canvas,
                                                                         m_assets,
@@ -99,7 +96,6 @@ Application::~Application()
     pathfinding::deinit();
     agents::deinit();
     render::deinit();
-    network::deinit();
     devui::deinit();
     s_recorder.stop();
 }
@@ -112,7 +108,6 @@ void Application::run()
 
     //! init subsystems
     initTimings();
-    network::init();
     devui::init(m_window);
     render::init(m_assets, m_window.getSize());
     agents::init(m_assets);

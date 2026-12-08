@@ -97,7 +97,7 @@ void updatePushTower(inout Tower tower, inout Agent agent, uint target_agent_ind
     float attack_speed = getAttackSpeed(agent);
     float attack_cooldown = 1. / attack_speed;
     tower.action_time += dt;
-    if(tower.action_time > dt && agent.action_time > attack_cooldown)
+    if(tower.action_time >= dt && agent.action_time > 0.*attack_cooldown)
     {
         agent.action_time = 0.f;
         tower.action_time = 0.f;
@@ -107,18 +107,18 @@ void updatePushTower(inout Tower tower, inout Agent agent, uint target_agent_ind
         float lifetime = 0.3f;
         float width = CONFIG_TILE_DIM*2.f;
         vec2 max_scale =  vec2(range/2., width/2.f);
-        float force = 3.;
+        float force = 0.15;
         vec2 agent_orient = vec2(cos(agent_angle), sin(agent_angle));
 
         AreaEffect freeze;
         freeze.pos = agent.pos;
         freeze.owner_agent_id = tower.agent_id;
-        setScale(freeze, vec2(0., width/2.f));
-        setScaleChangeSpeed(freeze, vec2(max_scale.x/lifetime, 0.));
+        setScale(freeze, max_scale);//vec2(0., width/2.f));
+        setScaleChangeSpeed(freeze, 0.*vec2(max_scale.x/lifetime, 0.));
         setMaxScale(freeze, max_scale);
         setAngle(freeze, atan(agent_orient.y, agent_orient.x));
         setStatus(freeze, 0u);
-        setLifetime(freeze, lifetime);
+        setLifetime(freeze, dt);
         setStatusBit(freeze, DIES_WITH_OWNER_AREA_STATUS_BIT);
         setDamage(freeze.applier, getDamage(agent)/lifetime);
         setInstantDamage(freeze.applier, 0.);

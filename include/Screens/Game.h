@@ -20,7 +20,6 @@
 #include "Menu/UIButtons.h"
 #include "Scheduler.h"
 #include "Utils/ArrayOfLists.h"
-#include "PlayerShip.h"
 #include "Chunk.h"
 #include "Screens/GameDevUI.h"
 #include "SpriteSystem.h"
@@ -214,8 +213,6 @@ public:
     void createBorders();
 
     void spawnEnemies(Vec2 pos);
-    EntityId createPlayer();
-    EntityId createMagnetTower(GameObjectSpec spec);
 
     EntityId createExplosionEffect(Vec2 pos, float radius, float part_size, float duration, std::size_t max_count);
     EntityId createTower(TileCoord grid_pos, BuildingType type, TeamId team_id);
@@ -223,7 +220,6 @@ public:
     EntityId createBuilding(Vec2 pos, uint8_t team_id);
     BuildCommandResult buildBuilding(Vec2 pos, BuildingType type);
 
-    void eraseSelection();
     void finishSelection(Vec2 selection_end_pos);
     void selectBuildingOnClick(Vec2 click_pos);
     void setFocusToSelectedBuildings(Vec2 focus_pos);
@@ -267,10 +263,6 @@ public:
     float m_time_slow_factor = 1.f;
     Stats m_stats;
 
-    PlayerShip m_player;
-    EntityId m_player_id;
-    std::vector<Tile> m_tiles;
-
     enum class ControlState
     {
         Paused,
@@ -282,39 +274,10 @@ public:
     ControlState m_control_state = ControlState::Playing;
     ControlState m_prev_control_state = ControlState::Playing;
 
-    bool m_player_mining = true;
-    bool m_shooting_hook = false;
-    bool m_pulling_hook = false;
-    bool m_hook_hit = false;
-    float m_hook_max_travel_time;
-    float m_hook_travel_time;
-    float m_hook_speed = TILE_DIM * 30.f;
-    float m_hook_range = TILE_DIM * 40.f;
-    Vec2 m_hook_target;
-    Vec2 m_hook_vel;
-    Vec2 m_hook_pos;
-    bool m_player_shooting = false;
-    bool m_player_holds_left_shift = false;
-    TileCoord m_mined_tile_coord;
-    TileType m_mined_tile = TileType::None;
-    double m_mine_start_time = 0.f;
-    float m_shoot_timer = 0.2f;
-    float m_player_attack_speed = 20.f;
-    float m_player_damage = 50.f;
-    float m_player_projectile_speed = TILE_DIM * 16.f;
-    float m_shoot_cooldown = 0.5f;
     int m_right_move = 0;
     int m_left_move = 0;
     int m_up_move = 0;
     int m_down_move = 0;
-    
-    struct PlayerUpgrades
-    {
-        float speed = 5.f * TILE_DIM;    
-        float attack_speed_multiplier = 1.;
-    };
-    PlayerUpgrades m_player_data; 
-    std::size_t m_selected_weapon_id = 0u;
 
     bool m_show_flowfield = false;
     uint32_t m_drawn_flowfield_id = 0u;
@@ -345,22 +308,14 @@ public:
     float turn_responsivity_factor = 1.5f;
     float turn_speed_factor = 8.5f;
 
-    float m_mining_time = 0.3;
-    float m_cumulative_mining_time = 0.f;
-    float m_enemy_spawn_mining_timer = 5.f;
-    Particles m_mining_particles;
-
     ui::UI m_ui;
-    ui::UIElementId m_ui_inventory_id;
 
     glm::vec3 m_light_pos = glm::vec3(1.f, 1.f, 5.f);
     glm::vec3 m_light_dir = glm::normalize(glm::vec3(-0.1f, 0.1f, -0.2f));
     float m_light_dist_factor = 1.1f;
+
     BuildingType m_selected_building_type = BuildingType::Count;
     uint32_t m_selected_unit_type = AGENT_TYPE_GUN_UNIT;
-
-    InventoryId m_player_inventory_id;
-    InventoryId m_player_reaction_inventory_id;
 
     struct ParticleEffectData
     {
@@ -565,7 +520,7 @@ public:
         uint32_t value;
         EntityId entity_id;
         float jump_offset = 0.f;
-        float jump_vel  = 1.f;
+        float jump_vel = 1.f;
         float age = 0.f;
         float lifetime;
         AgentId magnet_agent_id = NULL_AGENT_ID;
@@ -577,32 +532,32 @@ public:
     void updatePickups(float dt);
     std::vector<std::size_t> m_pickup_ids;
     std::vector<Pickup> m_pickups;
-    
+
     struct PickupGridCell
     {
-        AgentId begin;        
-        AgentId end;        
+        AgentId begin;
+        AgentId end;
     };
-    MapT<AgentId> m_pickup_grid_heads; //! each grid cells contains an agent id, that 
-    MapT<PickupGridCell> m_pickup_grid_cells; //! each grid cells contains a range of pickups 
+    MapT<AgentId> m_pickup_grid_heads;        //! each grid cells contains an agent id, that
+    MapT<PickupGridCell> m_pickup_grid_cells; //! each grid cells contains a range of pickups
     struct GridCountingSortCell
     {
         std::atomic<int> count;
         uint32_t rank = 0;
     };
-    MapT<GridCountingSortCell> m_pickup_grid_count_ranks; //! each grid cells contains a range of pickups 
-                  
+    MapT<GridCountingSortCell> m_pickup_grid_count_ranks; //! each grid cells contains a range of pickups
+
     struct TowerStats
     {
         uint64_t damage = 0u;
         uint64_t kill_count = 0u;
     };
     utils::EnumeratedArray<TowerStats, BuildingType, (uint32_t)BuildingType::Count> m_tower_stats;
-    
+
     AgentId m_player_unit_id;
-    
+
     std::deque<Vec2> m_wave_path;
     SplineDrawable m_wave_path_spline;
-    
+
     AgentId m_main_building_id;
 };

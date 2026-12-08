@@ -41,7 +41,8 @@
 #define CARRIES_COIN                            13
 #define IS_CHANNELLING_BIT_OFFSET               14 
 #define IS_CHAIN_LINKED_BIT_OFFSET              15
-#define MOTION_STATE_BIT_OFFSET                 16
+#define SELECTED_BIT_OFFSET                     16
+#define MOTION_STATE_BIT_OFFSET                 17
 #define MOTION_STATE_BIT_COUNT                  3
 
 #define ANGLE_SCALE 7.

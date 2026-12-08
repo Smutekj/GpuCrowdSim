@@ -14,7 +14,6 @@
 
 #include "BlurredRect.h"
 #include "AnimatedBones.h"
-#include "RenderBones.h"
 #include "serializers.h"
 #include "Utils/RandomTools.h"
 

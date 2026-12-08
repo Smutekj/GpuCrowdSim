@@ -71,6 +71,8 @@ void main() {
     vec2 pos = new_data.agent.pos;
 
     new_data.agent.target_id = NULL_AGENT_ID;
+    setInvMass(new_data.agent, 0.);
+    new_data.agent.vel = vec2(0.);
     uint agent_index = insertAgent(new_data.agent);
     EntityId agent_id;
     agent_id.id = agent_index;

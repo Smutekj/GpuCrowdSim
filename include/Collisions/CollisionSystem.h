@@ -7,7 +7,6 @@
 #include "BVH.h"
 #include "Collisions.h"
 #include "PostOffice.h"
-#include "ObjectRegistry.h"
 #include "Systems/System.h"
 #include "Collisions/CollisionComponent.h"
 #include "Components.h"

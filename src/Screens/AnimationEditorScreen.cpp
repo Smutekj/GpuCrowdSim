@@ -12,7 +12,6 @@
 
 #include "BlurredRect.h"
 #include "AnimatedBones.h"
-#include "RenderBones.h"
 #include "serializers.h"
 
 static std::array<bool, 256> s_key_pushed;
@@ -172,14 +171,11 @@ AnimationEditorScreen::AnimationEditorScreen(Renderer &window,
     m_layers.getCanvas("Window").addShader("roundedRect", "general/blurredRect.vert", "general/roundedRect.frag");
     m_layers.getCanvas("Window").addShader("skewedRoundedRect", "general/blurredRect.vert", "general/skewedRoundedRect.frag");
 
-    render::initBones();
-
     makeUI();
 }
 
 void AnimationEditorScreen::handleEvent(const SDL_Event &event)
 {
-
     ImGui_ImplSDL2_ProcessEvent(&event);
 
     ImGuiIO &io = ImGui::GetIO();

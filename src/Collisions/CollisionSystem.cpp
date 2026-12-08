@@ -4,7 +4,6 @@
 
 #include "Utils/Logging.h"
 
-#include "GameObject.h"
 #include "Systems/System.h"
 #include "Utils/Time.h"
 #include "Components.h"

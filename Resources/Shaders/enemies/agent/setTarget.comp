@@ -1,0 +1,50 @@
+#version 460
+
+precision highp float;
+
+#include "commonBindings.h"
+layout(local_size_x = AGENTS_LOCAL_SIZE_X, local_size_y = 1, local_size_z = 1)in;
+
+#include "entityId.glsl"
+#include "agent.glsl"
+#include "bufferMacros.glsl"
+#include "combatGrid.glsl"
+#include "../map/rayCast.glsl"
+
+MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, );
+MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, readonly);
+
+#include "combatGridHelpers.glsl"
+
+layout(std140, binding = 0) uniform TargetingCommand 
+{
+    vec2 target_position;
+    uint target_team_id;
+};
+
+void main() {
+    uint invocation_id= gl_GlobalInvocationID.x;
+    if(invocation_id >= agents_alive_in_count)
+    {
+        return;
+    }
+    
+    uint agent_index = decodeId(agents_alive_in[invocation_id]).id;
+    uint team_id = getTeamId(agents[agent_index]);
+
+    bool is_selected = isStatusSet(agents[agent_index], SELECTED_BIT_OFFSET);
+    if(is_selected && target_team_id == team_id) 
+    {
+        SearchQuery query;
+        query.center_pos = target_position;
+        query.focus_pos =  query.center_pos;
+        query.max_radius =  u_tile_dim;
+        query.focus_radius =  u_tile_dim;
+        query.team_id = 1u - team_id;
+        query.count = 1; 
+        query.exception_agent_index = agent_index;
+        query.see_through_walls = false;
+        uint new_target_index = findFirstAgentInFocus(query);
+        agents[agent_index].target_id = encodeId(new_target_index, getGeneration(agents[new_target_index]));
+    }
+}

@@ -66,7 +66,6 @@ Game::Game(Renderer &window,
       m_camera({0.f, 0.f},
                {1.f, 1.f},
                m_game_messenger),
-      m_player({}),
       m_systems(
           SpriteSystem{m_layers},
           RectSystem{m_layers},
@@ -79,7 +78,6 @@ Game::Game(Renderer &window,
           MagnetSystem{},
           TimedEventSystem{m_game_messenger, m_scheduler}),
       m_collision_system(m_game_messenger, m_world.getComponents<CollisionComponent>(), m_world.getComponents<PhysicsComponent>()),
-      m_mining_particles(100),
       m_ui(m_window.getTarget()),
       m_particles_manager(m_assets),
       m_savefile_path(save_file)
@@ -310,7 +308,6 @@ void Game::restartGame()
     loadGame(m_game_data);
 
     m_event_listeners.clear();
-
 }
 
 void Game::handleEvent(const SDL_Event &event)
@@ -373,6 +370,7 @@ void Game::onMouseButtonEvent(const SDL_MouseButtonEvent &button)
     {
         m_player_holds_left = true;
 
+        agents::unselectAgents();
         if (m_is_building)
         {
         }
@@ -499,11 +497,6 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
     bool key_down = key.type == SDL_KEYDOWN;
     bool key_up = key.type == SDL_KEYUP;
 
-    if (key_sym == SDLK_LSHIFT)
-    {
-        m_player_holds_left_shift = key_down;
-    }
-
     if (key_sym == SDLK_UP)
     {
         m_up_move = key_down ? 1 : 0;
@@ -555,7 +548,6 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
             effect.applier.applier_agent_id = NULL_AGENT_ID;
             agents::insertRadialAreaEffect(effect);
         }
-        m_player.m_strafing_left = key_down;
     }
     if (key_sym == SDLK_e)
     {
@@ -592,32 +584,6 @@ void Game::onKeyboardEvent(const SDL_KeyboardEvent &key)
         }
         if (key_sym == SDLK_SPACE)
         {
-            // if (!m_shooting_hook)
-            // {
-            //     m_shooting_hook = true;
-            //     m_hook_vel = (mouse_pos - m_player.pos);
-            //     m_hook_vel *= m_hook_speed / utils::norm(m_hook_vel);
-            //     m_hook_pos = m_player.pos;
-            //     m_hook_target = m_hook_pos + m_hook_vel / m_hook_speed * m_hook_range;
-            //     RayCastResultTile cast = rayCastMap(g_map, m_hook_pos, m_hook_vel, m_hook_range);
-            //     m_hook_hit = cast.tile != TileType::None;
-            //     if (cast.tile != TileType::None)
-            //     {
-            //         m_hook_target = cast.pos;
-            //     }
-            //     m_hook_max_travel_time = utils::dist(m_hook_target, m_hook_pos) / m_hook_speed;
-            //     m_hook_travel_time = 0.f;
-            // }
-        }
-        if (key_sym == SDLK_1)
-        {
-            m_player_shooting = true;
-            m_player_mining = false;
-        }
-        if (key_sym == SDLK_2)
-        {
-            m_player_shooting = false;
-            m_player_mining = true;
         }
         if (key_sym == SDLK_i)
         {
@@ -826,6 +792,20 @@ void Game::update(float dt)
     dt *= m_time_slow_factor * g_game_settings.speed;
     m_dt = dt;
 
+    if (s_key_pushed[SDL_SCANCODE_W])
+    {
+        TileCoord mouse_coord = tileCoordAt(mouse_pos);
+        auto make_wall = [this](Map& map, TileCoord coord){
+            map[coord].type = TileType::Rock;
+            map[coord].dir = TileDir::Center;
+            map[coord].height = 2;
+            map[coord].navigable |= (1 << TILE_BLOCKS_FLOWFIELD_BIT_OFFSET);
+            map[coord].navigable |= (1 << TILE_BLOCKS_UNITS_BIT_OFFSET);
+            map[coord].navigable |= (1 << TILE_IS_SOLID_BIT_OFFSET);
+        };
+        forEachInRect(g_map, mouse_coord, {1,1}, make_wall);
+        g_map.updateOnGpu();
+    }
     if (s_key_pushed[SDL_SCANCODE_T])
     {
         bool shift_held = s_key_pushed[SDL_SCANCODE_LSHIFT];
@@ -1130,11 +1110,6 @@ void Game::draw(Renderer &window)
         agents::drawWorld(m_dt);
     }
 
-    auto draw_particles = [this](ParticleEffectData &data)
-    {
-        data.particles.draw(*data.p_canvas);
-    };
-    m_particles.forEach(draw_particles);
 
     Vec2 mouse_pos = getMousePos();
     if (m_is_building && m_selected_building_type != BuildingType::Count)
@@ -1236,14 +1211,6 @@ void Game::draw(Renderer &window)
         pathfinding::draw(m_window, view_proj, m_drawn_flowfield_id);
         m_window.drawAll(view_proj);
     }
-    // if (m_show_paths)
-    // {
-    //     for (std::size_t i = 1; i < m_path.size(); ++i)
-    //     {
-    //         // m_window.drawLineBatched(m_path.at(i), m_path.at(i - 1), TILE_DIM / 15.f, Color{0, 1, 1, 0.6});
-    //         // m_window.drawCricleBatched(m_path.at(i), TILE_DIM / 8.f, Color{0, 1, 1, 0.6});
-    //     }
-    // }
 
     // render::s_light_properties.hardness = m_day_cycle.getHardness(m_time);
     // render::s_light_properties.ambient_light = m_day_cycle.getColor(m_time);
@@ -1258,7 +1225,7 @@ void Game::draw(Renderer &window)
             m_window.drawRectangle(r);
             m_window.drawAll();
             render::renderLights(g_map,
-                                 m_player.pos,
+                                 Vec2{0,0},
                                  m_window,
                                  view_proj,
                                  m_assets);
@@ -1621,6 +1588,7 @@ void Game::initializeUI()
     Font *ui_font = m_assets.fonts.at("MoonhouseTiny").get();
     static std::array s_buildings_ui_data = {
         BuildingsUIData{200, BuildingType::GunTower, Text{ui_font, "Gun"}, m_assets.atlases.getSpriteDrawable("CoinGold")},
+        BuildingsUIData{200, BuildingType::Wall, Text{ui_font, "Wall"}, m_assets.atlases.getSpriteDrawable("CoinGold")},
         BuildingsUIData{800, BuildingType::FlameTower, Text{ui_font, "Flame"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
         BuildingsUIData{800, BuildingType::LaserTower, Text{ui_font, "Laser"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
         BuildingsUIData{1000, BuildingType::FreezeTower, Text{ui_font, "Freeze"}, m_assets.atlases.getSpriteDrawable("LaserGun")},
@@ -1928,40 +1896,6 @@ void Game::activate()
     positionUI();
 }
 
-EntityId Game::createMagnetTower(GameObjectSpec spec)
-{
-    EntityId new_id = m_world.insertEntity();
-    Entity &enemy = m_world.get(new_id);
-
-    enemy.pos = spec.pos;
-    enemy.scale = spec.size / 2.f;
-
-    SpriteComponent s_comp;
-    s_comp.p_canvas = m_layers.getCanvasP("Unit");
-    s_comp.sprite = m_assets.atlases.getSpriteDrawable("MagnetTower");
-    s_comp.textures = m_assets.atlases.getTextures("MagnetTower");
-
-    //! create field effect
-    EntityId effect_id = m_world.insertEntity(new_id);
-    Entity &effect = m_world.get(effect_id);
-
-    float dy = (1. - 17. / 105.) * spec.size.y / 2.f;
-    effect.pos = {spec.pos.x, spec.pos.y + dy};
-    effect.scale = {spec.size.x / 2.f, spec.size.x / 2.f};
-
-    SpriteComponent s_comp2;
-    s_comp2.p_canvas = m_layers.getCanvasP("UnitTop");
-    s_comp2.sprite = m_assets.atlases.getSpriteDrawable("MagnetTower");
-    s_comp2.p_shader = &m_assets.shaders.getShader(ShaderId::Field);
-
-    LightSourceComponent light_comp;
-    light_comp.color = Color{50.f, 50.f, 50.f, 1.f};
-    light_comp.radius = spec.size.x * 4.f;
-
-    m_world.insertComponent(effect_id, s_comp2, light_comp);
-
-    return new_id;
-}
 
 void Game::drawGameUI()
 {
@@ -2040,54 +1974,6 @@ EntityId Game::createExplosionEffect(Vec2 pos,
                                 }};
     m_world.insertComponent(new_id, l_comp);
     return new_id;
-}
-
-EntityId Game::createPlayer()
-{
-    auto basic_updater = [this](Particle &part, float dt)
-    {
-        float particle_slow_factor = 2.f;
-        part.vel += (part.acc - part.vel * particle_slow_factor) * dt;
-        part.pos = part.pos + part.vel * dt;
-        part.angle += 3.1 * dt;
-
-        float fall_off_time_threshold = part.life_time * 0.3f;
-        float alpha = (part.life_time - part.time) / (part.life_time - fall_off_time_threshold);
-        part.color.a = std::clamp(alpha, 0.5f, 1.f);
-    };
-    auto basic_emitter = [this](utils::Vector2f pos) -> Particle
-    {
-        Particle p;
-        p.life_time = 1.f;
-        p.pos = pos + utils::randf(-TILE_DIM / 8.f, TILE_DIM / 8.f);
-        Vec2 dir = utils::angle2dir(utils::randf(0, 2.f * std::numbers::pi_v<float>));
-        Vec2 perp_dir = {dir.y, -dir.x};
-        p.vel = dir * TILE_DIM * 2.;
-        p.scale = Vec2{TILE_DIM / 10.f};
-        p.acc = Vec2{0.f};
-        float grey = utils::randf(0.3, 0.6);
-        p.color = Color(grey, grey, grey, 1.f);
-        return p;
-    };
-    m_mining_particles.setPeriod(0.02);
-    m_mining_particles.setUpdater(basic_updater);
-    m_mining_particles.setEmitter(basic_emitter);
-
-    //! initialize player
-    CollisionComponent c_comp(ResolverType::Player, {{-1, -1}, {-0.2, -1}, {1, -0.3}, {1, +0.3}, {-0.2, 1}, {-1, 1}});
-    c_comp.collides_with_walls = false;
-
-    LightSourceComponent light_comp;
-    light_comp.radius = TILE_DIM * 0.6f;
-    light_comp.color = Color{10000, 10000, 10000, 1};
-
-    m_player_id = m_world.insertEntity();
-    m_world.get(m_player_id).scale *= 0.5;
-    m_player.scale *= 0.5;
-    m_player.pos = g_map.center();
-    m_world.insertComponent(m_player_id, c_comp, light_comp);
-
-    return m_player_id;
 }
 
 uint32_t Game::createUnit(Vec2 pos, uint32_t type, bool is_player)
@@ -2801,6 +2687,7 @@ void Game::updateSpawners(float dt)
 
 void Game::findSelectionPath(Vec2 navigation_target)
 {
+    agents::setTarget(navigation_target, 0u);
     if (m_selection.empty())
     {
         return;
@@ -2972,6 +2859,10 @@ void Game::spawnEnemies(Vec2 pos)
     Vec2 agent_spawn_pos = pos; // agents::g_units.units.at(m_main_building_id).pos;
     float building_size = agents::g_units.units.at(m_main_building_id).radius;
 
+    if(!m_selection.empty())
+    {
+        pos = agents::g_units.units.at(m_selection.front()).pos;
+    }
     // TileCoord target_rect_size = TileCoord{3};
     // TileCoord ll = tileCoordAt(pos - Vec2{TILE_DIM * 3.f});
     // pathfinding::clearFlowfieldTargets(1);
@@ -3141,11 +3032,17 @@ void Game::selectBuildingOnClick(Vec2 click_pos)
 
 void Game::finishSelection(Vec2 selection_end_pos)
 {
+
     Rectf selection_rect = {
         std::min(m_selection_pivot.x, selection_end_pos.x),
         std::min(m_selection_pivot.y, selection_end_pos.y),
         std::abs(m_selection_pivot.x - selection_end_pos.x),
         std::abs(m_selection_pivot.y - selection_end_pos.y)};
+
+    //! select agents on gpu
+    agents::selectAgents({selection_rect.pos_x, selection_rect.pos_y},
+                         {selection_rect.width, selection_rect.height});
+
     m_selection.clear();
     for (uint32_t i = 0; i < agents::g_units.simulated_count; i++)
     {

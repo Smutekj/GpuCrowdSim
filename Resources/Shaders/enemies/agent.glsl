@@ -364,8 +364,8 @@ bool isStatusSet(in uint status, in uint bit_position)
     return (status & (1 << bit_position)) != 0;
 }
 
-#define IS_SWARM_AGENT_ID_BIT       20
-#define IS_SIMULATED_AGENT_ID_BIT   21
+#define IS_SWARM_AGENT_ID_BIT       28
+#define IS_SIMULATED_AGENT_ID_BIT   29
 bool isSwarm(uint agent_id)
 {
     return (agent_id & (1u << IS_SWARM_AGENT_ID_BIT)) != 0u;

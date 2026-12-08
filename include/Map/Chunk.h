@@ -268,7 +268,6 @@ struct MapT
     {
         ChunkId chunk_id = chunkIdAt(coord);
         tileAt(coord) = type;
-        changed_chunk_ids.push_back(chunk_id);
     }
 
     ChunkId chunkIdAt(TileCoord coord) const

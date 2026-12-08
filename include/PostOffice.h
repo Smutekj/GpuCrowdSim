@@ -8,7 +8,6 @@
 #include <typeindex>
 
 #include "GameEvents.h"
-#include "GameObject.h"
 #include "Utils/ContiguousColony.h"
 
 using SubscriptionId = int;

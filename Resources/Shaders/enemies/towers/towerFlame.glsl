@@ -124,6 +124,7 @@ void updateFlameTower(inout Tower tower, inout Agent agent, uint target_agent_in
         agent.status = setMotionState(agent.status, AGENT_STATE_TURNING);
         return;
     }
+    agent.action_time += u_dt;
     uint spawned_count = uint(floor((agent.action_time + u_dt) * attack_speed) - floor(agent.action_time * attack_speed)); 
     for(int i = 0; i < spawned_count; ++i)
     {
@@ -138,7 +139,7 @@ void updateFlameTower(inout Tower tower, inout Agent agent, uint target_agent_in
         new_projectile.radius         = 0.0050f;
         new_projectile.lifetime       = 1.0*getRange(agent) / projectile_speed;
         new_projectile.type           = FIRE_PROJECTILE_TYPE;
-        setHitPoints(new_projectile, 5u);
+        setHitPoints(new_projectile, 1u);
         setSplitCount(new_projectile, 0u);
         setStatus(new_projectile, COLLIDES_WITH_AGENTS_PROJECTILE_STATUS_BIT);
         // setStatus(new_projectile, NO_HITPOINT_LOSS_ON_HIT_PROJECTILE_STATUS_BIT);

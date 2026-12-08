@@ -75,7 +75,8 @@ void main() {
     vec2 nav_dir = vec2(1.,0.);
     bool target_visible = getBit(agent_status, COMBAT_STATE_TARGET_VISIBLE);
     uint pf_grid_id = pathfindingGridAt(agent_pos);
-    if(target_visible && target_agent_index != NULL_AGENT_ID) 
+    // if(target_visible && target_agent_index != NULL_AGENT_ID) 
+    if(target_agent_index != NULL_AGENT_ID) 
     {
         //! follow the target
         nav_dir = agents[target_agent_index].pos - agent.pos;
@@ -130,7 +131,14 @@ void main() {
         agent_speed = 0.06;
         agent_vel += nav_dir*(agent_speed * 0.2)*u_dt;
     }else{
-        agent_vel +=  nav_dir*(agent_speed * 0.5)*u_dt;
+        bool is_ranged = agent_type == AGENT_TYPE_RUNNER2_ENEMY || agent_type == AGENT_TYPE_RUNNER_ENEMY;
+        if(is_ranged)
+        {
+            agent_vel +=  nav_dir*(agent_speed * (0.5*(1. - is_fighting)))*u_dt;
+        }else{
+            agent_vel +=  nav_dir*(agent_speed * (0.5 + is_fighting * 2.*u_slow))*u_dt;
+            // agent_vel -= (float(is_ranged)*is_fighting) * 5. * u_dt * agent_vel;
+        }
     }
 
     //! do not navigate when fighting
@@ -145,10 +153,11 @@ void main() {
 
         Agent target_agent = agents[target_agent_index];
         vec2 target_dr = target_agent.pos - agent_pos;
-        if(agent_type == AGENT_TYPE_EXPLODER_ENEMY && length(target_dr) < 2.0*(agent_radius + getRadiusAngle(target_agent).x))
+        bool is_exploder = agent_type == AGENT_TYPE_EXPLODER_ENEMY || agent_type == AGENT_TYPE_EXPLODER2_ENEMY;
+        if(is_exploder && length(target_dr) < 2.0*(agent_radius + getRadiusAngle(target_agent).x))
         {
             pushDamageEvent(damage, DAMAGE_TYPE_PURE, agent_id, agent.target_id);
-            pushDamageEvent(2.*agent_health, DAMAGE_TYPE_PURE, agent_id, agent_id);
+            // pushDamageEvent(2.*agent_health, DAMAGE_TYPE_PURE, agent_id, agent_id);
         }
         float target_dist = distance(agents[target_agent_index].pos, agent_pos);
         if(agent_type == AGENT_TYPE_RUNNER_ENEMY && target_dist < getRange(agent)) 

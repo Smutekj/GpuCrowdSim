@@ -377,7 +377,8 @@ void collideProjectile(inout Projectile projectile)
                                     PROJECITLE_DAMAGE_TYPE[projectile.type],
                                     projectile.shooter_agent_id,
                                     agent_id);
-                    agents[curr].vel += push_force * projectile.vel  / (length(projectile.vel) + 0.01*CONFIG_TILE_DIM); 
+                    vec2 push_dir = projectile.vel  / (length(projectile.vel) + 0.01*CONFIG_TILE_DIM);
+                    agents[curr].vel += getInvMass(agents[curr]) * push_force * push_dir; 
 
                     if(agents[curr].health <= projectile.damage)
                     {
