@@ -1012,21 +1012,21 @@ namespace agents
 
         s_draw_shape_sorted_indices_buffer.initialize(GlBufferType::SSBO, (1024 * 1024 + 1) * sizeof(uint32_t));
         // s_draw_shape_instances_buffer.initialize(GlBufferType::SSBO, (MAX_AGENTS_COUNT * 2) * sizeof(ShapeVertexAttributes));
-        MAKE_INSTANCED_VERTEX_ARRAY(draw_shape, ShapeVertexAttributes);
+        // MAKE_INSTANCED_VERTEX_ARRAY(draw_shape, ShapeVertexAttributes);
         MAKE_INSTANCED_VERTEX_ARRAY(animated_shape, ShapeAnimation);
-        // MAKE_INSTANCED_VERTEX_ARRAY(draw_shape, ShapeVertexAttributes,
-        //                             Color,
-        //                             Color,
-        //                             Vec2,
-        //                             Vec2,
-        //                             float,
-        //                             float,
-        //                             float,
-        //                             float,
-        //                             uint32_t,
-        //                             uint32_t,
-        //                             uint32_t,
-        //                             uint32_t);
+        MAKE_INSTANCED_VERTEX_ARRAY(draw_shape, ShapeVertexAttributes,
+                                    Color,
+                                    Color,
+                                    Vec2,
+                                    Vec2,
+                                    Vec2,
+                                    float,
+                                    float,
+                                    float,
+                                    float,
+                                    uint32_t,
+                                    uint32_t,
+                                    uint32_t);
 
         struct SpriteAtlas
         {
@@ -1420,8 +1420,8 @@ namespace agents
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"render/drawShape.frag"}},
         };
         pipelines[index_of<"DrawShapeTest">()] = {
-            {ShaderType::Vertex, absolute_path / std::filesystem::path{"render/drawShapeTest.vert"}},
-            {ShaderType::Fragment, absolute_path / std::filesystem::path{"render/drawShapeTest.frag"}},
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"render/drawShape.vert"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"render/drawShape.frag"}},
         };
         pipelines[index_of<"DrawShapeAnimation">()] = {
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"render/drawAnimatedShape.vert"}},
@@ -2800,6 +2800,7 @@ namespace agents
             s_agents_array_ssbo.bind(AGENTS_ARRAY_BUFFER_BINDING);
             s_swarm_agents_alive_in_ssbo.bind(ALIVE_IN_BUFFER_BINDING);
             s_draw_shape_instances_buffer.bind(ALIVE_OUT_BUFFER_BINDING);
+            s_blob_instances_buffer.bind(PROJECTILES_ARRAY_BUFFER_BINDING);
             s_agent_modifiers_ssbo.bind(NEW_PROJECTILES_BUFFER_BINDING);
             s_shaders.getShader(index_of<"DrawSwarmAgents">()).setUniform("u_time", (float)g_time);
             s_shaders.getShader(index_of<"DrawSwarmAgents">()).setUniform("u_dt", dt);
@@ -2926,20 +2927,20 @@ namespace agents
         }
 
         window.getTarget().bind();
-        // glCopyNamedBufferSubData(s_blob_instances_buffer.getHandle(),
-        //                          s_indirect_draw_command_buffer.getHandle(),
-        //                          0,
-        //                          HEALERS_DRAW_DISPATCH_BUFFER_OFFSET + offsetof(DrawDispatchCommand, instance_count),
-        //                          4);
-        // glMemoryBarrier(GL_COMMAND_BARRIER_BIT);
-        // s_sprite_atlas_ubo.bind(TOWERS_TILE_ATLAS_UNIFORM_BINDING);
-        // assets.atlases.getTexture(TextureId::GameThings).bind();
-        // s_shaders.getShader(index_of<"DrawBlob">()).setUniform("u_time", (float)g_time);
-        // s_shaders.getShader(index_of<"DrawBlob">()).setUniform("u_view_projection", view_mat);
-        // s_shaders.getShader(index_of<"DrawBlob">()).use();
-        // s_blobs_vertex_array.bind();
-        // glDrawArraysIndirect(GL_TRIANGLES, (void *)HEALERS_DRAW_DISPATCH_BUFFER_OFFSET);
-        // s_blob_instances_buffer.setData(4, &ZERO, 0);
+        glCopyNamedBufferSubData(s_blob_instances_buffer.getHandle(),
+                                 s_indirect_draw_command_buffer.getHandle(),
+                                 0,
+                                 HEALERS_DRAW_DISPATCH_BUFFER_OFFSET + offsetof(DrawDispatchCommand, instance_count),
+                                 4);
+        glMemoryBarrier(GL_COMMAND_BARRIER_BIT);
+        s_sprite_atlas_ubo.bind(TOWERS_TILE_ATLAS_UNIFORM_BINDING);
+        assets.atlases.getTexture(TextureId::GameThings).bind();
+        s_shaders.getShader(index_of<"DrawBlob">()).setUniform("u_time", (float)g_time);
+        s_shaders.getShader(index_of<"DrawBlob">()).setUniform("u_view_projection", view_mat);
+        s_shaders.getShader(index_of<"DrawBlob">()).use();
+        s_blobs_vertex_array.bind();
+        glDrawArraysIndirect(GL_TRIANGLES, (void *)HEALERS_DRAW_DISPATCH_BUFFER_OFFSET);
+        s_blob_instances_buffer.setData(4, &ZERO, 0);
 
         // layers.getCanvas("Bloom").getTarget().bind();
         // glCopyNamedBufferSubData(s_tri_instances_buffer.getHandle(),

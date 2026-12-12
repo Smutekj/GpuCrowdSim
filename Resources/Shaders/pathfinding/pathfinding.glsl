@@ -10,8 +10,8 @@
 #line 11 22
 
 #define TILE_BLOCKS_FLOWFIELD_BIT_OFFSET    0
+#define TILE_IS_SOLID_BIT_OFFSET            1
 #define TILE_BLOCKS_UNITS_BIT_OFFSET        1
-#define TILE_IS_SOLID_BIT_OFFSET            2
 
 struct PathfindingGridCell
 {

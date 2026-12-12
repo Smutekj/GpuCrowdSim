@@ -7,14 +7,18 @@ precision highp float;
 layout(location = 0) in vec2 a_position;
 layout(location = 1) in vec2 a_tex_pos;
 
-layout(std430, binding = 0) readonly buffer Shapes
-{
-    uint shapes_count;
-    uint shapes_padding1;
-    uint shapes_padding2;
-    uint shapes_padding3;
-    ShapeVertexAttributes shapes[];
-};
+layout(location = 2) in vec4 a_color;
+layout(location = 3) in vec4 a_outline_color;
+layout(location = 4) in vec2 a_world_pos;
+layout(location = 5) in vec2 a_scale;
+layout(location = 6) in vec2 a_scale2;
+layout(location = 7) in float a_angle;
+layout(location = 8) in float a_corner_radius;
+layout(location = 9) in float a_outline_width;
+layout(location = 10) in float a_smooth_width;
+layout(location = 11) in uint a_value1;
+layout(location = 12) in uint a_value2;
+layout(location = 13) in uint a_shape_type;
 
 #define SPRITE_ATLAS_COUNT 10
 layout(std140, binding = 0) uniform SpriteAtlas
@@ -40,20 +44,6 @@ uniform mat4 u_view_projection;
 
 void main()
 {
-    uint index = uint(gl_InstanceID);
-    vec4 a_color = shapes[index].color;
-    vec4 a_outline_color = shapes[index].outline_color;
-    vec2 a_world_pos = shapes[index].pos;
-    vec2 a_scale = shapes[index].scale;
-    vec2 a_scale2 = shapes[index].scale2;
-    float a_angle = shapes[index].angle;
-    float a_corner_radius = shapes[index].corner_radius;
-    float a_outline_width = shapes[index].outline_width;
-    float a_smooth_width = shapes[index].smooth_factor;
-    uint a_value1 = shapes[index].value1;
-    uint a_value2 = shapes[index].value2;
-    uint a_shape_type = shapes[index].shape_type;
-
     vec2 orient = vec2(cos(a_angle), sin(a_angle));
 
     vec2 scaled_pos = a_scale * a_position;

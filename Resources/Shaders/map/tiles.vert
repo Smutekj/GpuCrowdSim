@@ -61,7 +61,7 @@ out vec2 v_world_pos;
 out int v_tile;
 out int v_tile_dir;
 out Neighbours v_neighbours;
-out float v_include_border;
+flat out uint v_tile_flags;
 
 uniform mat4 u_view_projection;
 
@@ -108,18 +108,18 @@ void main() {
     int tile_set_id = int(getType(chunks[id]));
     v_tile = tile_set_id;
     v_tile_dir = int(getDir(chunks[id]));
+    v_tile_flags = getNavigable(chunks[id]);
     
     vec2 tex_rect_pos = tile_atlas[tile_set_id].pos;
     vec2 tex_rect_size = tile_atlas[tile_set_id].size;
     v_tex_coord = vec2(tex_rect_pos.x + tex_rect_size.x * a_position.x, tex_rect_pos.y - tex_rect_size.y * (1.0 - a_position.y));
     v_uv = a_position;
     
-    //! if we are looking from too far away, do not show border
-    v_include_border = float(u_view_projection[0][0] > 0.25);
-    
-    float height = float(tile_set_id != TILE_TYPE_NONE) * (3.f*u_tile_dim);
+    float height = float(getHeight(chunks[id]));
+    vec2 offset = vec2(0., height * (u_tile_dim/2.f));
     vec2 pos = a_position * u_tile_dim + tile_pos; 
-    gl_Position = u_view_projection * vec4(pos + u_offset, height, 1.0);
+    gl_Position = u_view_projection * vec4(pos + offset, height*u_tile_dim*3., 1.0);
 
     v_world_pos = pos;
+    
 }

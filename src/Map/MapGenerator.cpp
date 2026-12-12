@@ -6,6 +6,7 @@
 #include <iostream>
 
 #include "Utils/RandomTools.h"
+#include "Utils/EnumeratedArray.h"
 #include "Simplex.h"
 
 using Vec2 = utils::Vector2f;
@@ -220,7 +221,7 @@ void addNodes(Map &g_map)
     }
 }
 
-bool inInterior(const Map& map, TileCoord p)
+bool inInterior(const Map &map, TileCoord p)
 {
     return p.x >= 1 &&
            p.y >= 1 &&
@@ -273,7 +274,7 @@ bool setTile(Tile &t, TileType type, TileDir dir)
 
 static void removePointyCorners(const Map &old_map, Map &new_map)
 {
-    forEachTile(new_map, [&](Map& new_map, TileCoord pos)
+    forEachTile(new_map, [&](Map &new_map, TileCoord pos)
                 {
         if (!inInterior(old_map, pos))
         {
@@ -322,7 +323,7 @@ static bool removeTightHalls(const Map &old_map, Map &new_map)
 {
     bool changed = false;
 
-    forEachTile(new_map, [&](Map& new_map, TileCoord pos)
+    forEachTile(new_map, [&](Map &new_map, TileCoord pos)
                 {
         if (!inInterior(old_map, pos))
         {
@@ -356,7 +357,7 @@ static bool removeSingles(const Map &old_map, Map &new_map)
 {
     bool changed = false;
 
-    forEachTile(new_map, [&](Map& new_map, TileCoord pos)
+    forEachTile(new_map, [&](Map &new_map, TileCoord pos)
                 {
         if (!inInterior(old_map, pos))
         {
@@ -379,7 +380,7 @@ static bool removeTwoSizeWalls(const Map &old_map, Map &new_map)
 {
     bool changed = false;
 
-    forEachTile(new_map, [&](Map& new_map, TileCoord pos)
+    forEachTile(new_map, [&](Map &new_map, TileCoord pos)
                 {
         if (!inInterior(old_map, pos))
         {
@@ -414,7 +415,7 @@ Map smoothSolidWalls(const Map &old_map)
     Map new_map = old_map;
 
     //! makes new corners from either empty or solid Center Rects
-    forEachTile(new_map, [&](Map& new_map, TileCoord pos)
+    forEachTile(new_map, [&](Map &new_map, TileCoord pos)
                 {
                     if (!inInterior(old_map, pos))
                     {
@@ -467,7 +468,7 @@ Map smoothSolidWalls2(const Map &old_map)
     Map new_map = old_map;
 
     //! makes new corners from either empty or solid Center Rects
-    forEachTile(new_map, [&](Map& new_map, TileCoord pos)
+    forEachTile(new_map, [&](Map &new_map, TileCoord pos)
                 {
                     if (!inInterior(old_map, pos))
                     {
@@ -1118,7 +1119,7 @@ std::vector<Vertex> getPathMeshCircular2(const std::vector<Vec2> &path, float wi
     return tris;
 }
 
-std::vector<TileCoord> extractOuterEdge(const Map& map, TileCoord seed)
+std::vector<TileCoord> extractOuterEdge(const Map &map, TileCoord seed)
 {
     using LevelId = uint32_t;
     TileType component_type = map.tileAt(seed).type;
@@ -1179,7 +1180,7 @@ static uint64_t to_id(TileCoord coord)
     return (uint64_t)coord.x | ((uint64_t)coord.y << 32);
 }
 
-std::vector<Vec2> extractBorder(const Map& map, TileCoord coord)
+std::vector<Vec2> extractBorder(const Map &map, TileCoord coord)
 {
     TileType inside_type = map.tileAt(coord).type;
     std::vector<TileCoord> edge_tile_coords = extractOuterEdge(map, coord);
@@ -1286,7 +1287,7 @@ std::vector<Vec2> extractBorder(const Map& map, TileCoord coord)
 }
 
 //! this is the version AI made and it works better than mine and makes me sad :(
-std::vector<std::vector<Vec2>> extractBorder2(const Map& map, TileCoord start)
+std::vector<std::vector<Vec2>> extractBorder2(const Map &map, TileCoord start)
 {
     TileType type = map.tileAt(start).type;
     using Vert = TileCoord;
@@ -1383,7 +1384,7 @@ std::vector<std::vector<Vec2>> extractBorder2(const Map& map, TileCoord start)
     return loops;
 }
 
-std::vector<std::vector<Vec2>> extractBorders(const Map& map, TileType type)
+std::vector<std::vector<Vec2>> extractBorders(const Map &map, TileType type)
 {
     using Vert = TileCoord;
     auto vertFromId = [](uint64_t id) -> TileCoord
@@ -1532,9 +1533,61 @@ std::vector<std::vector<Vec2>> extractBorders(const Map& map, TileType type)
     return loops;
 }
 
+void makePlatform(Map &map, TileCoord coord, TileDir dir)
+{
+
+    Tile &tile = map.tileAt(coord);
+    Vec2i front_offset = OFFSETS[(uint32_t)dir];
+    Vec2i back_offset = -OFFSETS[(uint32_t)dir];
+    TileCoord front_coord = TileCoord{front_offset + Vec2i{coord}};
+    TileCoord back_coord = TileCoord{back_offset + Vec2i{coord}};
+    Tile &front_tile = map.tileAt(front_coord);
+    Tile &back_tile = map.tileAt(back_coord);
+    if (front_tile.height > tile.height && back_tile.height == tile.height)
+    {
+        tile.dir = dir;
+        setPlatform(tile);
+    }
+}
+void elevateTilesInRect(Map &map, TileCoord lower_left, TileCoord size)
+{
+    auto elevate = [](Map &map, TileCoord coord)
+    {
+        Tile &tile = map.tileAt(coord);
+        tile.height += 1u;
+    };
+    forEachInRect(map, lower_left, size, elevate);
+
+    auto set_edge = [](Map &map, TileCoord coord)
+    {
+        Tile &tile = map.tileAt(coord);
+        TileCoord left = coord + TileCoord{-1, 0};
+        TileCoord right = coord + TileCoord{+1, 0};
+        TileCoord up = coord + TileCoord{0, 1};
+        TileCoord down = coord + TileCoord{0, -1};
+        if (map.tileAt(right).height >= 2 + tile.height)
+            setEdge(tile, Direction::Right);
+        else
+            unsetEdge(tile, Direction::Right);
+        if (map.tileAt(down).height >= 2 + tile.height)
+            setEdge(tile, Direction::Down);
+        else
+            unsetEdge(tile, Direction::Down);
+        if (map.tileAt(left).height >= 2 + tile.height)
+            setEdge(tile, Direction::Left);
+        else
+            unsetEdge(tile, Direction::Left);
+        if (map.tileAt(up).height >= 2 + tile.height)
+            setEdge(tile, Direction::Up);
+        else
+            unsetEdge(tile, Direction::Up);
+    };
+    // forEachInRect(map, lower_left - TileCoord{1}, size + TileCoord{2}, elevate);
+}
+
 namespace world_gen
 {
-    Map removeInside(const Map& old_map, TileCoord seed, uint32_t thickness)
+    Map removeInside(const Map &old_map, TileCoord seed, uint32_t thickness)
     {
         Map map = old_map;
         using LevelId = uint32_t;
@@ -1603,7 +1656,6 @@ namespace world_gen
             uint32_t tile_id = old_map.tileId(coord);
             visited_lvl[tile_id] = level;
 
-
             coords.push_back(coord);
 
             std::array<TileCoord, 4> neighbour_coords = {
@@ -1620,9 +1672,8 @@ namespace world_gen
                 }
             }
         }
-        
+
         return map;
     }
-
 
 }; // namespace world_gen

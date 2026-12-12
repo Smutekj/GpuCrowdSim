@@ -55,13 +55,50 @@ struct Tile
     uint8_t navigable = 0u;
 };
 
+enum class Direction : uint8_t
+{
+    Right = 0,
+    Down,
+    Left,
+    Up,
+};
+
 inline bool isNavigable(const Tile &tile)
 {
-    return (tile.navigable & (1u << TILE_BLOCKS_UNITS_BIT_OFFSET)) == 0u;
+    return (tile.navigable & (1u << TILE_IS_SOLID_BIT_OFFSET)) == 0u;
 }
 inline bool isSolid(const Tile &tile)
 {
     return (tile.navigable & (1u << TILE_IS_SOLID_BIT_OFFSET)) != 0u;
+}
+
+inline void unsetEdge(Tile &tile, Direction dir)
+{
+    uint32_t dir_bit_offset = 2u + (uint32_t)dir;
+    tile.navigable &= (~(1u << dir_bit_offset));
+}
+inline void setEdge(Tile &tile, Direction dir)
+{
+    uint32_t dir_bit_offset = 2u + (uint32_t)dir;
+    tile.navigable |= (1u << dir_bit_offset);
+}
+inline bool isEdge(const Tile &tile, Direction dir)
+{
+    uint32_t dir_bit_offset = 2u + (uint32_t)dir;
+    return (tile.navigable & (1u << dir_bit_offset)) != 0u;
+}
+
+inline void unsetPlatform(Tile &tile)
+{
+    tile.navigable &= (~(1u << 6u));
+}
+inline void setPlatform(Tile &tile)
+{
+    tile.navigable |= (1u << 6u);
+}
+inline bool isPlatform(const Tile &tile)
+{
+    return (tile.navigable & (1u << 6u)) != 0u;
 }
 
 enum class ChunkState
@@ -116,6 +153,18 @@ struct ChunkInfo
         Rectf chunk_bounds = {ll.x, ll.y, CHUNK_DIM, CHUNK_DIM};
         return chunk_bounds.intersects(query);
     }
+};
+
+static constexpr std::array<Vec2i, 9> OFFSETS = {
+    Vec2i{0, 0},
+    Vec2i{1, 1},
+    Vec2i{1, -1},
+    Vec2i{-1, -1},
+    Vec2i{-1, 1},
+    Vec2i{0, 1},
+    Vec2i{1, 0},
+    Vec2i{0, -1},
+    Vec2i{-1, 0},
 };
 
 template <class TileDataType>
@@ -232,6 +281,39 @@ struct MapT
     Vec2 chunkLowerLeft(uint32_t chunk_id) const
     {
         return Vec2{chunkCoord(chunk_id)} * CHUNK_DIM;
+    }
+
+    const TileDataType &tileAt(TileCoord coord, TileDir dir) const
+    {
+        assert(coord.x >= 0 && coord.x < WORLD_SIZE);
+        assert(coord.y >= 0 && coord.y < WORLD_SIZE);
+
+        coord += OFFSETS[(uint32_t)dir];
+
+        uint32_t chunk_x = coord.x / CHUNK_SIZE;
+        uint32_t chunk_y = coord.y / CHUNK_SIZE;
+        uint32_t local_x = coord.x % CHUNK_SIZE;
+        uint32_t local_y = coord.y % CHUNK_SIZE;
+        ChunkId chunk_id = chunk_x + chunk_y * CHUNKS_IN_MAP_COUNT;
+
+        auto &chunk = chunks.at(chunk_id);
+        return chunk.tiles.at(local_x + local_y * CHUNK_SIZE);
+    }
+    TileDataType &tileAt(TileCoord coord, TileDir dir)
+    {
+        assert(coord.x >= 0 && coord.x < WORLD_SIZE);
+        assert(coord.y >= 0 && coord.y < WORLD_SIZE);
+
+        coord += OFFSETS[(uint32_t)dir];
+
+        uint32_t chunk_x = coord.x / CHUNK_SIZE;
+        uint32_t chunk_y = coord.y / CHUNK_SIZE;
+        uint32_t local_x = coord.x % CHUNK_SIZE;
+        uint32_t local_y = coord.y % CHUNK_SIZE;
+        ChunkId chunk_id = chunk_x + chunk_y * CHUNKS_IN_MAP_COUNT;
+
+        auto &chunk = chunks.at(chunk_id);
+        return chunk.tiles.at(local_x + local_y * CHUNK_SIZE);
     }
 
     TileDataType &tileAt(TileCoord coord)

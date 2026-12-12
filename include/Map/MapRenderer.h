@@ -13,6 +13,7 @@
 
 class Camera3D;
 class Renderer;
+class RenderTarget;
 class Assets;
 class Shader;
 class ShaderProgram;
@@ -24,11 +25,11 @@ namespace render
        MapShaderId,
        int,
        Tiles,
+       TilesEditor,
+       Quad,
        Ground,
-       TilesShiny,
        TilesShadow,
        LightEnvironment,
-       LightEnvironmentShiny,
        LightSimulation,
        LightAdd,
        Count);
@@ -62,8 +63,11 @@ namespace render
    void clearLight(Color color);
    void renderMap(const Map &map, Rectf bounds, Renderer &canvas, Assets &assets, const glm::mat4 &view_proj, const glm::mat4 &light_view);
    void drawTiles(const Map &map, Rectf bounds, Renderer &canvas, Assets &assets, const glm::mat4 &view_proj, const glm::mat4 &light_view);
+   void drawTilesEditor(const Map &map, Rectf bounds, Renderer &canvas, Assets &assets, const glm::mat4 &view_proj);
    void renderMapShadow(const Map &map, Renderer &canvas, Assets &assets, const glm::mat4 &view_proj);
    void renderLights(const Map &map, Vec2 player_pos, Renderer &canvas, const glm::mat4 &view_proj, Assets &assets);
+   void constructGround(const Map &map);
+   void drawGround(RenderTarget &target, Assets &assets, const glm::mat4 &view_proj, const glm::mat4 &light_view);
 
    ShaderProgram &getShader(MapShaderId id);
    FrameBuffer &getLightBuffer();

@@ -6,12 +6,16 @@
 #include <ViewMatrix.h>
 #include <PostEffects.h>
 #include <Rectangle.h>
+#include <Buffer.h>
+#include <VertexArrayObject.h>
 
 #include "Utils/TimingsTree.h"
 #include "Assets.h"
 #include "Camera3D.h"
 #include "serializers.h"
 #include "../Resources/Shaders/map/commonBindings.h"
+
+#include <glm/gtx/quaternion.hpp>
 
 namespace render
 {
@@ -60,8 +64,9 @@ namespace render
     }
 
     static void initTileMap(Assets &assets);
-    static void initLight( utils::Vector2u map_size);
+    static void initLight(utils::Vector2u map_size);
     static void loadShaders();
+    static void initGround();
     static bool isVisible(ChunkId chunk_id, const glm::mat4 &view_proj);
 
     void onMapSizeChanged(utils::Vector2u map_size)
@@ -77,6 +82,7 @@ namespace render
         }
         loadShaders();
         initTileMap(assets);
+        initGround();
 
         //! init shadows
         TextureOptions shadow_options;
@@ -213,6 +219,210 @@ namespace render
         return chunk_camera_bounds.intersects(screen_bounds);
     }
 
+    static glm::vec4 quatFromNormal(glm::vec3 n)
+    {
+        n = glm::normalize(n);
+        glm::quat quat = glm::rotation(glm::vec3(0, 0, 1), n);
+        return glm::vec4(quat.x, quat.y, quat.z, quat.w); // shortest-arc rotation
+    }
+    struct CornerInstance
+    {
+        uint8_t direction;
+        uint8_t height;
+    };
+    struct QuadInstance
+    {
+        glm::vec3 center;
+        glm::vec4 quat;
+        glm::vec2 scale;
+        uint32_t material = 0;
+    };
+    struct CubeInstance
+    {
+        glm::vec3 center;
+        float height;
+    };
+    static std::vector<QuadInstance> s_wall_instances;
+    static std::vector<glm::vec3> s_ground_vertices;
+    static GlBuffer s_ground_vertices_vbo;
+    static GlBuffer s_wall_instances_vbo;
+    static GlBuffer s_wall_vertex_vbo;
+    static VertexArrayObject s_ground_vao;
+    static VertexArrayObject s_walls_vao;
+    void constructGround(const Map &map)
+    {
+        s_wall_instances.clear();
+        s_ground_vertices.clear();
+        s_ground_vertices.resize(6. * (map.map_size.x) * (map.map_size.y));
+
+        std::size_t i = 0u;
+        auto do_cell = [&](const Map &map, TileCoord coord)
+        {
+            Tile tile = map.tileAt(coord);
+            Vec2 center = centerPos(coord);
+
+            Vec2 ur = center + TILE_DIM * Vec2{+1, +1} / 2.f;
+            Vec2 ul = center + TILE_DIM * Vec2{-1, +1} / 2.f;
+            Vec2 dr = center + TILE_DIM * Vec2{+1, -1} / 2.f;
+            Vec2 dl = center + TILE_DIM * Vec2{-1, -1} / 2.f;
+
+            constexpr float LEVEL_HEIGHT = TILE_DIM / 2.f;
+            float cell_height = tile.height * LEVEL_HEIGHT;
+            glm::vec3 ur2 = {ur.x, ur.y, 0.};
+            glm::vec3 ul2 = {ul.x, ul.y, 0.};
+            glm::vec3 dr2 = {dr.x, dr.y, 0.};
+            glm::vec3 dl2 = {dl.x, dl.y, 0.};
+
+            QuadInstance instance;
+            instance.center = glm::vec3(center.x, center.y, tile.height * LEVEL_HEIGHT);
+            glm::vec3 normal;
+            if (isPlatform(tile))
+            {
+                Tile higher_tile = map.tileAt(coord, tile.dir);
+                float platform_height = LEVEL_HEIGHT* ((float)higher_tile.height  - (float)tile.height);
+                float PLATFORM_LENGTH = std::sqrt(platform_height * platform_height + TILE_DIM * TILE_DIM);
+                instance.center.z += platform_height / 2.f;
+                switch (tile.dir)
+                {
+                case TileDir::Left:
+                    normal = glm::vec3(platform_height, 0, TILE_DIM);
+                    instance.scale = glm::vec2(PLATFORM_LENGTH, TILE_DIM) / 2.f;
+                    break;
+                case TileDir::Right:
+                    normal = glm::vec3(-platform_height, 0, TILE_DIM);
+                    instance.scale = glm::vec2(PLATFORM_LENGTH, TILE_DIM) / 2.f;
+                    break;
+                case TileDir::Up:
+                    normal = glm::vec3(0, -platform_height, TILE_DIM);
+                    instance.scale = glm::vec2(TILE_DIM, PLATFORM_LENGTH) / 2.f;
+                    break;
+                case TileDir::Down:
+                    normal = glm::vec3(0, +platform_height, TILE_DIM);
+                    instance.scale = glm::vec2(TILE_DIM, PLATFORM_LENGTH) / 2.f;
+                    break;
+                default:
+                    break;
+                }
+                instance.quat = quatFromNormal(glm::normalize(normal));
+                instance.material = 3;
+                s_wall_instances.push_back(instance);
+            }
+            else if (tile.height > 0)
+            {
+                normal = glm::vec3(0, 0, 1);
+                instance.scale = glm::vec2(TILE_DIM, TILE_DIM) / 2.f;
+                instance.material = tile.height == 0 ? 0 : 2;
+                instance.quat = quatFromNormal(normal);
+                s_wall_instances.push_back(instance);
+            }
+
+            // s_ground_vertices[6 * i + 0] = dl2;
+            // s_ground_vertices[6 * i + 1] = dr2;
+            // s_ground_vertices[6 * i + 2] = ul2;
+
+            // s_ground_vertices[6 * i + 3] = ul2;
+            // s_ground_vertices[6 * i + 4] = dr2;
+            // s_ground_vertices[6 * i + 5] = ur2;
+            // i++;
+
+            //! do walls
+            instance.material = 1;
+            if (coord.x > 0)
+            {
+                Tile left_tile = map.tileAt(coord + TileCoord{-1, 0});
+                if (left_tile.height > tile.height)
+                {
+                    instance.center = (dl2 + ul2) / 2.f + glm::vec3(0, 0, left_tile.height * LEVEL_HEIGHT) / 2.f;
+                    instance.quat = quatFromNormal(glm::vec3(1, 0, 0));
+                    instance.scale = glm::vec2(LEVEL_HEIGHT * left_tile.height, TILE_DIM) / 2.f;
+                    s_wall_instances.push_back(instance);
+                }
+            }
+            if (coord.x + 1 < map.map_size.x)
+            {
+                Tile left_tile = map.tileAt(coord + TileCoord{+1, 0});
+                if (left_tile.height > tile.height)
+                {
+                    instance.center = (dr2 + ur2) / 2.f + glm::vec3(0, 0, left_tile.height * LEVEL_HEIGHT) / 2.f;
+                    instance.quat = quatFromNormal(glm::vec3(-1, 0, 0));
+                    instance.scale = glm::vec2(LEVEL_HEIGHT * left_tile.height, TILE_DIM) / 2.f;
+                    s_wall_instances.push_back(instance);
+                }
+            }
+            if (coord.y + 1 < map.map_size.y)
+            {
+                Tile left_tile = map.tileAt(coord + TileCoord{0, +1});
+                if (left_tile.height > tile.height)
+                {
+                    instance.center = (ul2 + ur2) / 2.f + glm::vec3(0, 0, left_tile.height * LEVEL_HEIGHT) / 2.f;
+                    instance.quat = quatFromNormal(glm::vec3(0, -1, 0));
+                    instance.scale = glm::vec2(TILE_DIM, LEVEL_HEIGHT * left_tile.height) / 2.f;
+                    s_wall_instances.push_back(instance);
+                }
+            }
+            if (coord.y > 0)
+            {
+                Tile left_tile = map.tileAt(coord + TileCoord{0, -1});
+                if (left_tile.height > tile.height)
+                {
+                    instance.center = (dr2 + dl2) / 2.f + glm::vec3(0, 0, left_tile.height * LEVEL_HEIGHT) / 2.f;
+                    instance.quat = quatFromNormal(glm::vec3(0, 1, 0));
+                    instance.scale = glm::vec2(TILE_DIM, LEVEL_HEIGHT * left_tile.height) / 2.f;
+                    s_wall_instances.push_back(instance);
+                }
+            }
+        };
+        forEachTile(map, do_cell);
+
+        //! send data to GPU
+        s_wall_instances_vbo.setData(s_wall_instances.size() * sizeof(QuadInstance), s_wall_instances.data(), 0);
+        glCheckError();
+    }
+
+    void initGround()
+    {
+        static std::array<glm::vec2, 6> QUAD = {
+            glm::vec2{-1, -1},
+            glm::vec2{+1, -1},
+            glm::vec2{-1, +1},
+
+            glm::vec2{-1, +1},
+            glm::vec2{+1, -1},
+            glm::vec2{+1, +1},
+        };
+        s_wall_vertex_vbo.initialize(GlBufferType::VBO, sizeof(QUAD), QUAD.data());
+        s_wall_instances_vbo.initialize(GlBufferType::VBO, sizeof(QuadInstance) * WORLD_SIZE * WORLD_SIZE);
+        VAOId id;
+        id.vertex_attirbutes = {
+            makeAttribute<glm::vec2>(),
+        };
+        id.vertex_size = sizeof(glm::vec2);
+        id.instanced_attributes = {
+            makeAttribute<decltype(QuadInstance::center)>(),
+            makeAttribute<decltype(QuadInstance::quat)>(),
+            makeAttribute<decltype(QuadInstance::scale)>(),
+            makeAttribute<decltype(QuadInstance::material)>(),
+        };
+        id.instance_size = sizeof(QuadInstance);
+        s_walls_vao.init(id, 0, s_wall_vertex_vbo.getHandle(), 0, s_wall_instances_vbo.getHandle());
+
+        glCheckError();
+    }
+
+    void drawGround(RenderTarget &target, Assets &assets, const glm::mat4 &view_proj, const glm::mat4 &light_view)
+    {
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LESS);
+        target.bind();
+        s_shaders.getShader(MapShaderId::Quad).setUniform("u_view_projection", view_proj);
+        s_shaders.getShader(MapShaderId::Quad).use();
+        s_walls_vao.bind();
+        glDrawArraysInstanced(GL_TRIANGLES, 0, 6, s_wall_instances.size());
+        glCheckError();
+
+        glDisable(GL_DEPTH_TEST);
+    }
+
     void renderMap(const Map &map,
                    Rectf bounds,
                    Renderer &canvas,
@@ -286,7 +496,6 @@ namespace render
 
         glPopDebugGroup();
     }
-
     void drawTiles(const Map &map,
                    Rectf bounds,
                    Renderer &canvas,
@@ -320,6 +529,42 @@ namespace render
         s_shaders.getShader(MapShaderId::Tiles).setUniform("u_wall_color", g_wall_color);
         // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
         s_shaders.getShader(MapShaderId::Tiles).use();
+        glDrawArraysInstanced(GL_TRIANGLES, 0, 6, map.tilesCount());
+        glCheckError();
+        // }
+    }
+
+    void drawTilesEditor(const Map &map,
+                         Rectf bounds,
+                         Renderer &canvas,
+                         Assets &assets,
+                         const glm::mat4 &view_proj)
+    {
+
+        s_shaders.getShader(MapShaderId::TilesEditor).setUniform("u_view_projection", view_proj);
+        canvas.getTarget().bind();
+
+        glBindVertexArray(s_tile_vao);
+        glBindBuffer(GL_ARRAY_BUFFER, s_tile_vbo);
+        glBindBufferBase(GL_UNIFORM_BUFFER, 3, s_tileset_ubo);
+        glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(g_tile_atlas), g_tile_atlas.data());
+        //! tiles themselves
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, MAP_TILES_BUFFER_BINDING, s_map_ssbo);
+        // for (std::size_t chunk_id = 0; chunk_id < map.chunks.size(); ++chunk_id)
+        // {
+        //     if (!isVisible(chunk_id, view_proj))
+        //     {
+        //         continue;
+        //     }
+
+        glCheckError();
+        glActiveTexture(GL_TEXTURE0 + 0);
+        glBindTexture(GL_TEXTURE_2D, assets.atlases.getTexture(TextureId::TileSet).getHandle());
+        s_shaders.getShader(MapShaderId::TilesEditor).setUniform("u_color_factor", 1.0f);
+        s_shaders.getShader(MapShaderId::TilesEditor).setUniform("u_offset", Vec2{0.f, g_drop_shadow_offset});
+        s_shaders.getShader(MapShaderId::TilesEditor).setUniform("u_wall_color", g_wall_color);
+        // s_shaders.getShader(MapShaderId::Tiles).setUniform("u_id_offset", (uint32_t)(chunk_id * CHUNKS_CELL_COUNT));
+        s_shaders.getShader(MapShaderId::TilesEditor).use();
         glDrawArraysInstanced(GL_TRIANGLES, 0, 6, map.tilesCount());
         glCheckError();
         // }
@@ -550,13 +795,17 @@ namespace render
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"tiles.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"tile.frag"}},
         };
+        pipelines[(int)MapShaderId::TilesEditor] = {
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"tiles.vert"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"tileEditor.frag"}},
+        };
         pipelines[(int)MapShaderId::Ground] = {
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"ground.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"groundTile.frag"}},
         };
-        pipelines[(int)MapShaderId::TilesShiny] = {
-            {ShaderType::Vertex, absolute_path / std::filesystem::path{"tiles.vert"}},
-            {ShaderType::Fragment, absolute_path / std::filesystem::path{"shinyTile.frag"}},
+        pipelines[(int)MapShaderId::Quad] = {
+            {ShaderType::Vertex, absolute_path / std::filesystem::path{"quad.vert"}},
+            {ShaderType::Fragment, absolute_path / std::filesystem::path{"quad.frag"}},
         };
         pipelines[(int)MapShaderId::TilesShadow] = {
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"tilesShadow.vert"}},
@@ -573,10 +822,6 @@ namespace render
         pipelines[(int)MapShaderId::LightEnvironment] = {
             {ShaderType::Vertex, absolute_path / std::filesystem::path{"lightEnvironmentChunk.vert"}},
             {ShaderType::Fragment, absolute_path / std::filesystem::path{"lightEnvironment.frag"}},
-        };
-        pipelines[(int)MapShaderId::LightEnvironmentShiny] = {
-            {ShaderType::Vertex, absolute_path / std::filesystem::path{"lightEnvironmentChunk.vert"}},
-            {ShaderType::Fragment, absolute_path / std::filesystem::path{"lightEnvironmentShiny.frag"}},
         };
 
         int i = 0;

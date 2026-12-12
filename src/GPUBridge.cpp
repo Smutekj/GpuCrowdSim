@@ -7,7 +7,7 @@ Upgrades g_upgrades;
 
 BOOST_DESCRIBE_STRUCT(WallUpgrade, (), (max_health, health_regen, explodes_on_death, explosion_damage, explosion_radius));
 BOOST_DESCRIBE_STRUCT(FlameTowerUpgrade, (),
-                      (max_health, base_range, base_attack_speed, burn_damage, burn_duration, slow_factor, slow_duration));
+                      (max_health, base_range, base_attack_speed, burn_damage, burn_duration,  push_force, projectile_hit_points));
 BOOST_DESCRIBE_STRUCT(ElectroTowerUpgrade, (),
                       (range, damage, stuns_after_delay, stun_delay, stun_duration, chain_count, chain_duration));
 BOOST_DESCRIBE_STRUCT(FreezingTowerUpgrade, (),
@@ -65,8 +65,6 @@ Upgrades defaultUpgrades()
             .base_attack_speed = 120.f,
             .burn_damage = 10.f,
             .burn_duration = 3.f,
-            .slow_factor = 0.8f,
-            .slow_duration = 1.f,
         },
         .mortar_upgrades = {
             .max_health = 500.f,

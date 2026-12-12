@@ -16,6 +16,7 @@
 #include "Assets.h"
 #include "Editor.h"
 #include "Camera.h"
+#include "Camera3D.h"
 #include "Layout.h"
 
 enum class FixedAxis
@@ -135,6 +136,7 @@ private:
     std::unordered_set<uint32_t> m_selected_tile_ids;
 
     Camera m_camera;
+    Camera3D m_camera3;
 
     float m_light_dist_factor = 1.f;
     glm::vec3 m_light_dir = {1, 1, 0};
@@ -153,4 +155,9 @@ private:
     } m_border_properties;
     GlBuffer m_border_vertices_vbo;
     VertexArrayObject m_border_vertices_vao;
+    
+    bool m_3d = true;
+    
+    TileDir m_selected_platform_dir = TileDir::Up;
+    
 };

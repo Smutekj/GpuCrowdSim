@@ -295,7 +295,7 @@ void Game::restartGame()
     m_tower_stats.fill(TowerStats{0u, 0u});
     Vec2 win_size = m_window.getTargetSize();
     m_camera3d.setViewport(m_window.getTargetSize().x, m_window.getTargetSize().y);
-    m_camera3d.target = {g_map.center().x, g_map.center().y, 0.f};
+    m_camera3d.lookAt( {g_map.center().x, g_map.center().y, 0.f});
     m_camera.setSize({4, m_window.getTarget().getAspect() * 4});
     m_camera.setPostition(g_map.center());
 
@@ -698,7 +698,7 @@ void Game::moveCamera(float dt)
     }
     else
     {
-        view_proj = m_camera3d.viewProj();
+        view_proj = m_camera3d.viewProjection();
     }
     //! move camera
     utils::Vector2i mouse_screen_pos = m_window.getMouseInScreen();
@@ -731,7 +731,7 @@ void Game::moveCamera(float dt)
         utils::Vector2f camera_max_pos = g_map.dim() - cam_scale + 10. * Vec2{TILE_DIM};
         m_camera.setPostition(new_pos);
     }
-    m_camera3d.target = glm::vec3{m_camera.getPostition().x, m_camera.getPostition().y, 0.};
+    m_camera3d.lookAt(glm::vec3{m_camera.getPostition().x, m_camera.getPostition().y, 0.});
 
     // UnitCPU &player = agents::g_units.units.at(m_player_unit_id);
     // Vec2 vel = {0.f};
@@ -795,7 +795,8 @@ void Game::update(float dt)
     if (s_key_pushed[SDL_SCANCODE_W])
     {
         TileCoord mouse_coord = tileCoordAt(mouse_pos);
-        auto make_wall = [this](Map& map, TileCoord coord){
+        auto make_wall = [this](Map &map, TileCoord coord)
+        {
             map[coord].type = TileType::Rock;
             map[coord].dir = TileDir::Center;
             map[coord].height = 2;
@@ -803,7 +804,7 @@ void Game::update(float dt)
             map[coord].navigable |= (1 << TILE_BLOCKS_UNITS_BIT_OFFSET);
             map[coord].navigable |= (1 << TILE_IS_SOLID_BIT_OFFSET);
         };
-        forEachInRect(g_map, mouse_coord, {1,1}, make_wall);
+        forEachInRect(g_map, mouse_coord, {1, 1}, make_wall);
         g_map.updateOnGpu();
     }
     if (s_key_pushed[SDL_SCANCODE_T])
@@ -1045,6 +1046,7 @@ static Vec2 projectToView(Vec2 pos, const View &view, float padding)
 
     return projected_pos;
 };
+
 void Game::draw(Renderer &window)
 {
     g_timings.begin("Draw");
@@ -1098,6 +1100,19 @@ void Game::draw(Renderer &window)
                           m_assets,
                           view_proj,
                           light_vp);
+        if (s_border_vertices_vao.getHandle() != 0)
+        {
+            ShaderProgram& shader = m_assets.shaders.getShader(ShaderId::Border);
+            shader.setUniform("u_thickness", m_border_width_shader);
+            shader.setUniform("u_antialias", m_border_smooth_width);
+            shader.setUniform("u_y_tex_max", m_border_half_width);
+            shader.setUniform("u_color", m_border_color1);
+            shader.setUniform("u_center_color", m_border_color2);
+            shader.setUniform("u_view_projection", view_proj);
+            shader.use();
+            s_border_vertices_vao.bind();
+            glDrawArrays(GL_TRIANGLES, 0, s_border_vertices_vbo.size() / sizeof(Vertex));
+        }
         render::drawTiles(g_map,
                           Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x, m_camera.getPostition().y - m_camera.getView().getScale().y, m_camera.getView().getSize().x, m_camera.getView().getSize().y},
                           m_window,
@@ -1109,7 +1124,6 @@ void Game::draw(Renderer &window)
         TimingsBlock block{g_timings, "Submit Draw"};
         agents::drawWorld(m_dt);
     }
-
 
     Vec2 mouse_pos = getMousePos();
     if (m_is_building && m_selected_building_type != BuildingType::Count)
@@ -1178,7 +1192,6 @@ void Game::draw(Renderer &window)
         TimingsBlock block{g_timings, "Draw Particles"};
         m_particles_manager.draw(m_window, m_assets, view_proj);
     }
-
     {
         TimingsBlock block{g_timings, "Draw Bloom"};
 
@@ -1191,21 +1204,8 @@ void Game::draw(Renderer &window)
             .dst_alpha = BlendFactor::One,
         };
         setBlendParams(bp);
-        if (s_border_vertices_vao.getHandle() != 0)
-        {
-            m_assets.shaders.getShader(ShaderId::Border).setUniform("u_thickness", m_border_width_shader);
-            m_assets.shaders.getShader(ShaderId::Border).setUniform("u_antialias", m_border_smooth_width);
-            m_assets.shaders.getShader(ShaderId::Border).setUniform("u_y_tex_max", m_border_half_width);
-            m_assets.shaders.getShader(ShaderId::Border).setUniform("u_color", m_border_color1);
-            m_assets.shaders.getShader(ShaderId::Border).setUniform("u_center_color", m_border_color2);
-            m_assets.shaders.getShader(ShaderId::Border).setUniform("u_view_projection", view_proj);
-            m_assets.shaders.getShader(ShaderId::Border).use();
-            s_border_vertices_vao.bind();
-            glDrawArrays(GL_TRIANGLES, 0, s_border_vertices_vbo.size() / sizeof(Vertex));
-        }
         m_layers.drawInto(m_window, view_proj);
     }
-
     if (m_show_flowfield)
     {
         pathfinding::draw(m_window, view_proj, m_drawn_flowfield_id);
@@ -1225,7 +1225,7 @@ void Game::draw(Renderer &window)
             m_window.drawRectangle(r);
             m_window.drawAll();
             render::renderLights(g_map,
-                                 Vec2{0,0},
+                                 Vec2{0, 0},
                                  m_window,
                                  view_proj,
                                  m_assets);
@@ -1895,7 +1895,6 @@ void Game::activate()
     m_layers.resize(width, height);
     positionUI();
 }
-
 
 void Game::drawGameUI()
 {
@@ -2859,7 +2858,7 @@ void Game::spawnEnemies(Vec2 pos)
     Vec2 agent_spawn_pos = pos; // agents::g_units.units.at(m_main_building_id).pos;
     float building_size = agents::g_units.units.at(m_main_building_id).radius;
 
-    if(!m_selection.empty())
+    if (!m_selection.empty())
     {
         pos = agents::g_units.units.at(m_selection.front()).pos;
     }

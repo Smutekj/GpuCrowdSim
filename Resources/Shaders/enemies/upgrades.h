@@ -13,13 +13,14 @@ struct WallUpgrade
 struct FlameTowerUpgrade
 {
     float max_health;
-
     float base_range;
     float base_attack_speed;
+
     float burn_damage;
     float burn_duration;
-    float slow_factor;
-    float slow_duration;
+
+    float push_force;
+    uint projectile_hit_points;
 };
 
 struct ElectroTowerUpgrade

@@ -120,7 +120,7 @@ void updatePushTower(inout Tower tower, inout Agent agent, uint target_agent_ind
         setStatus(freeze, 0u);
         setLifetime(freeze, dt);
         setStatusBit(freeze, DIES_WITH_OWNER_AREA_STATUS_BIT);
-        setDamage(freeze.applier, getDamage(agent)/lifetime);
+        setDamage(freeze.applier, 0.*getDamage(agent)/lifetime);
         setInstantDamage(freeze.applier, 0.);
         setType(freeze.applier, FORCE_FIELD_AREA_EFFECT_TYPE);
         setTeamId(freeze.applier, getTeamId(agent));

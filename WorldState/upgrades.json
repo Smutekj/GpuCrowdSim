@@ -14,8 +14,8 @@
     "burn_damage": 25,
     "burn_duration": 3,
     "max_health": 1000,
-    "slow_duration": 1,
-    "slow_factor": 0.800000011920929
+    "projectile_hit_points": 1,
+    "push_force": 0.01
   },
   "freeze_upgrades": {
     "can_freeze_mechanical": 0,

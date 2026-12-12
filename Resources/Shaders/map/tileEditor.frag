@@ -1,0 +1,112 @@
+#version 460
+
+precision highp float;
+
+#include "mapTiles.glsl"
+#include "generative/voronoise.glsl"
+#include "generative/snoise.glsl"
+#include "generative/fbm.glsl"
+
+in vec2 v_tex_coord;
+in vec2 v_uv;
+in vec2 v_world_pos;
+flat in int v_tile;
+flat in int v_tile_dir;
+flat in Neighbours v_neighbours;
+flat in uint v_tile_flags;
+
+uniform float u_smooth_width = 0.12;
+uniform float u_color_factor = 1.;
+uniform sampler2D u_atlas;
+uniform sampler2D u_shadows;
+uniform mat4 u_light_view;
+uniform vec4 u_wall_color;
+
+out vec4 FragColor;
+
+
+#line 27 0
+float roundedBoxSDF(vec2 CenterPosition, vec2 Size, float Radius) {
+    return length(max(abs(CenterPosition) - Size + Radius, 0.0)) - Radius;
+}
+
+
+float sdOrientedBox( in vec2 p, in vec2 a, in vec2 b, float th )
+{
+    float l = length(b-a);
+    vec2  d = (b-a)/l;
+    vec2  q = (p-(a+b)*0.5);
+          q = mat2(d.x,-d.y,d.y,d.x)*q;
+          q = abs(q)-vec2(l,th)*0.5;
+    return length(max(q,0.0)) + min(max(q.x,q.y),0.0);    
+}
+
+#define SQRT2_F 1.41421356f 
+
+void main() {
+    const vec2 tile_dir_norms[5] = {
+        vec2(1., 0.),
+        vec2(+1./SQRT2_F, +1./SQRT2_F),
+        vec2(+1./SQRT2_F, -1./SQRT2_F),
+        vec2(-1./SQRT2_F, -1./SQRT2_F),
+        vec2(-1./SQRT2_F, +1./SQRT2_F)
+    };
+     
+    vec4 tile_color = texture(u_atlas, v_tex_coord);
+    
+    float up = 1 - float(v_neighbours.up);
+    float right = 1 - float(v_neighbours.right);
+    float down = 1 - float(v_neighbours.down);
+    float left = 1 - float(v_neighbours.left);
+    float up_right = 1 - float(v_neighbours.up_right);
+    float up_left = 1 - float(v_neighbours.up_left);
+    float down_left = 1 - float(v_neighbours.down_left);
+    float down_right = 1 - float(v_neighbours.down_right);
+    
+    float is_ur = float(v_tile_dir == TILE_DIR_UP_RIGHT);
+    float skewed = float(v_tile_dir != TILE_DIR_CENTER);
+    vec2 tile_norm = tile_dir_norms[v_tile_dir];
+    vec2 sign_dir = tile_norm / abs(tile_norm);
+
+    vec2 uv = 2.0 * v_uv - 1.0;
+    float r = step(0., uv.x) * step(abs(uv.y), uv.x);
+    float l = step(0., uv.x) * step(abs(uv.y), uv.x);
+    float u = step(0., uv.x) * step(abs(uv.y), uv.x);
+    float d = step(0., uv.x) * step(abs(uv.y), uv.x);
+    
+    float ru = step(0.0, uv.x) * step(0.0, uv.y);
+    float rd = step(0.0, uv.x) * step(0.0, - uv.y);
+    float ld = step(0.0, - uv.x) * step(0.0, - uv.y);
+    float lu = step(0.0, - uv.x) * step(0.0, uv.y);
+    
+    // The radius of the corners (in pixels).
+    float radius = 1.0 * (right * down * rd + right * up * ru + left * down * ld + left * up * lu);
+    float width = 0.2;
+    float up_pos = step(1.0 - width - radius / 2.0, uv.y);
+    float down_pos = step(1.0 - width - radius / 2.0, - uv.y);
+    float left_pos = step(1.0 - width - radius / 2.0, - uv.x);
+    float right_pos = step(1.0 - width - radius / 2.0, uv.x);
+    float up_right_pos = (up_right) * ((1.0 - up) * (1.0 - right)) * (up_pos * right_pos);
+    float up_left_pos = (up_left) * ((1.0 - up) * (1.0 - left)) * (up_pos * left_pos);
+    float down_left_pos = (down_left) * ((1.0 - down) * (1.0 - left)) * (down_pos * left_pos);
+    float down_right_pos = (down_right) * ((1.0 - down) * (1.0 - right)) * (down_pos * right_pos);
+    
+    // Calculate distance to edge.
+    float shape_sdf = roundedBoxSDF(uv, vec2(1.0), radius * 0.5);
+    float shape = smoothstep(-u_smooth_width/2., 0., -shape_sdf);
+    vec2 left_corner_pos = vec2(-2.*sign_dir.x, 0.) +  0.*(1.f- SQRT2_F)*tile_norm/2.;
+    vec2 right_corner_pos = vec2(0., -2.*sign_dir.y) +  0.*(1.f - SQRT2_F)*tile_norm/2.;
+    float corner_big_sdf = sdOrientedBox(uv, left_corner_pos, right_corner_pos, 2.*SQRT2_F);
+    float corner_shape = (1. - smoothstep(-u_smooth_width/2.f, u_smooth_width/2.f, corner_big_sdf));
+    
+    float is_not_navigable = float(!isNavigable(v_tile_flags) && !isSolid(v_tile_flags));
+    float non_empty_tile = float(v_tile != TILE_TYPE_NONE && v_tile != TILE_TYPE_BUILDING);
+    float alpha = mix(shape, corner_shape, skewed) * tile_color.a * non_empty_tile;
+    alpha = mix(alpha, 1., is_not_navigable);
+    
+    vec3 blocked_flowfield_color = vec3(0.5, 0., 0.5);
+
+    vec3 color = u_wall_color.rgb * u_color_factor;
+    color = mix(color, blocked_flowfield_color, is_not_navigable);
+    FragColor = vec4(color *  alpha, alpha);
+}

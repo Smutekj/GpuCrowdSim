@@ -24,6 +24,23 @@ bool isNavigable(in Tile tile)
 {
     return (getNavigable(tile) & (1u << TILE_BLOCKS_FLOWFIELD_BIT_OFFSET)) == 0u;
 }
+bool isSolid(in uint tile_flags)
+{
+    return (tile_flags & (1u << TILE_IS_SOLID_BIT_OFFSET)) != 0u;
+}
+bool isNavigable(in uint tile_flags)
+{
+    return (tile_flags & (1u << TILE_BLOCKS_FLOWFIELD_BIT_OFFSET)) == 0u;
+}
+#define DIR_RIGHT   0 
+#define DIR_DOWN    1 
+#define DIR_LEFT    2 
+#define DIR_UP      3 
+bool isEdge(in Tile tile, in uint dir)
+{
+    uint dir_bit_offset = 3u + dir;
+    return (getNavigable(tile) & (1u << dir_bit_offset)) != 0u;
+}
 
 
 struct Tile2 {
@@ -135,38 +152,5 @@ void setTileTypeAt(vec2 world_pos, int tile_type)
     
     setType(chunks[map_id], uint(tile_type));
 }
-
-// struct NavCell 
-// {
-//     uint data; 
-// };
-// #define MAKE_NAV_MAP(buffer_binding, specifiers)  \
-// layout(std430, binding = buffer_binding) specifiers buffer NavMap{ \
-//     NavCell nav_cells[]; \
-// }; 
-
-// MAKE_GETSET_UINT(NavCell, Height, data, 0, 8);
-// MAKE_GETSET_UINT(NavCell, Navigable, data, 8, 8);
-// MAKE_GETSET_UINT(NavCell, Dir, data, 16, 8);
-// MAKE_GETSET_UINT(NavCell, Type, data, 24, 8);
-
-// uint getHeightAt(uvec2 tile_coord)
-// {
-//     return getHeight(nav_cells[mapIdFromTileCoord(tile_coord)]);
-// }
-
-// bool isNavigable(in NavCell cell)
-// {
-//     return getNavigable(cell) == 0;
-// }
-
-// bool canWalkBetween(in NavCell c1, in NavCell c2)
-// {
-//     uint h1 = getHeight(c1);
-//     uint h2 = getHeight(c2);
-//     return max(h2, h1) - min(h2, h1) <= 1 &&
-//         isNavigable(h1) &&
-//         isNavigable(h2) ;
-// }
 
 #endif //MAP_TILES_H

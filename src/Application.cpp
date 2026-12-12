@@ -138,12 +138,15 @@ void Application::run()
 
 void Application::startGame(const std::filesystem::path &save_file, ScreenId active_id)
 {
-    m_screens[(int)ScreenId::Editor] = std::make_unique<EditorScreen>(
-        m_window_canvas,
-        m_assets,
-        m_messenger,
-        save_file);
-    if (std::filesystem::exists(save_file))
+    if (active_id == ScreenId::Editor)
+    {
+        m_screens[(int)ScreenId::Editor] = std::make_unique<EditorScreen>(
+            m_window_canvas,
+            m_assets,
+            m_messenger,
+            save_file);
+    }
+    else if (std::filesystem::exists(save_file))
     {
         m_screens[(int)ScreenId::Game] = std::make_unique<Game>(
             m_window_canvas,

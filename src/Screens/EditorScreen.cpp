@@ -239,8 +239,13 @@ EditorScreen::EditorScreen(Renderer &window,
     agents::onMapSizeChanged(data.map.map_size);
     render::onMapSizeChanged(data.map.map_size);
     pathfinding::onMapSizeChanged(data.map.map_size);
-    render::updateTileMapOnGpu(data.map);
     data.map.updateOnGpu();
+    render::updateTileMapOnGpu(data.map);
+
+    glm::vec2 center = {data.map.dim().x / 2.f, data.map.dim().y * 0.1};
+    m_camera3.setPosition(glm::vec3(center, 40 * TILE_DIM));
+    m_camera3.setDirection(glm::vec3(0, 0.4, -1));
+    m_camera3.setViewport(m_window.getTargetSize().x, m_window.getTargetSize().y);
 }
 
 void clampCameraScale(Camera &camera, float max_size_x)
@@ -282,12 +287,14 @@ void EditorScreen::handleWheelEvent(const SDL_MouseWheelEvent &wheel)
     if (wheel.y > 0)
     {
         m_camera.zoom(0.9f);
+        m_camera3.zoom(1.1f);
         Vec2 size = m_camera.getView().getSize();
         // m_camera.setSize(size);
     }
     else if (wheel.y < 0)
     {
         m_camera.zoom(1. / 0.9f);
+        m_camera3.zoom(+0.9f);
         Vec2 size = m_camera.getView().getSize();
         // m_camera.setSize({std::min(max_camera_size.x, size.x), std::min(max_camera_size.y, size.y)});
     }
@@ -378,6 +385,18 @@ void EditorScreen::handleMouseUpEvent(const SDL_MouseButtonEvent &mouse)
     {
         s_left_button_held = false;
         m_dragging_spawn_wave_event = false;
+
+        if (s_key_pushed[SDL_SCANCODE_H])
+        {
+            Vec2 mouse_pos = getMousePos();
+            TileCoord mouse_coord = tileCoordAt(mouse_pos);
+            TileCoord brush_lower_left = {
+                std::clamp(mouse_coord.x, m_map_edit.rect_size.x / 2u, data.map.map_size.x),
+                std::clamp(mouse_coord.y, m_map_edit.rect_size.y / 2u, data.map.map_size.y)};
+            brush_lower_left -= m_map_edit.rect_size / 2u;
+            elevateTilesInRect(data.map, brush_lower_left, m_map_edit.rect_size);
+            render::constructGround(data.map);
+        }
     }
     if (mouse.button == SDL_BUTTON_RIGHT)
     {
@@ -387,7 +406,7 @@ void EditorScreen::handleMouseUpEvent(const SDL_MouseButtonEvent &mouse)
 
 void EditorScreen::handleMouseDownEvent(const SDL_MouseButtonEvent &mouse)
 {
-    Vec2 mouse_pos = m_window.getMouseInWorld();
+    Vec2 mouse_pos = getMousePos();
     if (mouse.button == SDL_BUTTON_LEFT)
     {
         s_left_button_held = true;
@@ -400,12 +419,6 @@ void EditorScreen::handleMouseDownEvent(const SDL_MouseButtonEvent &mouse)
         if (selectSpawnWaveEventAt(getMousePos()))
         {
             return;
-        }
-
-        if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_H])
-        {
-            data.map = world_gen::removeInside(data.map, tileCoordAt(mouse_pos), 1);
-            data.map = smoothWorld(data.map);
         }
     }
 
@@ -569,7 +582,7 @@ void EditorScreen::updateSpawnWaveEventDrag(Vec2 mouse_pos)
 
 void EditorScreen::handleKeyDownEvent(const SDL_KeyboardEvent &key)
 {
-    Vec2 mouse_pos = m_window.getMouseInWorld();
+    Vec2 mouse_pos = getMousePos();
     s_key_pushed.at(key.keysym.scancode) = true;
 
     auto key_sym = key.keysym.sym;
@@ -619,7 +632,7 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
 {
     s_key_pushed.at(key.keysym.scancode) = false;
 
-    Vec2 mouse_pos = m_window.getMouseInWorld();
+    Vec2 mouse_pos = getMousePos();
     Map &map = data.map;
 
     auto key_sym = key.keysym.sym;
@@ -640,6 +653,7 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
     {
         m_edge_tiles = extractEdgeTiles(data.map, tileCoordAt(mouse_pos), 1u);
     }
+
     if (key_sym == SDLK_b)
     {
         if (m_selected_building_type == BuildingType::Count)
@@ -669,19 +683,22 @@ void EditorScreen::handleKeyUpEvent(const SDL_KeyboardEvent &key)
         data.map = smoothWorld(data.map);
         extractEdgesAndInitializeHeight(data.map);
         createBorders();
-        showEdgeTiles(data.map);
+        // showEdgeTiles(data.map);
     }
-    if (key_sym == SDLK_r)
+    if (key_sym == SDLK_r && ((key.keysym.mod & KMOD_CTRL) != 0))
     {
-        data.map = smoothSolidWalls(data.map);
-        createBorders();
-        showEdgeTiles(data.map);
+        render::recompileShaders();
+        pathfinding::recompileShaders();
+        agents::recompileShaders();
+        // data.map = smoothSolidWalls(data.map);
+        // createBorders();
+        // showEdgeTiles(data.map);
     }
     if (key_sym == SDLK_t)
     {
-        data.map = smoothSolidWalls2(data.map);
-        createBorders();
-        showEdgeTiles(data.map);
+        // data.map = smoothSolidWalls2(data.map);
+        // createBorders();
+        // showEdgeTiles(data.map);
     }
     if (key_sym == SDLK_s && ((key.keysym.mod & KMOD_CTRL) != 0))
     {
@@ -713,23 +730,25 @@ void EditorScreen::moveCamera(float dt)
         Vec2 camera_displacement = {m_camera.getView().getSize().x / (TILE_DIM * 10.f) * (10.f * TILE_DIM) * dt,
                                     m_camera.getView().getSize().y / (TILE_DIM * 10.f) * (10.f * TILE_DIM) * dt};
         Vec2 new_pos = old_cam_pos;
+        Vec2 disp = {0, 0};
         if (mouse_screen_pos.x <= 5 || m_left_move)
         {
-            new_pos = old_cam_pos + Vec2{-camera_displacement.x, 0.f};
+            disp = Vec2{-camera_displacement.x, 0.f};
         }
         if (mouse_screen_pos.x >= m_window.getTargetSize().x - 5 || m_right_move)
         {
-            new_pos = old_cam_pos + Vec2{+camera_displacement.x, 0.f};
+            disp = Vec2{+camera_displacement.x, 0.f};
         }
         if (mouse_screen_pos.y <= 5 || m_up_move)
         {
-            new_pos = old_cam_pos + Vec2{0.f, +camera_displacement.y};
+            disp = Vec2{0.f, +camera_displacement.y};
         }
         if (mouse_screen_pos.y >= m_window.getTargetSize().y - 5 || m_down_move)
         {
-            new_pos = old_cam_pos + Vec2{0.f, -camera_displacement.y};
+            disp = Vec2{0.f, -camera_displacement.y};
         }
-        m_camera.setPostition(new_pos);
+        m_camera.setPostition(old_cam_pos + disp);
+        m_camera3.move(glm::vec3(disp.x, disp.y, 0.f));
     }
     float threshold = 16. * TILE_DIM;
     clampCameraPosInRect(m_camera, Rectf{-threshold, -threshold,
@@ -760,6 +779,12 @@ void EditorScreen::update(float dt)
         std::clamp(mouse_coord.y, m_map_edit.rect_size.y / 2u, data.map.map_size.y)};
     brush_lower_left -= m_map_edit.rect_size / 2u;
 
+    if (s_key_pushed[SDL_SCANCODE_P] && s_left_button_held)
+    {
+        makePlatform(map, brush_lower_left, m_selected_platform_dir);
+        render::constructGround(map);
+    }
+
     if (s_key_pushed[SDL_SCANCODE_T] && s_left_button_held)
     {
         if (s_key_pushed[SDL_SCANCODE_LSHIFT])
@@ -778,7 +803,7 @@ void EditorScreen::update(float dt)
             bool holds_shift = s_key_pushed[SDL_Scancode::SDL_SCANCODE_LSHIFT];
             if (holds_shift)
             {
-                map[coord].navigable &= (~(1u << TILE_BLOCKS_FLOWFIELD_BIT_OFFSET) - 1u);
+                map[coord].navigable &= ~((1u << TILE_BLOCKS_FLOWFIELD_BIT_OFFSET));
             }
             else
             {
@@ -786,6 +811,7 @@ void EditorScreen::update(float dt)
             }
         };
         forEachInRect(data.map, brush_lower_left, m_map_edit.rect_size, make_non_navigable);
+        render::updateTileMapOnGpu(data.map);
     }
 
     if (m_selected_event_index != NULL_EVENT_INDEX && !m_dragging_spawn_wave_event)
@@ -874,19 +900,6 @@ void EditorScreen::update(float dt)
             map.setTileAt(coord, Tile{TileType::None, TileDir::Center});
         };
         forEachInRect(data.map, brush_lower_left, m_map_edit.rect_size, erase_tile);
-        showEdgeTiles(data.map);
-    }
-
-    //! change height
-    if (s_key_pushed[SDL_Scancode::SDL_SCANCODE_H])
-    {
-        auto change_tile = [=, this](Map &map, TileCoord coord)
-        {
-            Tile &tile = map.tileAt(coord);
-            tile.navigable = 0u;
-            tile.height = m_height_selected;
-        };
-        forEachInRect(data.map, brush_lower_left, m_map_edit.rect_size, change_tile);
     }
 
     m_map_edit.brush_on = s_key_pushed[SDL_Scancode::SDL_SCANCODE_W];
@@ -913,6 +926,7 @@ void EditorScreen::update(float dt)
 
     pathfinding::update();
     data.map.updateOnGpu();
+    render::updateTileMapOnGpu(data.map);
 }
 
 static void drawArrow(Renderer &canvas, Vec2 pos, Vec2 dir, Vec2 size, float shaft_length, Color color)
@@ -1199,7 +1213,7 @@ void EditorScreen::drawWorld(Renderer &window)
         m_window.drawBatched(tile_rect);
     }
     drawSpawnWaveEvents(window);
-    window.drawAll();
+    window.drawAll(m_camera3.viewProjection());
 
     //! draw border
     m_layers.getCanvas("Bloom").getTarget().bind();
@@ -1209,12 +1223,12 @@ void EditorScreen::drawWorld(Renderer &window)
         m_assets.shaders.getShader(ShaderId::Border).setUniform("u_antialias", m_border_properties.smooth_width);
         m_assets.shaders.getShader(ShaderId::Border).setUniform("u_color", m_border_properties.color);
         m_assets.shaders.getShader(ShaderId::Border).setUniform("u_center_color", m_border_properties.color);
-        m_assets.shaders.getShader(ShaderId::Border).setUniform("u_view_projection", getMatrix(window.m_view));
+        m_assets.shaders.getShader(ShaderId::Border).setUniform("u_view_projection", m_camera3.viewProjection());
         m_assets.shaders.getShader(ShaderId::Border).use();
         m_border_vertices_vao.bind();
         glDrawArrays(GL_TRIANGLES, 0, m_border_vertices_vbo.size() / sizeof(Vertex));
     }
-    m_layers.drawInto(m_window, getMatrix(window.m_view));
+    m_layers.drawInto(m_window, m_camera3.viewProjection());
 }
 
 void EditorScreen::draw(Renderer &window)
@@ -1227,7 +1241,7 @@ void EditorScreen::draw(Renderer &window)
     background.setPosition(win_size / 2.f);
     background.setScale(win_size);
     window.drawRectangle(background);
-    window.drawAll();
+    window.drawAll(m_camera3.viewProjection());
 
     //! draw Map
     float max_caster_height = 10.f * TILE_DIM;
@@ -1241,30 +1255,30 @@ void EditorScreen::draw(Renderer &window)
     glm::mat4 light_vp = light_proj * light_view;
 
     Color old_color = render::g_wall_color;
-    render::renderMap(data.map,
-                      Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
-                            m_camera.getPostition().y - m_camera.getView().getScale().y,
-                            m_camera.getView().getSize().x,
-                            m_camera.getView().getSize().y},
-                      m_window,
-                      m_assets,
-                      getMatrix(m_camera.getView()),
-                      light_vp);
-    render::g_wall_color = {0, 0.3, 0.7, 1.};
-    render::drawTiles(data.map,
-                      Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
-                            m_camera.getPostition().y - m_camera.getView().getScale().y,
-                            m_camera.getView().getSize().x,
-                            m_camera.getView().getSize().y},
-                      m_window,
-                      m_assets,
-                      getMatrix(m_camera.getView()),
-                      light_vp);
+    render::drawGround(m_window.getTarget(), m_assets, m_camera3.viewProjection(), light_vp);
+    // render::renderMap(data.map,
+    //                   Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
+    //                         m_camera.getPostition().y - m_camera.getView().getScale().y,
+    //                         m_camera.getView().getSize().x,
+    //                         m_camera.getView().getSize().y},
+    //                   m_window,
+    //                   m_assets,
+    //                   m_camera3.viewProjection(),
+    //                   light_vp);
+    // render::g_wall_color = {0, 0.3, 0.7, 1.};
+    // render::drawTilesEditor(data.map,
+    //                         Rectf{m_camera.getPostition().x - m_camera.getView().getScale().x,
+    //                               m_camera.getPostition().y - m_camera.getView().getScale().y,
+    //                               m_camera.getView().getSize().x,
+    //                               m_camera.getView().getSize().y},
+    //                         m_window,
+    //                         m_assets,
+    //                         m_camera3.viewProjection());
     render::g_wall_color = old_color;
 
     if (m_draw_flowfield)
     {
-        pathfinding::draw(m_window, getMatrix(m_camera.getView()), m_selected_flowfield_id);
+        pathfinding::draw(m_window, m_camera3.viewProjection(), m_selected_flowfield_id);
     }
 
     window.m_view = m_camera.getView();
@@ -1273,7 +1287,7 @@ void EditorScreen::draw(Renderer &window)
     // m_layers.drawInto(window)
 
     drawWorld(window);
-    window.drawAll();
+    window.drawAll(m_camera3.viewProjection());
 
     auto old_view = m_window.m_view;
     m_window.m_view = m_window.getDefaultView();
@@ -1597,7 +1611,6 @@ void EditorScreen::drawImGuiUI()
                 data.map = generateNewMap(data.map.map_size);
                 data.map = smoothWorld(data.map);
                 extractEdgesAndInitializeHeight(data.map);
-                showEdgeTiles(data.map);
                 createBorders();
                 data.map.updateOnGpu();
             }
@@ -1819,12 +1832,22 @@ void EditorScreen::clearMap()
     std::for_each(begin(data.map.chunks), end(data.map.chunks), [](MapChunk &chunk)
                   { chunk.tiles.fill({TileType::None, TileDir::Center}); });
     data.map.updateOnGpu();
-    showEdgeTiles(data.map);
 }
 
 Vec2 EditorScreen::getMousePos() const
 {
     Vec2 mouse_pos = m_window.getMouseInWorld();
+    if (m_3d)
+    {
+        utils::Vector2i mouse_screen = m_window.getMouseInScreen();
+        Vec2 mouse_norm = {(float)(mouse_screen.x) / m_window.getTargetSize().x,
+                           1.f - (float)(mouse_screen.y) / m_window.getTargetSize().y};
+        auto hit_point = m_camera3.groundHit(mouse_screen.x, mouse_screen.y);
+        if (hit_point.has_value())
+        {
+            mouse_pos = {hit_point.value().x, hit_point.value().y};
+        }
+    }
     if (m_map_edit.fixed_movement)
     {
         //! project mouse pos on fixed axis?

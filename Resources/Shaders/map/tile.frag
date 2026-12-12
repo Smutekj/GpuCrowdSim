@@ -14,7 +14,6 @@ flat in int v_tile;
 flat in int v_tile_dir;
 flat in Neighbours v_neighbours;
 flat in Neighbours v_neighbour_dirs;
-in float v_include_border;
 
 uniform float u_smooth_width = 0.12;
 uniform float u_color_factor = 1.;

@@ -18,6 +18,7 @@ MAKE_ARRAY_BUFFER(agent, Agent, AGENTS_ARRAY_BUFFER_BINDING, readonly);
 MAKE_AGENT_MODIFIERS(NEW_PROJECTILES_BUFFER_BINDING, readonly);
 MAKE_ALIVE_IDS_IN_BUFFER(agent, Agent, ALIVE_IN_BUFFER_BINDING, );
 MAKE_ALIVE_IN_BUFFER(draw_shape, ShapeVertexAttributes, ALIVE_OUT_BUFFER_BINDING, );
+MAKE_ALIVE_IN_BUFFER(blob, BlobVertexAttributes, PROJECTILES_ARRAY_BUFFER_BINDING, );
 
 #define MOD(x, base) x - (x / base)*base
 
@@ -100,8 +101,8 @@ void main() {
             base_color = vec4(vec3(0., 1., 0.6), 1.);
         }
         float agent_height = 0.8*agent_radius;
-        // vec4 color = is_damaged ? damaged_color  : base_color;
-        vec4 color = is_fighting ? vec4(1,1,1,1) : base_color;
+        vec4 color = is_damaged ? damaged_color  : base_color;
+        // vec4 color = is_fighting ? vec4(1,1,1,1) : base_color;
         vec4 outline_color =  0.5*color;
         vec4 bottom_color = is_damaged ? damaged_color : vec4(vec3(0.05), 1.);
 

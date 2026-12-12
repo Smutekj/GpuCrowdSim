@@ -94,7 +94,7 @@
   "Exploder2Enemy": {
     "attack_speed": 200.1,
     "damage": 200.0,
-    "health": 800.0,
+    "health": 200.0,
     "armor": 0.0,
     "range": 0.34375,
     "speed": 0.125,
@@ -139,10 +139,10 @@
   },
   "RocketTower": {
     "attack_speed": 0.5,
-    "damage": 300.0,
+    "damage": 200.0,
     "health": 500.0,
     "armor": 4.0,
-    "range": 0.625,
+    "range": 0.825,
     "speed": 0.0,
     "armor_type": 0,
     "logic_type": 0
